@@ -48,7 +48,7 @@ export type Beast = {
   x: number; z: number; up: number; turn: number; /** Nose down, and the left side up, in radians. */ pitch: number; roll: number; /** How steeply it flies or climbs down, in radians. */ steep: number; /** How far its wings are open. */ open: number; /** How much of it shows. */ show: number;
   /** Radians of its twelve joints. */ bends: Float32Array;
   doing: Doing; /** Seconds that it has been doing that, and will. */ since: number; lasts: number; /** Counts what it has done, for the next roll of the dice. */ turnNo: number;
-  from: Spot; to: Spot; /** Times around on its round, and seconds that it stands still halfway. */ laps: number; stands: number; /** How far it has come on its way, in meters, for its steps. */ gone: number; /** Seconds since nobody is close. */ calm: number;
+  from: Spot; to: Spot; /** Where it comes back to from its cover. */ back: Spot; /** How far a bird on its round has risen to its full height, from 0 to 1. */ grown: number; /** Times around on its round, and seconds that it stands still halfway. */ laps: number; stands: number; /** How far it has come on its way, in meters, for its steps. */ gone: number; /** Seconds since nobody is close. */ calm: number;
   /** Someone looks at it, so it stays where it is. */ watched: boolean;
 };
 type Spot = { x: number; z: number; up: number };
@@ -67,7 +67,7 @@ const dice = (b: Beast, n: number) => rollOf(floor(b.seed * 9973) + b.turnNo * 7
 export function settled(kind: string, home: Home, index: number): Beast[] {
   const life = LIVES[kind], list: Beast[] = [];
   for (let nth = 0; nth < home.many; nth++) {
-    const n = index * 31 + nth, seed = rollOf(n, 3), b: Beast = { kind, life, home, nth, seed, size: 0.93 + 0.14 * rollOf(n, 5), x: 0, z: 0, up: 0, turn: rollOf(n, 6) * TAU, pitch: 0, roll: 0, steep: 0, open: 0, show: 1, bends: new Float32Array(12), doing: "rests", since: rollOf(n, 7) * life.rests[0], lasts: between(life.rests, rollOf(n, 8)), turnNo: 0, from: { x: 0, z: 0, up: 0 }, to: { x: 0, z: 0, up: 0 }, laps: 0, stands: 0, gone: 0, calm: 99, watched: false };
+    const n = index * 31 + nth, seed = rollOf(n, 3), b: Beast = { kind, life, home, nth, seed, size: 0.93 + 0.14 * rollOf(n, 5), x: 0, z: 0, up: 0, turn: rollOf(n, 6) * TAU, pitch: 0, roll: 0, steep: 0, open: 0, show: 1, bends: new Float32Array(12), doing: "rests", since: rollOf(n, 7) * life.rests[0], lasts: between(life.rests, rollOf(n, 8)), turnNo: 0, from: { x: 0, z: 0, up: 0 }, to: { x: 0, z: 0, up: 0 }, back: { x: 0, z: 0, up: 0 }, grown: 0, laps: 0, stands: 0, gone: 0, calm: 99, watched: false };
     Object.assign(b, placeOf(b));
     b.from = b.to = { x: b.x, z: b.z, up: b.up };
     if (life.faces || life.moves === "stays") b.turn = PI - home.way;
@@ -97,25 +97,30 @@ const start = (b: Beast, doing: Doing, lasts: number, to?: Spot) => { b.doing = 
 /** Seconds that a bird needs for so many times around, with a little more to rise and to land. */
 const flightFor = ({ life: { round, runs } }: Beast, laps: number) => (TAU * round![0] * laps) / runs + 4;
 /** Sends a bird on a round, which it flies `laps` times. */
-const sendRound = (b: Beast, laps: number, stands = 0) => { b.laps = laps; b.stands = stands; start(b, "rounds", flightFor(b, laps) + stands); };
+const sendRound = (b: Beast, laps: number, stands = 0) => { b.laps = laps; b.stands = stands; b.grown = 0; start(b, "rounds", flightFor(b, laps) + stands); };
 /** Seconds that a bird has stood still in the air on this round. */
 const stoodOf = (b: Beast) => max(0, min(b.stands, b.since - (b.lasts - b.stands) / 2));
 /** Sends an animal away from someone: into the air, or to its cover. Whoever has neither stays. */
-const flee = (b: Beast) => { if (b.life.round) sendRound(b, 2); else if (b.home.far) start(b, "flees", 0, coverOf(b)); };
-/** Where a bird is on its round: up from its spot, around in the air, and down to where it came from. `t` runs from 0 to 1. */
-function roundAt(b: Beast, t: number): Spot {
-  const { round, flock } = b.life, [wide, high] = round!, a = b.home.way, w = t * TAU * b.laps, grown = soft(0, 0.16, t) * soft(1, 0.82, t), out = b.nth * 0.37 + b.seed * 2, sway = flock ? 1.3 : 0.4;
+const flee = (b: Beast) => { if (b.life.round) sendRound(b, 2); else if (b.home.far) { start(b, "flees", 0, coverOf(b)); b.back = placeOf(b); } };
+/** How far a bird has risen at a time of its round, from 0 to 1. */
+const grownAt = (t: number) => soft(0, 0.16, t) * soft(1, 0.82, t);
+/** Where a bird is on its round: up from its spot, around in the air, and down to where it came from. `t` runs from 0 to 1. Each time around is like the last, so that it can fly on for as long as it has to. */
+function roundAt(b: Beast, t: number, grown = grownAt(t)): Spot {
+  const { round, flock } = b.life, [wide, high] = round!, a = b.home.way, w = t * TAU * b.laps, out = b.nth * 0.37 + b.seed * 2, sway = flock ? 1.3 : 0.4;
   // The circle touches the spot itself, so the way there and back is a part of it.
   const cx = sin(a) * wide, cz = -cos(a) * wide, c = cos(w), s = sin(w);
-  return { x: b.from.x + cx * (1 - c) + cz * s + sway * sin(out * 5 + w * 3) * grown, z: b.from.z + cz * (1 - c) - cx * s + sway * cos(out * 7 + w * 2) * grown, up: b.from.up + (high + (flock ? (out % 1.9) * 1.5 : 0) + 1.6 * sin(w * 1.5 + b.home.x)) * grown };
+  return { x: b.from.x + cx * (1 - c) + cz * s + sway * sin(out * 5 + w * 3) * grown, z: b.from.z + cz * (1 - c) - cx * s + sway * cos(out * 7 + w * 2) * grown, up: b.from.up + (high + (flock ? (out % 1.9) * 1.5 : 0) + 1.6 * sin(w * 2 + b.home.x)) * grown };
 }
 /** Where the first bird of a home flies, for the builder, which looks for a round with nothing in its way. */
 export function flightOf(kind: string, home: Home): Spot[] { const [b] = settled(kind, home, 0); b.laps = 1; return Array.from({ length: 40 }, (_, i) => roundAt(b, (i + 0.5) / 40)); }
+
 /** Moves an animal on by `flow` seconds. */
 export function live(b: Beast, world: World, flow: number) {
   const { life, home } = b, out = awake(b, world);
   let near = Infinity;
-  for (const f of world.foes) near = min(near, hypot(f.x - b.x, f.z - b.z, max(0, f.up - b.up)));
+  // Whoever hides minds the spot that it wants to come back to.
+  const { x, z, up } = b.doing === "hides" ? b.back : b;
+  for (const f of world.foes) near = min(near, hypot(f.x - x, f.z - z, max(0, f.up - up)));
   const close = near < life.shy, scared = close && !b.watched;
   b.calm = close ? 0 : b.calm + flow;
   b.since += flow;
@@ -136,6 +141,7 @@ export function live(b: Beast, world: World, flow: number) {
       break;
     }
     case "goes": case "flees": case "returns": {
+      if (scared && b.doing !== "flees" && (home.far || life.round)) { flee(b); break; }
       const wing = Boolean(life.flaps) && b.doing !== "goes", speed = b.doing === "goes" ? life.walks : wing || b.doing === "flees" ? life.runs : life.walks * 1.6, whole = hypot(b.to.x - b.from.x, b.to.z - b.from.z) || 0.01;
       const dx = b.to.x - b.x, dz = b.to.z - b.z, left = hypot(dx, dz), wants = swing(b.turn, Math.atan2(dx, dz));
       if (life.climbs && b.doing !== "goes" && (b.doing === "flees" ? left < 0.03 : !b.gone && b.up > 0)) {
@@ -156,8 +162,7 @@ export function live(b: Beast, world: World, flow: number) {
       b.gone += go;
       const t = min(1, b.gone / whole);
       b.up = (life.climbs ? 0 : blend(b.from.up, b.to.up, wing ? soft(0, b.doing === "flees" ? 0.8 : 1, t) : t)) + (wing ? sin(PI * t) * 0.5 : hops ? (life.leaps ?? 0) * beat : 0);
-      if (b.doing === "goes" && scared && (home.far || life.round)) flee(b);
-      else if (left - go < 0.03 || (b.doing === "goes" && b.since > b.lasts)) {
+      if (left - go < 0.03 || (b.doing === "goes" && b.since > b.lasts)) {
         if (b.doing === "flees") { if (!life.climbs) start(b, "hides", 14 + 12 * dice(b, 2)); }
         else start(b, "rests", between(life.rests, dice(b, 3)));
       }
@@ -168,14 +173,15 @@ export function live(b: Beast, world: World, flow: number) {
     }
     case "hides":
       show = 0;
-      if (b.since > b.lasts && b.calm > 10 || b.watched) { b.x = b.to.x; b.z = b.to.z; b.up = b.to.up; start(b, "returns", 0, placeOf(b)); }
+      if (b.since > b.lasts && b.calm > 10 || b.watched) { b.x = b.to.x; b.z = b.to.z; b.up = b.to.up; start(b, "returns", 0, b.back); }
       break;
     case "rounds": {
       if (!life.round) { flutter(b, flow); if (b.since > b.lasts) { Object.assign(b, b.from); start(b, "rests", between(life.rests, dice(b, 4)), b.from); } break; }
       let t = min(1, (b.since - stoodOf(b)) / (b.lasts - b.stands));
       // It lands only once nobody is there, and flies around once more until then.
-      if (t > 0.8 && b.calm < 6) { t *= b.laps / ++b.laps; b.stands = 0; b.lasts = flightFor(b, b.laps); b.since = t * b.lasts; }
-      const p = roundAt(b, t), vx = p.x - b.x, vz = p.z - b.z, far = hypot(vx, vz), climb = p.up - b.up;
+      if (t > 0.8 && b.calm < 6) { t = b.laps > 1 ? t - 0.5 : t / 2; b.laps = 2; b.stands = 0; b.lasts = flightFor(b, 2); b.since = t * b.lasts; }
+      b.grown += max(-flow * 0.7, min(flow * 0.7, grownAt(t) - b.grown));
+      const p = roundAt(b, t, b.grown), vx = p.x - b.x, vz = p.z - b.z, far = hypot(vx, vz), climb = p.up - b.up;
       if (far > 1e-4) { const by = swing(b.turn, Math.atan2(vx, vz)), most = flow * 4; b.turn += max(-most, min(most, by)); b.roll += (max(-0.7, min(0.7, (-by * 2.2) / max(flow * 10, 1e-3))) - b.roll) * min(1, flow * 3); }
       if (flow) b.steep += (max(-0.7, min(0.6, -Math.atan2(climb, max(far, 1e-3)))) * 0.7 - b.steep) * min(1, flow * 4);
       b.x = p.x; b.z = p.z; b.up = p.up; b.gone += far;
@@ -188,9 +194,17 @@ export function live(b: Beast, world: World, flow: number) {
 }
 /** From where people see an animal best: from the front and a little from the side, in radians clockwise from the way that it looks to the way that they look. */
 const FLANK = 2.53;
+/** Someone looks at an animal, so it stays where they find it. One that wasn't in the picture (`seen`) is home at once, and one that runs over open ground stops there. */
+export function watch(b: Beast, seen: boolean) {
+  b.watched = true;
+  const { x, z, up } = seen ? b : restOf(b), runs = (b.doing === "flees" || b.doing === "returns") && !b.life.flaps && !b.life.climbs;
+  if (b.life.moves === "hovers" || b.doing === "rests" || (seen && !runs)) return;
+  Object.assign(b, { x, z, up, steep: 0, ...(!seen && { show: 1 }) });
+  start(b, "rests", b.life.rests[1], { x, z, up: seen ? 0 : up });
+}
 /** Where an animal is or soon will be when people come to look at it, and which way they look at it best, in radians clockwise from north. Behind one that hovers they see its tree. */
 export function restOf(b: Beast): Spot & { view: number } {
-  const { x, z, up } = b.doing === "rests" ? b : b.doing === "rounds" ? b.from : b.to;
+  const { x, z, up } = b.doing === "rests" ? b : b.doing === "rounds" ? b.from : b.doing === "goes" ? b.to : b.back;
   return { x, z, up, view: b.life.moves === "hovers" ? b.home.way : PI - b.turn + FLANK };
 }
 

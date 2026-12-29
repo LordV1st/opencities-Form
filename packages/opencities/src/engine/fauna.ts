@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { DrawHost, Held, Herd } from "./fauna-draw.ts";
-import { homesOf, live, LIVES, restOf, settled, type Beast, type FaunaFile, type Home, type Life, type World } from "./fauna-life.ts";
+import { homesOf, live, LIVES, restOf, settled, watch, type Beast, type FaunaFile, type Home, type Life, type World } from "./fauna-life.ts";
 import { type Ground, leanOf } from "./hills.ts";
 import { later } from "./later.ts";
 
@@ -95,7 +95,7 @@ export function faunaOf({ file, ground, hides, scale, ...host }: Host) {
       const found = id === null ? null : byId(id);
       if (chosen) chosen.beast.watched = false;
       chosen = found && { id: idOf(found.p, found.b), beast: found.b };
-      if (found) found.b.watched = true;
+      if (found) watch(found.b, shown.some(({ beast }) => beast === found.b));
       return found && animalOf(found);
     },
     /** After the graphics chip lost everything. */

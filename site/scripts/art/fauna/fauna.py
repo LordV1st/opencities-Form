@@ -2,7 +2,7 @@
 
     pip install scipy scikit-image xatlas meshoptimizer pillow
     node site/scripts/art/fauna/parts.mjs
-    python site/scripts/art/fauna/fauna.py            # about 20 seconds. With names it makes only those, and leaves the picture alone
+    python site/scripts/art/fauna/fauna.py            # about 20 seconds. With names it makes only those, in .cache/fauna/try/, to look at
     node site/scripts/art/fauna/write.mjs
 
 The animals in eigene-seite/rundum have up to 90,000 triangles, single feathers and hair, and stand on a stump or a branch. Here every surface becomes a cloud of colored spots.
@@ -336,7 +336,8 @@ def held(holds, many):
 
 
 def main(names):
-    folder = os.path.join(ROOT, "made")
+    # All share one picture, so only a run with all of them can be packed.
+    folder = os.path.join(ROOT, "try" if names else "made")
     os.makedirs(folder, exist_ok=True)
     names_ = names or list(KINDS)
     with Pool(min(4, os.cpu_count())) as pool:
@@ -360,7 +361,7 @@ def main(names):
     for key, image in pictures.items():
         (x, y), (high, wide) = spot[key], image.shape[:2]
         sheet[y:y + high, x:x + wide] = np.clip(image, 0, 255)
-    Image.fromarray(sheet).save(f"{folder}/{'sheet' if not names else 'try'}.png")
+    Image.fromarray(sheet).save(f"{folder}/sheet.png")
     for name, levels in all_.items():
         k, shapes, data = KINDS[name], [], b""
         size = k.get("unit", 1e-4)

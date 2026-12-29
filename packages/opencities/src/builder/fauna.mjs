@@ -161,7 +161,11 @@ export function mapOf(folder) {
   spots(power?.pylons.map((p) => to(p.at)), "mast", 6);
   for (const [a, b] of power?.spans ?? []) solids.push({ is: "mast", at: to(power.pylons[a].at), to: to(power.pylons[b].at), r: 8 });
   for (const t of read("turbines.json")?.turbines ?? []) solids.push({ is: "mast", at: to(t.at), r: t.rotor / 2 });
-  for (const a of read("solar.json")?.areas ?? []) solids.push({ is: "thing", at: to(a.at), r: 45 });
+  // On roofs the house counts already. In a field each row of modules is in the way.
+  for (const { mount, at, turn, pieces } of read("solar.json")?.areas ?? []) if (mount === "table" || mount === "carport") {
+    const [x, y] = to(at), c = cos((turn * PI) / 180), s = sin((turn * PI) / 180);
+    for (const [a, b, d, e] of pieces) solids.push({ is: "thing", ring: [[a, b], [d, b], [d, e], [a, e]].map(([u, v]) => [x + (u * c - v * s) / 10, y + (u * s + v * c) / 10]) });
+  }
   const water = read("water.json");
   for (const { kind, cuts } of water?.streams ?? []) {
     const rows = undo(cuts, UNITS);

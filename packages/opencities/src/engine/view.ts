@@ -1887,8 +1887,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
       const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
       if (name) { choose(name); return true; }
-      // Under colors over the whole land a tap always asks for theirs, also where there are none.
-      if (chooseSmall(px, py, () => 6)) { const over = [overlay, wash].find((l) => l?.on); return !over || over.chosen !== null; }
+      // Under colors over the whole land a tap always asks for theirs, also where there are none. Only an animal comes before them.
+      if (chooseSmall(px, py, () => 6)) { const over = [overlay, wash].find((l) => l?.on); return !over || over.chosen !== null || Boolean(fauna?.chosen); }
       const hit = under(x, y);
       choose(hit);
       return hit !== null || chooseGround(x, y, 6);

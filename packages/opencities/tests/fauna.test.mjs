@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { homesFor, landOf, packed } from "../src/builder/fauna.mjs";
 import { checkFauna } from "../src/check.mjs";
-import { flightOf, homesOf, live, LIVES, restOf, settled } from "../src/engine/fauna-life.ts";
+import { flightOf, homesOf, live, LIVES, restOf, settled, watch } from "../src/engine/fauna-life.ts";
 import { JOINTS } from "../src/engine/fauna-shaders.ts";
 import { BYTES, CLOSE, KINDS } from "../src/engine/fauna/kinds.ts";
 import { KIND } from "../src/engine/field-shapes.ts";
@@ -84,6 +84,37 @@ test("a starling flies up from someone and comes down where it was, once they ar
   let landed = null;
   lives(bird, 35, DAY, (b, t) => { if (b.doing === "rests" && t > 1) landed ??= { x: b.x, z: b.z, up: b.up }; });
   assert.ok(landed && apart(landed, stood) < 0.05 && landed.up < 0.01, JSON.stringify(landed));
+});
+
+test("a bird stays in the air above someone and never jumps, even if they come while it lands", () => {
+  for (const kind of Object.keys(LIVES).filter((k) => LIVES[k].round)) {
+    const [bird] = settled(kind, home, 1), foe = { x: bird.x, z: bird.z, up: 0 }, fastest = LIVES[kind].runs * 1.6;
+    let was = null, landed = 0;
+    // It hunts first, and at the end of that round someone comes.
+    bird.since = bird.lasts;
+    lives(bird, 150, (b) => ({ ...DAY, foes: b.doing === "rounds" && b.since > b.lasts * 0.9 || was?.foe ? [foe] : [] }), (b, t) => {
+      if (was) assert.ok(Math.hypot(apart(b, was), b.up - was.up) < fastest * STEP + 0.02, `${kind} jumps ${Math.hypot(apart(b, was), b.up - was.up).toFixed(2)} m after ${t.toFixed(1)} s`);
+      const came = was?.foe || (b.doing === "rounds" && b.since > b.lasts * 0.9);
+      if (came && b.doing === "rests") landed++;
+      was = { x: b.x, z: b.z, up: b.up, foe: came };
+    });
+    assert.ok(landed < 3 / STEP, `${kind} sits beside someone for ${(landed * STEP).toFixed(1)} s`);
+  }
+});
+
+test("a deer doesn't come back to someone who still stands in its meadow, and is there for whoever is led to it", () => {
+  const [deer] = settled("reh", { ...home, far: 70 }, 1), foe = { x: deer.x - 10, z: deer.z, up: 0 };
+  lives(deer, 90, { ...DAY, foes: [foe] }, (b, t) => { if (t > 20) assert.equal(b.show, 0, `it comes out after ${t.toFixed(0)} s`); });
+  const { x, z } = restOf(deer);
+  assert.ok(apart({ x, z }, { x: 40, z: 20 }) < home.room, "people are led to its meadow and not to the woods");
+  watch(deer, false);
+  assert.ok(deer.show === 1 && apart(deer, { x, z }) < 0.01);
+  // One that people tap while it runs stops where it is.
+  const [other] = settled("reh", { ...home, far: 70 }, 1);
+  lives(other, 3, { ...DAY, foes: [foe] });
+  const at = { x: other.x, z: other.z };
+  assert.equal(other.doing, "flees"); watch(other, true);
+  assert.ok(apart(restOf(other), at) < 0.01); lives(other, 5, { ...DAY, foes: [foe] }); assert.ok(apart(other, at) < 0.01 && other.show === 1);
 });
 
 test("a kestrel stands still in the air when it hunts, but not when it gets away from someone", () => {
