@@ -1,6 +1,6 @@
 // A 3D model on its own, such as a listed monument or a fossil, to turn around and look at from all sides. This file and the model load only when
 // someone opens it. When people close it, everything it needed is given back.
-import { Box3, CircleGeometry, Color, DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, Vector3 } from "three";
+import { Box3, CircleGeometry, Color, DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, PMREMGenerator, Scene, ShadowMaterial, Sphere, Spherical, Vector3 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -12,7 +12,7 @@ import { openWindow } from "./fenster.js";
 import { explain } from "./punkte.js";
 import { stir } from "./regung.js";
 
-const { abs, atan2, cos, PI, log, max, min, sin } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
+const { abs, acos, atan2, cos, PI, log, max, min, sin } = Math, STEP = PI / 6, UP = new Vector3(0, 1, 0);
 /** One turn takes 24 seconds. */
 const TURN = (2 * PI) / 24;
 /** How many seconds the way to another spot takes. */
@@ -39,7 +39,8 @@ function turntable(box, model, name, calm, look, stirs, seen) {
   scene.environment = around;
   scene.environmentIntensity = 0.6;
   room.dispose(); light.dispose();
-  // The model stands on z = 0 in Blender, so its ground is at 0 here too, whatever lies below it.
+  // The model stands on z = 0 in Blender, so its ground is at 0 here too. What lies below it, such as the foot of a stone, is only there for uneven ground on the map. Here it would stick out under the edge of the disc.
+  renderer.clippingPlanes = [new Plane(UP)];
   const size = new Box3().setFromObject(model), { center, radius } = size.getBoundingSphere(new Sphere()), tall = size.max.y - max(0, size.min.y), middle = new Vector3(center.x, size.max.y - tall / 2, center.z);
   /** How far the model reaches from its middle to any side, so that no corner turns out of the picture. */
   let reach = 0;
@@ -70,7 +71,8 @@ function turntable(box, model, name, calm, look, stirs, seen) {
   const half = Math.tan((camera.fov * PI) / 360);
   steer.target.copy(middle);
   steer.zoomToCursor = true;
-  steer.maxPolarAngle = PI * 0.53;
+  /** People can look up a little, but never from below the ground. */
+  const lowest = () => min(PI * 0.53, acos(max(-1, min(1, (radius * 0.02 - steer.target.y) / steer.getDistance()))));
   steer.minPolarAngle = PI * 0.12;
   // A height alone lies over the middle.
   const best = Array.isArray(look) ? look : [middle.x, look ?? middle.y, middle.z], worth = new Vector3(...best);
@@ -102,6 +104,7 @@ function turntable(box, model, name, calm, look, stirs, seen) {
     if (turning) spin(TURN * dt);
     if (left) { const part = calm || abs(left) < 0.004 ? left : left * min(1, dt * 7); spin(part); left -= part; }
     if (nearer !== 1) { const part = calm || abs(log(nearer)) < 0.004 ? nearer : nearer ** min(1, dt * 7); zoom(part); nearer /= part; }
+    steer.maxPolarAngle = lowest();
     const moved = steer.update();
     keep(); sunny();
     const alive = life?.on(dt, near);
