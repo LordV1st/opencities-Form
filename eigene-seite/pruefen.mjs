@@ -450,7 +450,7 @@ if (what === "tastatur") {
   await page.waitForFunction(() => window.oelde?.buses(), null, { timeout: 240_000 });
   const way = [];
   for (let i = 0; i < 40 && way.at(-1) !== "nothing"; i++) { await key("Tab"); way.push(await on()); }
-  for (const id of ["skip", "map", "q", "in", "out", "t-orte", "t-themen", "go", "t-mehr"]) expect(way.includes(id), `The Tab key never comes to "${id}"`);
+  for (const id of ["skip", "map", "q", ...(wide ? ["in", "out"] : ["look"]), "t-orte", "t-themen", "go", "t-mehr"]) expect(way.includes(id), `The Tab key never comes to "${id}"`);
   await enter("#skip");
   await is("t-orte", "Going straight to the menu");
   // The sheet, and back to where people came from.
@@ -2554,6 +2554,24 @@ if (what !== "quer") {
 }
 // The solar plants come last, because their modules wait for every roof.
 await page.waitForFunction(() => window.oelde.solar(), null, { timeout: 120_000 });
+// Two quick taps come closer and open nothing. The finger that stays down after the second one goes back out when it moves up. The buttons for that wait behind "Ansicht".
+if (what !== "computer") {
+  const [before, twice, up, card] = await page.evaluate(async () => {
+    const c = document.querySelector("#city canvas"), r = c.getBoundingClientRect(), x = r.left + r.width * 0.4, y = r.top + r.height * 0.6, pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    const go = (type, up = 0) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: y - up })), tap = () => { go("pointerdown"); go("pointerup"); }, far = () => window.oelde.gaze().goal.distance;
+    c.setPointerCapture = () => {};
+    window.oelde.setCamera({ at: window.oelde.gaze().goal.at, facing: 0, distance: 900, rise: 0.9, lift: 0 });
+    await pause(1500);
+    const said = [far()];
+    tap(); tap(); said.push(far());
+    await pause(1000);
+    tap(); go("pointerdown"); for (let i = 1; i <= 10; i++) go("pointermove", i * 10); go("pointerup", 100); said.push(far());
+    await pause(1000);
+    return [...said, Boolean(document.querySelector("#sheet.card:not([hidden])"))];
+  });
+  expect(twice < before * 0.65 && up > twice * 1.5 && !card, `Two quick taps go from ${before.toFixed(0)} m to ${twice.toFixed(0)} m, and a finger that moves up to ${up.toFixed(0)} m${card ? ", and a card opens" : ""}`);
+  expect(await page.evaluate(() => !document.querySelector("#in").offsetParent && document.querySelector("#looks").contains(document.querySelector("#in"))), "The buttons to zoom take room on a phone");
+}
 // On a phone the map is free now. With "Ansicht" open, there are as many buttons as there can be.
 await page.evaluate(() => { const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
 const { viewport } = SCREENS[what];
@@ -2563,10 +2581,11 @@ for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], que
   // The corners of a chip are round, so there the middle of each edge counts.
   const covered = await page.evaluate(() => [...document.querySelectorAll("#find input, #tools button, #chips button, #menu button")].filter((b) => b.getClientRects().length).filter((b) => { const r = b.getBoundingClientRect(); return (b.closest("#chips") ? [[0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.5], [0.5, 0.9]] : [[0.1, 0.1], [0.9, 0.1], [0.5, 0.5], [0.1, 0.9], [0.9, 0.9]]).some(([x, y]) => { const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !b.contains(top); }) || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.id || b.textContent));
   expect(!covered.length, `On ${width} × ${height}, something covers or cuts ${covered.join(", ")}`);
+  if (what !== "computer") expect(await page.evaluate(() => document.querySelector("#credit").offsetHeight < 30), `On ${width} × ${height}, the sources don't fit into one line`);
   // Whoever opens the map in the dark gets a notice and the hint how to move at once. They share a spot, so the hint waits, and both leave the weather free.
   const piled = await page.evaluate(() => {
     const [toast, hint, weather] = ["#toast", "#hint", "#weather"].map((q) => document.querySelector(q)), on = (a, b) => { const [p, q] = [a, b].map((e) => e.getBoundingClientRect()); return p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom; }, wrong = [];
-    toast.textContent = "In Oelde ist es gerade dunkel. „Ansicht“ schaltet das Licht um."; hint.textContent = "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen";
+    toast.textContent = "In Oelde ist es gerade dunkel. „Ansicht“ schaltet das Licht um."; hint.textContent = "Ein Finger verschiebt, zwei drehen und zoomen, Doppeltipp holt näher heran";
     if (on(toast, hint) && getComputedStyle(hint).opacity !== "0") wrong.push("the hint");
     if (on(toast, weather)) wrong.push("the weather");
     toast.textContent = "";

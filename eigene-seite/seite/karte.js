@@ -24,7 +24,7 @@ const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloo
 const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
-const carried = matchMedia("(pointer: coarse)").matches && canLocate();
+const fingers = matchMedia("(pointer: coarse)").matches, carried = fingers && canLocate();
 let city = null, me = null, flight = 0, bound = null, names = {}, /** Tells the way back of the browser that something opened or closed, see zurueck.js. */ changed = () => {};
 
 // Messages.
@@ -522,10 +522,10 @@ showMine();
 /** Fingers that push or turn the map take it away from the spot. Zooming and tilting don't. */
 const touch = { down: new Set(), most: 0, /** This one took a find in the shaft into the hands. */ held: false, x: 0, y: 0, angle: 0 };
 $("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, held: false, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
-$("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) letGo(); });
+$("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10 && !city?.gesture) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
 // A tap on the map frees it on a phone, unless it opened a card or a window. A theme stays on, and its button below the search opens its page again.
-$("city").addEventListener("pointerup", (e) => { if (touch.most === 1 && !touch.held && !wide.matches && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) < 10) setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); });
+const onTap = () => { if (touch.held || wide.matches) return; setTimeout(async () => { const { page } = sheet, mine = answer; if (!page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); }, 80); };
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
@@ -537,6 +537,8 @@ $("city").addEventListener("keydown", (e) => {
   if (city.tap()) city.buses()?.enter(); else toast("Hier gibt es nichts zu öffnen.");
 });
 
+// Fingers zoom by themselves, so on a phone the two buttons wait among those of the view and leave the map more room. Whoever can't do that still finds them there.
+if (fingers) $("looks").prepend($("in"), $("out"));
 $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
@@ -851,7 +853,7 @@ else {
   const first = linked();
   mountCity("#city", {
     place: PLACE, base: "places", closest: NEAR, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
-    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: calm ? undefined : { name: "Mitfahren", press: (trip) => { const bus = busNow(city, trip); if (bus) void visitIn(mit, bus); } }, camera: first?.pose, onPick: picked, onStreet, onStop, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
+    ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: calm ? undefined : { name: "Mitfahren", press: (trip) => { const bus = busNow(city, trip); if (bus) void visitIn(mit, bus); } }, camera: first?.pose, onPick: picked, onStreet, onStop, onTap, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
@@ -867,7 +869,7 @@ else {
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); introduce(first.i); }
       else if (first?.tv) void watch(true);
-      else { if (!first) mark(0); if (first?.theme) openTheme(first.theme, Boolean(first.pose)); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Mit einem Finger verschieben, mit zwei Fingern drehen und zoomen"); }
+      else { if (!first) mark(0); if (first?.theme) openTheme(first.theme, Boolean(first.pose)); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Ein Finger verschiebt, zwei drehen und zoomen, Doppeltipp holt näher heran"); }
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });

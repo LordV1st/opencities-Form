@@ -1,5 +1,5 @@
 import { effectsOf, type Weather } from "./air.ts";
-import { meaning } from "./gesture.ts";
+import { meaning, tapsOf } from "./gesture.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
 import * as THREE from "three";
 import { buildCity, type SceneData } from "./build.ts";
@@ -60,7 +60,7 @@ export type Options = {
   requireSquares?: boolean;
   /** Open at a particular geographic camera pose. */
   camera?: CameraPose;
-  /** How close people may come to things, in meters, such as 2 to read a sign. With it, zooming goes toward what they point at, and what they looked at stays in sight when they move away. Without it they stay about 90 meters above the houses. */
+  /** How close people may come to things, in meters, such as 2 to read a sign. With it, zooming goes toward what they point at, and what they looked at stays in sight when they move away. Two quick taps with a finger zoom too, so a single one counts a moment later. Without it people stay about 90 meters above the houses. */
   closest?: number;
   /** What screen readers call the map. */
   label?: string;
@@ -74,6 +74,8 @@ export type Options = {
   busClose?: string;
   /** Puts a button on the card of a bus, to ride in it. `press` hears which bus, and can hand it to `board` on the running city. */
   busRide?: import("./bus-card.ts").BusRide;
+  /** Someone tapped the map, and what the tap was for is done. The two quick taps that zoom don't count. */
+  onTap?: () => void;
   /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
@@ -236,7 +238,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -1455,7 +1457,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
 
   const fingers = new Map<number, [number, number]>();
-  let walked = 0, doing: "tilt" | "pinch" | null = null, began: [number, number][] = [];
+  let walked = 0, doing: "tilt" | "pinch" | "tap" | null = null, began: [number, number][] = [];
   const two = () => { const [a, b] = [...fingers.values()]; return { gap: Math.hypot(a[0] - b[0], a[1] - b[1]), lean: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
   /** Slides the map with the pointer, so the ground stays under it. */
   const slide = (dx: number, dy: number) => {
@@ -1491,7 +1493,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     closest, get farthest() { return widest; }, up, ground: groundAt, stance, go: (to) => { goTo(to); nudge(); }, things: standing,
     found: ([px, py] = [width / 2, height * 0.6]) => meantAt(px, py),
     chosen: () => { const spot = chosenSpot(), v = spot?.clone().project(camera); return v && v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.85 ? spot : null; },
-  }) : null;
+  }) : null, taps = closest ? tapsOf() : null;
   /** Goes `by` times as far away, toward or away from a spot on the screen, in pixels. The bus and the person that the view follows stay in its middle. */
   const zoomBy = (by: number, at?: [px: number, py: number], twist = 0) => {
     if (shaft?.inside) return shaft.zoom(by);
@@ -1503,10 +1505,32 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const turnBy = (dx: number, dy: number) => { if (shaft?.inside) shaft.drag(dx, dy, height); else { goal.angle -= dx * 0.006; goal.rise += dy * 0.005; } };
   /** The find in the wall of the shaft that someone points at. */
   const findUnder = (e: PointerEvent) => { const r = view.getBoundingClientRect(); return shaft?.find(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2) ?? null; };
+  /** Zooms toward the spot where the only finger came down. */
+  const tapZoom = (by: number, [x, y]: [number, number]) => { const r = view.getBoundingClientRect(); zoomBy(by, [x - r.left, y - r.top]); };
+  /** What a tap on the map is for: whatever is under it. */
+  const tapped = (e: PointerEvent) => {
+    if (outlook || framing || vehicle?.frame) return;
+    if (shaft?.inside) { const find = findUnder(e); if (find) onFind?.(find); return; }
+    const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
+    if (name) { busInfo?.close(); return choose(name); }
+    if (bare()) return choose(null);
+    const r = view.getBoundingClientRect();
+    if (chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf)) return;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    const first = pick(ray.ray, solids()), hit = first?.id ?? null;
+    if (!hit && next) {
+      // A tap on the city next door goes there first.
+      const { origin: o, direction: d } = ray.ray, k = d.y < 0 ? (look.y - aloft - o.y) / d.y : 0, x = o.x + d.x * k, z = o.z + d.z * k;
+      if (k > 0 && k < 6000 && next.owner(x, z)) { Object.assign(goal, { x, z }); return nudge(); }
+    }
+    choose(hit);
+    if (!first) chooseGround(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, slackOf(3, 9));
+  };
   /** A finger that stays down after a tilt doesn't drag the map. */
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); began = [...fingers.values()]; if (!fingers.size || doing !== "tilt") doing = null; };
   const on = {
-    pointerdown: (e: PointerEvent) => { if (steered() || outlook) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = null; view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
+    pointerdown: (e: PointerEvent) => { if (steered() || outlook) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = fingers.size === 1 && e.pointerType === "touch" && taps?.second([e.clientX, e.clientY]) ? "tap" : null; if (doing) closer?.begin(); view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
     pointermove: (e: PointerEvent) => {
       const was = fingers.get(e.pointerId);
       if (!was) { if (e.pointerType === "mouse") view.style.cursor = (shaft?.inside ? findUnder(e) : nameUnder(e, 2)) ? "pointer" : "grab"; return; }
@@ -1535,7 +1559,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         }
       } else if (fingers.size === 1 && doing !== "tilt") {
         fingers.set(e.pointerId, [e.clientX, e.clientY]);
-        if (e.buttons & 2 || e.metaKey || e.shiftKey || e.ctrlKey) turnBy(dx, dy);
+        // Whoever keeps the finger down after a quick tap zooms with it: down comes closer, as on other maps.
+        if (doing === "tap") tapZoom(Math.exp(-dy * 0.008), began[0]);
+        else if (e.buttons & 2 || e.metaKey || e.shiftKey || e.ctrlKey) turnBy(dx, dy);
         else slide(dx, dy);
       }
       nudge();
@@ -1543,27 +1569,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     pointerup: (e: PointerEvent) => {
       // Pressed on another map, such as the last city, so it isn't a tap on this one.
       if (!fingers.has(e.pointerId)) return;
+      const twice = doing === "tap";
       lift(e);
       if (steered() || outlook) return;
       view.style.cursor = "grab";
       // A drag never counts as a tap.
-      if (walked > 8 || fingers.size || e.button || framing || vehicle?.frame) return;
-      if (shaft?.inside) { const find = findUnder(e); if (find) onFind?.(find); return; }
-      const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
-      if (name) { busInfo?.close(); return choose(name); }
-      if (bare()) return choose(null);
-      const r = view.getBoundingClientRect();
-      if (chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf)) return;
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
-      const first = pick(ray.ray, solids()), hit = first?.id ?? null;
-      if (!hit && next) {
-        // A tap on the city next door goes there first.
-        const { origin: o, direction: d } = ray.ray, k = d.y < 0 ? (look.y - aloft - o.y) / d.y : 0, x = o.x + d.x * k, z = o.z + d.z * k;
-        if (k > 0 && k < 6000 && next.owner(x, z)) { Object.assign(goal, { x, z }); return nudge(); }
-      }
-      choose(hit);
-      if (!first) chooseGround(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2, slackOf(3, 9));
+      if (walked > 8 || fingers.size || e.button) return;
+      const at: [number, number] = [e.clientX, e.clientY], means = () => { tapped(e); onTap?.(); };
+      if (!taps || e.pointerType !== "touch") return means();
+      if (twice) tapZoom(0.5, at);
+      // Each further quick tap zooms once more.
+      taps.tap(at, twice ? () => {} : means);
     },
     pointercancel: (e: PointerEvent) => lift(e),
     contextmenu: (e: Event) => e.preventDefault(),
@@ -1603,6 +1619,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     disposed = true;
     entering++;
     cancelLanding();
+    taps?.stop();
     buildingStream?.dispose();
     finishingStream?.dispose();
     clearTimeout(shadeTimer);
@@ -1831,6 +1848,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       reportError();
       wake();
     },
+    /** What the fingers on the map do right now: zoom and turn it, tilt it, or zoom it with one finger after a quick tap. Null while they push it, and without any. */
+    get gesture() { return doing; },
     zoom(by: number) { zoomBy(by); },
     turn() { if (shaft?.inside) return shaft.turn(Math.PI / 4, 0); goal.angle += Math.PI / 4; nudge(); },
     tilt() { if (shaft?.inside) return shaft.tilt(); goal.rise = goal.rise > 0.9 ? home.rise : goal.rise > 0.5 ? 1.3 : 0.7; nudge(); },

@@ -82,7 +82,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 
 | Datei | Inhalt |
 | --- | --- |
-| `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Menü, Suche, Knöpfen, Hilfe und Spaziergang |
+| `seite/index.html`, `karte.js`, `karte.css` | Die Karte mit Menü, Suche, Knöpfen, Hilfe und Spaziergang. Am Handy liegen Plus und Minus unter „Ansicht“, weil zweimal Tippen heranholt, und die Quellen passen in eine Zeile, auch bei 320 Pixeln Breite |
 | `seite/blatt.js` | Das eine Blatt, in dem alles zu lesen ist: am Handy unten über der Karte, am Computer links. Es kennt den Weg zurück |
 | `seite/themen.js`, `themen/` | Die Themen, die sich über die Karte legen lassen, eine Datei je Thema. Siehe „Ein neues Thema“ |
 | `orte.json`, `orte.mjs` | Was die Suche findet: `[Name, Art, Breite, Länge, Abstand der Kamera]`, dahinter freiwillig `{ "until": letzter Tag, "info": Satz auf der Karte, "also": weitere Arten, etwa Altkleider, "street": Straße, wenn mehrere gleich heißen }`. Dinge ohne eigenen Namen, etwa Briefkästen und Spielplätze, heißen nach ihrer Straße, und mehrere dort nach ihrer Lage, etwa „(Nord)“. Welche Arten dazugehören, steht in `THINGS`. Parkplätze fehlen, wenn OpenStreetMap sie privat oder nur für Kunden nennt oder wenn dort nichts dazu steht und sie klein sind oder in einem Gewerbegebiet liegen. Private Leute stehen in `PRIVATE` und kommen nie hinein |
