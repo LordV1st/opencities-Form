@@ -51,9 +51,9 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
 
 export default {
   async fetch(request, env, context) {
-    const { pathname } = new URL(request.url), keep = caches.default;
-    if (pathname.startsWith("/post/")) return letters(request, { env, keep });
+    const { pathname } = new URL(request.url), keep = caches.default, later = (work) => context.waitUntil(work);
+    if (pathname.startsWith("/post/")) return letters(request, { env, keep, later });
     if (!pathname.startsWith("/live/")) return env.ASSETS.fetch(request);
-    return answer(request, { env, keep, later: (work) => context.waitUntil(work) });
+    return answer(request, { env, keep, later });
   },
 };

@@ -21,7 +21,8 @@
 //   node eigene-seite/pruefen.mjs foto      takes photos of the map and in the street, on a computer, and with GERAET=handy or quer on a phone. The finished
 //                                           ones land beside the pictures of the page, and are compared with what the page showed
 //   node eigene-seite/pruefen.mjs post [karte]  a letter with photos and a spot on the map, from the form to the inbox and out of it again. With "karte" only the
-//                                           way there from the card of a plain house, and a box that is closed. GERAET=computer does it on a computer
+//                                           way there from the card of a plain house, and a box that is closed. With "eingang" only the inbox and its
+//                                           notifications, which takes seconds. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs zeit [1840,1962]  the old maps and photos, all of them if no year is named. GERAET=computer does it on a computer, and
 //                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs regen     the water of heavy rain, the evening of 2015 and a walk through the water. GERAET=computer does it on a computer
@@ -83,7 +84,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { beyondOf } from "./seite/bau.js";
-import { keyOf, unpack } from "./seite/brief.js";
+import { keyOf, pack, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
@@ -99,7 +100,9 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 const SCREENS = { post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
-const browser = await chromium.launch({ ...(process.env.CHANNEL && { channel: process.env.CHANNEL }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+/** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
+const channel = process.env.CHANNEL ?? (what === "post" && process.argv[3] === "eingang" ? "chromium" : null);
+const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
@@ -773,6 +776,76 @@ if (what === "post") {
   const { default: sharp } = await import("sharp"), view = "#blick=51.8262,8.1437,60,300,0.5,20", open = (id) => page.waitForSelector(`${id}[open]`, { timeout: 60_000 }), told = () => page.textContent("#post-told");
   const placing = (on) => page.waitForFunction((o) => document.body.classList.contains("places") === o && document.querySelector("#post").open !== o, on, { timeout: 60_000 }), rests = () => page.evaluate(async () => { for (let calm = 0, last = ""; calm < 8; ) { await new Promise(requestAnimationFrame); const now = JSON.stringify(window.oelde.gaze().cam); calm = now === last ? calm + 1 : 0; last = now; } });
   const inside = (id) => page.evaluate((s) => [...document.querySelectorAll(`${s} :is(button, label:not(:has(input)), input:not(.vh, [type=radio], [type=checkbox]), textarea, img)`)].filter((el) => el.getClientRects().length).filter((el) => { const { left, right, width, height } = el.getBoundingClientRect(); return left < 0 || right > innerWidth || (el.tagName === "BUTTON" && (width < 44 || height < 44)); }).map((el) => el.id || el.textContent), id);
+  if (process.argv[3] === "eingang") {
+    const picture = new Blob([await sharp({ create: { width: 900, height: 600, channels: 3, background: "#a5583f" } }).jpeg().toBuffer()]), post = (text) => fetch(`${home}/post/`, { method: "POST", headers: { Origin: home }, body: pack({ kind: "fehler", text, own: true }, [picture]) });
+    // A browser that is steered gets no address from its maker. So the page finds a made-up one, and this program answers for it.
+    const knocks = [], real = globalThis.fetch;
+    let answer = 201;
+    globalThis.fetch = async (url, how) => { if (!String(url).startsWith("https://push.example/")) return real(url, how); knocks.push(how); return new Response(null, { status: answer }); };
+    const maker = () => {
+      const mine = () => (localStorage.address ? { endpoint: localStorage.address, unsubscribe: async () => { delete localStorage.address; return true; } } : null);
+      PushManager.prototype.getSubscription = async () => mine();
+      PushManager.prototype.subscribe = async ({ applicationServerKey: key, userVisibleOnly }) => { if (key.byteLength !== 65 || !userVisibleOnly) throw new Error("not like this"); localStorage.address = `https://push.example/${crypto.randomUUID()}`; return mine(); };
+    };
+    const enter = async (on = page) => { await on.goto(`${home}/eingang`); await on.fill("#key", PASSWORD); await on.press("#key", "Enter"); await on.waitForSelector("#bell:not([hidden])"); return on.textContent("#bell"); };
+    const turnsInto = (text) => page.waitForFunction((t) => document.querySelector("#bell").textContent.includes(t), text, { timeout: 15_000 }).catch(async () => wrong.push(`The switch says ${await page.textContent("#bell")} instead of ${text}. ${await page.textContent("#told")}`));
+    await page.addInitScript(maker);
+    await context.grantPermissions(["notifications"], { origin: home });
+    const cdp = await context.newCDPSession(page), waiting = new Promise((done) => cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => registrations.forEach((r) => r.scopeURL === `${home}/eingang` && done(r.registrationId))));
+    await cdp.send("ServiceWorker.enable");
+    await post("Der erste");
+    expect(/einschalten/.test(await enter()), "Notifications are on before anyone asked for them");
+    const { url, errors } = await cdp.send("Page.getAppManifest");
+    expect(url.endsWith("/eingang.webmanifest") && !errors.length, `The inbox is no app: ${url} ${JSON.stringify(errors)}`);
+    await shot("eingang-aus");
+    // When the maker says no, nothing may stay half on.
+    answer = 403;
+    await page.click("#bell button");
+    await page.waitForFunction(() => /nimmt dieses Gerät/.test(document.querySelector("#told").textContent), null, { timeout: 15_000 }).catch(() => wrong.push("Nobody hears that the device can't join"));
+    expect(!(await page.evaluate(() => localStorage.address)), "The device keeps an address that nobody knows");
+    answer = 201;
+    await page.click("#bell button");
+    await turnsInto("Eingeschaltet");
+    expect(!(await page.textContent("#told")), `The old trouble still stands there: ${await page.textContent("#told")}`);
+    expect(await page.evaluate(() => document.activeElement.textContent) === "Mitteilungen ausschalten", "The keyboard loses its place at the switch");
+    await shot("eingang-an");
+    knocks.length = 0;
+    await post("Der zweite");
+    await wait(500);
+    expect(knocks.length === 1 && !knocks[0].body, `${knocks.length} knocks for one letter`);
+    // What the maker does then.
+    await cdp.send("ServiceWorker.deliverPushMessage", { origin: home, registrationId: await waiting, data: "" });
+    const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.getRegistration("/eingang")).getNotifications()).map((n) => `${n.title} ${n.body}`));
+    for (let i = 0; i < 30 && !(await shown()).length; i++) await wait(100);
+    expect((await shown()).join() === "Neue Nachricht im Eingang Zum Lesen antippen.", `The notification says ${await shown()}`);
+    // Whoever comes back finds the new letter on top, and the one that was open still open.
+    await page.click("#letters button");
+    await page.waitForSelector(".shots img");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForFunction(() => document.querySelectorAll("#letters>li").length === 2, null, { timeout: 15_000 }).catch(() => wrong.push("The new letter isn't in the list"));
+    expect(/zweite/.test(await page.textContent("#letters>li")) && await page.locator(".shots img").count() === 1, "The new letter isn't on top, or closes the open one");
+    await page.click(".shots button");
+    await shot("eingang-offen");
+    expect(/ausschalten/.test(await enter()), "The switch forgets that it is on");
+    await page.click("#bell button");
+    await turnsInto("Ausgeschaltet");
+    knocks.length = 0;
+    await post("Der dritte");
+    await wait(500);
+    expect(!knocks.length, "A device that left still hears of letters");
+    // In Safari on an iPhone there is no switch, only the way to it.
+    const phone = await browser.newContext({ ...PHONE, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1" }), safari = await phone.newPage();
+    await safari.addInitScript(() => { delete window.PushManager; });
+    expect(/Zum Home-Bildschirm/.test(await enter(safari)) && !(await safari.locator("#bell button").count()), `On an iPhone the inbox says ${await safari.textContent("#bell")}`);
+    await safari.screenshot({ path: join(pictures, "post-eingang-safari.png") });
+    // From the Home Screen the zip goes to the sheet for sharing.
+    await safari.addInitScript(() => { const media = window.matchMedia.bind(window); window.matchMedia = (q) => (/standalone/.test(q) ? { matches: true } : media(q)); navigator.canShare = () => true; navigator.share = async ({ files }) => { window.shared = files[0].name; }; });
+    await enter(safari);
+    await safari.click("#letters button");
+    await safari.click("text=Herunterladen");
+    await safari.waitForFunction(() => /^oelde-post-.*\.zip$/.test(window.shared), null, { timeout: 15_000 }).catch(() => wrong.push("From the Home Screen nobody gets the photos"));
+    await finish((text) => !/502/.test(text));
+  }
   await page.goto(`${home}/${view}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   if (process.argv[3] === "karte") {

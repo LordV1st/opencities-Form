@@ -8,16 +8,16 @@ import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".glb": "model/gltf-binary" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json", ".glb": "model/gltf-binary" };
 /** Cloudflare's cache, as far as the program needs it. `all` holds what lies in it. */
 export const cache = () => { const all = new Map(); return { all, match: async (key) => all.get(key)?.clone(), put: async (key, answer) => { all.set(key, answer); } }; };
 /** Cloudflare's storage for letters, as far as live/post.js needs it. It is empty again when the program ends. */
 export const box = () => {
   const all = new Map();
   return {
-    put: async (name, value, { metadata } = {}) => { all.set(name, { value: new Uint8Array(value), metadata }); },
-    get: async (name) => all.get(name)?.value.slice().buffer ?? null,
-    list: async () => ({ keys: [...all].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, { metadata }]) => ({ name, metadata })) }),
+    put: async (name, value, { metadata } = {}) => { all.set(name, { value: typeof value === "string" ? new TextEncoder().encode(value) : new Uint8Array(value), metadata }); },
+    get: async (name, as) => { const { value } = all.get(name) ?? {}; return !value ? null : as === "json" ? JSON.parse(new TextDecoder().decode(value)) : value.slice().buffer; },
+    list: async ({ prefix = "", limit = 1000 } = {}) => ({ keys: [...all].filter(([name]) => name.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit).map(([name, { metadata }]) => ({ name, metadata })) }),
     delete: async (name) => { all.delete(name); },
   };
 };

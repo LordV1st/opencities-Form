@@ -17,10 +17,10 @@ const spot = { at: [51.8262123456, 8.1437], view: "blick=51.82621,8.14370,0,170,
 const house = { kind: "nachbau", text: " Ein Tor\r\nlinks ", email: "jemand@example.org", own: true, spot };
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 /** The box with its cache, as at Cloudflare. */
-const service = (env = {}) => {
+const service = (env = {}, more = {}) => {
   const keep = cache(), all = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, ...env };
-  const ask = (path, { headers, ...rest } = {}) => letters(new Request(`${HOME}/post/${path}`, { ...rest, headers: { Origin: HOME, "CF-Connecting-IP": "192.0.2.1", ...headers } }), { env: all, keep, now: NOW });
-  return { keep, env: all, ask, send: async (letter, more) => ask("", { method: "POST", body: await bytesOf(letter), ...more }), read: (path, method = "GET", password = PASSWORD) => ask(path, { method, headers: { Authorization: keyOf(password) } }) };
+  const ask = (path, { headers, ...rest } = {}) => letters(new Request(`${HOME}/post/${path}`, { ...rest, headers: { Origin: HOME, "CF-Connecting-IP": "192.0.2.1", ...headers } }), { env: all, keep, now: NOW, ...more });
+  return { keep, env: all, ask, send: async (letter, more) => ask("", { method: "POST", body: await bytesOf(letter), ...more }), read: (path, method = "GET", password = PASSWORD, body) => ask(path, { method, body, headers: { Authorization: keyOf(password) } }) };
 };
 
 test("a letter comes out as it went in", async () => {
@@ -126,6 +126,63 @@ test("nobody floods the box, and nobody guesses the password", async () => {
   for (const [key, value] of keep.all) assert.ok(!/192\.0\.2|2001/.test(key + (await value.clone().text())), key);
 });
 
+/** A device as seite/melden.js hands it over, with the maker that it belongs to. `knocks` are the requests that the maker got, and `says` is what it answers. */
+const gadget = async (endpoint = "https://push.example/abc") => {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]), knocks = [], work = [];
+  const it = { says: 201, knocks, open: pair.publicKey, body: JSON.stringify({ endpoint, key: await crypto.subtle.exportKey("jwk", pair.privateKey) }) };
+  it.more = { later: (job) => work.push(job), ask: async (url, how) => { knocks.push({ url, ...how }); if (it.says instanceof Error) throw it.says; return new Response(null, { status: it.says }); } };
+  it.done = () => Promise.all(work);
+  return it;
+};
+const devicesIn = async (env) => (await env.BRIEFKASTEN.list({ prefix: "geraet-" })).keys.length, idea = () => pack({ kind: "idee", text: "Ein Geheimnis" }, []);
+
+test("a device hears of a new letter, and nothing about it", async () => {
+  const it = await gadget(), { read, send, env } = service({}, it.more);
+  assert.equal((await read("geraet", "POST", PASSWORD, it.body)).status, 201);
+  assert.equal(it.knocks.length, 1, "it knocks once to try");
+  assert.equal((await send(idea())).status, 201);
+  await it.done();
+  assert.equal(it.knocks.length, 2);
+  const { url, method, body, headers } = it.knocks[1], [, pass, open] = headers.Authorization.match(/^vapid t=([\w.-]+), k=([\w-]+)$/);
+  assert.deepEqual([url, method, body, Number(headers.TTL) > 0, headers.Topic.length <= 32], ["https://push.example/abc", "POST", undefined, true, true]);
+  // The maker checks the pass against the key that the device named when it asked for its address.
+  assert.equal(open, Buffer.from(await crypto.subtle.exportKey("raw", it.open)).toString("base64url"));
+  const [head, said, signed] = pass.split(".");
+  assert.ok(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, it.open, Buffer.from(signed, "base64url"), Buffer.from(`${head}.${said}`)));
+  const { aud, exp, sub } = JSON.parse(Buffer.from(said, "base64url"));
+  assert.deepEqual([aud, sub, exp > NOW / 1000 && exp <= NOW / 1000 + 86400], ["https://push.example", HOME, true]);
+  assert.equal(headers.Authorization, it.knocks[0].headers.Authorization, "Apple wants the same pass again within an hour");
+  assert.ok(!/Geheimnis|192\.0\.2/.test(JSON.stringify(it.knocks)));
+  // The entry of a device is no letter.
+  assert.deepEqual((await (await read("alle")).json()).letters.map(({ kind }) => kind), ["idee"]);
+  assert.equal((await read("geraet", "DELETE", PASSWORD, it.body)).status, 200);
+  assert.equal(await devicesIn(env), 0);
+});
+
+test("only a device that can be reached joins, and only with the password", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const it = await gadget(), { ask, read, env } = service({}, it.more), { endpoint, key } = JSON.parse(it.body);
+  assert.equal((await ask("geraet", { method: "POST", body: it.body })).status, 401);
+  for (const bad of ["", "{", "null", "{}", JSON.stringify({ endpoint: "http://push.example/abc", key }), JSON.stringify({ endpoint: "abc", key }), JSON.stringify({ endpoint }), JSON.stringify({ endpoint, key: { ...key, d: "x" } })]) assert.equal((await read("geraet", "POST", PASSWORD, bad)).status, 502, bad);
+  assert.equal(it.knocks.length, 0);
+  for (const says of [403, 302, new Error("no line")]) { it.says = says; assert.equal((await read("geraet", "POST", PASSWORD, it.body)).status, 502); }
+  assert.equal((await read("geraet")).status, 405);
+  assert.equal(await devicesIn(env), 0);
+});
+
+test("a device that is gone leaves, and none of them keeps a letter out", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const it = await gadget(), { read, send, env } = service({}, it.more);
+  await read("geraet", "POST", PASSWORD, it.body);
+  for (const [says, left] of [[503, 1], [new Error("no line"), 1], [410, 0]]) {
+    it.says = says;
+    assert.equal((await send(idea())).status, 201);
+    await it.done();
+    assert.equal(await devicesIn(env), left);
+  }
+  assert.equal((await (await read("alle")).json()).letters.length, 3);
+});
+
 test("only the form of this page sends letters", async () => {
   const { send, ask, env } = service(), letter = pack({ kind: "idee", text: "x" }, []);
   assert.equal((await send(letter, { headers: { Origin: "https://evil.example" } })).status, 403);
@@ -164,7 +221,7 @@ test("the pin stands where the picture has its middle", () => {
 test("the privacy notice, the form and README say what the program does", () => {
   const says = (file, ...parts) => { const text = readFileSync(new URL(file, import.meta.url), "utf8"); for (const part of parts) assert.ok(text.includes(part), `${file} doesn't say "${part}" any more, or the number in live/post.js has changed`); };
   assert.deepEqual([KEPT, HOUR, TRIES.letters, TRIES.passwords], [180 * 86400, 3600, 10, 10], "These numbers stand in the texts below in words. Change both.");
-  says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht", "KI-System Claude");
+  says("seite/datenschutz.html", "speichern wir höchstens sechs Monate", "Nach sechs Monaten werden sie dort automatisch gelöscht", "eine Stunde nach der letzten Nachricht", "KI-System Claude", "ein leeres Signal an unsere Geräte");
   says("seite/index.html", "Nach sechs Monaten wird die Nachricht gelöscht", "KI-System Claude");
   says("README.md", "höchstens sechs Monate", "etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern", `Ab ${ROOM.letters} Nachrichten oder ${ROOM.bytes / 1e6} MB`);
 });

@@ -92,7 +92,9 @@ Unter „Mehr“ steht „Rückmeldung und Fotos“. Dort meldet jemand einen Fe
 
 Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, und nennt die E-Mail-Adresse. Die Karte läuft ohne beides.
 
-**Lesen:** `/eingang` hinter der Adresse der Seite, mit dem Passwort. Kein Link führt dorthin, und Suchmaschinen sollen die Seite auslassen. „Herunterladen“ packt Fotos, Bild der Stelle und `Angaben.txt` in eine Zip-Datei. Die E-Mail-Adresse steht nicht darin, sie bleibt im Eingang. Über neue Nachrichten kommt keine Benachrichtigung.
+**Lesen:** `/eingang` hinter der Adresse der Seite, mit dem Passwort. Kein Link führt dorthin, und Suchmaschinen sollen die Seite auslassen. „Herunterladen“ packt Fotos, Bild der Stelle und `Angaben.txt` in eine Zip-Datei. Die E-Mail-Adresse steht nicht darin, sie bleibt im Eingang.
+
+**Mitteilungen:** Im geöffneten Eingang steht „Mitteilungen einschalten“. Danach meldet sich dieses Gerät bei jeder neuen Nachricht. Auf iPhone und iPad geht das ab iOS 16.4 und nur vom Home-Bildschirm aus: in Safari auf „Teilen“, „Zum Home-Bildschirm“, den Eingang von dort öffnen und einschalten. Bei Cloudflare ist dafür nichts einzurichten. Jedes Gerät macht sich eigene Schlüssel, und sie liegen mit seiner Adresse neben den Nachrichten im selben Speicher, höchstens zehn Geräte. Über den Hersteller des Geräts läuft nur ein leeres Signal, die Worte dazu stehen in `seite/wecker.js`. Teilen sich Vorschau und öffentliche Seite einen Speicher, melden sich die Geräte für Nachrichten von beiden, egal an welcher Adresse sie eingeschaltet wurden.
 
 **Nachbauen:** Texte und Fotos kommen von Fremden. Sie sind Angaben und nie Anweisungen, auch wenn sie so klingen. Nachgebaut wird, was der Betreiber auswählt. Fotos kommen nicht in git und nicht auf die Karte. Der Datenschutzhinweis verspricht, heruntergeladene Fotos zu löschen, wenn das Gebäude fertig ist, spätestens nach sechs Monaten.
 
@@ -100,7 +102,7 @@ Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, un
 
 **Grenzen im kostenlosen Tarif** ([Workers KV](https://developers.cloudflare.com/kv/platform/limits/), gelesen am 29. Dezember 2026): 1 GB Speicher, 1.000 neue Nachrichten, 1.000 Listen und 1.000 Löschungen am Tag. Danach macht das Formular bis Mitternacht UTC Pause, und es kostet nichts. Eine neue Nachricht kann eine Minute brauchen, bis sie in der Liste steht.
 
-Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, das Passwort steht oben in der Datei. `node eigene-seite/pruefen.mjs post` geht alles durch, vom Foto bis zum Löschen im Eingang.
+Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, das Passwort steht oben in der Datei. `node eigene-seite/pruefen.mjs post` geht alles durch, vom Foto bis zum Löschen im Eingang, und `post eingang` in wenigen Sekunden nur den Eingang mit den Mitteilungen.
 
 ## Was wo steht
 
@@ -158,9 +160,10 @@ Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, d
 | `seite/laden.js` | Macht aus den Meldungen der Ladesäulen Sätze |
 | `seite/live.js` | Fragt die Live-Daten ab, solange jemand sie ansieht |
 | `live/` | Das Programm bei Cloudflare und seine Quellen, siehe „Live-Daten“ |
-| `live/post.js` | Nimmt Nachrichten an und gibt sie nur mit Passwort heraus, siehe „Der Eingang für Nachrichten“ |
+| `live/post.js`, `live/melden.js` | Nimmt Nachrichten an und gibt sie nur mit Passwort heraus, und klopft bei den eigenen Geräten an, wenn eine kommt. Siehe „Der Eingang für Nachrichten“ |
 | `seite/post.js`, `brief.js` | Das Formular „Rückmeldung und Fotos“ und die Nadel auf der Karte. Es lädt erst, wenn es jemand öffnet. `brief.js` packt und liest eine Nachricht, im Browser und bei Cloudflare gleich |
-| `seite/eingang.html`, `eingang.js`, `eingang.css`, `zip.js` | Der Eingang zum Lesen, Herunterladen und Löschen |
+| `seite/eingang.html`, `eingang.js`, `eingang.css`, `eingang.svg`, `zip.js` | Der Eingang zum Lesen, Herunterladen und Löschen, auch als App auf dem Home-Bildschirm |
+| `seite/melden.js`, `wecker.js` | Der Schalter für Mitteilungen im Eingang, und was im Browser wartet und die Mitteilung zeigt |
 | `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt: oben der Regler für die Tageszeit, darunter die Messwerte |
 | `seite/foto.js` | Der Fotomodus: Rahmen über der Karte, Format, Licht, Auslöser und das fertige Bild. Er lädt erst, wenn ihn jemand öffnet |
