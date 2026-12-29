@@ -745,6 +745,7 @@ if (what === "foto") {
   await wait(5000);
   await shot(name("fuss-vorher"));
   await press("#snap");
+  await page.waitForFunction(() => document.body.classList.contains("shoots"), null, { timeout: 30_000 });
   await wait(1500);
   await adjust();
   await choose("Ohne Figur");
