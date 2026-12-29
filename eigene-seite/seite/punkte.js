@@ -10,7 +10,7 @@ const APART = 32;
 /** The way from a spot to whoever looks at it. `side` goes around the model in degrees, from its first view to the right, and `up` is how far they look down. */
 const wayOf = ([side, up]) => new Vector3().setFromSphericalCoords(1, (90 - up) * RAD, side * RAD);
 
-/** Puts numbers on the model in a window of fenster.js, and what they mean below it. The two arrows go from one to the next, and between the last and the first back to the whole model. A spot is `at` some meters east, up and south in the model, and people see it best `from` a side and a height in degrees. `aim(spot)` goes there, and without a spot back to the whole model. What comes back moves the numbers along with the `camera`, and `rest` chooses none. */
+/** Puts numbers on the model in a window of fenster.js, and what they mean below it. The two arrows go from one to the next, and between the last and the first back to the whole model. A spot is `at` some meters east, up and south in the model, and people see it best `from` a side and a height in degrees. `aim(spot)` goes there, and without a spot back to the whole model. What comes back moves the numbers along with the `camera`, and with a model that moves: `now(spot)` turns a spot into where it is by then. `rest` chooses none. */
 export function explain(frame, spots, aim) {
   const list = spots.map(({ at, from }) => ({ at: new Vector3(...at), way: wayOf(from) })), to = new Vector3();
   let chosen = -1;
@@ -33,11 +33,11 @@ export function explain(frame, spots, aim) {
   frame.box.append(pins);
   frame.more.append(row, text);
   return {
-    place(camera) {
+    place(camera, now) {
       const { clientWidth: w, clientHeight: h } = frame.box, taken = [];
       camera.updateMatrixWorld();
       const show = (i) => {
-        const { at, way } = list[i], front = to.copy(camera.position).sub(at).normalize().dot(way) > 0.12;
+        const { way } = list[i], at = now?.(list[i].at) ?? list[i].at, front = to.copy(camera.position).sub(at).normalize().dot(way) > 0.12;
         to.copy(at).project(camera);
         const x = ((to.x + 1) / 2) * w, y = ((1 - to.y) / 2) * h, free = front && taken.every(([a, b]) => Math.hypot(a - x, b - y) > APART);
         if (free) taken.push([x, y]);

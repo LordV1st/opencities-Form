@@ -9,8 +9,16 @@
       "words": ["Rehe", "Rehbock", "Ricke", "Kitz", "Wild"],
       "gbif": 5220126,
       "known": { "by": ["wildtier", "djv", "ima"], "text": "Im Sommer ist das Reh rotbraun, im Winter graubraun. Dann fällt der helle Fleck am Hinterteil besonders auf. Nur der Bock trägt ein Geweih, und das wirft er jeden Herbst ab." },
-      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Es zeigt einen Bock. Haltung, Muskeln und die genaue Form des Geweihs sind geschätzt.",
+      "note": "Nach Beschreibungen und Maßen nachgebaut, kein Scan eines echten Tiers. Es zeigt einen Bock. Haltung, Muskeln und die genaue Form des Geweihs sind geschätzt, die Bewegungen nachempfunden.",
       "facts": [["Schulterhöhe", "60 bis 75 Zentimeter"], ["Gewicht", "etwa 20 bis 30 Kilogramm"], ["Paarungszeit", "Juli und August"], ["Kitze", "meist zwei, im Mai oder Juni"], ["Modell", "nachgebaut"]],
+      "stirs": [
+        { "at": [0.3084, 0.927, 0.2436], "way": [0.0615, 0.7614, 0.6453], "axis": [0.0615, 0.7614, 0.6453], "soft": 0.04, "wide": 0.05, "fur": true, "by": 24, "every": 4.5, "quick": 0.3 },
+        { "at": [0.3358, 0.927, 0.1581], "way": [0.426, 0.7612, -0.489], "axis": [0.426, 0.7612, -0.489], "soft": 0.04, "wide": 0.05, "fur": true, "by": 24, "every": 5.7, "quick": 0.3 },
+        { "at": [0.29, 0.86, 0.186], "way": [0.614, 0.66, 0.43], "axis": [0, 1, 0], "soft": 0.07, "by": 13, "every": 8, "quick": 1.1 },
+        { "at": [0.1998, 0.6056, 0.1375], "way": [0.3587, 0.9112, 0.2025], "axis": [0, 1, 0], "soft": 0.25, "by": 7, "every": 13, "quick": 2 },
+        { "at": [0.1998, 0.6056, 0.1375], "way": [0.3587, 0.9112, 0.2025], "axis": [0.5736, 0, -0.8192], "soft": 0.25, "by": 5, "every": 11, "quick": 2 },
+        { "at": [0, 0.6, 0], "size": [0.24, 0.18, 0.24], "swell": 0.005, "every": 3.4 }
+      ],
       "spots": [
         { "name": "Geweih", "at": [0.347, 1.008, 0.251], "from": [40, 6], "wide": 0.4, "by": ["wildtier", "djv", "ima"], "text": "Nur der Bock trägt eins, und es ist aus Knochen. Im Herbst wirft er es ab. Bis zum Frühjahr wächst ein neues, versorgt von einer behaarten Haut, dem Bast. Den reibt er dann an Zweigen und jungen Bäumen ab. Mit dem Geweih verteidigt er sein Revier. Jäger nennen es Gehörn." },
         { "name": "Rosen und Perlen", "at": [0.341, 0.94, 0.238], "from": [22, 8], "wide": 0.17, "by": ["waidwissen", "bds", "animals"], "text": "Jede Stange sitzt auf einem Zapfen des Stirnbeins, der das ganze Leben bleibt. Der raue Ring darüber heißt Rose, die Knötchen heißen Perlen. Wirft der Bock das Geweih ab, löst es sich hier, und auf dem Zapfen wächst das nächste." },
@@ -132,10 +140,15 @@
       "words": ["Singvogel"],
       "gbif": 2492462,
       "known": { "by": ["wiki", "nabu"], "text": "Kehle, Stirn und Brust sind orangerot, bei Männchen und Weibchen gleich. Das Rotkehlchen hüpft in kleinen Sprüngen über den Boden und singt sogar im Winter." },
-      "note": "Modell von Nestaeric, von Hand gebaut und hier überarbeitet, kein Scan eines echten Tiers. Haltung, Farben und Größe sind geschätzt.",
+      "note": "Modell von Nestaeric, von Hand gebaut und hier überarbeitet, kein Scan eines echten Tiers. Haltung, Farben und Größe sind geschätzt, die Bewegungen nachempfunden.",
       "scan": { "made": true, "name": "Nestaeric", "link": "https://sketchfab.com/3d-models/eurasian-robin-free-download-1fe1c2ba2c854eaca7703cce3c296b57", "license": "CC BY 4.0" },
       "look": 0.09,
       "facts": [["Länge", "etwa 14 Zentimeter"], ["Gewicht", "15 bis 18 Gramm"], ["Nahrung", "Insekten, Spinnen, Würmer, Schnecken"], ["Gesang", "fast das ganze Jahr"], ["Modell", "nachgebaut"]],
+      "stirs": [
+        { "at": [0.002, 0.094, -0.002], "way": [-0.1, 0.9, 0.4], "axis": [0, 1, 0], "soft": 0.012, "by": 32, "every": 2.6, "quick": 0.2 },
+        { "at": [0.002, 0.094, -0.002], "way": [-0.1, 0.9, 0.4], "axis": [0.97, 0, 0.24], "soft": 0.012, "by": 9, "every": 3.7, "quick": 0.2 },
+        { "at": [0.003, 0.075, -0.002], "size": [0.035, 0.03, 0.035], "swell": 0.0006, "every": 1.3 }
+      ],
       "spots": [
         { "name": "Rote Brust", "at": [-0.0101, 0.084, 0.0164], "from": [6, 2], "wide": 0.08, "by": ["wiki", "nabu"], "text": "Kehle, Stirn und Brust sind orangerot, bei Männchen und Weibchen gleich. Damit droht der Vogel in seinem Revier: Er plustert sich auf und zeigt dem Gegner das Rot. Jungen Rotkehlchen fehlt es, ihre Brust ist braun geschuppt." },
         { "name": "Kehle", "at": [-0.0066, 0.097, 0.0179], "from": [0, 0], "wide": 0.06, "by": ["wiki"], "text": "Der Gesang besteht aus immer neuen Teilen, 275 wurden gezählt. Er beginnt etwa eine Stunde vor Sonnenaufgang und ist noch nach Sonnenuntergang zu hören. Im Winter verteidigt auch das Weibchen sein eigenes Revier mit Gesang." },

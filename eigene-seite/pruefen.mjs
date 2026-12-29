@@ -1463,6 +1463,28 @@ if (what === "tiere") {
   }
   await press("#chips [aria-label='Tiere ausschalten']");
   await settled(0);
+  // For whoever wants movement, a robin looks around by itself, and its numbers go along with its head. It holds still while someone reads about its beak.
+  if (device === "handy") {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 320, height: 420 });
+    await page.reload();
+    await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+    await theme("Tiere");
+    await says("Rotkehlchen", "After the page loaded again");
+    await named("Rotkehlchen");
+    await says("In Oelde", "After the robin was chosen");
+    await named("Rundum ansehen");
+    await page.waitForFunction(() => document.querySelectorAll("#round .pins button").length === 7, null, { timeout: 60_000 });
+    await page.evaluate(() => [...document.querySelectorAll("#round button")].find((b) => b.textContent === "Drehen").click());
+    await wait(3000);
+    /** Whether the number on the beak goes elsewhere within some seconds. */
+    const moves = (ms) => page.evaluate(() => { window.was = document.querySelectorAll("#round .pins button")[4].style.transform; }).then(() => page.waitForFunction(() => document.querySelectorAll("#round .pins button")[4].style.transform !== window.was, null, { timeout: ms })).then(() => true, () => false);
+    expect(await moves(60_000), "The robin doesn't look around");
+    await page.evaluate(() => document.querySelectorAll("#round .pins button")[4].click());
+    await wait(8000);
+    expect(!await moves(4000), "The robin doesn't hold still while someone reads about its beak");
+    await shot(`${device}-bewegt`);
+  }
   await finish();
 }
 

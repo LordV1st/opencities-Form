@@ -4,9 +4,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { MeshoptDecoder } from "meshoptimizer";
+import { Group, Vector3 } from "three";
 import { drawnIn } from "../packages/opencities/src/builder/drawn.mjs";
 import { open } from "./rundum.mjs";
 import { spanOf } from "./seite/bau.js";
+import { goes, stir } from "./seite/regung.js";
 import { search } from "./seite/suche.js";
 import { areasOf, cardOf, KINDS, squaresOf, STEPS } from "./seite/tiere.js";
 
@@ -66,6 +68,26 @@ for (const { id, name, note, scan, spots, sources } of all) {
 
 globalThis.KARTE = { center: place.center, box: drawnIn(oelde, place).box };
 const reported = JSON.parse(read("./tiermeldungen.json")), squares = squaresOf(reported, KARTE), sum = (list) => list.reduce((a, b) => a + b, 0);
+
+test("an animal starts at rest, moves without a jump, and holds still while someone reads about one of its parts", () => {
+  const moving = all.filter((a) => a.stirs), step = 1 / 60;
+  assert.deepEqual(moving.map(({ id }) => id), ["reh", "rotkehlchen"]);
+  for (const { id, stirs, spots, note } of moving) {
+    assert.match(note, /die Bewegungen nachempfunden\.$/, `${id} has to say that nobody filmed it`);
+    stirs.forEach((one, no) => {
+      assert.ok(!one.quick || one.quick < 0.45 * one.every, `${id}: movement ${no} isn't over before the next one begins`);
+      for (let t = 0, was = 0; t < 300; t += step) { const now = goes(one, t, no); assert.ok(Math.abs(now) <= 1 && Math.abs(now - was) < (one.quick ? 3 / one.quick : 7 / one.every) * step + 1e-9, `${id}: movement ${no} jumps after ${t.toFixed(1)} s`); was = now; }
+    });
+    // The numbers go along with the head, and those on the legs stay.
+    const { on, move } = stir(new Group(), stirs), far = (name) => { const spot = new Vector3(...spots.find((s) => s.name === name).at); return move(spot).distanceTo(spot); }, [head, foot] = { reh: ["Nase und Maul", "Hufe"], rotkehlchen: ["Schnabel", "Beine"] }[id];
+    let most = 0;
+    for (let t = 0; t < 60; t += step) { assert.ok(on(step, false)); most = Math.max(most, far(head)); assert.ok(far(foot) < 1e-9); }
+    assert.ok(most > 0.005 && most < 0.15, `${id}: the head goes ${most.toFixed(3)} m far`);
+    let more = true;
+    for (let t = 0; t < 3; t += step) more = on(step, true);
+    assert.ok(!more && far(head) < 0.001, `${id} doesn't come to rest`);
+  }
+});
 
 test("the short text on a card keeps to the same rules, and begins with how large the animal is", () => {
   for (const { name, kind, known: { text, by }, facts: [[size, value]], sources } of all) {
