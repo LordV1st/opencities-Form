@@ -15,7 +15,7 @@ const told = ({ day: at, other }) => `${code.wordsOf(at)}, ${file.years[1 - y]} 
 
 /** Trees and fields through the year, as observers within 60 km of Oelde wrote it down in 1976 and in 2026. */
 export const natur = {
-  id: "natur", name: "Naturkalender", short: "Natur", group: "energie", icon: "i-leaf", color: "#4a7a1e",
+  id: "natur", name: "Naturkalender", group: "erleben", icon: "i-leaf", color: "#4a7a1e",
   line: "Wann es blüht und grünt, 1976 und 2026", words: ["Jahreszeiten", "Frühling", "Sommer", "Herbst", "Winter", "Blüte", "Rapsblüte", "Laub", "Herbstfarben", "Klimafolgen", "Phänologie", "1976"], layer: "fields", taps: "onField",
   async on(city) {
     on = true;

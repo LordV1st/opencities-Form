@@ -38,7 +38,7 @@ const STEPS = Array.from({ length: 101 }, (_, i) => ({ name: `${i} Prozent der F
 
 /** When which bin is emptied, from the calendar of the town, and dustcarts on tours that this page made up, because nobody publishes the real ones. */
 export const muell = {
-  id: "muell", name: "Müllabfuhr", short: "Müll", group: "stadt", icon: "i-dustcart", color: "#4b5563",
+  id: "muell", name: "Müllabfuhr", group: "alltag", icon: "i-dustcart", color: "#4b5563",
   line: "Welche Tonne wann geleert wird", words: ["Müll", "Müllauto", "Müllwagen", "Abfall", "Abfallkalender", "Entsorgungskalender", "Tonne", "Restmüll", "Biotonne", "Biomüll", "Papiertonne", "Altpapier", "Gelbe Tonne", "Gelber Sack", "Leerung"], layer: "city", taps: "onRound", stays: true,
   async on(city) { on = true; await Promise.all([wanted(), driven()]); if (!on) return; await lay(city); if (on && !calm()) await play(city); },
   off(city) { on = false; district = null; bin = "rest"; later = 0; clearInterval(timer); void city.rounds({ show: null }); },

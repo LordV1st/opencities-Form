@@ -9,8 +9,8 @@ const kilowatts = (kw) => powerOf(kw, kw < 100 ? 1 : 0), hours = (year) => `etwa
 
 /** How much solar power each roof could give. The state works it out from a laser scan, so nothing here says that a roof is good or bad. */
 export const dach = {
-  id: "dach", name: "Solarpotenzial", short: "Dächer", group: "energie", icon: "i-roof", color: "#1d6f6a",
-  line: "Wie viel Solarstrom ein Dach liefern könnte", words: ["Photovoltaik", "PV", "Solardach", "Solarkataster", "Dachfläche", "Sonne", "Strom"], layer: "city", taps: "onRoof",
+  id: "dach", name: "Solarpotenzial", group: "energie", icon: "i-roof", color: "#1d6f6a",
+  line: "Wie viel Solarstrom ein Dach liefern könnte", words: ["Dächer", "Photovoltaik", "PV", "Solardach", "Solarkataster", "Dachfläche", "Sonne", "Strom"], layer: "city", taps: "onRoof",
   on(city) { on = true; return lay(city); },
   // The list takes a lot of memory. Browsers keep the file, so it is soon back.
   off(city) { on = false; only = roofs = null; void city.roofs(null); },

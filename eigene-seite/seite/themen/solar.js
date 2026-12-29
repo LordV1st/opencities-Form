@@ -3,7 +3,7 @@ import { nearest } from "./naechste.js";
 
 const seen = nearest();
 export const solar = {
-  id: "solar", name: "Solaranlagen", short: "Solar", group: "energie", icon: "i-sun", color: "#a86a00",
+  id: "solar", name: "Solaranlagen", group: "energie", icon: "i-sun", color: "#a86a00",
   line: "Große Anlagen auf Dächern und Feldern", words: ["Photovoltaik", "PV", "Solarpark", "Sonnenenergie", "Strom", "Energie"], layer: "solar", taps: "onSolar",
   on: (city) => city.solar({ on: true }),
   off: (city) => city.solar({ on: false }),

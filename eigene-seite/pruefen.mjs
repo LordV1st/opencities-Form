@@ -198,7 +198,7 @@ await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air 
 const lines = async () => {
   await page.waitForFunction(() => window.oelde?.power(), null, { timeout: 240_000 });
   await theme("Hochspannung");
-  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Hochspannung" && document.querySelector("#chips .on")?.textContent === "Leitungen" && document.querySelectorAll("#page .legend li").length === 3), "The theme of the power lines doesn't name its three kinds");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Hochspannung" && document.querySelector("#chips .on")?.textContent === "Hochspannung" && document.querySelectorAll("#page .legend li").length === 3), "The theme of the power lines doesn't name its three kinds");
   await wait(4000);
   await shot("strom");
   await press("#page .pair button");
@@ -1699,10 +1699,10 @@ if (what === "muell") {
   // Two bins later, the crew is at work behind the cart. The tour goes on by itself too slowly for this without a graphics card.
   const before = (await status()).carts[0].emptied;
   await until((n) => { const { at, carts } = window.oelde.roundStatus(); if (carts[0].emptied > n + 1) return true; window.oelde.rounds({ at: at + 4 }); }, "While riding along, the crew empties no bin:", before);
-  await page.click("#in");
+  await press("#in");
   await wait(1500);
   await shot(`${device}-arbeit`);
-  await page.evaluate(() => { const button = [...document.querySelectorAll("#chips button")].find((b) => b.textContent.trim() === "Müll"); if (document.querySelector("#sheet").hidden) button.click(); });
+  await page.evaluate(() => { const button = [...document.querySelectorAll("#chips button")].find((b) => b.textContent.trim() === "Müllabfuhr"); if (document.querySelector("#sheet").hidden) button.click(); });
   // Another district has another tour. The slider and the list stay the same ones, and reach to the end of it.
   await page.waitForSelector("#page select");
   await page.evaluate(() => { window.kept = [...document.querySelectorAll("#page :is(select, input[type=range])")]; });
@@ -2525,7 +2525,7 @@ if (what !== "quer") {
   await theme("Felder");
   expect(await page.locator("#page .legend li").count() > 5, "The theme of the fields lists no crops");
   await theme("Windräder");
-  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Wind"), "The wind turbines don't take the place of the fields");
+  expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Windräder"), "The wind turbines don't take the place of the fields");
   await shot("thema-wind");
   await press("#page .pair button");
   await wait(8000);

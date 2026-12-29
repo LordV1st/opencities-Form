@@ -21,7 +21,7 @@ const status = () => (live.state.fresh ? `Stand ${clock(live.state.at)} Uhr.` : 
 const poseOf = (city, { posts: [{ at, facing }], view = facing - 28 }) => ({ at, facing: (view + 180) % 360, distance: 7, rise: upright() ? 0.42 : 0.3, lift: city.knoll(at) + 0.6, down: 0.26 });
 
 export const charge = {
-  id: "charge", name: "Ladesäulen", short: "Ladesäulen", group: "unterwegs", icon: "i-plug", color: "#00797a",
+  id: "charge", name: "Ladesäulen", group: "alltag", icon: "i-plug", color: "#00797a",
   line: "Wo gerade etwas frei ist", words: ["Ladestation", "Ladestationen", "Ladepunkte", "Elektroauto", "E-Auto laden", "Auto aufladen", "Strom", "Strom tanken"], layer: "charging", taps: "onCharging", live: "laden",
   start(city, refresh) {
     live = follow("laden", (now) => { city.charging({ states: !now.on || (now.loading && !now.fresh) ? null : now.fresh ? statesOf(heard()) : new Map() }); refresh(); });

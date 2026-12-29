@@ -89,7 +89,7 @@ const picked = (it) => {
 // The themes. One at most is on, and it stays on while people look around, until they switch it off or choose another.
 const ready = new Set();
 let active = null, /** Until the active theme lies on the map. */ laying = null;
-const ORTE = { id: "orte", tab: "orte", title: "Orte" }, THEMEN = { id: "themen", tab: "themen", title: "Themen" }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr" };
+const ORTE = { id: "orte", tab: "orte", title: "Orte", full: true }, THEMEN = { id: "themen", tab: "themen", title: "Themen", full: true }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr", full: true };
 /** How the map sits on the screen, for a view that has to show something whole. On a phone that is the part between the search and the open sheet, and `down` brings its middle there, as in `raised`: the camera looks at a spot that stands at 60 % of the height. `ahead` counts on a card that is about to open low, and on the name over what the view shows. */
 const frame = (ahead) => {
   const { width: w, height: h, top } = $("city").getBoundingClientRect(), { fov } = city.gaze(), sees = { wide: w / h, up: fov };
@@ -263,7 +263,7 @@ let onMap = -Infinity;
 for (const kind of ["pointerdown", "pointerup"]) document.addEventListener(kind, (e) => { onMap = $("city").contains(e.target) ? e.timeStamp : -Infinity; }, true);
 // A tap on the map can open a card right under the finger. The click that the browser sends after it must not press a button there.
 document.addEventListener("click", (e) => { if (e.detail && e.timeStamp - onMap < 500 && !$("city").contains(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
-THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { className: "note" }), ...GROUPS.flatMap(([group, title]) => {
+THEMEN.body = () => [...(active && !active.list ? [buttons([{ name: `${active.name} ausschalten`, press: leaveTheme }])] : []), ...GROUPS.flatMap(([group, title]) => {
   const own = MENU.filter((t) => t.group === group), grid = make("div", "", { className: "tiles" });
   for (const theme of own) {
     const b = make("button", "", { onclick: () => (theme.soon ? toast(`„${theme.name}“ ist noch in Arbeit.`) : showTheme(theme)) }), words = make("span", theme.name), on = active === theme;
@@ -274,7 +274,7 @@ THEMEN.body = () => [make("p", "Es ist immer nur ein Thema eingeschaltet.", { cl
     grid.append(b);
   }
   return own.length ? [make("h3", title), grid] : [];
-}), ...(active && !active.list ? [buttons([{ name: `${active.name} ausschalten`, press: leaveTheme }])] : [])];
+}), small("Es ist immer nur ein Thema eingeschaltet.")];
 
 // The streets whose traffic was counted. Cars drive all the time, so a tap opens the numbers without a theme.
 const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" }, about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
@@ -286,17 +286,19 @@ const onStreet = (s) => {
 // The row below the search: the theme that is on, and the ones that fit what the map shows.
 const apart = (a, b) => Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * WIDE), farFrom = (spot) => apart(city.gaze().goal.at, spot);
 let fits = [], judged = "", rested = "";
+/** A theme goes by the same name everywhere, and only a long one has a shorter one for its button. */
+const shortOf = (theme) => theme.short ?? theme.name;
 const showChips = () => {
   const chips = [];
   if (active) {
     const both = make("span", "", { className: "on" }), name = make("button", "", { onclick: () => (sheet.page?.id === active.id ? sheet.close() : reopen(active)) }), off = make("button", "", { onclick: leaveTheme });
-    name.append(icon(active.icon), active.now?.() ?? active.short);
+    name.append(icon(active.icon), active.now?.() ?? shortOf(active));
     off.append(icon("i-close"));
     off.setAttribute("aria-label", `${active.name} ${active.list ? "ausblenden" : "ausschalten"}`);
     both.append(name, off);
     chips.push(both);
   }
-  for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), theme.short); chips.push(b); }
+  for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), shortOf(theme)); chips.push(b); }
   // Only as many as fit in one row.
   refill($("chips"), () => {
     $("chips").replaceChildren(...chips.slice(0, 3));
@@ -391,7 +393,7 @@ const showList = async (list) => {
   if (!city) return sheet.open(ORTE, page);
   clear();
   showTheme({
-    id: page.id, name: list.name, short: list.name, icon: "i-pin", list: page, places: shown.map(([, p]) => p),
+    id: page.id, name: list.name, icon: "i-pin", list: page, places: shown.map(([, p]) => p),
     on: () => aim(-1), off: () => city.tour([]),
     over: ({ near: view }) => view(shown.map(([, p]) => [p.lat, p.lon]), 500),
   });

@@ -66,7 +66,7 @@ const plain = ([name]) => WORDS.includes(name);
 const itemOf = ({ kind, planned, title, text }, press) => ({ color: COLORS[kind], faint: planned, name: title, line: text, press });
 
 export const a2 = {
-  id: "a2", name: "Autobahn A2", short: "A2", group: "unterwegs", icon: "i-road", color: "#1d4fa0",
+  id: "a2", name: "Autobahn A2", short: "A2", group: "alltag", icon: "i-road", color: "#1d4fa0",
   line: "Baustellen und Staus jetzt", words: ["Autobahn", "Stau", "Staus", "Baustelle", "Baustellen", "Sperrung", "Verkehr", "Verkehrslage"], layer: "city", taps: "onRoad", live: "a2",
   start(city, refresh) {
     live = follow("a2", async ({ on, fresh, data }) => {

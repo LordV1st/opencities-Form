@@ -29,7 +29,7 @@ const line = (m, visit) => ({ color: LOOKS[m.group].color, name: m.name, line: l
 
 /** The town's listed monuments, and what is left of the old border wall in its woods. */
 export const denkmal = {
-  id: "denkmal", name: "Denkmäler", short: "Denkmäler", group: "stadt", icon: "i-monument", color: "#8a4a0b",
+  id: "denkmal", name: "Denkmäler", group: "stadt", icon: "i-monument", color: "#8a4a0b",
   line: "Geschützte Häuser und die alte Landwehr", words: ["Denkmal", "Denkmalschutz", "Baudenkmal", "Bodendenkmal", "Landwehr", "Landhagen", "Wegekreuz", "Bildstock", "Fachwerk", "Geschichte", "Sehenswürdigkeiten"], layer: "city", taps: "onArea",
   things: [],
   start(city) { Promise.all([wanted(), turning()]).then(() => { this.things = built(); city.things(this.things.map(bodyOf)); }).catch(console.error); },

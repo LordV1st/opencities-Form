@@ -4,7 +4,8 @@
 // A page of the sheet is { id, tab, title, theme, card, low, gone, body }: `tab` is the button of the menu it belongs to, `theme`
 // gives it a colored sign, `card` marks what belongs to something on the map, `gone` lets go of that once people close the
 // card, and `body` makes its content anew each time. `low` is for what people read together with the map: on a phone it
-// opens only as high as its first lines, and `tall` is true once someone pulled it up. `shows` names other pages whose news
+// opens only as high as its first lines, and `tall` is true once someone pulled it up. A list to choose from is `full`: it
+// takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
 import { $, badge, focusOn, icon, make, number, refill } from "./bau.js";
 
@@ -55,6 +56,7 @@ const draw = (focus) => {
   const low = Boolean(page?.low) && !wide.matches;
   $("sheet").classList.toggle("low", low && !page.tall);
   $("sheet").classList.toggle("roomy", Boolean(page?.roomy));
+  $("sheet").classList.toggle("full", Boolean(page?.full));
   $("pull").hidden = !low;
   $("pull").setAttribute("aria-expanded", Boolean(page?.tall));
   if (page) {

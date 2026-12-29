@@ -9,7 +9,7 @@ const lay = async (city) => { const fields = await wanted(), at = placeOf(goal, 
 
 /** How long people take to what they need every day, in squares of 100 meters. A color holds for the square and never for a single house. */
 export const wege = {
-  id: "wege", name: "Wege im Alltag", short: "Wege", group: "unterwegs", icon: "i-basket", color: "#c2410c",
+  id: "wege", name: "Wege im Alltag", short: "Wege", group: "alltag", icon: "i-basket", color: "#c2410c",
   line: "Wie weit es zu Laden und Arzt ist", words: ["Nahversorgung", "Fußweg", "Fußwege", "Wege zu Fuß", "Gehminuten", "Gehzeit", "Laufweg", "Fahrzeit", "Wegezeit", "Erreichbarkeit", "Einkaufen"], layer: "city", taps: "onArea",
   on(city) { on = true; return lay(city); },
   off(city) { on = false; goal = way = 0; void city.areas({ list: null }); },

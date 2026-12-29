@@ -76,7 +76,7 @@ const evening = (city) => {
 };
 
 export const regen = {
-  id: "regen", name: "Starkregen", short: "Starkregen", group: "energie", icon: "i-flood", color: "#2b5fb3",
+  id: "regen", name: "Starkregen", group: "natur", icon: "i-flood", color: "#2b5fb3",
   line: "Wo sich das Wasser sammelt", words: ["Überschwemmung", "Überflutung", "Hochwasser", "Unwetter", "Wolkenbruch", "Jahrhundertregen", "Regen", "Wassertiefe", "2015"], layer: "city", taps: "onFlood", stays: true,
   on(city) { asked++; failed = false; level = 1; step = null; return city.flood({ level }); },
   off(city) { asked++; halt(); step = null; void city.flood({ level: 0 }); },

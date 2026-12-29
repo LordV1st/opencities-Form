@@ -69,7 +69,7 @@ const listed = (head, list, visit) => {
 const poseIn = (p) => poseOf({ ...p, at: moved(p.at, p.way, (p.speed / 3600) * 3) }, p.y);
 
 export const flug = {
-  id: "flug", name: "Flugzeuge", short: "Flugzeuge", group: "unterwegs", icon: "i-plane", color: "#45557a",
+  id: "flug", name: "Flugzeuge", group: "erleben", icon: "i-plane", color: "#45557a",
   line: "Was gerade über Oelde fliegt", words: ["Flugzeug", "Flieger", "Flug", "Flüge", "Flugverkehr", "Flugradar", "Hubschrauber", "Himmel"], layer: "city", taps: "onPlane", live: "flug",
   start(city, refresh, relook) {
     live = follow("flug", async ({ on, fresh, data, here }) => {

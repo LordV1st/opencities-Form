@@ -8,7 +8,7 @@ const houseOf = (city, { at, hub, house }, facing) => ({ at, facing: sunny([faci
 /** The foot of the tower with its door. */
 const footOf = (city, { at, foot }, door) => ({ at, facing: (door + 160) % 360, distance: (10 + foot * 4) * (upright() ? 1.3 : 1), rise: 0.2, lift: city.knoll(at) + 3 });
 export const wind = {
-  id: "wind", name: "Windräder", short: "Wind", group: "energie", icon: "i-wind", color: "#2470ad",
+  id: "wind", name: "Windräder", group: "energie", icon: "i-wind", color: "#2470ad",
   line: "Höhe, Leistung und Alter", words: ["Windkraft", "Windkraftanlage", "Windenergie", "Windpark", "Strom", "Energie"], layer: "turbines", taps: "onTurbine",
   on: (city) => city.turbines({ on: true }),
   off: (city) => city.turbines({ on: false }),

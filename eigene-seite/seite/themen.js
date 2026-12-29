@@ -26,11 +26,12 @@ import { wege } from "./themen/wege.js";
 import { wind } from "./themen/wind.js";
 import { zeit } from "./themen/zeit.js";
 
-export const GROUPS = [["unterwegs", "Unterwegs"], ["energie", "Energie und Natur"], ["stadt", "Stadt und Geschichte"]];
+/** What people need often comes first, and below it what they look at for fun. */
+export const GROUPS = [["alltag", "Im Alltag"], ["erleben", "Erleben"], ["natur", "Natur und Klima"], ["energie", "Energie"], ["stadt", "Stadt"]];
 /** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
 const SOON = [].map((t) => ({ ...t, soon: true }));
-/** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. */
-export const THEMES = [bus, mit, tours, charge, a2, flug, wege, wind, solar, dach, felder, natur, tiere, hitze, klima, regen, tiefe, strom, einwohner, muell, age, zeit, denkmal, grenze, bplan].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
+/** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. The calendar hears the same taps as the fields, which come first and so answer them while neither is on. */
+export const THEMES = [bus, muell, charge, wege, bplan, tours, a2, mit, flug, zeit, tiefe, tiere, felder, natur, hitze, klima, regen, wind, solar, dach, strom, einwohner, age, denkmal, grenze].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** Everything on the map whose taps a theme hears, one thing or a list. */

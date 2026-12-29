@@ -161,13 +161,14 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 
 Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „Themen“. Es ist immer nur ein Thema an. So gehören Farben, Punkte und Legende eindeutig zusammen, und das Menü bleibt gleich, auch wenn es zwanzig Themen gibt.
 
-1. Eine Datei `seite/themen/<id>.js` anlegen, am besten nach dem Vorbild von `wind.js`, und in `themen.js` in `THEMES` eintragen. Die Reihenfolge dort ist die Reihenfolge im Menü.
+1. Eine Datei `seite/themen/<id>.js` anlegen, am besten nach dem Vorbild von `wind.js`, und in `themen.js` in `THEMES` eintragen. Die Reihenfolge dort ist die Reihenfolge in der Gruppe. Was Leute im Alltag brauchen, steht in der ersten, und am Handy sind ohne Scrollen etwa zwölf Kacheln zu sehen.
 2. In `index.html` das Symbol als `<symbol>` ergänzen und den Text zu Herkunft und Genauigkeit als `<template id="about-<id>">`. Er erscheint beim Thema unter „Daten und Genauigkeit“, nicht in der Hilfe.
 3. `node --test eigene-seite/*.test.mjs` sagt, was noch fehlt.
 
 | Feld | Bedeutung |
 | --- | --- |
-| `id`, `name`, `short`, `line` | `id` steht auch im Link `#thema=wind`. `short` hat höchstens zehn Zeichen und steht auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
+| `id`, `name`, `line` | `id` steht auch im Link `#thema=wind`. `name` steht auf der Kachel, über dem Blatt und auf dem Knopf unter der Suche, `line` in der Kachel am Computer |
+| `short` | Nur wenn `name` länger als 15 Zeichen ist oder ein Wort daraus reicht: das Wort für den Knopf unter der Suche. Es muss in `name` vorkommen, damit überall dasselbe Wort steht. Alles andere, wonach Leute suchen, gehört in `words` |
 | `group`, `icon`, `color` | Gruppe aus `GROUPS`, Symbol und Farbe der Kachel. Ein weißes Symbol muss darauf gut zu sehen sein |
 | `words` | Andere Wörter, unter denen die Suche das Thema findet |
 | `layer` | Der Teil der Karte, der dafür geladen sein muss, wie ihn `onLayer` nennt, oder `city`, wenn die Karte selbst reicht |
