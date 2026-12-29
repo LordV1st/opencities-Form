@@ -41,6 +41,57 @@ test("buildings that open one after the other get new shadows once, and again wh
   near.dispose();
 });
 
+/** A phone among buildings of 80,000 triangles, so only one of them has room for its detail. Each is [number, east, south, how wide, how tall]. */
+function phone(t, buildings) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let now = 1000, woken = 0;
+  t.mock.method(performance, "now", () => now);
+  const camera = new THREE.PerspectiveCamera(55, 1.5, 0.3, 2000), open = new Set(), loads = [], size = (w, h) => new THREE.Vector3(w, h, 10);
+  const spots = buildings.map(([index, x, z, w, h]) => { const at = new THREE.Vector3(x, 0, z); return { index, name: String(index), at, box: new THREE.Box3().setFromCenterAndSize(at, size(w, h)), sections: { get: async () => { loads.push(index); return []; }, triangles: 80_000, known: 0 } }; });
+  const near = nearby(spots, "", { small: true, skin: { defines: {}, uniforms: { uSun: { value: new THREE.Vector3(0, 1, 0) } } }, swap() {}, sections: (i) => { open.add(i); return () => open.delete(i); }, shade() {} }, () => woken++);
+  t.after(() => near.dispose());
+  /** Draws a picture so many milliseconds later, facing so many degrees to the left of north. */
+  const look = async (degrees, ms) => { camera.rotation.y = (degrees * Math.PI) / 180; now += ms; t.mock.timers.tick(ms); near.step(null, camera); await new Promise((done) => setImmediate(done)); };
+  return { spots, open, loads, look, woken: () => woken };
+}
+const ahead = [1, 0, -200, 60, 40], behind = [2, 0, 140, 60, 40];
+test("what people look at gets room before something closer behind them", async (t) => {
+  const { open, look } = phone(t, [behind, ahead]);
+  await look(0, 0);
+  assert.deepEqual([...open], [1]);
+});
+test("a house beside someone stays open when they turn around", async (t) => {
+  const { loads, look } = phone(t, [[3, 0, -20, 20, 10], behind]);
+  for (const degrees of [0, 180, 180, 0, 0]) await look(degrees, 1000);
+  assert.deepEqual(loads, [3]);
+});
+test("nothing makes room while people turn quickly, and a map that stands still afterwards is drawn again", async (t) => {
+  const { loads, look, woken, open } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
+  await look(0, 0);
+  for (let i = 1; i <= 78; i++) await look(i * 30, 100);
+  assert.deepEqual(loads, [1]);
+  const before = woken();
+  await look(78 * 30, 350);
+  assert.deepEqual([...open], [2]);
+  assert.ok(woken() > before);
+});
+test("someone who turns slowly sees detail without having to stop", async (t) => {
+  const { open, look } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
+  for (let i = 0; i <= 90; i++) await look(i, 100);
+  for (let i = 90; i <= 180; i++) await look(i, 100);
+  assert.deepEqual([...open], [2]);
+});
+test("a building that comes and goes at the edge of the picture doesn't keep trading places with another", async (t) => {
+  // One stands 30 degrees to the right, and the other 20 degrees to the left, at all kinds of distances.
+  const { loads, look, spots } = phone(t, [[1, 50, -87, 60, 40], [2, 0, 0, 60, 40]]), size = new THREE.Vector3(60, 40, 10);
+  for (let far = 100; far <= 500; far += 20) {
+    spots[1].box.setFromCenterAndSize(new THREE.Vector3(far * -0.34, 0, far * -0.94), size);
+    loads.length = 0;
+    for (let i = 0; i < 24; i++) await look(i % 4 < 2 ? 0 : 40, 1000);
+    assert.ok(loads.length <= 1, `${far} m: ${loads}`);
+  }
+});
+
 test("a window with a room behind it needs no picture and keeps the number of its room, on phones too", async () => {
   // A wall of 4 by 3 meters, and a pane 1 cm in front of it that shows room 2.
   const s = { position: [], normal: [], uv: [], color: [], kind: [], picture: [], flat: [], under: [] };
