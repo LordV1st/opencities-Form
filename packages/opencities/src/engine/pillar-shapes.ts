@@ -55,24 +55,28 @@ export function pillarShape() {
   return shape.setIndex(index);
 }
 
-/** Words on one picture, white on black, each in a cell of its own. `cell` gives a word its cell, or -1 for no word, and says at which end of it the word stands. `picture` draws all of them once every word is known. `wide` and `high` are the size of a cell in pixels. */
-export function wordsOf([wide, high] = [128, 44]) {
+/** How a word lies in its cell: the size of its font and the line that it stands on, counted from below, as shares of the cell, and how tall a capital letter is, as a share of the font. */
+export const FONT = 0.8, LINE = 0.22, CAPITAL = 0.72;
+/** Words on one picture, white on black, each in a cell of its own. `cell` gives a word its cell, or -1 for no word, and says at which end of it the word stands. `picture` draws all of them once every word is known, and says how wide the widest one at the left and at the right end is, for a font of 1. `wide` and `high` are the size of a cell in pixels. */
+export function wordsOf([wide, high] = [160, 55]) {
   const all: { word: string; side: CanvasTextAlign }[] = [], spot = new Map<string, number>();
   return {
     cell(word?: string, side: CanvasTextAlign = "center") { if (!word) return -1; const key = `${side} ${word}`; if (!spot.has(key)) spot.set(key, all.push({ word, side }) - 1); return spot.get(key)!; },
     picture() {
       // About as wide as tall, because phones can't take a very tall one.
-      const cols = Math.max(1, Math.ceil(Math.sqrt((all.length * high) / wide))), rows = Math.max(1, Math.ceil(all.length / cols)), made = { grid: new THREE.Vector2(cols, rows), aspect: wide / high };
+      const cols = Math.max(1, Math.ceil(Math.sqrt((all.length * high) / wide))), rows = Math.max(1, Math.ceil(all.length / cols)), made = { grid: new THREE.Vector2(cols, rows), aspect: wide / high, widest: new THREE.Vector2() }, font = high * FONT;
       const canvas = typeof document === "undefined" ? null : document.createElement("canvas"), g = canvas?.getContext("2d");
       if (!canvas || !g) return { ...made, texture: Object.assign(new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat), { needsUpdate: true }), again() {} };
       const draw = () => {
         Object.assign(canvas, { width: cols * wide, height: rows * high });
-        g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = "#fff"; g.font = `650 ${high * 0.8}px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif`;
-        all.forEach(({ word, side }, i) => { g.textAlign = side; g.fillText(word, (i % cols) * wide + (side === "left" ? 3 : side === "right" ? wide - 3 : wide / 2), Math.floor(i / cols) * high + high * 0.78, wide - 6); });
+        g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = "#fff"; g.font = `650 ${font}px "Avenir Next", "Segoe UI", Roboto, Arial, sans-serif`;
+        all.forEach(({ word, side }, i) => { g.textAlign = side; g.fillText(word, (i % cols) * wide + (side === "left" ? 3 : side === "right" ? wide - 3 : wide / 2), Math.floor(i / cols) * high + high * (1 - LINE), wide - 6); });
       };
       draw();
+      const most = (end: CanvasTextAlign) => Math.min(wide - 6, Math.max(0, ...all.filter(({ side }) => side === end).map(({ word }) => g.measureText(word).width))) / font;
+      made.widest.set(most("left"), most("right"));
       // One number for each spot is enough. The graphics chip has a copy of its own, so the canvas lets go of its pixels.
-      const texture = Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, flipY: false, anisotropy: 4, onUpdate: () => { canvas.width = canvas.height = 0; } });
+      const texture = Object.assign(new THREE.CanvasTexture(canvas), { format: THREE.RedFormat, flipY: false, anisotropy: 8, onUpdate: () => { canvas.width = canvas.height = 0; } });
       return { ...made, texture, /** Draws the words once more, after the graphics chip lost its copy. */ again() { draw(); texture.needsUpdate = true; } };
     },
   };

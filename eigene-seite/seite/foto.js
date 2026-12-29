@@ -87,7 +87,7 @@ const stop = () => {
   if (!page) return;
   const { city, me, hold, done, rest } = page;
   $("shot").close();
-  if (alone) me.eyes(false);
+  if (alone !== page.reads) me.eyes(page.reads);
   if (page.held !== held) hold(held);
   city.framing(false);
   clearInterval(watch);
@@ -115,7 +115,7 @@ addEventListener("keydown", (e) => {
 
 export const fotos = {
   get on() { return Boolean(page); },
-  /** Opens the photo mode. `me` is the person who walks, `alone` whether they see with their own eyes already, `theme` what lies on the map, `held` and `hold` tell and change whether the city stands still, `still` that it does so anyway, `done` hears when the mode ends, and `rest` says where the keyboard goes then if it can't go back to where it was. */
+  /** Opens the photo mode. `me` is the person who walks, `alone` whether they see through their own eyes already, `reads` whether they should afterwards, `theme` what lies on the map, `held` and `hold` tell and change whether the city stands still, `still` that it does so anyway, `done` hears when the mode ends, and `rest` says where the keyboard goes then if it can't go back to where it was. */
   start(given) {
     const { city, hint } = page = given;
     held = page.held; alone = page.alone;

@@ -42,15 +42,23 @@ test("without movement they stand at once, and are gone at once", () => {
   assert.equal(pillars.step(0), false);
 });
 
-test("the marked one is wider and steps forward, and only one is marked", () => {
-  const { pillars, scene } = made(true), wide = () => { pillars.step(0); return sizes(scene).map((s) => s[0]); }, matrix = new THREE.Matrix4(), ahead = () => LIST.map((_, i) => { blocksIn(scene).getMatrixAt(i, matrix); return Math.round(matrix.elements[14] * 100) / 100 + 0; });
+test("the marked one is wider and steps toward whoever looks at it, and only one is marked", () => {
+  const { pillars, scene } = made(true), wide = (eye) => { pillars.step(0, eye); return sizes(scene).map((s) => Math.round(s[0] * 100) / 100); }, matrix = new THREE.Matrix4(), ahead = () => LIST.map((_, i) => { blocksIn(scene).getMatrixAt(i, matrix); return Math.round(matrix.elements[14] * 100) / 100 + 0; });
   pillars.mark("b");
   // They look south, which is where z grows.
-  assert.deepEqual([pillars.status().marked, wide(), ahead()], ["b", [0.4, 0.68, 0.4], [0, 0.42, 0]]);
+  assert.deepEqual([pillars.status().marked, wide(), ahead()], ["b", [0.4, 0.68, 0.4], [0, 0.5, 0]]);
+  // From behind, it steps the other way, and someone right beside it changes nothing.
+  assert.deepEqual([wide(new THREE.Vector3(0, 2, -9)), ahead()], [[0.4, 0.68, 0.4], [0, -0.5, 0]]);
+  assert.deepEqual([wide(new THREE.Vector3(0, 2, 0.5)), ahead()], [[0.4, 0.68, 0.4], [0, -0.5, 0]]);
   pillars.mark("c");
   assert.deepEqual([pillars.status().marked, wide()], ["c", [0.4, 0.4, 0.68]]);
   pillars.mark(null);
   assert.deepEqual([pillars.status().marked, wide(), ahead()], [null, [0.4, 0.4, 0.4], [0, 0, 0]]);
+});
+
+test("the taller the marked one is, the wider it gets, so its layers have room for larger letters", () => {
+  const { pillars, scene } = made(true, { list: [2, 4, 9].map((tall, i) => ({ ...LIST[i], tall, wide: 0.3 })) });
+  assert.deepEqual(["a", "b", "c"].map((id, i) => { pillars.mark(id); pillars.step(0); return Math.round(sizes(scene)[i][0] * 100) / 100; }), [0.51, 0.6, 0.9]);
 });
 
 test("with movement the marked one takes a moment, also when the row has long been standing", () => {

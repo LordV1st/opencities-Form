@@ -203,3 +203,17 @@ test("only marks that yield give way up close", () => {
   assert.deepEqual(signs(true), [-1, -1, 1]);
   assert.deepEqual(signs(false), [1, 1, 0]);
 });
+
+test("a wide area gives way to whoever comes close to any spot of it, and not only to its middle", () => {
+  const scene = new THREE.Scene();
+  // The ground rises by 100 m from its west to its east.
+  laid(scene).show([{ ring: square(0, 0, 1000), color: "#ffc04d", much: 0.5, yields: true }, { ring: square(0, 1000, 1000), color: "#ffc04d", much: 0.5, yields: true }]);
+  const [[mesh]] = layers(scene), box = (name, i) => new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute(name), i);
+  // The stencil counts whole columns, so all corners of one have to give way together.
+  const boxes = Array.from({ length: mesh.geometry.getAttribute("position").count }, (_, i) => new THREE.Box3(box("aLeast", i), box("aMost", i))), each = [...new Set(boxes.map((b) => JSON.stringify(b)))];
+  assert.equal(each.length, 2);
+  const [west, east] = [boxes[0], boxes.at(-1)], away = (b, ...at) => Math.round(b.distanceToPoint(new THREE.Vector3(...at)));
+  assert.deepEqual([away(west, 990, 101, -10), away(west, 10, 2, -990), away(west, 500, 200, -500)], [1, 0, 100]);
+  assert.deepEqual([away(east, 990, 101, -10), away(east, 10, 101, -990)], [10, 990]);
+  assert.match(mesh.material.vertexShader, /clamp\(cameraPosition, aLeast\.xyz, aMost\)/);
+});

@@ -195,6 +195,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `stays` | Freiwillig: das Thema bleibt beim Loslaufen an |
 | `roomy` | Freiwillig: Am Handy bekommt das Blatt mehr Platz und bleibt immer gleich hoch, damit ein ganzer Absatz zu lesen ist, ohne es aufzuziehen. Vorbild ist `tiefe.js` |
 | `moved(ride)`, `land` und `middle` aus `panel` | Nur beim Fahrstuhl: `moved` hört, wo die Kabine ist. `land()` beendet einen Flug der Karte, bevor die Kabine den Blick mitnimmt, und `middle()` sagt, wo die Mitte des freien Teils der Karte ist |
+| `front()`, `reads(city, { at, facing })` | Freiwillig, für Themen mit `stays`, die zu Fuß etwas zum Lesen zeigen. `front` sagt, wo es losgeht (`walk`) und wohin man dann schaut (`at`), wenn die Karte höchstens 60 m davon entfernt ist. `reads` sagt, ob jemand, der dort steht und dorthin schaut, etwas liest. Dann verschwindet die Figur, denn sie stünde davor. Vorbild ist `klima.js` |
 | `next(city, from, wanted)`, `more`, `mine` | Freiwillig: der Weg zum nächsten Windrad und die Beschriftung des Knopfs dafür, der von selbst im Blatt und auf der Infokarte steht. Mit `mine` zählt der Weg vom eigenen Standort, wenn er bekannt ist |
 
 `node eigene-seite/bauen.mjs --ausblick` zeigt zusätzlich die Themen, die noch in Arbeit sind (`SOON` in `themen.js`). Für die öffentliche Seite bleibt das weg.
