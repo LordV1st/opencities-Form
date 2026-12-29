@@ -126,9 +126,11 @@ body:has(#toast:not(:empty)) #hint{opacity:0}
 /* Beside the buttons, never under them. */
 .roams{--moves:134px}
 .roams #hint{bottom:160px;right:var(--moves);max-width:calc(100% - var(--moves) - 10px)}
+/* What people read stands in the middle, such as the year on a pillar. So the words go beside the small map. */
+@media (max-width:899px){.roams.reads #hint{top:calc(98px + env(safe-area-inset-top));bottom:auto;right:138px;max-width:calc(100% - 148px)}}
+@media (max-width:359px){.roams.reads #hint{top:calc(150px + env(safe-area-inset-top));right:10px;max-width:calc(100% - 20px)}}
 /* An open sheet lies over the bottom of the map, so there is only room below the search. */
 body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-top));bottom:auto!important;left:10px;right:78px;max-width:calc(100% - 88px)}
-
 
 /* The menu: below the map on a phone, where the thumb is, and above the list on a computer. */
 #head{grid-area:head;background:var(--brick);padding:calc(18px + env(safe-area-inset-top)) 18px 12px}
