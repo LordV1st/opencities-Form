@@ -418,6 +418,15 @@ let frozen = false;
 const freeze = (on) => { frozen = on; city?.pause(on); if (!on) daytime.tick(); sheet.fresh("mehr"); };
 /** Whether the names of the streets lie on them. They stay with every theme until someone takes them off. */
 let named = false;
+/** What of the page lies over the map. */
+const COVERS = [...document.querySelectorAll("[data-covers]")];
+/** Tells the map about it, so that no street name hides there. A photo shows none of it. */
+const coverMap = () => city?.covered(document.body.classList.contains("shoots") ? [] : COVERS.filter((part) => { const { visibility, opacity } = getComputedStyle(part); return visibility !== "hidden" && opacity > 0; }).map((part) => part.getBoundingClientRect()));
+let uncovered = 0;
+/** Waits until a panel has slid into its place. */
+const uncover = () => { if (!named) return; clearTimeout(uncovered); uncovered = setTimeout(coverMap, 300); }, covering = new ResizeObserver(uncover);
+// The card of the TV mode comes, goes and moves without another size.
+$("tells").addEventListener("transitionend", uncover);
 const nameStreets = async (on = !named) => {
   if (!city) return;
   const show = (now) => { named = now; $("names").setAttribute("aria-pressed", now); sheet.fresh("mehr"); };
@@ -425,6 +434,8 @@ const nameStreets = async (on = !named) => {
   const { year = null } = on ? (await city.past()) ?? {} : {};
   // Almost from the side, houses hide the streets, so the view goes up a little.
   if (on && !year && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
+  covering.disconnect();
+  if (on) { coverMap(); for (const part of [$("city"), ...COVERS]) covering.observe(part); }
   let there = null;
   try { there = await city.streetNames({ on }); } catch (error) { console.error(error); }
   if (on && !there) { show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
