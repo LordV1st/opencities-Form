@@ -814,7 +814,7 @@ const setOut = async (spot) => {
     void guide.start(city, me);
     read(); reader = setInterval(read, 300);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
+    hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
@@ -859,16 +859,18 @@ const lookOver = (dx, dy) => {
 const STEPS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
 /** The finger on the pad and the arrow that it may be tapping, when the last one went up, and what comes a moment later. */
 let stick = null, lifted = 0, soon = 0;
+/** How far the button on the pad moves, in pixels. A thumb that steers the figure has the whole pad for it, so that there is room between walking and running, and the button then follows it more slowly. */
+const FAR = 44, WHOLE = 60;
 const lean = (e) => {
-  const r = $("pad").getBoundingClientRect(), x = e.clientX - r.left - 64, y = e.clientY - r.top - 64, k = Math.min(1, 44 / (Math.hypot(x, y) || 1));
-  $("pad").firstElementChild.style.transform = `translate(${x * k}px,${y * k}px)`;
-  me?.push((x * k) / 44, (-y * k) / 44);
+  const r = $("pad").getBoundingClientRect(), x = e.clientX - r.left - 64, y = e.clientY - r.top - 64, far = Math.max(Math.hypot(x, y), afoot ? WHOLE : FAR), dx = x / far, dy = y / far;
+  $("pad").firstElementChild.style.transform = `translate(${dx * FAR}px,${dy * FAR}px)`;
+  me?.push(dx, -dy);
 };
 const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
 /** Whether an arrow turns the view instead of going there. */
 const looks = (way) => STEPS[way][0] !== 0 && !steers;
-/** Goes where an arrow points. A tap on it lasts 400 ms, which is one long step. */
-const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || 1) * 0.9); };
+/** Goes where an arrow points. A tap on it lasts 400 ms, which is one step on foot. */
+const walk = (way) => { const [side, ahead] = STEPS[way], push = afoot ? 0.6 : 0.9; me?.push(side * push, (ahead || 1) * push); };
 const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
 /** The finger stays longer than a tap, or moves away, so it isn't one. */
 const drags = (e) => { clearTimeout(soon); stick.way = null; lean(e); };

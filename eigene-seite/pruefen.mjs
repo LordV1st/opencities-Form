@@ -43,7 +43,7 @@
 //   node eigene-seite/pruefen.mjs figur [walk,broom]    whoever roams the map: standing, from the front, running and jumping, and on everything there is to ride
 //                                           or fly with, on the ground and in the air. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs gehen     how well someone on foot can be steered: a thumb pushed a little, all the way, for long and let go, and a flight
-//                                           close to the ground. GERAET=quer does it on a phone held sideways
+//                                           close to the ground. GERAET=quer does it on a phone held sideways, and GERAET=computer with the arrow keys
 //   node eigene-seite/pruefen.mjs tv        the TV mode: words, themes and light of some stops, a ride, the buttons, the keys and the way back. GERAET=handy or
 //                                           quer does it on a phone. Themes behind it, such as klima,muell, only take pictures of their stops
 //   node eigene-seite/pruefen.mjs flug      made-up aircraft: the list, their cards, taps in the sky, one that flies out of reach, a walk below them and no
@@ -645,8 +645,8 @@ if (what === "anhalten") {
   for (const [name, click] of [["A finger", (s) => page.tap(s)], ["A screen reader", press]]) {
     const ahead = await tap("up", click), left = await tap("left", click), right = await tap("right", click);
     console.log(name, JSON.stringify({ ahead, left, right }));
-    // About 1.5 m in the 400 ms of a tap, and less on a slow computer, which draws only a few pictures meanwhile.
-    expect(ahead.went > 0.1 && ahead.went < 3 && !ahead.turned, `${name} on the arrow ahead: ${JSON.stringify(ahead)}`);
+    // One step in the 400 ms of a tap, and less on a slow computer, which draws only a few pictures meanwhile.
+    expect(ahead.went > 0.1 && ahead.went < 1.5 && !ahead.turned, `${name} on the arrow ahead: ${JSON.stringify(ahead)}`);
     expect(Math.abs(left.turned - 30) < 3 && Math.abs(right.turned + 30) < 3, `${name} on the arrows to the sides: ${JSON.stringify([left, right])}`);
   }
   await shot("pfeile");
@@ -1253,10 +1253,24 @@ if (what === "gehen") {
   const pass = async (seconds, act) => { const from = await page.evaluate(() => window.way.length - 1); await act?.(); await page.waitForFunction(([i, s]) => window.way.at(-1).t - window.way[i].t >= s, [from, seconds], { timeout: 240_000 }); return page.evaluate((i) => window.way.slice(i), from); };
   const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z), whole = (way) => far(way[0], way.at(-1)), paceOf = (way) => way.slice(1).reduce((sum, p, i) => sum + far(way[i], p), 0) / (way.at(-1).t - way[0].t), told = {};
   const says = (name, value, least, most) => { told[name] = Number(value.toFixed(2)); expect(value >= least && value <= most, `${name}: ${value.toFixed(2)}, and not between ${least} and ${most}`); };
-  /** Pushes the stick, waits until they are up to speed, and lets go again. A slow computer draws a few more pictures before it hears of that. */
-  const pushes = async (name, x, y, least, most, { after = 1, stops = 2 } = {}) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); await shot(`${device}-${name.replaceAll(" ", "-")}`); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, stops); };
-  await pushes("a little", 0, 14, 1.2, 2);
-  await pushes("half", 0, 24, 2, 4);
+  /** Starts to go with `on`, waits until they are up to speed, and lets go again with `off`. A slow computer draws a few more pictures before it hears of that. */
+  const goes = async (name, on, off, least, most, { after = 1, stops = 2 } = {}) => { await on(); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); await shot(`${device}-${name.replaceAll(" ", "-")}`); says(`${name}, let go, m`, whole(await pass(1, off)), 0, stops); };
+  if (device === "computer") {
+    const keys = (name, list, ...more) => goes(name, async () => { for (const key of list) await page.keyboard.down(key); }, async () => { for (const key of list) await page.keyboard.up(key); }, ...more);
+    await keys("a key", ["ArrowUp"], 1.6, 2);
+    await keys("two keys", ["ArrowUp", "ArrowLeft"], 1.6, 2);
+    await keys("a key for long", ["ArrowUp"], 1.6, 2, { after: 9 });
+    await keys("a key and Shift", ["ShiftLeft", "ArrowUp"], 6, 8.5);
+    await keys("a key and Shift for long", ["ShiftLeft", "ArrowUp"], 12, 14.5, { after: 9, stops: 4 });
+    await press("#hover"); await pass(4);
+    await keys("just above the ground", ["ArrowUp"], 10, 40, { stops: 9 });
+    console.log(JSON.stringify(told));
+    await finish();
+  }
+  const pushes = (name, x, y, ...more) => goes(name, async () => { await finger("touchStart"); await finger("touchMove", x, y); }, () => finger("touchEnd"), ...more);
+  await pushes("a little", 0, 14, 1.2, 1.6);
+  await pushes("half", 0, 30, 1.6, 2);
+  await pushes("three quarters", 0, 44, 2.5, 5);
   await pushes("all the way", 0, 60, 6, 8.5);
   await pushes("to the side", 60, 0, 6, 7.5);
   await pushes("all the way for long", 0, 60, 12, 14.5, { after: 9, stops: 4 });
