@@ -114,6 +114,11 @@ const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.wai
 const swipe = (dx, from = 200) => page.evaluate(([from, far]) => { const c = document.querySelector("#city canvas"), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", from); for (let i = 1; i <= 5; i++) go("pointermove", from + (far * i) / 5); go("pointerup", from + far); }, [from, dx]);
 /** Waits until the sheet says something. */
 const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
+/** While someone looks through the phone: whether they do, what the page tells, and a wait until it tells something. */
+const outside = () => page.evaluate(() => document.body.classList.contains("skies")), told = () => page.evaluate(() => [...document.querySelectorAll("#sky h2, #sky p")].map((el) => el.textContent));
+const saysThere = async (should, text) => { await page.waitForFunction((s) => new RegExp(s).test([...document.querySelectorAll("#sky h2, #sky p")].map((el) => el.textContent).join(" | ")), should, { timeout: 30_000 }).catch(async () => wrong.push(`${text}, the page says ${JSON.stringify(await told())} instead of ${should}`)); };
+/** What the button for the own spot does right now, and a wait for it. */
+const state = () => page.getAttribute("#here", "data-state"), turnsTo = (should, text) => page.waitForFunction((s) => document.querySelector("#here").dataset.state === s, should, { timeout: 60_000 }).catch(async () => wrong.push(`${text}: the button says ${await state()} instead of ${should}`));
 /** Taps a spot on the screen, or clicks it with the mouse. */
 const tap = (spot) => (what === "computer" || process.env.GERAET === "computer" ? page.mouse.click(...spot) : page.touchscreen.tap(...spot));
 /** Pulls the slider like a finger does: it reports each step on the way. Says whether it is still the same one afterwards. */
@@ -1875,8 +1880,7 @@ if (what === "himmel") {
   };
   /** The way from the square to one of them, in degrees. */
   const way = async (id) => page.evaluate(([id, lat, lon]) => { const { y, at } = window.oelde.planeStatus().all.find((p) => p.id === id), east = (at[1] - lon) * 68800, north = (at[0] - lat) * 111320; return [(Math.atan2(east, north) * 180) / Math.PI, (Math.atan2(y - 110, Math.hypot(east, north)) * 180) / Math.PI]; }, [id, SQUARE.latitude, SQUARE.longitude]);
-  const told = () => page.evaluate(() => [...document.querySelectorAll("#sky h2, #sky p")].map((el) => el.textContent)), chosen = () => page.evaluate(() => window.oelde.planeStatus()?.chosen ?? null), on = () => page.evaluate(() => document.body.classList.contains("skies"));
-  const saysThere = async (should, text) => { await page.waitForFunction((s) => new RegExp(s).test([...document.querySelectorAll("#sky h2, #sky p")].map((el) => el.textContent).join(" | ")), should, { timeout: 30_000 }).catch(async () => wrong.push(`${text}, the page says ${JSON.stringify(await told())} instead of ${should}`)); };
+  const chosen = () => page.evaluate(() => window.oelde.planeStatus()?.chosen ?? null);
   /** How far the name of an aircraft hangs from the ring, in pixels. */
   const fromRing = (name) => page.evaluate((n) => { const tag = [...document.querySelector("canvas").parentElement.querySelectorAll("button")].find((b) => b.textContent === n)?.getBoundingClientRect(), ring = document.querySelector("#ring").getBoundingClientRect(); return tag?.width ? Math.hypot(tag.left + tag.width / 2 - ring.left - ring.width / 2, tag.bottom - ring.top - ring.height / 2) : null; }, name);
   const hold = () => page.locator("#page button", { hasText: "Himmel" }).click();
@@ -1917,7 +1921,7 @@ if (what === "himmel") {
   await saysThere("Turkish Airlines THY3PJ", `After pushing the sky, with the arrow at ${before} before`);
   await page.click("#flight");
   await says("Istanbul (IST)", "After asking for more about the flight");
-  expect(!(await on()) && (await chosen()) === "tk", "The card opens, but the phone still looks at the sky or the aircraft doesn't stand out");
+  expect(!(await outside()) && (await chosen()) === "tk", "The card opens, but the phone still looks at the sky or the aircraft doesn't stand out");
   // On the map the airliner flies at a fifth of its height, so the view may not look for it where it was in the sky.
   await wait(4000);
   const looks = await page.evaluate(() => window.oelde.gaze().lift);
@@ -1934,13 +1938,29 @@ if (what === "himmel") {
   await saysThere("^Turkish Airlines THY3PJ", "Once it is found");
   await press("#land");
   await says("3 Flugzeuge im Umkreis von 60 km", "After the look at the sky");
-  expect(!(await on()) && (await chosen()) === null && await page.evaluate(() => document.querySelector("#sky").hidden && document.querySelector("#ring").hidden && document.querySelector("#menu").getClientRects().length > 0), "Something of the look at the sky stays");
+  expect(!(await outside()) && (await chosen()) === null && await page.evaluate(() => document.querySelector("#sky").hidden && document.querySelector("#ring").hidden && document.querySelector("#menu").getClientRects().length > 0), "Something of the look at the sky stays");
   await wait(2500);
   await shot("danach");
   await context.setGeolocation({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
   await hold();
   await page.waitForFunction(() => /außerhalb der Karte/.test(document.querySelector("#toast").textContent) && !document.body.classList.contains("skies"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that Münster isn't on the map"));
   await context.setGeolocation(SQUARE);
+  // The button beside the map says which aircraft is there too, as long as their theme is on.
+  await press("#here");
+  await page.waitForFunction(() => !document.querySelector("#peek").hidden, null, { timeout: 30_000 });
+  held = null;
+  await point(facing, -45);
+  await press("#peek");
+  await point(facing, rise);
+  await saysThere("^Turkish Airlines THY3PJ", "With the button for looking around");
+  await press("#land");
+  await turnsTo("follows", "After looking around");
+  expect((await chosen()) === null, "After looking around, an aircraft still stands out");
+  // The phone still points at the sky, so its needle points behind the person.
+  await wait(3000);
+  const behind = await page.evaluate((f) => Math.abs((((-window.oelde.gaze().goal.angle * 180) / Math.PI - f) % 360 + 540) % 360 - 180), facing);
+  expect(behind < 5, `After looking up at the sky, the map is turned away by ${Math.round(behind)} degrees`);
+  await press("#here");
   await hold();
   await page.waitForFunction(() => /meldet nicht, wohin/.test(document.querySelector("#toast").textContent) && !document.body.classList.contains("skies"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that the device doesn't say where it points"));
   const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
@@ -1951,24 +1971,26 @@ if (what === "himmel") {
 if (what === "standort") {
   // On the market square, then a little to the east, then in Münster. The events are those of an Android phone.
   const SQUARE = { latitude: 51.8259, longitude: 8.1437, accuracy: 14 }, NEEDLE = 3.7;
-  const at = (spot) => context.setGeolocation(spot), state = () => page.getAttribute("#here", "data-state");
-  const point = (facing) => page.evaluate((alpha) => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { alpha, beta: 40, gamma: 0, absolute: true })), (((NEEDLE - facing) % 360) + 360) % 360);
+  const at = (spot) => context.setGeolocation(spot);
+  /** Turns the phone, and says how many degrees over the horizon its back points. */
+  const point = (facing, rise = -50) => page.evaluate(([alpha, beta]) => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { alpha, beta, gamma: 0, absolute: true })), [(((NEEDLE - facing) % 360) + 360) % 360, 90 + rise]);
+  const peeks = () => page.evaluate(() => document.querySelector("#peek").getClientRects().length > 0);
   /** How far the view is from a spot, in meters, and from a direction, in degrees. */
   const off = (spot, facing) => page.evaluate(([lat, lon, f]) => { const { at, angle } = window.oelde.gaze().cam; return [Math.hypot((at[0] - lat) * 111320, (at[1] - lon) * 68800), Math.abs((((-angle * 180) / Math.PI - f) % 360 + 540) % 360 - 180)]; }, [spot.latitude, spot.longitude, facing]);
   // Without a graphics card there are only a few pictures a second, so the view takes a while.
   const there = async (spot, facing, text) => { let [meters, degrees] = [1e9, 1e9]; for (let i = 0; i < 60 && (meters > 2 || degrees > 2); i++) { await wait(500); [meters, degrees] = await off(spot, facing); } expect(meters <= 2 && degrees <= 2, `${text}: the view stays ${meters.toFixed(1)} meters and ${degrees.toFixed(1)} degrees away`); };
   const is = async (should, text) => { const now = await state(); expect(now === should, `${text}: the button says ${now} instead of ${should}`); };
-  const turnsTo = (should, text) => page.waitForFunction((s) => document.querySelector("#here").dataset.state === s, should, { timeout: 60_000 }).catch(async () => wrong.push(`${text}: the button says ${await state()} instead of ${should}`));
   const far = () => page.evaluate(() => window.oelde.gaze().goal.distance);
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await is("off", "At first");
-  await context.grantPermissions(["geolocation"], { origin: home });
+  await context.grantPermissions(["geolocation", "accelerometer", "gyroscope", "magnetometer"], { origin: home });
   // A phone that has just woken up may be wrong by kilometers, even beyond the edge of the map.
   await at({ latitude: 51.92, longitude: 8.1437, accuracy: 9000 });
   await press("#here");
   await wait(2500);
   await is("seeks", "After a rough reading from outside the map");
+  expect(!(await peeks()), "The button for looking around shows before the spot is known");
   await at({ ...SQUARE, accuracy: 300 });
   await turnsTo("follows", "After switching it on");
   expect((await far()) > 1000, "A spot that may be 300 meters off is shown from too close");
@@ -1995,8 +2017,27 @@ if (what === "standort") {
   await press("#here");
   await page.waitForFunction(() => document.querySelector("#here").dataset.state === "follows", null, { timeout: 60_000 });
   await there(next, 300, "Back at the spot");
+  // The phone as a window: the map looks where it points, and afterwards it is as before.
+  const before = await far();
+  await press("#peek");
+  await saysThere("^Blick nach Nordwesten, nach unten \\|", "Right after the button for looking around");
+  await point(128, 27);
+  await saysThere("^Blick nach Südosten, 27 Grad hoch \\|", "With the phone held up");
+  expect(await page.evaluate(() => ["#ring", "#flight", "#sky small"].every((s) => !document.querySelector(s).getClientRects().length)), "Something of the aircraft shows although their theme is off");
+  await point(128, -12);
+  await saysThere("^Blick nach Südosten \\|", "With the phone held straight ahead");
+  await wait(3000);
+  await shot("umsehen");
+  await swipe(150);
+  await wait(500);
+  expect(await outside() && !/Südosten/.test(await page.textContent("#seen")), "A finger doesn't put the direction right");
+  await press("#land");
+  await turnsTo("follows", "After looking around");
+  await there(next, 128, "After looking around");
+  expect(!(await outside()) && Math.abs((await far()) / before - 1) < 0.02, `After looking around the view is ${await far()} meters away and not ${before}`);
   // On the hill of Stromberg the spot stays in the middle too. The picture shows it.
   const HILL = { latitude: 51.8037, longitude: 8.1994, accuracy: 8 };
+  await point(300);
   await at(HILL);
   await there(HILL, 300, "On the hill of Stromberg");
   await wait(6000);
@@ -2018,10 +2059,23 @@ if (what === "standort") {
   expect(await page.evaluate(() => !document.querySelector("#here").getClientRects().length), "The button for the spot shows while walking");
   await press("#away");
   expect(await page.evaluate(() => { const b = document.querySelector("#here"); return b.getClientRects().length > 0 && !b.disabled; }), "The button for the spot doesn't come back after walking");
+  await at({ ...SQUARE, accuracy: 300 });
   await press("#here");
   await turnsTo("follows", "After walking");
+  expect((await far()) > 1000, "After walking, a rough spot is shown from too close");
+  await press("#peek");
+  await point(128, -12);
+  await saysThere("^Blick nach Südosten \\|", "After walking");
+  // The spot is known better by the time someone has looked around.
+  await at(SQUARE);
+  await wait(1000);
+  await press("#land");
+  await turnsTo("follows", "After looking around from a rough spot");
+  expect((await far()) < 270, `After looking around from a rough spot, the view stays ${await far()} meters away`);
+  await press("#peek");
   await at({ latitude: 51.96, longitude: 7.63, accuracy: 20 });
   await turnsTo("off", "In Münster");
+  expect(!(await outside()) && !(await peeks()), "In Münster the phone still looks around");
   expect(/außerhalb/.test(await page.textContent("#toast")), "Nobody hears that Münster isn't on the map");
   await context.clearPermissions();
   await press("#here");

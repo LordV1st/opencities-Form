@@ -108,6 +108,7 @@
     <button id="in" aria-label="Näher heran"><svg><use href="#i-plus"/></svg></button>
     <button id="out" aria-label="Weiter weg"><svg><use href="#i-minus"/></svg></button>
     <button id="here" hidden><svg><use href="#i-here"/></svg>Standort</button>
+    <button id="peek" aria-label="Mit dem Handy umsehen" hidden><svg><use href="#i-raise"/></svg>Umsehen</button>
     <button id="look" aria-expanded="false" aria-controls="looks"><svg><use href="#i-view"/></svg>Ansicht</button>
     <div id="looks">
       <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
@@ -144,7 +145,7 @@
   <button id="t-mehr" aria-controls="sheet" aria-expanded="false"><svg><use href="#i-more"/></svg>Mehr</button>
 </nav>
 <div id="ways" role="region" aria-label="Fortbewegung" hidden></div>
-<section id="sky" aria-label="Flugzeuge am Himmel finden" hidden>
+<section id="sky" hidden>
   <h2 id="seen" role="status"></h2><p></p><p></p><small>Flugdaten: adsb.lol</small>
   <div class="pair"><button id="flight" hidden>Mehr zum Flug</button><button id="land">Fertig</button></div>
 </section>
@@ -191,7 +192,8 @@
         <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, worauf die Maus zeigt.</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd><dt>Eingabetaste</dt><dd>Öffnen, was im Kreis in der Mitte der Karte liegt</dd></dl></section>
     </div>
     <section id="where" hidden><h3>Eigener Standort</h3>
-    <p>„Standort“ zeigt die eigene Position als blauen Punkt, der helle Kreis darum die Genauigkeit. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Zum freien Umsehen die Karte einfach verschieben. Ein Tipp auf „Standort“ führt zurück zum Punkt, ein weiterer schaltet die Ortung aus.</p>
+    <p>„Standort“ zeigt die eigene Position als blauen Punkt, der helle Kreis darum die Genauigkeit. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Wer die Karte verschiebt, löst sie davon. Ein Tipp auf „Standort“ führt zurück zum Punkt, ein weiterer schaltet die Ortung aus.</p>
+    <p><strong>Umsehen:</strong> Der Knopf erscheint, sobald der Standort gefunden ist. Dann schaut die Karte vom eigenen Standort dorthin, wohin das Handy zeigt, auch nach oben und unten, und von etwas weiter oben, damit kein Haus im Weg steht. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben. „Fertig“ führt zurück zur Karte.</p>
     <p><strong>Kein Standort zu sehen?</strong> Der Browser fragt vorher um Erlaubnis. Wurde sie einmal abgelehnt, lässt sie sich in den Einstellungen des Browsers für diese Seite ändern. Auch die Ortungsdienste des Geräts müssen eingeschaltet sein.</p>
     <p><strong>Falsche Richtung?</strong> Das Handy in der Luft wie eine liegende Acht bewegen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p>
     <!--nur flug--><p><strong>Welches Flugzeug ist das?</strong> Im Thema „Flugzeuge“ auf „Handy zum Himmel halten“ tippen und das Handy auf das Flugzeug richten. Die Karte folgt der Neigung des Handys und nennt den Flug im Kreis. Ein Pfeil führt zum nächsten. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.</p><!--/nur--></section>
