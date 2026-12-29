@@ -100,7 +100,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
     else at.set(px, world.ground(px, pz), pz);
     if (!driving) world.push(at, RADIUS, TALL);
     // Looking down the street, whichever way is closer to where they looked before.
-    pitch = 0.12; turn = yaw + Math.PI; away = driving ? 8 : 4.6; rising = 0; above = 0; air = false;
+    pitch = 0.12; turn = yaw + Math.PI; away = driving ? 8 : 4.6; rising = 0; above = 0; pace = 0; air = false;
     drive.set(0, turn);
     if (driving) drive.settle(at, turn);
     if (pack) { pack = false; say(); }
@@ -206,7 +206,11 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         ? streetNear(roads, motorDecks, at.x, at.z, { left, facing: yaw }) : null;
       if (lane && (!street || street.ready(lane.x, lane.z))) placeAt(at.x, at.z, lane);
       else { drive.set(air ? WALK : 0, turn); if (safe) drive.settle(at, turn); }
-    } else if (safe) world.push(at, RADIUS, TALL);
+    } else {
+      // Their last flight may have been long ago and fast, so its speed doesn't count anymore.
+      if (!soaring) pace = air ? drive.along(turn) : 0;
+      if (safe) world.push(at, RADIUS, TALL);
+    }
     if (on) car!.group.position.copy(at);
     say();
   };
@@ -487,9 +491,9 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > (careful ? 0.85 : 0.5), dt);
         const rush = rushOf(onward), gear = gearOf(onward);
         if (careful && !hovering) {
-          // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down.
+          // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down, but all of that speed only goes ahead, never to the side or back.
           if (!going) pace = 0;
-          else if (!air || rising <= 0 || pace < fast * gear) pace = Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5));
+          else if (!air || rising <= 0 || ahead < Math.abs(side) || pace < fast * gear) pace = Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5));
         }
         const run = careful ? pace : fast * (1 + (ON_FOOT - 1) * rush) * gear;
         if (going) {
