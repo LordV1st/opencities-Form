@@ -35,13 +35,12 @@ jobs:
   browser:
     name: Browser, Teil ${{ matrix.teil }}
     needs: schnell
-    # A Mac, because GitHub's other free computers have no graphics card. They draw the map so slowly that many checks fail.
-    runs-on: macos-latest
-    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
     strategy:
       fail-fast: false
       matrix:
-        teil: [1/2, 2/2]
+        teil: [1/30, 2/30, 3/30, 4/30, 5/30, 6/30, 7/30, 8/30, 9/30, 10/30, 11/30, 12/30, 13/30, 14/30, 15/30, 16/30, 17/30, 18/30, 19/30, 20/30, 21/30, 22/30, 23/30, 24/30, 25/30, 26/30, 27/30, 28/30, 29/30, 30/30]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -50,13 +49,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install chromium
+      # The page asks for the font of the device. The one here is so wide that words don't fit, and Inter is as wide as the iPhone's.
+      - run: |
+          sudo apt-get install -y -qq --no-install-recommends fonts-inter
+          mkdir -p ~/.config/fontconfig
+          for name in sans-serif system-ui; do echo "<match><test name='family'><string>$name</string></test><edit name='family' mode='prepend' binding='strong'><string>Inter</string></edit></match>"; done | sed '1i <fontconfig>' | sed '$a </fontconfig>' > ~/.config/fontconfig/fonts.conf
+          fc-match system-ui | grep Inter
       - run: node eigene-seite/kacheln.mjs
       - run: node site/scripts/prepare.mjs de/oelde
       - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
       - run: node eigene-seite/browser.mjs ${{ matrix.teil }}
         id: pruefen
+        timeout-minutes: 110
+        # These computers have no graphics card, so they draw fewer pixels and wait longer.
         env:
-          GRAFIK: metal
+          SCHARF: 0.5
+          GEDULD: 2
       - uses: actions/upload-artifact@v6
         if: failure() && steps.pruefen.outputs.bilder
         with:
