@@ -241,7 +241,7 @@ export const post = {
     page = given;
     came = document.activeElement;
     // Photos of one house must never end up in the letter about another.
-    const before = spot?.building || about?.building, had = photos.length + waiting.length, other = house && before && before !== house.building;
+    const before = [spot, about].map((one) => one?.building).filter(Boolean), had = photos.length + waiting.length, other = house && before.length && !before.includes(house.building);
     if (other) empty();
     if (house) { kind = "nachbau"; about = house; } else if (!had) about = null;
     turn(); tell(other && had ? "Die Fotos vom Gebäude davor sind nicht mehr dabei." : ""); draw(); show();
