@@ -501,7 +501,12 @@ What we learned:
 - **The map often lacks culverts.** A road without `bridge=yes` on it closes the bed, and a pipe opens on both sides. Paths around a pond are drawn loosely, so only one that crosses for 8 m or more counts as a dam.
 - **Seen-through layers must keep the picture's own alpha at 1.** At first the page shone through the water, and every mirrored tree was white.
 - **Banks have two sides, and light has one.** Turn every normal up, or both banks look like they lie in shade.
-- **What is typical and not measured:** how fast water runs, waves, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
+- **Work the waves out once.** `wavePicture` in `engine/water-waves.ts` makes one small picture that repeats, in the page's helper and without a download. It holds the slope of the waves, how rough they are, and the light they gather on the bed. Before, every pixel worked out 15 patterns of noise for itself. The lake lays the same picture over itself in two or three sizes, which cross each other, so nobody sees it repeat.
+- **Waves that are too small to see still count.** From far away they blur into a level mirror, and the glitter turns into noise. So the picture also keeps the square of each slope. What the smaller sizes of the picture lose becomes roughness, which spreads the sun's glitter and dims the sky's reflection.
+- **Water takes away red first, then blue.** One dark color for all water looked like paint. Now the bed's own color fades with the depth, each part at its own rate, so a brook shows its gravel and a lake only its rim.
+- **The bed shows only up close.** From about 60 m it fades out, and most pixels skip that work. Shallow water needs the real distance to the shore in every corner of its mesh. Where a pond is narrower than one square, every corner is on the shore, and at first there was no water at all. `fillLake` adds a corner in the middle.
+- **Test shaders in a browser.** The tests load the engine without drawing, so they passed while a shader used `long` as a name, which is a reserved word.
+- **What is typical and not measured:** how fast water runs, waves, how murky it is, the gravel on the bed, reeds, lily pads, stones, railings and how deep a lake is. A laser doesn't reach the bottom of a pond.
 
 ## A color for every spot
 
