@@ -1003,7 +1003,7 @@ if (what === "post") {
   expect(note.includes(house), `The letter doesn't name ${house}`);
   for (const [name, wide] of [["foto-1.jpg", 2000], ["foto-2.jpg", 300], ["karte.jpg"]]) { const { width, exif } = await sharp(join(folder, name)).metadata(); console.log(name, width, readFileSync(join(folder, name)).length); expect((!wide || width === wide) && !exif, `${name} is ${width} wide${exif ? " and still says what the camera wrote" : ""}`); }
   await page.click("text=Löschen"); await page.click("text=Wirklich löschen?");
-  await says("Gelöscht");
+  await saysIn("#told", "Gelöscht");
   expect(!(await page.locator("#letters li").count()), "A deleted letter stays in the list");
   // The run asks with a wrong password on purpose.
   await finish((text) => !/401/.test(text));
