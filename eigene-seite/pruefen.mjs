@@ -531,14 +531,17 @@ if (what === "tastatur") {
 if (what === "strassen") {
   const device = process.env.GERAET ?? "handy", on = () => page.getAttribute("#names", "aria-pressed"), names = () => page.evaluate(async () => (await window.oelde.streetNames()).shown.map((n) => n.name));
   /** Waits until there are names, or none. */
-  const has = (some) => page.waitForFunction(async (some) => Boolean((await window.oelde.streetNames()).shown.length) === some, some, { timeout: 60_000 }).catch(() => wrong.push(`There are ${some ? "no" : "still"} names on the streets`));
+  const has = async (some) => { for (let i = 0; i < 300; i++) { if (Boolean((await names()).length) === some) return; await wait(200); } wrong.push(`There are ${some ? "no" : "still"} names on the streets`); };
+  /** Waits until a notice with these words has come, even if it is gone again: without a graphics card, a picture can take longer than a notice stays. */
+  const tells = (words, text) => page.waitForFunction((w) => window.notices.some((n) => n.includes(w)), words, { timeout: 30_000 }).catch(() => wrong.push(text));
   let asked = 0, broken = true;
   await page.route("**/road-facts.json", (r) => { asked++; return broken ? r.fulfill({ status: 500 }) : r.continue(); });
   await page.goto(home);
   await page.waitForFunction(() => window.oelde?.buses(), null, { timeout: 240_000 });
+  await page.evaluate(() => { const toast = document.querySelector("#toast"); window.notices = []; new MutationObserver(() => window.notices.push(toast.textContent)).observe(toast, { childList: true }); });
   expect(!asked, "The names of the streets load before anybody asks for them");
   await press("#names");
-  await page.waitForFunction(() => /konnten nicht geladen werden/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The page doesn't say that the names couldn't be loaded"));
+  await tells("konnten nicht geladen werden", "The page doesn't say that the names couldn't be loaded");
   expect(await on() === "false", "The button stays on although there are no names");
   broken = false;
   await press("#names");
@@ -569,18 +572,20 @@ if (what === "strassen") {
   await wait(1500);
   await theme("Alter der Häuser"); await calm(); await has(true);
   await shot(`${device}-thema`);
-  await theme("Zeitreise");
-  await page.waitForFunction(async () => (await window.oelde.past()).year, null, { timeout: 60_000 });
-  await press("#names"); await press("#names");
-  await page.waitForFunction(() => /Auf alten Karten/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The page doesn't say that an old map has no names on its streets"));
-  await shot(`${device}-zeitreise`);
+  if ((await tiles()).includes("Zeitreise")) {
+    await theme("Zeitreise");
+    for (let i = 0; i < 300 && !(await page.evaluate(async () => (await window.oelde.past()).year)); i++) await wait(200);
+    await press("#names"); await press("#names");
+    await tells("Auf alten Karten", "The page doesn't say that an old map has no names on its streets");
+    await shot(`${device}-zeitreise`);
+  } else console.log("The old maps aren't here, so nobody can see that they have no names on their streets.");
   await press("#chips .on button + button");
   // From very far away there is no street wide enough, and the page says so.
   await press("#names"); await has(false);
   await page.evaluate(() => { location.hash = "blick=51.8255,8.1435,0,9000,0.9,5"; });
   await wait(1500); await calm();
   await press("#names");
-  await page.waitForFunction(() => /Näher heran/.test(document.querySelector("#toast").textContent), null, { timeout: 30_000 }).catch(() => wrong.push("From far away, the page doesn't say why there are no names"));
+  await tells("Näher heran", "From far away, the page doesn't say why there are no names");
   await finish((w) => !/^500: .*road-facts|status of 500|road-facts\.json could not be loaded/.test(w));
 }
 

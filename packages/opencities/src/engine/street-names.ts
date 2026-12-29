@@ -12,6 +12,8 @@ type Spot = [x: number, z: number];
 export type Street = { name: string; wide: number; line: Spot[]; at: number[]; long: number };
 type Facts = { roads: readonly (readonly number[])[]; decks: readonly (readonly number[])[]; road: (i: number) => RoadFacts | undefined; deck: (i: number) => RoadFacts | undefined };
 export type StreetNames = ReturnType<typeof streetNamesOf>;
+/** After the colors of areas and the lines of buses and trails, so that people can read where they are, and before the dots. */
+const ORDER = 25.5;
 type Host = {
   facts: Facts; /** The ground with the finer heights near people. */ ground: Ground; scene: THREE.Scene;
   /** The light, the shadows and the weather that everything on the ground shares. */
@@ -192,7 +194,7 @@ export function streetNamesOf({ facts, ground, scene, uniforms, defines, scale, 
   shape.setAttribute("aShow", aShow);
   const ink = new THREE.ShaderMaterial({ vertexShader: nameVertex, fragmentShader: nameFragment, defines, uniforms: { ...uniforms, uSheet: { value: texture } }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(shape, ink);
-  mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 6;
+  mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = ORDER;
   scene.add(mesh);
 
   let on = false, names: Name[] = [], looked = -EVERY, asked = -LATER, moved = true;

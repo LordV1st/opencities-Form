@@ -396,6 +396,7 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
 - **Up close it is paint, from far away a map.** Within 200 m, houses, trees and cars cover a name, and its paint is worn. From 480 m on, a street is narrower than letters that people can read. So they grow beyond its curbs, and are drawn as if they were 45 m nearer. The houses beside the street don't cut them then, and they still lie where they lay.
 - **Sizes go in steps** of 1.4 to 1. In between, a name keeps its size on the ground and grows on the screen like everything around it. Letters that change with every move of the camera seem to swim.
 - **Only what people can read gets a name.** The street has to be long enough for it, bend gently, be in sight and be seen from high enough. `engine/horizon.ts` works out how steeply someone has to look down at a spot past the houses and trees around it, once for each of 36 directions, and remembers it. Without this, half of the names in the old town lay behind roofs.
+- **Names lie over the colors of a theme,** so they are drawn after areas, washes and the lines of buses. Below the colors, nobody could read them, and with a theme on people ask most of all where they are.
 - **A name that is there stays** while another one fits only a little better. Otherwise names jump from place to place with every turn.
 - **The map cuts a street wherever something about it changes.** `streetsOf` puts the pieces together again. In Oelde, 996 lines with 542 names are left of them.
 
