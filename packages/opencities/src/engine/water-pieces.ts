@@ -1,14 +1,14 @@
 import * as THREE from "three";
 import type { Deck, Ground } from "./hills.ts";
 import { tallOf } from "./tree-shapes.mjs";
-import { beside, type Bridge, type Cut, holds, ISLE, type Lake, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
+import { beside, type Bridge, type Cut, DEEP, holds, ISLE, type Lake, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
 
 /** Meters along the squares it is drawn in: the water itself, and the banks, ditches and plants, which are small and only drawn close by. */
 export const WIDE = 2000;
 const CLOSE = 600;
 /** How far away the banks, the ditches and the plants are still drawn, in meters: on a computer and on a phone. */
 export const FAR = { bank: [1900, 1100], ditch: [1400, 800], plants: [420, 240] };
-const TINT = [74, 87, 74], CONCRETE = [0.60, 0.58, 0.54], WOOD = [0.52, 0.40, 0.28], STEEL = [0.36, 0.39, 0.41], DARK = [0.05, 0.05, 0.055];
+const TINT = [74, 87, 74], BROOK = [58, 63, 45], CONCRETE = [0.60, 0.58, 0.54], WOOD = [0.52, 0.40, 0.28], STEEL = [0.36, 0.39, 0.41], DARK = [0.05, 0.05, 0.055];
 
 /** What a shape is painted with. See `materials` in water.ts. */
 export type Coat = "mark" | "keep" | "far" | "solid" | "rail" | "surface" | "bank";
@@ -83,7 +83,9 @@ function digStream(out: Shape, land: Ground, ground: Ground, { kind, cuts, ends 
   }
 }
 
-const SURFACE = { position: 3, aFlow: 4, aWay: 3, aTint: 4 };
+/** How deep a lake gets, in meters, and one with walls. Nobody measured them. */
+const LAKE = 1.9, BASIN = 0.9;
+const SURFACE = { position: 3, aFlow: 4, aWay: 4, aTint: 4 };
 /** How the water runs along a stream: how fast at each cut, how far along the waves each lies, and the one `pace` at which all of them pass. */
 export type Current = { speed: number[]; waves: number[]; pace: number };
 /**
@@ -99,10 +101,10 @@ export function currentOf({ kind, cuts }: Pick<Stream, "kind" | "cuts">): Curren
   return { speed, waves, pace };
 }
 /** The water of a stream. */
-function fillStream(out: Shape, land: Ground, { cuts }: Stream, { speed, waves, pace }: Current, from: number, to: number) {
+function fillStream(out: Shape, land: Ground, { kind, cuts }: Stream, { speed, waves, pace }: Current, from: number, to: number) {
   for (let i = from; i <= to; i++) {
     const c = cuts[i], up = (land(c.x + c.nx * c.tl, c.z + c.nz * c.tl) + land(c.x - c.nx * c.tr, c.z - c.nz * c.tr)) / 2 - c.level;
-    const tint = [...TINT, Math.min(255, (up + 0.35) * 25.5)], way = [-c.nz, c.nx, pace], half = (c.wl + c.wr) / 2, k = out.count;
+    const tint = [...BROOK, Math.min(255, (up + 0.35) * 25.5)], way = [-c.nz, c.nx, pace, DEEP[kind]], half = (c.wl + c.wr) / 2, k = out.count;
     for (const [d, side] of [[c.wl + 0.06, half], [-c.wr - 0.06, -half]]) out.add({ position: [c.x + c.nx * d, c.level, c.z + c.nz * d], aFlow: [waves[i], side, speed[i], half], aWay: way, aTint: tint });
     if (i > from) out.index.push(k - 2, k, k - 1, k - 1, k, k + 1);
   }
@@ -148,8 +150,9 @@ function fillLake(out: Shape, land: Ground, lake: Lake) {
   const calm = [tint[0] * 0.86 + 6, tint[1] * 0.92 + 10, tint[2] * 0.86 + 22], tall = Math.min(255, (Math.max(0.2, high) + (basin ? 0.4 : 1.6)) * 25.5);
   const corner = shared((x, z) => {
     let far = beside(shore, x, z);
-    for (const r of islands) far = holds(r, x, z) ? 0 : Math.min(far, beside(r, x, z));
-    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0, 0], aTint: [...calm, tall] });
+    // On an island it counts below zero, so between two corners it is 0 right at the island's shore.
+    for (const r of islands) far = holds(r, x, z) ? -beside(r, x, z) : Math.min(far, beside(r, x, z));
+    return out.add({ position: [x, level, z], aFlow: [0, 0, 0, far], aWay: [1, 0, 0, basin ? BASIN : LAKE], aTint: [...calm, tall] });
   });
   for (const cell of squared(shore, Math.max(4, Math.min(16, Math.sqrt(size) / 11)))) { const at = cell.map(corner); for (const t of fan(cell)) out.index.push(...t.map((i) => at[i])); }
 }

@@ -4,6 +4,7 @@ import type { Deck, Ground } from "./hills.ts";
 import { terrainFragment, terrainVertex } from "./shaders.ts";
 import { holeFragment, holeVertex, mirrorFragment, mirrorVertex, plantFragment, plantVertex, solidFragment, solidVertex, surfaceFragment, surfaceVertex } from "./water-shaders.ts";
 import { FAR, type Grid, type Growth, luck, mirroredTrees, shape, type Shape, type Sheet, type Sown, waterPieces, type WaterSquare, WIDE } from "./water-pieces.ts";
+import { WAVES, wavePicture } from "./water-waves.ts";
 import { dug, readWater, type sentWater, type WaterFile, waterFrom } from "./water-shapes.ts";
 export { mended, type WaterFile } from "./water-shapes.ts";
 
@@ -44,7 +45,8 @@ export function buildWater({ file, land, grid, decks, uniforms, defines, paint, 
 
   const stencil = (ref: number, func: THREE.StencilFunc, pass: THREE.StencilOp, mask = 0xff) => ({ stencilWrite: true, stencilRef: ref, stencilFunc: func, stencilZPass: pass, stencilFuncMask: mask });
   const hole = (lift: number, more: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: holeVertex, fragmentShader: holeFragment, uniforms: { uLift: { value: lift } }, colorWrite: false, depthWrite: false, side: THREE.DoubleSide, ...more });
-  const skin = { ...uniforms, uTime: time };
+  const waves = Object.assign(new THREE.DataTexture(wavePicture(), WAVES, WAVES), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: small ? 2 : 8, needsUpdate: true });
+  const skin = { ...uniforms, uTime: time, uWaves: { value: waves } }, plain = { ...defines, ...(small && { SMALL: 1 }) };
   // Laid over what is there. The picture itself stays solid, or the page would shine through the water.
   const sheer = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
   const materials = {
@@ -54,13 +56,13 @@ export function buildWater({ file, land, grid, decks, uniforms, defines, paint, 
     solid: new THREE.ShaderMaterial({ defines, vertexShader: solidVertex, fragmentShader: solidFragment, uniforms: skin, side: THREE.DoubleSide, ...stencil(2, THREE.EqualStencilFunc, THREE.KeepStencilOp) }),
     rail: new THREE.ShaderMaterial({ defines, vertexShader: solidVertex, fragmentShader: solidFragment, uniforms: skin, side: THREE.DoubleSide }),
     // The surface marks itself with a 3, where trees can be mirrored.
-    surface: new THREE.ShaderMaterial({ defines, vertexShader: surfaceVertex, fragmentShader: surfaceFragment, uniforms: skin, side: THREE.DoubleSide, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.ReplaceStencilOp, 2) }),
-    mirror: new THREE.ShaderMaterial({ vertexShader: mirrorVertex, fragmentShader: mirrorFragment, uniforms: skin, side: THREE.DoubleSide, depthTest: false, depthWrite: false, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.KeepStencilOp) }),
+    surface: new THREE.ShaderMaterial({ defines: plain, vertexShader: surfaceVertex, fragmentShader: surfaceFragment, uniforms: skin, side: THREE.DoubleSide, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.ReplaceStencilOp, 2) }),
+    mirror: new THREE.ShaderMaterial({ defines: plain, vertexShader: mirrorVertex, fragmentShader: mirrorFragment, uniforms: skin, side: THREE.DoubleSide, depthTest: false, depthWrite: false, ...sheer, ...stencil(3, THREE.EqualStencilFunc, THREE.KeepStencilOp) }),
     plant: new THREE.ShaderMaterial({ defines, vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: { ...skin, uReach: { value: FAR.plants[small ? 1 : 0] } }, side: THREE.DoubleSide }),
   };
   let bank: THREE.ShaderMaterial | null = null;
   const bankOf = () => (bank ??= (() => { const p = paint(); return new THREE.ShaderMaterial({ defines: { ...p.defines, BANK: 1 }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: p.uniforms, side: THREE.DoubleSide, ...stencil(2, THREE.EqualStencilFunc, THREE.KeepStencilOp) }); })());
-  const owned: { dispose: () => void }[] = Object.values(materials);
+  const owned: { dispose: () => void }[] = [waves, ...Object.values(materials)];
   const show = (geometry: THREE.BufferGeometry, material: THREE.ShaderMaterial, order: number) => {
     const m = new THREE.Mesh(geometry, material);
     m.renderOrder = ORDER + order;

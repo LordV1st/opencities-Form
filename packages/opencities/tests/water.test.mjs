@@ -5,8 +5,9 @@ import { checkWater, headOn } from "../src/check.mjs";
 import { groundOf } from "../src/engine/hills.ts";
 import { dug, mended, readWater, squared } from "../src/engine/water-shapes.ts";
 import { buildWater } from "../src/engine/water.ts";
-import { currentOf } from "../src/engine/water-pieces.ts";
+import { currentOf, waterPieces } from "../src/engine/water-pieces.ts";
 import { surfaceFragment } from "../src/engine/water-shaders.ts";
+import { NET, wavePicture } from "../src/engine/water-waves.ts";
 import { ShaderMaterial, Vector3 } from "three";
 
 /** Flat ground 20 m high and 1,280 m wide, with a height every 16 m. */
@@ -174,4 +175,27 @@ test("an outline follows the finer squares of the ground, and none of it is lost
     const mid = [0, 1].map((k) => p.reduce((s, c) => s + c[k], 0) / p.length), [i, j] = mid.map((v) => Math.floor((v + 32) / 16)), wide = 16 / 2 ** deep(i, j), [x, z] = mid.map((v) => Math.floor((v + 32) / wide) * wide - 32), side = mid[0] - x + mid[1] - z > wide;
     for (const [u, v] of p) assert.ok(u > x - 1e-9 && u < x + wide + 1e-9 && v > z - 1e-9 && v < z + wide + 1e-9 && (side ? u - x + v - z > wide - 1e-9 : u - x + v - z < wide + 1e-9), `${u}, ${v}`);
   }
+});
+
+test("the picture of the waves repeats without a seam, lies level, and knows how rough it is from afar", () => {
+  const side = 64, p = wavePicture(side), at = (x, z, k) => p[(((z + side) % side) * side + ((x + side) % side)) * 4 + k], means = [0, 0, 0, 0];
+  for (let i = 0; i < p.length; i++) means[i % 4] += p[i] / side ** 2;
+  for (const k of [0, 1]) near(means[k], 127.5, 1.5);
+  // The light on the bed is only moved around, and little of it is brighter than the picture can hold.
+  assert.ok(means[3] > 255 / NET * 0.8 && means[3] < 255 / NET * 1.02, `${means[3]}`);
+  let inside = 0, across = 0;
+  for (let i = 0; i < side; i++) { across += Math.abs(at(0, i, 0) - at(-1, i, 0)); inside += Math.abs(at(20, i, 0) - at(19, i, 0)); }
+  assert.ok(across < 2.5 * inside, "the left edge goes on from the right one");
+  for (let z = 0; z < side; z += 7) for (let x = 0; x < side; x += 5) near(at(x, z, 2) / 255, (at(x, z, 0) / 127.5 - 1) ** 2 + (at(x, z, 1) / 127.5 - 1) ** 2, 0.02);
+  // Averages over eight by eight pixels, as the smaller copies hold them: some slope cancels out, and the third number still has it.
+  let lost = 0;
+  for (let z = 0; z < side; z += 8) for (let x = 0; x < side; x += 8) { const m = [0, 0, 0]; for (let i = 0; i < 64; i++) for (const k of [0, 1, 2]) m[k] += at(x + (i % 8), z + (i >> 3), k) / 64; const left = m[2] / 255 - (m[0] / 127.5 - 1) ** 2 - (m[1] / 127.5 - 1) ** 2; assert.ok(left > -0.02); lost += left / 64; }
+  assert.ok(lost > 0.05, `${lost}`);
+});
+
+test("on an island the way to the shore counts below zero, so the water ends right at it", () => {
+  const land = groundOf(flat), w = readWater(file(), land), pieces = waterPieces({ water: w, land, ground: dug(land, w), grid: { from: -HALF, size: 16 }, decks: [], small: false });
+  const far = pieces.flatMap((p) => p.make()).filter((s) => s.coats?.some(([coat]) => coat === "surface")).flatMap(({ shape }) => { const f = shape.attributes.aFlow, p = shape.attributes.position; return Array.from({ length: f.count }, (_, i) => ({ x: p.getX(i), z: p.getZ(i), runs: f.getZ(i), shore: f.getW(i) })); }).filter((v) => !v.runs);
+  assert.ok(far.length > 20);
+  for (const { x, z, shore } of far) { const isle = Math.max(Math.abs(x), Math.abs(z + 200)); assert.ok(isle < 11.5 ? shore < 0 : isle < 12.5 || shore >= 0, `${x} ${z}: ${shore}`); }
 });

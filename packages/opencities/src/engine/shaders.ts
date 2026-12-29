@@ -1,5 +1,6 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
 import { floorShader } from "./floor-shader.ts";
+import { FLOORS } from "./floors/kinds.mjs";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
 
@@ -562,9 +563,17 @@ export const terrainFragment = /* glsl */ `
     c = mix(c, mix(mix(real, uWaterColor, 0.6), real, dry), uPhoto * mix(town, 0.4 + 0.6 * town, max(1.0 - dry, smoothstep(1.02, 1.12, plain.g / max(plain.r, 0.001)))));
     #ifdef BANK
     // The bank of a stream or a lake: tufts of grass where the photo runs out of detail, then wet earth down to the water.
+    vec2 bankX = dFdx(vPos.xz), bankY = dFdy(vPos.xz);
     float grass = tuft(vPos.xz * 2.1) * 0.55 + tuft(vPos.xz * 6.3) * 0.45, close = 1.0 - smoothstep(80.0, 420.0, vDist);
     c = mix(c, mix(c, vec3(0.30, 0.35, 0.17), 0.5) * (0.66 + 0.72 * grass), close * smoothstep(0.02, 0.3, vWet) * (1.0 - vWet));
-    c = mix(c, mix(c, vec3(0.29, 0.24, 0.17), 0.65) * (0.55 + 0.22 * grass), smoothstep(0.55, 0.95, vWet + 0.3 * (grass - 0.5)));
+    c = mix(c, mix(c, vec3(0.29, 0.24, 0.17), 0.65) * (0.85 + 0.3 * grass), smoothstep(0.55, 0.85, vWet + 0.3 * (grass - 0.5)));
+    #ifdef SHARP_GROUND
+    // Small stones that the water has washed free.
+    if (uFloorOn > 0.5 && vWet > 0.5) { vec3 scan = 2.0 * textureGrad(uFloorDetail, vec3(vPos.xz / ${FLOORS.gravel.toFixed(1)}, ${Object.keys(FLOORS).indexOf("gravel")}.0), bankX, bankY).rgb; c *= mix(vec3(1.0), scan * scan, smoothstep(0.6, 0.85, vWet) * close); }
+    #endif
+    // Right above the water the ground is soaked: darker, and it shines a little where the sky lies in it.
+    float soaked = smoothstep(0.74, 0.86, vWet + 0.10 * (grass - 0.5));
+    c = mix(c, c * vec3(0.70, 0.68, 0.65) + 0.05 * uHorizon * uGround, soaked);
     #endif
     // Snow settles on land.
     #ifdef FESTIVE
