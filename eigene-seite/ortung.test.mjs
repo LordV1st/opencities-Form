@@ -94,8 +94,10 @@ const each = (held, { most = 8, ...options } = {}) => { for (const [name, way] o
 
 test("the map turns with an iPhone at once, although its needle is slow", () => {
   each((t) => ({ facing: 40 + 90 * ease(t, 6, 7) - 150 * ease(t, 9, 10) }));
+  // Several quick turns, one after the other, with a needle that takes a second and more to follow. The map isn't off afterwards either.
+  each((t) => ({ facing: 40 + 90 * (ease(t, 6, 6.5) + ease(t, 8, 8.5) + ease(t, 10, 10.5) + ease(t, 12, 12.5)) }), { lag: 1, long: 24 });
   // Someone who turns around slowly, with a needle that is slower still.
-  each((t) => ({ facing: 40 + 360 * ease(t, 4, 12) }), { lag: 0.8, most: 15 });
+  each((t) => ({ facing: 40 + 360 * ease(t, 4, 12) }), { lag: 0.8 });
   // Someone who walks sways the phone.
   each((t) => ({ facing: 40 + 90 * ease(t, 6, 8) + 6 * Math.sin(t * 9), beta: 50 + 5 * Math.sin(t * 9) }));
 });
@@ -103,6 +105,8 @@ test("the map turns with an iPhone at once, although its needle is slow", () => 
 test("the map stays right when an iPhone is lifted past upright, and turns meanwhile", () => {
   each((t) => ({ facing: 40 + 90 * ease(t, 9, 10), beta: 40 + 50 * ease(t, 4, 5) + 5 * Math.sin(t * 2) }));
   each((t) => ({ facing: 40, beta: 40 + 80 * ease(t, 4, 7) }));
+  // Lowered from there to read while they turn around, it is sure at a moment when the needle still lags behind. That comes right soon.
+  each((t) => ({ facing: 40 + 90 * ease(t, 4, 5), beta: 95 - 45 * ease(t, 4, 5) }), { lag: 0.5, from: 7.5 });
   // Whoever holds it steeply from the start gets a map that turns with them too.
   each((t) => ({ facing: 40 + 90 * ease(t, 6, 7), beta: 85 }), { from: 1, most: 12 });
 });

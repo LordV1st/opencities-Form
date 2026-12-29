@@ -44,7 +44,7 @@ export const turnOf = () => globalThis.orientation ?? globalThis.screen?.orienta
 /** An iPhone's needle and its other angles take about this long to agree, in milliseconds, and this long once the needle says something quite different for no reason. */
 const SETTLE = 4000, CORRECT = 1000;
 /** A needle lags behind, so for this long after a turn it may still say where the phone pointed before, in milliseconds. */
-const LAG = 1000;
+const LAG = 2000;
 /** Whether an arrow says a direction over the ground at all, instead of pointing up or down. */
 const lies = (way) => level(way) > 0.2;
 /**
@@ -59,26 +59,27 @@ const lies = (way) => level(way) > 0.2;
  * while the needle doesn't work yet.
  */
 export const compass = () => {
-  let off = 0, /** How good the readings are that `off` comes from: 0 is a guess, 1 is right but shaky, and 2 is sure. There are none at -1. */ best = -1, heard = 0, last = 0, turns = [];
+  let off = 0, /** How good the readings are that `off` comes from: 0 is a guess, 1 is right but shaky, and 2 is sure. There are none at -1. */ best = -1, /** How many readings that is, where one right after a turn is worth less. */ heard = 0, last = 0, turns = [];
   return (e, turned, now) => {
     if (![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return null;
     const pose = poseOf(e.alpha, e.beta, e.gamma, turned), { top, up, ahead } = pose, needle = e.webkitCompassHeading, past = Math.min(100, now - last);
     if (needle === undefined) return e.absolute ? { pose: turnedBy(pose, NEEDLE), doubt: null } : null;
     last = now;
-    // How far the upper end has turned while the needle may lag behind. On the way past upright it turns around.
-    const upper = bearing(top);
-    turns = [...turns.filter(([at]) => now - at < LAG), [now, upper]];
-    const turning = Math.max(...turns.map(([, was]) => Math.abs(swing(was, upper))));
+    // How far the phone has turned while the needle may lag behind. On the way past upright the needle may turn around with the upper end, which counts once it is sure.
+    const upper = bearing(top), back = bearing(ahead);
+    if (!turns.length || now - turns.at(-1).now > 90) turns = [...turns.filter((was) => now - was.now < LAG), { now, upper, back }];
+    const turning = Math.max(...turns.map((was) => Math.abs(best < 2 ? swing(was.back, back) : swing(was.upper, upper)))), counts = 1 / (1 + (turning / 10) ** 2);
     if (Number.isFinite(needle) && e.webkitCompassAccuracy >= 0) {
       const ways = [top, up, ahead].filter(lies).map(bearing), good = ways.some((way) => Math.abs(swing(upper, way)) > 45) ? 0 : lies(top) ? 2 : 1;
       // A guess goes by the arrow that is most likely: the upper end while the phone lies on its side, and otherwise its back.
-      const fits = good || best === 2 ? ways : [turned && lies(top) ? upper : bearing(ahead)];
-      if (good > best) { off = needle - fits[0]; best = good; heard = 1; }
+      const fits = good || best === 2 ? ways : [turned && lies(top) ? upper : back];
+      if (good > best) { off = needle - fits[0]; best = good; heard = counts; }
       // While the phone stands upright, its upper end points nowhere, and what the needle is measured from may just change.
       else if (good === best || (best === 2 && lies(top))) {
         const by = fits.map((way) => swing(off, needle - way)).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
-        // The first moments count in full, after that every reading only a little, and hardly at all right after a turn.
-        off = turn(off + (by * Math.max(1 / ++heard, 1 - Math.exp(-past / (Math.abs(by) > 15 + turning ? CORRECT : SETTLE)))) / (1 + turning / 10));
+        // The first moments count in full, and after that every reading only a little. Right after a turn it hardly counts at all.
+        heard += counts;
+        off = turn(off + by * counts * Math.max(1 / heard, 1 - Math.exp(-past / (Math.abs(by) > 15 + turning ? CORRECT : SETTLE))));
       }
     }
     return best < 0 ? { pose: null, doubt: "weak" } : { pose: turnedBy(pose, off + NEEDLE), doubt: best < 2 ? "unsure" : null };
