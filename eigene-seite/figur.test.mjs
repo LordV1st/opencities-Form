@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { WALKING } from "../packages/opencities/src/engine/explore/gait.ts";
 import { BONES, LEAP } from "../packages/opencities/src/engine/people-pose.ts";
 import { open } from "./rundum.mjs";
 
@@ -32,6 +33,14 @@ test("standing, walking and running go on where they began", async () => {
     const { bones, times, pose } = await moving(name), all = (n) => { pose(n); return bones.map((b) => ({ at: b.getWorldPosition(new Vector3()), turn: b.getWorldQuaternion(new Quaternion()) })); }, first = all(0), last = all(times.length - 1);
     first.forEach(({ at, turn }, i) => assert(at.distanceTo(last[i].at) < 0.002 && turn.angleTo(last[i].turn) < 0.01, `${name}: ${BONES[i]} jumps when it starts over`));
   }
+});
+
+test("the feet of whoever walks keep up with the ground", async () => {
+  const { bones, times, pose } = await moving(WALK), feet = BONES.flatMap((b, i) => (/foot|ankle/i.test(b) ? [bones[i]] : [])), at = (n) => { pose(n); return feet.map((f) => f.getWorldPosition(new Vector3())); };
+  // Whichever foot is lower stands, and goes back as fast as the body goes ahead.
+  const speeds = times.slice(1).map((t, n) => { const a = at(n), b = at(n + 1), i = a[0].y + b[0].y < a[1].y + b[1].y ? 0 : 1; return Math.hypot(b[i].x - a[i].x, b[i].z - a[i].z) / (t - times[n]); }).sort((a, b) => a - b), usual = speeds[speeds.length >> 1];
+  assert.equal(feet.length, 2);
+  assert(Math.abs(usual - WALKING) < 0.1, `They walk at ${usual.toFixed(2)} m/s, and the viewer thinks it is ${WALKING}`);
 });
 
 test("nobody sinks into the ground, and whoever stands has both feet on it", async () => {

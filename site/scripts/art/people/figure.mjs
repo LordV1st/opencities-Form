@@ -78,10 +78,12 @@ function clip(name, keys) {
 }
 
 /** Breathing and shifting the weight take 10 and 3 turns until both are where they began. Now and then they look around. */
-const LONG = (2 * Math.PI) / 0.15, IDLE = 100, glance = (t) => 0.32 * Math.sin((2 * Math.PI * t) / LONG) ** 3 - 0.24 * Math.sin((6 * Math.PI * t) / LONG + 0.5) ** 5;
-const idle = Array.from({ length: IDLE + 1 }, (_, i) => { const time = (i / IDLE) * LONG, { spots, turns } = doing({ time, look: [glance(time) - glance(0), 0.03 * Math.sin((4 * Math.PI * time) / LONG)] }); return { time, hips: spots[0], turns }; });
+const LONG = (2 * Math.PI) / 0.15, glance = (t) => 0.32 * Math.sin((2 * Math.PI * t) / LONG) ** 3 - 0.24 * Math.sin((6 * Math.PI * t) / LONG + 0.5) ** 5;
+/** The keys of a clip that takes `long` seconds, from what someone does at each of `count` moments. */
+const keysOf = (count, long, act) => Array.from({ length: count + 1 }, (_, i) => { const time = (i / count) * long, { spots, turns } = doing(act(time)); return { time, hips: spots[0], turns }; });
+const idle = keysOf(100, LONG, (time) => ({ time, look: [glance(time) - glance(0), 0.03 * Math.sin((4 * Math.PI * time) / LONG)] }));
 /** Two steps in a second, as the other people walk. */
-const STEPS = 28, walk = Array.from({ length: STEPS + 1 }, (_, i) => { const time = i / STEPS, { spots, turns } = doing({ gone: time * STRIDE * figure.tall, walk: 1 }); return { time, hips: spots[0], turns }; });
+const walk = keysOf(28, 1, (time) => ({ gone: time * STRIDE * figure.tall, walk: 1 }));
 
 mkdirSync(join(out, "clips"), { recursive: true });
 const write = (file, data) => { writeFileSync(join(out, file), data); console.log(`${file}: ${(data.length / 1024).toFixed(0)} KB`); };

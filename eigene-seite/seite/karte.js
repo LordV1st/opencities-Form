@@ -792,7 +792,7 @@ const lean = (e) => {
 const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
 /** Whether an arrow turns the view instead of going there. */
 const looks = (way) => STEPS[way][0] !== 0 && !steers;
-/** Goes where an arrow points, and not quite all the way, so a tap is one long step. */
+/** Goes where an arrow points. A tap on it lasts 400 ms, which is one long step. */
 const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || 1) * 0.9); };
 const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
 /** The finger stays longer than a tap, or moves away, so it isn't one. */

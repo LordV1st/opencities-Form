@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { LEAP } from "../people-pose.ts";
 import { avatarVertex, personFragment } from "../people-shaders.ts";
 import { gearOf } from "./gear/index.ts";
+import { RUNNING, WALKING } from "./gait.ts";
 import type { Worn } from "./kit.ts";
 import { poseOf } from "./gear/pose.ts";
 import { jetsOf } from "./jets.ts";
@@ -12,8 +13,6 @@ import type { Skin } from "./streets.ts";
 export type Clip = "idle" | "run" | "jump" | "walk";
 /** What every avatar has. Walking is for pages that let people go slowly. */
 const CLIPS: Clip[] = ["idle", "run", "jump"];
-/** How fast the clips for walking and running go over the ground without sliding, in meters per second. */
-const WALKING = 1.4, RUNNING = 2.7;
 /** How many meters away others see its shadow as it is, and not only as a spot. */
 const SHAPED = 70;
 

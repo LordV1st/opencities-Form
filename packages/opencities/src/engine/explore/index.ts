@@ -15,7 +15,7 @@ import { loadRide, type Ride } from "./rides/index.ts";
 import { pavedOn, worldOf } from "./collide.ts";
 import { roofsNear } from "./roofs.ts";
 import { driveOf } from "./drive.ts";
-import { airPace, footPace, longer, soft } from "./gait.ts";
+import { airPace, footPace, LEAST, MOST, soft } from "./gait.ts";
 import { ceilingOf, diveOf, FALL, hoverOf, launch, liftOf } from "./jump.ts";
 import { clearSight } from "./sight.ts";
 import { postsOf } from "./posts.ts";
@@ -459,9 +459,10 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const fixed = [transit?.solid, stands()?.solid].filter((l) => l !== undefined);
       if (fixed.length > standing) { standing = fixed.length; things.fix(fixed.flat()); }
       things.drive([...[...city.cars, ...(transit?.blocks ?? [])].filter((c) => Math.abs(c.x - at.x) < 18 && Math.abs(c.z - at.z) < 18), ...(parked()?.blocks(at.x, at.z) ?? [])]);
-      const ahead = Number(held.has("up")) - Number(held.has("down")) + forward, side = Number(held.has("right")) - Number(held.has("left")) + sideways, hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), going = !hovering && !driving && Math.hypot(ahead, side) > 0.15, careful = gentle && !driving, hurry = held.has("fast") && !diving, fast = careful ? footPace(Math.hypot(ahead, side), hurry) : hurry || Math.hypot(sideways, forward) > 0.92 ? RUN : WALK;
+      const ahead = Number(held.has("up")) - Number(held.has("down")) + forward, side = Number(held.has("right")) - Number(held.has("left")) + sideways, push = Math.hypot(ahead, side), hovering = air && pack && rising < 3 && (soaring || at.y - world.floor(at.x, at.y, at.z) > 4), going = !hovering && !driving && push > LEAST, careful = gentle && !driving, hurry = held.has("fast") && !diving;
+      const fast = careful ? footPace(push, hurry) : hurry || Math.hypot(sideways, forward) > MOST ? RUN : WALK;
       let floor = at.y;
-      if (trip && Math.hypot(ahead, side) > 0.15) finish(false);
+      if (trip && push > LEAST) finish(false);
       if (roam) { if (safe && dt > 0) tread(dt, roam); }
       else if (aboard) {
         // Whoever drives decides where it goes, and which way everybody looks.
@@ -484,9 +485,13 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       } else if (safe && dt > 0) {
         // A ride that a wall has stopped builds up its speed again.
         onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > (careful ? 0.85 : 0.5), dt);
-        // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down.
-        if (careful && !hovering) pace = going ? Math.max(air && rising > 0 ? pace : 0, pace + (fast * longer(onward) - pace) * Math.min(1, dt * 5)) : 0;
-        const rush = rushOf(onward), gear = gearOf(onward), run = careful ? pace : fast * (1 + (ON_FOOT - 1) * rush) * gear;
+        const rush = rushOf(onward), gear = gearOf(onward);
+        if (careful && !hovering) {
+          // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down.
+          if (!going) pace = 0;
+          else if (!air || rising <= 0 || pace < fast * gear) pace = Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5));
+        }
+        const run = careful ? pace : fast * (1 + (ON_FOOT - 1) * rush) * gear;
         if (going) {
           const way = Math.atan2(-Math.sin(yaw) * ahead + Math.cos(yaw) * side, -Math.cos(yaw) * ahead - Math.sin(yaw) * side), off = Math.atan2(Math.sin(way - turn), Math.cos(way - turn));
           turn += off * Math.min(1, dt * 12);
@@ -497,12 +502,12 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         }
         const boost = driving && !hovering && !diving && held.has("fast") && ahead > 0;
         if (driving && !hovering) turn = drive.step(at, turn, dt, { gas: Math.max(-1, Math.min(1, ahead)), steer: Math.max(-1, Math.min(1, side)), boost, air, rush, gear });
-        if (hovering && !soaring) pace = driving ? drive.along(turn) : Math.hypot(ahead, side) > 0.15 ? run : 0;
+        if (hovering && !soaring) pace = driving ? drive.along(turn) : push > LEAST ? run : 0;
         soaring = hovering;
         if (hovering) {
           // Left and right turn, forward flies, and with neither it stays where it is.
-          const { ahead: to, sink } = hoverOf(Math.max(-1, Math.min(1, ahead))), boost = (1 + (FLYING - 1) * rush) * gearOf(onward, true);
-          pace += ((careful ? airPace(ahead, at.y - world.ground(at.x, at.z), boost) : to * boost) - pace) * Math.min(1, dt * (careful && !ahead ? 5 : 2.5));
+          const { ahead: to, sink } = hoverOf(careful ? soft(ahead) : Math.max(-1, Math.min(1, ahead))), boost = (1 + (FLYING - 1) * rush) * gearOf(onward, true);
+          pace += ((careful ? airPace(to, at.y - world.ground(at.x, at.z), boost) : to * boost) - pace) * Math.min(1, dt * (careful && !ahead ? 5 : 2.5));
           yaw -= (careful ? soft(side) : side) * 1.1 * dt;
           const off = yaw + Math.PI - turn, n = Math.max(1, Math.ceil((Math.abs(pace) * dt) / 0.25));
           turn += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 6);

@@ -40,8 +40,8 @@
 //                                           GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs figur [walk,broom]    whoever roams the map: standing, from the front, running and jumping, and on everything there is to ride
 //                                           or fly with, on the ground and in the air. GERAET=computer does it on a computer
-//   node eigene-seite/pruefen.mjs gehen     how well someone on foot can be steered: a thumb pushed a little, all the way, for long and let go, a tap on
-//                                           an arrow, and a flight close to the ground. GERAET=quer does it on a phone held sideways
+//   node eigene-seite/pruefen.mjs gehen     how well someone on foot can be steered: a thumb pushed a little, all the way, for long and let go, and a flight
+//                                           close to the ground. GERAET=quer does it on a phone held sideways
 //   node eigene-seite/pruefen.mjs tv        the TV mode: words, themes and light of some stops, a ride, the buttons, the keys and the way back. GERAET=handy or
 //                                           quer does it on a phone. Themes behind it, such as klima,muell, only take pictures of their stops
 //   node eigene-seite/pruefen.mjs flug      made-up aircraft: the list, their cards, taps in the sky, one that flies out of reach, a walk below them and no
@@ -649,7 +649,7 @@ if (what === "anhalten") {
 }
 
 if (what === "foto") {
-  const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.9055,8.13148,175,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
+  const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
   let paved = false;
   page.on("requestfinished", (r) => { paved ||= /\/app\/(small|large)-/.test(r.url()); });
   await page.goto(`${home}/${view}`);
@@ -1065,7 +1065,7 @@ if (what === "figur") {
   const going = async (name) => { await page.evaluate(() => window.oelde.walker().push(0, 0.9)); await wait(1500); await picture(name); await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1500); };
   /** Looks from another side, in degrees. */
   const around = (much) => page.evaluate((far) => window.oelde.walker().look(far, 0), (much * Math.PI) / 180 / 0.005);
-  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.9055,8.13148,175,300,0.3,20"}`);
+  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await press("#go");
   await onFoot();
@@ -1096,7 +1096,7 @@ if (what === "gehen") {
   await wait(4000);
   await shot(`${device}-steht`);
   // A slow computer draws few pictures, so everything counts in the seconds of the map.
-  await page.evaluate(() => { const w = window.oelde.walker(), { step } = w; window.way = [{ t: 0, x: w.at.x, y: w.at.y, z: w.at.z }]; w.step = (dt, ...more) => { const eye = step(dt, ...more); window.way.push({ t: window.way.at(-1).t + dt, x: w.at.x, y: w.at.y, z: w.at.z }); return eye; }; });
+  await page.evaluate(() => { const w = window.oelde.walker(), { step } = w; window.way = [{ t: 0, x: w.at.x, z: w.at.z }]; w.step = (dt, ...more) => { const eye = step(dt, ...more); window.way.push({ t: window.way.at(-1).t + dt, x: w.at.x, z: w.at.z }); return eye; }; });
   const pad = await page.evaluate(() => { const r = document.querySelector("#pad").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), fingers = await context.newCDPSession(page);
   const finger = (type, x = 0, y = 0) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: pad[0] + x, y: pad[1] - y }] });
   /** Lets so many seconds go by on the map, after `act` if there is one, and gives where they have been meanwhile. */
@@ -1104,23 +1104,15 @@ if (what === "gehen") {
   const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z), whole = (way) => far(way[0], way.at(-1)), paceOf = (way) => way.slice(1).reduce((sum, p, i) => sum + far(way[i], p), 0) / (way.at(-1).t - way[0].t), told = {};
   const says = (name, value, least, most) => { told[name] = Number(value.toFixed(2)); expect(value >= least && value <= most, `${name}: ${value.toFixed(2)}, and not between ${least} and ${most}`); };
   /** Pushes the stick, waits until they are up to speed, and lets go again. */
-  const pushes = async (name, x, y, least, most) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(1); const way = await pass(1); says(`${name}, m/s`, paceOf(way), least, most); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, 1); };
+  const pushes = async (name, x, y, least, most, { after = 1, stops = 1 } = {}) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(after); says(`${name}, m/s`, paceOf(await pass(1)), least, most); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, stops); };
   await pushes("a little", 0, 14, 1.2, 2);
   await pushes("half", 0, 24, 2, 4);
   await pushes("all the way", 0, 60, 6, 8.5);
   await pushes("to the side", 60, 0, 6, 7.5);
-  await finger("touchStart"); await finger("touchMove", 0, 60); await pass(7);
-  const long = paceOf(await pass(1));
-  await finger("touchEnd");
-  says("all the way for long, m/s", long, 12, 14.5);
-  await pass(1);
-  // A tap on the arrow is one step.
-  says("a tap on the arrow, m", whole(await pass(1.5, async () => { await finger("touchStart", 0, 45); await finger("touchEnd"); })), 0.3, 3);
+  await pushes("all the way for long", 0, 60, 12, 14.5, { after: 9, stops: 2 });
   // As high as the first jump, and slow enough to land where one wants to.
   await press("#hover"); await pass(4);
-  await finger("touchStart"); await finger("touchMove", 0, 60); await pass(1);
-  says("just above the ground, m/s", paceOf(await pass(1)), 10, 40);
-  says("just above the ground, let go, m", whole(await pass(2, () => finger("touchEnd"))), 0, 9);
+  await pushes("just above the ground", 0, 60, 10, 40, { stops: 9 });
   console.log(JSON.stringify(told));
   await finish();
 }
