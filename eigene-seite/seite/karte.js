@@ -814,12 +814,12 @@ const setOut = async (spot) => {
     const near = (aim ? [aim] : SIGHTS).map(({ at: [lat, lon] }) => [(lon - CENTER[1]) * WIDE - me.at.x, (CENTER[0] - lat) * 111320 - me.at.z]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     if (Math.hypot(...near) < 400) { const off = Math.atan2(-near[0], -near[1]) - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, 0); }
     pressWay("walk");
-    me.watch((now) => { steers = now.driving && !now.hovering; afoot = !now.driving && !now.high; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
+    me.watch((now) => { rides = now.driving; steers = rides && !now.hovering; afoot = !rides && !now.high; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
     roaming(true);
     void guide.start(city, me);
     read(); reader = setInterval(read, 300);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
+    hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
@@ -848,7 +848,7 @@ $("hover").onclick = () => me?.hover();
 heldDown($("down"), { down: () => me?.dive(true), up: () => me?.dive(false), press() { me?.dive(true); setTimeout(() => me?.dive(false), 600); } });
 
 /** Whether left and right turn a wheel, as in a car on the ground. */
-let steers = false;
+let steers = false, /** Whether they sit on or in something, on the ground or in the air. */ rides = false;
 /** How many pixels of dragging turn the view by one radian. */
 const TURN = 200;
 /** Turns the view 30 degrees to the side, or a bit up or down, for whoever can't drag. The next one waits until it is done, so a key can be held down too. */
@@ -870,23 +870,27 @@ const lookOver = (dx, dy) => {
 const STEPS = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
 /** The finger on the pad and the arrow that it may be tapping, when the last one went up, and what comes a moment later. */
 let stick = null, lifted = 0, soon = 0;
+/** How far the button on the pad moves, in pixels. A thumb that steers the figure has the whole pad for it, so that there is room between walking and running, and the button then follows it more slowly. */
+const FAR = 44, WHOLE = 60;
 const lean = (e) => {
   // A small screen shows it smaller than it is.
-  const r = $("pad").getBoundingClientRect(), wide = $("pad").offsetWidth, [x, y] = [e.clientX - r.left, e.clientY - r.top].map((n) => (n * wide) / r.width - wide / 2), k = Math.min(1, 44 / (Math.hypot(x, y) || 1));
-  $("pad").firstElementChild.style.transform = `translate(${x * k}px,${y * k}px)`;
-  me?.push((x * k) / 44, (-y * k) / 44);
+  const r = $("pad").getBoundingClientRect(), wide = $("pad").offsetWidth, [x, y] = [e.clientX - r.left, e.clientY - r.top].map((n) => (n * wide) / r.width - wide / 2), far = Math.max(Math.hypot(x, y), rides ? FAR : WHOLE), dx = x / far, dy = y / far;
+  $("pad").firstElementChild.style.transform = `translate(${dx * FAR}px,${dy * FAR}px)`;
+  me?.push(dx, -dy);
 };
-const upright = () => { clearTimeout(soon); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
+/** Lets go of the arrows. */
+const loose = () => { clearTimeout(soon); for (const way in STEPS) me?.held.delete(way); };
+const upright = () => { loose(); stick = null; $("pad").firstElementChild.style.transform = ""; me?.push(0, 0); };
 /** Whether an arrow turns the view instead of going there. While the phone does that, it is a step to the side. */
 const looks = (way) => STEPS[way][0] !== 0 && !steers && !stroll?.on;
-/** Goes where an arrow points. A car only turns while it drives. A tap on it lasts 400 ms, which is one long step. */
-const walk = (way) => { const [side, ahead] = STEPS[way]; me?.push(side * 0.9, (ahead || Number(steers)) * 0.9); };
-const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); clearTimeout(soon); walk(way); soon = setTimeout(upright, 400); };
+/** Goes where an arrow points, as the arrow keys do. A car only turns while it drives. A tap on it lasts 400 ms, which is one step on foot. */
+const walk = (way) => { me?.held.add(way); if (steers && STEPS[way][0]) me?.held.add("up"); };
+const step = (way) => { if (looks(way)) return lookOver(STEPS[way][0], 0); loose(); walk(way); soon = setTimeout(upright, 400); };
 /** The finger stays longer than a tap, or moves away, so it isn't one. */
-const drags = (e) => { clearTimeout(soon); stick.way = null; lean(e); };
+const drags = (e) => { loose(); stick.way = null; lean(e); };
 $("pad").onpointerdown = (e) => {
   hint();
-  clearTimeout(soon);
+  loose();
   const way = e.target.closest("button")?.dataset.way;
   stick = { id: e.pointerId, x: e.clientX, y: e.clientY, way };
   $("pad").setPointerCapture(e.pointerId);
