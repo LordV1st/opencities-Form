@@ -11,6 +11,8 @@ import { $, badge, focusOn, icon, link, make, number, refill } from "./bau.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
+/** Whether what there is to read covers the menu, as in a window that someone zoomed in to 400 %. karte.css has the same limits. */
+const tight = matchMedia("(max-width:559px) and (max-height:420px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
 let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where people came from who opened the sheet with the keyboard, and where they go if that is gone. */ came = null, rest = () => [], /** Where the buttons of its top row were until a moment ago. */ was = null;
 
@@ -62,7 +64,7 @@ const draw = (focus) => {
   if (page) {
     const before = stack.at(-2);
     // On a phone the menu stands right below, so its own pages need no way back, and the title keeps the row for itself.
-    $("back").hidden = !before || (before.full && !wide.matches);
+    $("back").hidden = !before || (before.full && !wide.matches && !tight.matches);
     $("back").querySelector("span").textContent = before?.title ?? "";
     $("back").setAttribute("aria-label", `Zurück: ${before?.title ?? ""}`);
     // Beside the map the first list always stays, so there is nothing to close.
@@ -141,6 +143,7 @@ $("sheet").addEventListener("click", (e) => {
   was = null; e.stopPropagation(); e.preventDefault(); meant.click();
 }, true);
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
+tight.addEventListener("change", () => draw());
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
 // A finger pulls the sheet up, by its top or, while it is low, by any part of it. By its top it goes down too, and in the end away.
 let from = null;

@@ -147,9 +147,12 @@ test("one tap counts after a moment, and two quick ones together", (t) => {
   assert.equal(taps.second([200, 100]), false);
   assert.deepEqual(said, ["one", "three"]);
   taps.tap([100, 100], () => said.push("four"));
+  taps.settle();
+  assert.deepEqual(said, ["one", "three", "four"]);
+  taps.tap([100, 100], () => said.push("five"));
   taps.stop();
   t.mock.timers.tick(1000);
-  assert.deepEqual(said, ["one", "three"]);
+  assert.deepEqual(said, ["one", "three", "four"]);
 });
 
 test("a place's size is what a visitor downloads", () => {

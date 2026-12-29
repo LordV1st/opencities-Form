@@ -75,6 +75,16 @@ test("the address follows once the view rests, and the way back doesn't fly to a
   view = ""; page.wait(2000);
   assert.equal(on.location.hash, "");
 });
+test("a reload keeps the address, although what was open isn't yet", (t) => {
+  const on = browser(), page = pageOn(t, on);
+  page.change("theme");
+  on.history.replaceState(on.history.state, "", "#blick=2&thema=wind");
+  on.navigator.userActivation.hasBeenActive = false;
+  // The page starts anew in the same history.
+  wayBack({ layers: () => [], address: () => null, visit: () => page.visits.push("again") }, on);
+  page.wait();
+  assert.deepEqual([on.at, on.location.hash, page.visits], [0, "#blick=2&thema=wind", []]);
+});
 test("a link behind the # opens, and so does the one before it on the way back", (t) => {
   const on = browser("#rathaus"), page = pageOn(t, on);
   page.change("card");

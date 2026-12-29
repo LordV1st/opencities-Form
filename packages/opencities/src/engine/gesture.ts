@@ -17,13 +17,16 @@ export function tapsOf(pause = 300, near = 40) {
   const take = () => { const tap = first; clearTimeout(tap?.timer); first = null; return tap; };
   return {
     /** A finger tapped at a spot. `means` does what the tap is for, unless a second one follows. */
-    tap(at: Spot, means: () => void) { first = { at, means, timer: setTimeout(() => take()?.means(), pause) }; },
+    tap(at: Spot, means: () => void) { first = { at, means, timer: setTimeout(() => this.settle(), pause) }; },
     /** Whether a finger that comes down at a spot makes this the second tap. If it lands elsewhere, the first one counts right away. */
     second(at: Spot): boolean {
       const tap = take(), close = tap !== null && Math.hypot(at[0] - tap.at[0], at[1] - tap.at[1]) <= near;
       if (!close) tap?.means();
       return close;
     },
-    stop: take,
+    /** The tap that waits counts right away. */
+    settle() { take()?.means(); },
+    /** Forgets it. */
+    stop() { take(); },
   };
 }

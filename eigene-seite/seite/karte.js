@@ -126,7 +126,9 @@ const showTheme = (theme, still = false) => {
   if (!city || !(theme.list || ready.has(theme.id))) return toast("Dieses Thema lädt noch. Bitte gleich noch einmal versuchen.");
   const goal = looksAt(), anew = active !== theme;
   // The search and the map no longer name the place that people were at before.
-  if (anew) { $("q").value = ""; city.point(null); wear(theme); }
+  // A theme that comes by itself, because its data took a while, leaves them to whoever is typing.
+  if (anew && document.activeElement !== $("q")) { $("q").value = ""; city.point(null); }
+  if (anew) wear(theme);
   reopen(theme);
   showChips();
   if (anew && !still) overlook(theme, goal);
@@ -646,7 +648,9 @@ $("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {
 $("q").addEventListener("input", look);
 $("q").addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!hits.length) return; e.preventDefault(); if (answered === null) look(); else point(e.key === "ArrowDown" ? (at + 1) % hits.length : at > 0 ? at - 1 : hits.length - 1); }
-  else if (e.key === "Escape" || e.key === "Tab") shut();
+  // Some browsers empty the field with Escape by themselves, and it would offer something again.
+  else if (e.key === "Escape") { e.preventDefault(); if ($("q").value) { $("q").value = ""; city?.point(null); } shut(); }
+  else if (e.key === "Tab") shut();
 });
 $("find").onsubmit = async (e) => { e.preventDefault(); if (answered !== $("q").value) await look(); if (at >= 0) choose(hits[at]); };
 document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.target)) shut(); });
