@@ -641,7 +641,7 @@ if (what === "anhalten") {
   for (const [name, click] of [["A finger", (s) => page.tap(s)], ["A screen reader", press]]) {
     const ahead = await tap("up", click), left = await tap("left", click), right = await tap("right", click);
     console.log(name, JSON.stringify({ ahead, left, right }));
-    expect(ahead.went > 1 && ahead.went < 12 && !ahead.turned, `${name} on the arrow ahead: ${JSON.stringify(ahead)}`);
+    expect(ahead.went > 0.3 && ahead.went < 3 && !ahead.turned, `${name} on the arrow ahead: ${JSON.stringify(ahead)}`);
     expect(Math.abs(left.turned - 30) < 3 && Math.abs(right.turned + 30) < 3, `${name} on the arrows to the sides: ${JSON.stringify([left, right])}`);
   }
   await shot("pfeile");
@@ -649,7 +649,7 @@ if (what === "anhalten") {
 }
 
 if (what === "foto") {
-  const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
+  const device = process.env.GERAET ?? "computer", finger = device !== "computer", view = `#blick=${process.env.BLICK ?? "51.9055,8.13148,175,300,0.3,20"}`, name = (kind) => `${device}-${kind}`;
   let paved = false;
   page.on("requestfinished", (r) => { paved ||= /\/app\/(small|large)-/.test(r.url()); });
   await page.goto(`${home}/${view}`);
@@ -1065,7 +1065,7 @@ if (what === "figur") {
   const going = async (name) => { await page.evaluate(() => window.oelde.walker().push(0, 0.9)); await wait(1500); await picture(name); await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1500); };
   /** Looks from another side, in degrees. */
   const around = (much) => page.evaluate((far) => window.oelde.walker().look(far, 0), (much * Math.PI) / 180 / 0.005);
-  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`);
+  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.9055,8.13148,175,300,0.3,20"}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await press("#go");
   await onFoot();
@@ -1089,7 +1089,7 @@ if (what === "figur") {
 if (what === "gehen") {
   const device = process.env.GERAET ?? "handy";
   // A straight road between fields, with nothing in the way for a while.
-  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.8262,8.1437,60,300,0.3,20"}`);
+  await page.goto(`${home}/#blick=${process.env.BLICK ?? "51.9055,8.13148,175,300,0.3,20"}`);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await press("#go");
   await onFoot();
@@ -1099,21 +1099,28 @@ if (what === "gehen") {
   await page.evaluate(() => { const w = window.oelde.walker(), { step } = w; window.way = [{ t: 0, x: w.at.x, y: w.at.y, z: w.at.z }]; w.step = (dt, ...more) => { const eye = step(dt, ...more); window.way.push({ t: window.way.at(-1).t + dt, x: w.at.x, y: w.at.y, z: w.at.z }); return eye; }; });
   const pad = await page.evaluate(() => { const r = document.querySelector("#pad").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }), fingers = await context.newCDPSession(page);
   const finger = (type, x = 0, y = 0) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: pad[0] + x, y: pad[1] - y }] });
-  /** Lets so many seconds go by on the map, and gives where they have been meanwhile. */
-  const pass = async (seconds) => { const from = await page.evaluate(() => window.way.length - 1); await page.waitForFunction(([i, s]) => window.way.at(-1).t - window.way[i].t >= s, [from, seconds], { timeout: 240_000 }); return page.evaluate((i) => window.way.slice(i), from); };
+  /** Lets so many seconds go by on the map, after `act` if there is one, and gives where they have been meanwhile. */
+  const pass = async (seconds, act) => { const from = await page.evaluate(() => window.way.length - 1); await act?.(); await page.waitForFunction(([i, s]) => window.way.at(-1).t - window.way[i].t >= s, [from, seconds], { timeout: 240_000 }); return page.evaluate((i) => window.way.slice(i), from); };
   const far = (a, b) => Math.hypot(b.x - a.x, b.z - a.z), whole = (way) => far(way[0], way.at(-1)), paceOf = (way) => way.slice(1).reduce((sum, p, i) => sum + far(way[i], p), 0) / (way.at(-1).t - way[0].t), told = {};
   const says = (name, value, least, most) => { told[name] = Number(value.toFixed(2)); expect(value >= least && value <= most, `${name}: ${value.toFixed(2)}, and not between ${least} and ${most}`); };
   /** Pushes the stick, waits until they are up to speed, and lets go again. */
-  const pushes = async (name, x, y, least, most, long = 1) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(1); const way = await pass(long); if (long > 1) await shot(`${device}-${name}`); await finger("touchEnd"); says(name, paceOf(way), least, most); says(`${name}, let go`, whole(await pass(1)), 0, 1); };
-  await pushes("a little, m/s", 0, 14, 1.2, 2);
-  await pushes("half, m/s", 0, 24, 2, 4);
-  await pushes("all the way, m/s", 0, 60, 6, 8.5);
-  await pushes("to the side, m/s", 60, 0, 6, 7.5);
+  const pushes = async (name, x, y, least, most) => { await finger("touchStart"); await finger("touchMove", x, y); await pass(1); const way = await pass(1); says(`${name}, m/s`, paceOf(way), least, most); says(`${name}, let go, m`, whole(await pass(1, () => finger("touchEnd"))), 0, 1); };
+  await pushes("a little", 0, 14, 1.2, 2);
+  await pushes("half", 0, 24, 2, 4);
+  await pushes("all the way", 0, 60, 6, 8.5);
+  await pushes("to the side", 60, 0, 6, 7.5);
   await finger("touchStart"); await finger("touchMove", 0, 60); await pass(7);
   const long = paceOf(await pass(1));
   await finger("touchEnd");
   says("all the way for long, m/s", long, 12, 14.5);
   await pass(1);
+  // A tap on the arrow is one step.
+  says("a tap on the arrow, m", whole(await pass(1.5, async () => { await finger("touchStart", 0, 45); await finger("touchEnd"); })), 0.3, 3);
+  // As high as the first jump, and slow enough to land where one wants to.
+  await press("#hover"); await pass(4);
+  await finger("touchStart"); await finger("touchMove", 0, 60); await pass(1);
+  says("just above the ground, m/s", paceOf(await pass(1)), 10, 40);
+  says("just above the ground, let go, m", whole(await pass(2, () => finger("touchEnd"))), 0, 9);
   console.log(JSON.stringify(told));
   await finish();
 }
