@@ -404,12 +404,31 @@ const address = $("help").querySelector("[href^='mailto:']"), report = () => { $
 /** Whether someone holds everything still that moves by itself. A device that asks for less motion does so anyway. */
 let frozen = false;
 const freeze = (on) => { frozen = on; city?.pause(on); if (!on) daytime.tick(); sheet.fresh("mehr"); };
+/** Whether the names of the streets lie on them. They stay with every theme until someone takes them off. */
+let named = false;
+const nameStreets = async (on = !named) => {
+  if (!city) return;
+  const show = (now) => { named = now; $("names").setAttribute("aria-pressed", now); sheet.fresh("mehr"); };
+  show(on);
+  const { year = null } = on ? (await city.past()) ?? {} : {};
+  // Almost from the side, houses hide the streets, so the view goes up a little.
+  if (on && !year && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
+  let there = null;
+  try { there = await city.streetNames({ on }); } catch (error) { console.error(error); }
+  if (on && !there) { show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
+  if (year) return toast("Auf alten Karten und Luftbildern stehen keine Straßennamen. Sie erscheinen, sobald die Zeitreise aus ist.");
+  // From far away no street is wide enough for its name, and from the ground nobody could read it.
+  if (on) setTimeout(async () => { if (named && !(await city.streetNames()).shown.length) toast("Von hier aus ist kein Straßenname zu lesen. Näher heran und von oben erscheinen sie."); }, 1500);
+};
+$("names").onclick = () => nameStreets();
 MEHR.body = () => {
   const box = make("div", "", { className: "list" });
   const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
   add("Hilfe", "Bedienung, Standort und Genauigkeit", () => $("help").showModal()).id = "ask";
   if (address) add("Fehler melden", "Wenn auf der Karte etwas nicht stimmt", report);
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", () => share()).id = "share";
+  const signs = add("Straßennamen", "Liegen auf der Fahrbahn und folgen jeder Kurve", () => nameStreets());
+  signs.id = "signs"; signs.setAttribute("aria-pressed", named);
   add("Foto machen", "Ausschnitt und Licht wählen, Bild sichern oder teilen", () => snap());
   add("TV-Modus", "Die Karte fliegt von selbst durch Oelde", () => watch());
   if (!calm) {
@@ -569,7 +588,7 @@ const watch = async (alone = false) => {
 const busy = () => fotos?.on || tv?.on || skies?.on;
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
+const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Sonnenstand", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Abend", "Nacht"], open: weather.open }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), { name: "Straßennamen", kind: "Karte", words: ["Straßenname", "Straßenschilder", "Beschriftung"], open: () => nameStreets(true) }, { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, ...(address ? [{ name: "Fehler melden", kind: "Mehr", words: ["Kontakt", "E-Mail", "Hinweis"], open: report }] : [])];
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null;
 /** Asks the themes for what the search finds inside them. Some fetch it only now. The search doesn't wait for them, and looks again when they are here. */
 const delve = () => { for (const theme of THEMES) if (theme.entries && ready.has(theme.id) && !inside[theme.id]) { inside[theme.id] = []; Promise.resolve(theme.entries(city)).then((all) => { inside[theme.id] = all.map((e) => Object.assign(e, { theme })); if (answered !== null) again(); }, (error) => { console.warn(error); delete inside[theme.id]; }); } };

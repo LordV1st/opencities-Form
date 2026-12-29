@@ -57,6 +57,7 @@
   <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.500 8h11v3.500a5.500 5.500 0 0 1-11 0zM12 17v4"/></symbol>
   <symbol id="i-raise" viewBox="0 0 24 24"><path d="M7.500 10v9a1.500 1.500 0 0 0 1.500 1.500h6a1.500 1.500 0 0 0 1.500-1.500v-9a1.500 1.500 0 0 0-1.500-1.500h-6a1.500 1.500 0 0 0-1.500 1.500zM12 5.500v-3M7 6L5 3.700M17 6l2-2.300"/></symbol>
   <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 2.500c-1 0-1.500 1.200-1.500 2.700v4L3 14v2l7.500-2.300v4.300l-2 1.700v1.500l3.500-1 3.500 1v-1.500l-2-1.700v-4.300L21 16v-2l-7.500-4.800v-4c0-1.500-.5-2.700-1.500-2.700z"/></symbol>
+  <symbol id="i-sign" viewBox="0 0 24 24"><path d="M3.500 5h17v7h-17zM7 8.500h10M12 12v8"/></symbol>
   <symbol id="i-road" viewBox="0 0 24 24"><path d="M8.500 4L4 20M15.500 4L20 20M12 5v2.500M12 11v2.500M12 17v3"/></symbol>
   <symbol id="i-border" viewBox="0 0 24 24"><path d="M5 8l6-4 7 3 2 7-5 6-8-1-3-5z" stroke-dasharray="3.2 3.2"/></symbol>
   <symbol id="i-monument" viewBox="0 0 24 24"><path d="M3.500 9.500L12 4l8.500 5.500zM5 20h14M6.500 9.500V17M10.200 9.500V17M13.800 9.500V17M17.500 9.500V17M5.500 17h13"/></symbol>
@@ -114,6 +115,7 @@
       <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
       <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
       <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
+      <button id="names" aria-label="Straßennamen" aria-pressed="false"><svg><use href="#i-sign"/></svg>Straßen</button>
       <button id="photos" aria-label="Foto machen"><svg><use href="#i-photo"/></svg>Foto</button>
     </div>
   </div>
@@ -183,7 +185,7 @@
   <div class="sheet">
     <button id="shut" class="shut" aria-label="Hilfe schließen">×</button>
     <h2 id="help-h">So geht’s</h2>
-    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
+    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. „Straßen“ schreibt die Straßennamen auf die Fahrbahn, am Handy steht der Knopf unter „Ansicht“. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
     {{MELDEN}}
     <div class="cols">
       <section class="touch"><h3>Mit dem Finger</h3>
