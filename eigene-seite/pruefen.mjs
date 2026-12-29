@@ -2326,6 +2326,14 @@ if (what === "standort") {
   await press("#here");
   await page.waitForFunction(() => document.querySelector("#here").dataset.state === "follows", null, { timeout: 60_000 });
   await there(next, 300, "Back at the spot");
+  // An iPhone's needle is slow, and turns around when the phone leans back past upright. The map goes by its other angles.
+  const iphone = (beta, facing = 0, needle = facing, times = 20) => page.evaluate(([e, times]) => { for (let i = 0; i < times; i++) dispatchEvent(Object.assign(new Event("deviceorientation"), e)); }, [{ alpha: (360 - facing) % 360, beta, gamma: 0, webkitCompassAccuracy: needle === null ? -1 : 10, webkitCompassHeading: (needle + 360 - NEEDLE) % 360 }, times]);
+  await iphone(50, 40, 40, 300);
+  await there(next, 40, "With an iPhone");
+  await iphone(100, 40, 220); await iphone(70, 130, 40); await iphone(70, 130, null);
+  await there(next, 130, "After an iPhone was turned quicker than its needle");
+  await point(300);
+  await there(next, 300, "With the first phone again");
   // The phone as a window: the map looks where it points, and afterwards it is as before.
   const before = await far();
   await press("#peek");
@@ -2418,7 +2426,6 @@ if (what === "standort") {
   await wait(500);
   expect(Math.abs(apart(await west(), -220)) > 60, "The view still follows the phone after looking around");
   // An iPhone that doesn't know north yet says what helps, also after a thumb on the pad has taken the hint away.
-  const iphone = (beta) => page.evaluate((b) => dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: 0, beta: b, gamma: 0, webkitCompassAccuracy: 10, webkitCompassHeading: 0 })), beta);
   await lookThrough();
   await iphone(95);
   expect(/flach halten/.test(await page.textContent("#hint")), "Nobody hears how an iPhone finds north while walking");

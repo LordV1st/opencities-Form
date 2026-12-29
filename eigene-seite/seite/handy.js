@@ -2,12 +2,10 @@
 // own spot with it, and whoever walks or flies through the town sees where it points, with their own eyes. The page loads this when
 // someone first asks for it. How the phone is held stays on the device, so keep it that way: the privacy page says so.
 import { $ } from "./bau.js";
-import { feel, level, turnedBy } from "./ortung.js";
+import { feel, HELP, inOneGo, level, turnedBy } from "./ortung.js";
 
 /** How long a phone may take to say where it points, in milliseconds. */
 const PATIENCE = 5000;
-/** What helps an iPhone to know north. */
-const HELP = { unsure: ["Handy kurz flach halten", ["Hochkant, wie beim Lesen. Danach wieder", "hochhalten."]], weak: ["Kompass stellt sich ein …", ["Das Handy in der Luft wie eine", "liegende Acht bewegen."]] };
 
 /**
  * Someone holds the phone up until `stop`. `take` hears where it points, or the word for why it doesn't know that yet, see
@@ -58,7 +56,7 @@ export const strolling = {
           if (!told) hint("Das Handy drehen und neigen. Passt die Richtung nicht, das Bild zur Seite schieben.", 9000);
         } else if (help) {
           // A thumb on the pad takes every hint away, but this one still counts.
-          const text = `${help[0]}${help[0].endsWith("…") ? "" : "."} ${help[1].join(" ")}`;
+          const text = inOneGo(help);
           if ($("hint").textContent !== text) hint(text);
         }
         told = Boolean(pose);

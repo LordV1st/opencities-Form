@@ -32,52 +32,61 @@ export const turnedBy = (pose, degrees) => {
  * The compass direction someone looks who holds the phone like that, whether it lies flat in the hand, stands upright or leans
  * back to the sky. It gives null when the screen is held in a way that has no front.
  */
-const frontOf = ({ ahead, up }) => {
+export const frontOf = ({ ahead, up }) => {
   // Up the picture and into the screen point the same way over the ground, until the phone leans back past upright. Then its upper edge points behind the person.
   const way = [ahead[0] - ahead[2] * up[0], ahead[1] - ahead[2] * up[1]];
   return level(way) < 0.2 ? null : turn(bearing(way));
 };
-export const facingOf = (alpha, beta, gamma, turned = 0) => frontOf(poseOf(alpha, beta, gamma, turned));
 
-/** The direction in one event, from true north, or null when it has none. iPhones give the needle itself, for the top of the phone. */
-export const directionIn = (e, turned) => {
-  const needle = Number.isFinite(e.webkitCompassHeading) ? (e.webkitCompassAccuracy < 0 ? null : e.webkitCompassHeading + turned) : e.absolute && Number.isFinite(e.alpha) ? facingOf(e.alpha, e.beta, e.gamma, turned) : null;
-  return needle === null ? null : turn(needle + NEEDLE);
-};
+/** How far the picture is turned on the phone, in degrees. The older of the two always counts from the phone or tablet held upright, as its compass does. */
+export const turnOf = () => globalThis.orientation ?? globalThis.screen?.orientation?.angle ?? 0;
 
-/** An iPhone's needle and its other angles take about this long to agree, in milliseconds. */
-const SETTLE = 4000;
-/** How far the angles of an iPhone are from its needle, if that is measured from `way`. */
-const offOf = (e, way) => turn(e.webkitCompassHeading - bearing(way));
-/** Whether arrows point about the same way over the ground. */
-const agree = (ways) => ways.every((way) => Math.abs(swing(bearing(ways[0]), bearing(way))) < 45);
+/** An iPhone's needle and its other angles take about this long to agree, in milliseconds, and this long once the needle says something quite different for no reason. */
+const SETTLE = 4000, CORRECT = 1000;
+/** A needle lags behind, so for this long after a turn it may still say where the phone pointed before, in milliseconds. */
+const LAG = 1000;
+/** Whether an arrow says a direction over the ground at all, instead of pointing up or down. */
+const lies = (way) => level(way) > 0.2;
 /**
- * Reads the events of one phone, and gives where it points from true north, or null for an event that doesn't say it. Android
- * says it in one go. An iPhone counts its angles from any direction, quickly and smoothly, and tells the needle apart from
- * them, so this learns the difference between the two. It doesn't say what the needle is measured from: the upper end of the
- * phone, and of the picture in newer versions, or its back once it stands upright. So it starts where all of them point the
- * same way, as in the hand of someone who reads. Later, what fits best with the difference so far counts. Before it could
- * start, it gives "weak" while the needle doesn't work yet, and "unsure" while the phone is held differently.
+ * Reads the events of one phone. It gives the `pose` from true north, or null while nobody knows north, and in `doubt` why it
+ * isn't to be relied on yet, or null. For an event that says nothing about north it gives null. Android says it in one go. An
+ * iPhone counts its angles from any direction, quickly and smoothly, and tells the needle apart from them. The needle is slow,
+ * and close to upright it may turn around. So this learns the difference between the two, and turns with the angles.
+ *
+ * An iPhone doesn't say what its needle is measured from: the upper end of the phone, and of the picture in newer versions, or
+ * its back once it stands upright. So it is sure once all of them point the same way, as in the hand of someone who reads.
+ * Later, what fits best with the difference so far counts. Until then it guesses, and its doubt is "unsure". It is "weak"
+ * while the needle doesn't work yet.
  */
 export const compass = () => {
-  let off = null, last = 0, heard = 0;
+  let off = 0, /** How good the readings are that `off` comes from: 0 is a guess, 1 is right but shaky, and 2 is sure. There are none at -1. */ best = -1, heard = 0, last = 0, turns = [];
   return (e, turned, now) => {
     if (![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return null;
-    if (e.webkitCompassHeading === undefined) return e.absolute ? turnedBy(poseOf(e.alpha, e.beta, e.gamma, turned), NEEDLE) : null;
-    const pose = poseOf(e.alpha, e.beta, e.gamma, turned);
-    const works = Number.isFinite(e.webkitCompassHeading) && e.webkitCompassAccuracy >= 0, past = now - last;
+    const pose = poseOf(e.alpha, e.beta, e.gamma, turned), { top, up, ahead } = pose, needle = e.webkitCompassHeading, past = Math.min(100, now - last);
+    if (needle === undefined) return e.absolute ? { pose: turnedBy(pose, NEEDLE), doubt: null } : null;
     last = now;
-    // While the phone stands upright, its upper end points nowhere, and what the needle is measured from may just change.
-    const ways = [pose.top, pose.up, pose.ahead].filter((way) => level(way) > 0.2);
-    if (works && level(pose.top) > 0.2 && (off !== null || agree(ways))) {
-      off ??= offOf(e, pose.top);
-      const by = ways.map((way) => swing(off, offOf(e, way))).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
-      // The first moments count in full, and after that every reading only a little.
-      off = turn(off + by * Math.max(1 / ++heard, 1 - Math.exp(-past / SETTLE)));
+    // How far the upper end has turned while the needle may lag behind. On the way past upright it turns around.
+    const upper = bearing(top);
+    turns = [...turns.filter(([at]) => now - at < LAG), [now, upper]];
+    const turning = Math.max(...turns.map(([, was]) => Math.abs(swing(was, upper))));
+    if (Number.isFinite(needle) && e.webkitCompassAccuracy >= 0) {
+      const ways = [top, up, ahead].filter(lies).map(bearing), good = ways.some((way) => Math.abs(swing(upper, way)) > 45) ? 0 : lies(top) ? 2 : 1;
+      // A guess goes by the arrow that is most likely: the upper end while the phone lies on its side, and otherwise its back.
+      const fits = good || best === 2 ? ways : [turned && lies(top) ? upper : bearing(ahead)];
+      if (good > best) { off = needle - fits[0]; best = good; heard = 1; }
+      // While the phone stands upright, its upper end points nowhere, and what the needle is measured from may just change.
+      else if (good === best || (best === 2 && lies(top))) {
+        const by = fits.map((way) => swing(off, needle - way)).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
+        // The first moments count in full, after that every reading only a little, and hardly at all right after a turn.
+        off = turn(off + (by * Math.max(1 / ++heard, 1 - Math.exp(-past / (Math.abs(by) > 15 + turning ? CORRECT : SETTLE)))) / (1 + turning / 10));
+      }
     }
-    return off === null ? (works ? "unsure" : "weak") : turnedBy(pose, off + NEEDLE);
+    return best < 0 ? { pose: null, doubt: "weak" } : { pose: turnedBy(pose, off + NEEDLE), doubt: best < 2 ? "unsure" : null };
   };
 };
+/** What helps an iPhone that is in doubt, for each word that `compass` says, as a title and two lines. `inOneGo` makes a text of them. */
+export const HELP = { unsure: ["Handy kurz flach halten", ["Hochkant, wie beim Lesen. Danach wieder", "hochhalten."]], weak: ["Kompass stellt sich ein …", ["Das Handy in der Luft wie eine", "liegende Acht bewegen."]] };
+export const inOneGo = ([title, lines]) => `${title}${title.endsWith("…") ? "" : "."} ${lines.join(" ")}`;
 
 /** What to tell people whose phone gives no spot, for each word that `follow` says to `onError`. */
 export const NO_SPOT = { denied: "Der Browser darf den Standort nicht nutzen. Wie sich das ändern lässt, steht unter „Mehr“ in der Hilfe.", missing: "Der Standort lässt sich gerade nicht bestimmen. Bitte noch einmal versuchen." };
@@ -91,27 +100,30 @@ export const askCompass = async () => {
   try { return (await ask.call(DeviceOrientationEvent, true)) === "granted"; } catch { return false; }
 };
 
+/** Gives `heard` what `compass` makes of each event, and the event itself, until the function that it gives back is called. */
+export function sense(heard) {
+  let read = compass();
+  const point = (e) => { const is = read(e, turnOf(), e.timeStamp); if (is) heard(is, e); };
+  // After a while in another app, an iPhone may count its angles from somewhere else.
+  const back = () => { read = compass(); };
+  const events = { deviceorientation: point, deviceorientationabsolute: point, visibilitychange: back };
+  for (const [name, does] of Object.entries(events)) addEventListener(name, does);
+  return () => { for (const [name, does] of Object.entries(events)) removeEventListener(name, does); };
+}
+
 /**
  * Feels how the phone is held, without asking where it is, until the function that it gives back is called. `onFacing` gets each
- * new direction, and `onPose` where the phone points in every moment, see `compass`.
+ * new direction, and `onPose` where the phone points in every moment, or the word for what is in doubt, see `compass`.
  */
 export function feel({ onFacing, onPose }) {
   let last = null;
-  const read = compass();
-  const point = (e) => {
-    // The older of the two always counts from the phone or tablet held upright, as its compass does.
-    const turned = globalThis.orientation ?? globalThis.screen?.orientation?.angle ?? 0;
-    const pose = read(e, turned, e.timeStamp);
-    if (pose) onPose?.(pose);
-    // An iPhone's needle may turn around once the phone leans back past upright. What `compass` has learned doesn't.
-    const facing = !onFacing ? null : pose?.ahead?.[2] > 0 ? frontOf(pose) : directionIn(e, turned);
-    // A needle always trembles a little, and the map shouldn't.
-    if (facing === null || (last !== null && Math.abs(swing(last, facing)) < 1)) return;
+  return sense(({ pose, doubt }) => {
+    onPose?.(doubt ?? pose);
+    const facing = pose && frontOf(pose);
+    // A hand always trembles a little, and the map shouldn't.
+    if (!onFacing || facing === null || (last !== null && Math.abs(swing(last, facing)) < 0.5)) return;
     onFacing((last = facing));
-  };
-  const events = ["deviceorientation", "deviceorientationabsolute"];
-  for (const name of events) addEventListener(name, point);
-  return () => { for (const name of events) removeEventListener(name, point); };
+  });
 }
 
 /**

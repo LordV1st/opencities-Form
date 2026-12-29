@@ -57,7 +57,7 @@ export function hereOf({ ground, scene, spot, dense, still }: { ground: Ground; 
       now.x += (to.x - now.x) * k;
       now.z += (to.z - now.z) * k;
       u.uAccuracy.value += (to.accuracy - u.uAccuracy.value) * k;
-      now.facing = to.facing === null ? null : now.facing === null ? to.facing : now.facing + swing(now.facing, to.facing) * near(6);
+      now.facing = to.facing === null ? null : now.facing === null ? to.facing : now.facing + swing(now.facing, to.facing) * near(12);
       u.uFacing.value = now.facing ?? 0;
       u.uKnown.value = now.facing === null ? 0 : 1;
       u.uBeam.value = distance * 0.14;

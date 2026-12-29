@@ -13,7 +13,7 @@ import { busNow } from "./fahrten.js";
 import { weather } from "./wetterknopf.js";
 import { opening, routeTo } from "./zeiten.js";
 import { wayBack } from "./zurueck.js";
-import { askCompass, canLocate, follow, NO_SPOT } from "./ortung.js";
+import { askCompass, canLocate, follow, HELP, inOneGo, NO_SPOT } from "./ortung.js";
 import { above, around as over, closest, facingOf, nearer, poseOf, viewOf, wayTo, whole } from "./blick.js";
 import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
@@ -492,7 +492,7 @@ const goHere = () => {
     Object.assign(self, { follows: true, shown: true, arrive: null, chosen: free ? distance : null });
     bound = null;
     tell(); showMine();
-    const explain = () => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. „Umsehen“ zeigt, was vor dem Handy liegt." : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); };
+    const explain = () => { if (self.follows) hint(self.facing !== null ? "Die Karte dreht sich mit. „Umsehen“ zeigt, was vor dem Handy liegt." : HELP[self.pose] ? inOneGo(HELP[self.pose]) : self.compass ? "Dieses Gerät meldet keine Himmelsrichtung. Die Karte dreht sich nur beim Gehen." : "Ohne Zugriff auf Bewegung und Ausrichtung dreht sich die Karte nur beim Gehen.", 7000); };
     // The compass may need a moment longer than the first spot.
     clearTimeout(self.wait);
     if (self.facing !== null) explain(); else self.wait = setTimeout(explain, 2500);
