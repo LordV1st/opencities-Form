@@ -64,7 +64,7 @@ const slipped = (asked, word, begun) => {
   return same(a.slice(1), w) || same(a, w.slice(1)) || same(a.slice(1), w.slice(1)) || (a.length > 1 && a[0] === w[1] && a[1] === w[0] && same(a.slice(2), w.slice(2)));
 };
 /** An umlaut is one letter for whoever leaves it out, as in "Bürgerbro", even though it is compared as two. */
-const whole = (word) => word.replace(/ae/g, "ä").replace(/oe/g, "ö").replace(/ue/g, "ü");
+const WHOLE = new Map(), whole = (word) => { let is = WHOLE.get(word); if (is === undefined) WHOLE.set(word, (is = word.replace(/ae/g, "ä").replace(/oe/g, "ö").replace(/ue/g, "ü"))); return is; };
 /** Every word that finds an entry. */
 const wordsIn = (entry) => (entry.all ??= [...new Set([(entry.plain ??= plain(entry.name)), ...kindsOf(entry).map(once), ...(entry.words ?? []).map(once), once(entry.town ?? "")].flatMap((t) => t.split(" ")).filter((w) => w.length > 3))]);
 /** What someone most likely meant who made a slip in a word, such as "Rathhaus", or null. A word that begins like one from the list is right as it is, and a short one or a number could become anything. */
@@ -74,7 +74,7 @@ const mended = (list, asked) => {
   const known = [...many.keys()].sort((a, b) => many.get(b) - many.get(a));
   const now = asked.split(" ").map((w) => {
     if (w.length < 4 || /\d/.test(w) || known.some((k) => k.startsWith(w))) return w;
-    const short = whole(w), slips = (k, begun) => slipped(w, k, begun) || slipped(short, whole(k), begun);
+    const slips = (k, begun) => slipped(w, k, begun) || (whole(k) !== k && slipped(whole(w), whole(k), begun));
     return known.find((k) => slips(k)) ?? known.find((k) => w.length > 4 && slips(k, true)) ?? w;
   }).join(" ");
   return now === asked ? null : now;
