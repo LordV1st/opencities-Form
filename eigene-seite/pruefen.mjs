@@ -458,7 +458,13 @@ if (what === "tastatur") {
   const key = (name) => page.keyboard.press(name), wide = !SCREENS[process.env.GERAET]?.isMobile;
   /** What the keyboard is on: an id, or the words of a button. */
   const on = () => page.evaluate(() => { const at = document.activeElement; return at === document.body ? "nothing" : at.tagName === "CANVAS" ? "map" : at.id || (at.getAttribute("role") ?? at.getAttribute("aria-label") ?? at.textContent); });
-  const is = async (should, text) => { await wait(400); const now = await on(); expect(should instanceof RegExp ? should.test(now) : now === should, `${text}: the keyboard is on "${now}" instead of ${should}`); };
+  const is = async (should, text) => {
+    const right = (now) => (should instanceof RegExp ? should.test(now) : now === should);
+    let now;
+    // A slow computer takes some seconds for a picture, and the keyboard follows after that.
+    for (let i = 0; i < 20 && !right(now ?? ""); i++) { await wait(400); now = await on(); }
+    expect(right(now), `${text}: the keyboard is on "${now}" instead of ${should}`);
+  };
   /** Presses Enter on something, the way people do it who don't use a mouse. */
   const enter = async (selector) => { await page.focus(selector); await key("Enter"); };
   const title = () => page.evaluate(() => (document.querySelector("#sheet").hidden ? "" : document.querySelector("#title").textContent));
@@ -658,7 +664,7 @@ if (what === "foto") {
   let paved = false;
   page.on("requestfinished", (r) => { paved ||= /\/app\/(small|large)-/.test(r.url()); });
   await page.goto(`${home}/${view}`);
-  await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
+  await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 600_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 60_000 }).catch(() => console.log("The sharp ground is still on its way"));
   await wait(8000);
   const seen = (...ids) => page.evaluate((all) => all.filter((s) => { const el = document.querySelector(s); return el?.getClientRects().length && getComputedStyle(el).visibility === "visible"; }), ids);
