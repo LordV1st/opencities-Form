@@ -8,7 +8,7 @@ import { pairs } from "./facades.ts";
 import { compactOf, letGo } from "./corners.ts";
 import { CONTRIBUTED, flatten } from "./data.ts";
 import { buildingGeometry, type Defines, fieldOf, type House, housesOn, isBowl, piecesOn } from "./houses.ts";
-import { type Part, partGeometry } from "./parts.ts";
+import { type Front, type Part, partGeometry } from "./parts.ts";
 import { buildDetail, type Extras } from "./detail.ts";
 import type { Piece } from "./explore/roofs.ts";
 import type { Rows, Spot } from "./squares.ts";
@@ -38,6 +38,8 @@ export type SceneData = {
   stadiums: [height: number, ...ring: number[]][];
   /** Real sections of some buildings, which take the place of their plain blocks. */
   parts?: Part[];
+  /** Walls whose windows are known, by the map id of their building. */
+  fronts?: Record<string, Front[]>;
   roads: [width: number, ...line: number[]][];
   green: number[][];
   /** Plots of farmland, by how green they are: 0 is bare soil, 1 young crops, 2 lush ones. */

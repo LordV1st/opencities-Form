@@ -54,6 +54,8 @@ function putTogether(folder, groundFor) {
   const models = all(folder, "models").sort((a, b) => known(a.id) - known(b.id)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn, true), { ...bareOf(scene), ...(hills && { hills }) });
   return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known(m.name) === i ? m : { ...m, number: known(m.name) })) }) };
 }
+/** The walls of a place whose real windows are known, by map id. See `Front` in engine/parts.ts. */
+export const frontsIn = (folder) => (existsSync(join(folder, "fronts.json")) ? read(folder, "fronts.json").walls : undefined);
 /** The trees of a place without those that were pylons, wires or the towers of wind turbines, and with what the extras change. Null if that leaves `trees.bin` as it is. */
 function treesIn(folder, { hills }, extras, place) {
   const lines = existsSync(join(folder, "power.json")), towers = existsSync(join(folder, "turbines.json")) ? towersOf(read(folder, "turbines.json").turbines) : [];
@@ -67,7 +69,7 @@ function treesIn(folder, { hills }, extras, place) {
 export const pitsOf = (place, extras) => [...(place.pits ?? []), ...extras.flatMap((x) => x.pits ?? [])];
 /** Everything that the site needs from a place and that extras add to: `place.json` and the map, and other files that change, by name. */
 export function wholeOf(folder) {
-  const { apart, ...place } = read(folder, "place.json"), extras = apart ? extrasIn(folder) : [], scene = sceneIn(folder, extras), trees = treesIn(folder, scene, extras, place), files = { ...(trees && { "trees.bin": trees }) };
+  const { apart, ...place } = read(folder, "place.json"), extras = apart ? extrasIn(folder) : [], scene = { ...sceneIn(folder, extras), fronts: frontsIn(folder) }, trees = treesIn(folder, scene, extras, place), files = { ...(trees && { "trees.bin": trees }) };
   if (!apart) return { place, scene, files, apart: false };
   const credits = extras.flatMap((x) => x.credit ?? []).map(({ german: _, ...s }) => s);
   if (credits.length) place.sources = [...place.sources, ...credits];
