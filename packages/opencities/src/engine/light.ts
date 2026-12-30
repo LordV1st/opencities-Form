@@ -96,6 +96,7 @@ export const JUMP = 15;
 /** Drawing all shadows again is a lot of work, so while the sun moves on, it waits for this much of a full step in between, which is about 0.15 seconds. */
 const APART = 0.4;
 
+/** How many times as strong the sun, the shade, the light on the ground and its shadows are. */
 export type Deep = { sun: number; shade: number; ground: number; dark: number };
 const PLAIN: Deep = { sun: 1, shade: 1, ground: 1, dark: 1 };
 /** One city's light. Every material shares these uniforms, so a new time of day reaches all of them at once. */
@@ -114,29 +115,29 @@ export function buildLight() {
     set: (time: Daylight) => (hour = hourOf(time)),
     /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `deeper` hears how much eyes have got used to a low sun, and says how many times as strong the sun, the shade, the light on the ground and its shadows should be. `turn` runs once, when the light has moved to its new place, and hears whether its shadows should be exact. */
     settle(step: number, storm: number, turn: (exact: boolean) => void, lift = 0, soft = 0, deeper?: (used: number) => Deep) {
-    used += (hour.used - used) * step;
-    const u = uniforms, deep = deeper?.(used) ?? PLAIN;
-    const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
-    waited += step;
-    // After a long way the sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
-    if (far) up = Math.max(0, up - step);
-    if (waits && (far ? up <= 0 : waited >= APART)) {
-      if (far) { beam.set(...hour.beam); glare.set(...hour.glare); dark = hour.dark * (1 - soft); }
-      const other = shines.exact !== hour.exact;
-      shines = hour;
-      u.uDisc.value.set(...hour.disc).normalize();
-      const sun = at(hour.sun).normalize();
-      // Without the real moon nothing moves all night, and shadows stay as they are.
-      if (other || !sun.equals(u.uSun.value)) { u.uSun.value.copy(sun); waited = 0; turn(hour.exact); }
-    }
-    if (!far || shines === hour) up = Math.min(1, up + step);
-    beam.lerp(at(shines.beam), step); glare.lerp(at(shines.glare), step); dark += (shines.dark * (1 - soft) - dark) * step;
-    u.uBeam.value.copy(beam).multiplyScalar(up * deep.sun); u.uGlare.value.copy(glare).multiplyScalar(up); u.uDark.value = Math.min(1, dark * up * deep.dark);
-    u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
-    clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);
-    u.uHorizon.value.copy(clear).lerp(stormy, storm);
-    u.uShade.value.lerp(at(hour.shade).multiplyScalar((1 + 0.16 * lift) * deep.shade), step); u.uGround.value.lerp(at(hour.ground).multiplyScalar(deep.ground), step);
-    u.uNight.value += (hour.night - u.uNight.value) * step;
-  },
+      used += (hour.used - used) * step;
+      const u = uniforms, deep = deeper?.(used) ?? PLAIN;
+      const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
+      waited += step;
+      // After a long way the sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
+      if (far) up = Math.max(0, up - step);
+      if (waits && (far ? up <= 0 : waited >= APART)) {
+        if (far) { beam.set(...hour.beam); glare.set(...hour.glare); dark = hour.dark * (1 - soft); }
+        const other = shines.exact !== hour.exact;
+        shines = hour;
+        u.uDisc.value.set(...hour.disc).normalize();
+        const sun = at(hour.sun).normalize();
+        // Without the real moon nothing moves all night, and shadows stay as they are.
+        if (other || !sun.equals(u.uSun.value)) { u.uSun.value.copy(sun); waited = 0; turn(hour.exact); }
+      }
+      if (!far || shines === hour) up = Math.min(1, up + step);
+      beam.lerp(at(shines.beam), step); glare.lerp(at(shines.glare), step); dark += (shines.dark * (1 - soft) - dark) * step;
+      u.uBeam.value.copy(beam).multiplyScalar(up * deep.sun); u.uGlare.value.copy(glare).multiplyScalar(up); u.uDark.value = Math.min(1, dark * up * deep.dark);
+      u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
+      clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);
+      u.uHorizon.value.copy(clear).lerp(stormy, storm);
+      u.uShade.value.lerp(at(hour.shade).multiplyScalar((1 + 0.16 * lift) * deep.shade), step); u.uGround.value.lerp(at(hour.ground).multiplyScalar(deep.ground), step);
+      u.uNight.value += (hour.night - u.uNight.value) * step;
+    },
   };
 }

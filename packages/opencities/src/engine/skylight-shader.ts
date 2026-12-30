@@ -14,7 +14,7 @@ const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
  * Light that doesn't come straight from the sun, and the shadows of trees. `lookAround` finds out what is known about a spot, once for each pixel or corner, and the others only work with that. Without
  * `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
  * with the light that sunny ground and walls throw back. `leafy` says how much sun gets past the trees. `onGround` looks by itself and lights the ground, where `sunny` says how much of the sun
- * reaches it, and `storm` how much of the sun the clouds take.
+ * reaches it, `storm` how much of the sun the clouds take, and `lamps` what street lamps give it.
  *
  * For each square, `sky` keeps how much of the sky is open at three heights and right above the ground or a roof. `below` is the light that comes back from below, with the height of the ground,
  * and `beside` the light that comes back from walls, with how high the shadows of trees lie.
