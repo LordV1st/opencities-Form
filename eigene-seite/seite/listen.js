@@ -12,7 +12,7 @@ export const LISTS = [
   { id: "post", name: "Post und Pakete", kinds: ["Post", "Briefkasten", "Paketautomat"], words: ["Briefkästen", "Paketautomaten", "Packstation", "Packstationen"] },
   { id: "wertstoffe", name: "Altglas und Altkleider", kinds: ["Altglas", "Altkleider", "Wertstoffe"], words: ["Glascontainer", "Container", "Recycling", "Flaschencontainer"] },
   { id: "spielplaetze", name: "Spielplätze", kinds: ["Spielplatz"] },
-  { id: "schulen", name: "Schulen und Kitas", kinds: ["Schule", "Kita", "Volkshochschule", "Musikschule", "Nachhilfe", "Fahrschule"], words: ["Kindergarten", "Kindergärten"] },
+  { id: "schulen", name: "Schulen und Kitas", kinds: ["Schule", "Kita", "Volkshochschule", "Musikschule", "Nachhilfe", "Fahrschule"], words: ["Kindergarten", "Kindergärten", "Schüler", "Schülerzahlen"], hint: "Im Schuljahr 2025/26 lernten an den Oelder Schulen zusammen etwa 3.370 Kinder und Jugendliche." },
   { id: "freizeit", name: "Freizeit und Kultur", kinds: ["Sport", "Park", "Schwimmbad", "Kino", "Museum", "Bücherei", "Bücherschrank", "Bühne", "Kultur", "Treffpunkt", "Veranstaltungen", "Sehenswürdigkeit", "Naturschutzgebiet", "Tiergehege", "Minigolf", "Bowling", "Golf", "Reiten", "Fitness", "Verein"] },
   { id: "geschichte", name: "Kunst und Geschichte", kinds: ["Kunstwerk", "Denkmal", "Schloss", "Historisches Gebäude", "Bodendenkmal"], words: ["Skulptur", "Statue", "Ehrenmal"] },
   { id: "unterkunft", name: "Übernachten", kinds: ["Hotel", "Pension", "Wohnmobilstellplatz"], words: ["Unterkunft", "Gästehaus", "Camping"] },
