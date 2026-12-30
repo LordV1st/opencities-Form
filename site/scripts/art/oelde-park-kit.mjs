@@ -150,7 +150,7 @@ async function sheetOfRepeats(list, pad = 16) {
   return { sheet, spots: wider.map((p, i) => (list[i].repeats ? [(p.x + pad) / width, (p.y + pad) / height, list[i].w / width, list[i].h / height] : spots[i])) };
 }
 
-/** Puts a model on the map. `draw(m, light, phone)` draws it; with `light` it leaves out everything that only shows up close. A model with `phone` is drawn once more for phones, with fewer triangles, instead of taking corners away from the full one. `phone` can also be how wide the sheet of pictures is there, instead of 1024 pixels. */
+/** Puts a model on the map. `draw(m, light, phone)` draws it; with `light` it leaves out everything that only shows up close. A model with `phone` is drawn once more for phones, with fewer triangles, instead of taking corners away from the full one. `phone` can also be how wide the sheet of pictures is there, instead of 1024 pixels. A model marked `thin` keeps every chain and rope on phones, as long as a phone can take them all. */
 export async function putOnMap(id, o, pictures) {
   const [full, plain] = [model(o.spot), model(o.spot)], scene = read(SCENE), place = read(`${FOLDER}place.json`), outlines = outlinesOf(scene);
   o.draw(full, false); o.draw(plain, true);
@@ -159,14 +159,14 @@ export async function putOnMap(id, o, pictures) {
   const bad = checkModel(made, `${id}.json`, { center: place.center, reach: scene.reach, outlines, low: lowestOf(scene.hills) });
   if (bad.length) throw new Error(bad.join("\n"));
   // Only the pictures that a drawing shows go into its file. The one for phones can show others than the full one.
-  const packed = async ({ s }, { wide, fine, room, small } = {}) => {
+  const packed = async ({ s }, { wide, fine, room, small, thin } = {}) => {
     const shown = (_, t) => s.kind[t] >= 10 && s.kind[t] !== ROOM, all = s.picture.filter(shown), used = [...new Set(all)];
     // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
     if (small) for (const n of used) { const many = all.filter((q) => q === n).length; if (pictures[n].cutout && many > 2400) throw new Error(`Picture ${n} of ${id} is on ${many} triangles. A cutout can be on 2400.`); }
     const { sheet, spots } = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
-    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots: spots.map((r, i) => (pictures[used[i]].shine ? [...r, pictures[used[i]].shine] : r)), fine, room });
+    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots: spots.map((r, i) => (pictures[used[i]].shine ? [...r, pictures[used[i]].shine] : r)), fine, room, thin });
   };
-  const near = await packed(full, { fine: o.fine, room: o.room, small: !o.phone });
+  const near = await packed(full, { fine: o.fine, room: o.room, small: !o.phone, thin: o.thin });
   if (o.phone) {
     const phone = model(o.spot);
     o.draw(phone, false, true);

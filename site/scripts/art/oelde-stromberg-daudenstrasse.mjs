@@ -44,7 +44,7 @@ export function daudenstrasse_1() {
   }, BEAM, { d: 0.036 }); braces(f, [[0.42, 0.5, 1.22, 4.9], [21.87, 0.5, 20.82, 4.9]], BEAM, WHITE);
   for (const u of [...left, ...right]) { inBay(f, u, 1.24, 3.57, 4.83); low(u) ? inBay(f, u, 1.24, 1.28, 2.56) : inBay(f, u, 1.24, 1.09, 2.58, { rows: 2, bar: 0.36 }); }
   f.box(11.73, 12.9, 0.12, 2.78, 0.02, "#26302e"); f.door(12.32, 1.0, 0.2, 2.72, "#2e3b38", { over: 0.4, d: 0.05, leaves: 1, panel: "#364541" }); for (let z = 0.4; z < 2.1; z += 0.16) f.bar(11.95, z, 12.7, z + 0.1, 0.03, 0.085, "#26312e", { step: 1 }); f.box(11.6, 13.05, 0, 0.16, 0.3, "#a99d8a");
-  for (const u of [7.35, 18.95]) f.bar(u, 4.06, u + 0.42, 4.2, 0.06, 0.32, "#4b4745", { step: 1, back: 0.2 });
+  for (const u of [7.35, 18.95]) { f.bar(u, 4.06, u + 0.42, 4.2, 0.06, 0.32, "#4b4745", { step: 1, back: 0.2 }); f.box(u + 0.19, u + 0.23, 4.11, 4.15, 0.3, "#4b4745"); }
   f.pipe(0.05, 0.2, 4.9, "#4a4a4a", 0.14); f.pipe(W - 0.02, 0.2, 4.9, "#4a4a4a", 0.14);
 
   // The dormer: dark boards, four windows between grey shutters

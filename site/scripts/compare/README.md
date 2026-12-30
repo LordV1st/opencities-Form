@@ -29,6 +29,21 @@ It takes `.glb` files, and `buildings/*.json`, `models/*.json` and `near/*.bin` 
 | nearer, farther | How far, measured at right angles to the surface. 95 of 100 spots stay below it. Where something new stands in front of the rest, it is the way to what was seen there before |
 | inside seen | How much shows the inside of a surface, through a hole or because a face is turned around. On the page, such spots are holes. Surfaces with two sides have none, and everything in `buildings/`, `models/` and `near/` has two |
 
+## Does something hang in the air?
+
+A sign without its arm, or a hatch above the roof, is easy to miss in a picture. So every round also looks for pieces that touch neither the ground nor anything that stands on it, and names them with their size, how far they are from the nearest thing, and where to change them. While there is one, `--accept` doesn't accept. For a file of a place, the ground, the houses and the other models around it count too. A `.glb` file stands on its lowest spot.
+
+```sh
+npm run floating -- places/de/oelde                       # everything that people added, both versions of every model, in half a minute
+npm run floating -- places/de/oelde kita-langstruempfe    # only this
+```
+
+- **What counts as touching:** 5 cm for a building made of sections, 10 cm for a model, and 15 cm for its version for phones, because packing moves the corners a little. The numbers are in `TOUCH` in `site/scripts/floating.mjs`.
+- **What is left out:** pieces shorter than 30 cm, leaves and wire mesh, which are pictures with holes, and what is hidden on all sides.
+- **What it can't see:** a beam that is held at only one of its ends counts as held. Look at the picture for that.
+- **When it finds something:** let the piece reach what holds it, or add the arm, the post or the rail that is there in reality. On phones, thin ropes and rails may have been lost on the way. `thin: true` for `packNear` keeps them.
+- **When something slips through,** improve the check and add it to `site/tests/floating.test.mjs`, so that it is found the next time.
+
 ## Photos and drawings
 
 They are named in a file for `--job`. Paths start at that file, and pixels count from the top left corner of the photo.
@@ -63,4 +78,5 @@ Only use photos as `AGENTS.md` allows, and never put a photo of someone's home o
 | `measure.py` | What is different between two pictures, and how an outline fits |
 | `sheets.py` | The pictures with everything on them |
 | `draw.py`, `render.mjs`, `page.js` | Draw the models in a browser without a window, with the map's own code for its files |
+| `../floating.mjs` | Finds what hangs in the air, also without the rest |
 | `test_compare.py` | `python3 -m unittest discover site/scripts/compare` |

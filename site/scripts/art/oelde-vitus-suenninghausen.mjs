@@ -7,8 +7,8 @@ import { putOnMap } from "./oelde-park-kit.mjs";
 import { bricks, copper, frameOn, pen, sandstone, slats } from "./oelde-rathaus-kit.mjs";
 
 const { abs, cos, max, min, PI, sin } = Math;
-/** The church's grid: x runs along the nave to the choir, y to the north. */
-const S = frameOn(441272.8, 5735554.9, 16);
+/** The church's grid: x runs along the nave to the choir, y to the north. The mesh that gave the heights below shows the ground at 137.25 m, and the map's laser scan at 135.9 m. In photos both doors stand on the paving, so the church stands on the map's ground. */
+const MESH = frameOn(441272.8, 5735554.9, 16), S = Object.assign(([x, y, ...z]) => MESH([x, y, ...z.map((v) => v - 1.35)]), MESH);
 const GROUND = 137.25, LOW = 136.5, MID = 2.95;
 const PICTURES = [
   bricks({ w: 640, h: 624, across: 10, rows: 32, tones: ["#6b4637", "#5f3f34", "#774e3e", "#4f3a34", "#845a47", "#3d3330", "#6b4c3f"], joint: "#a3957f", k: 41 }),

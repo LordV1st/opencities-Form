@@ -4,6 +4,7 @@ import { pen } from "./oelde-rathaus-kit.mjs";
 import { band, cap, concreteWall, every, H, L, ledge, pane, rim, SHUT, slab } from "./oelde-marienhospital-kit.mjs";
 import { along as valueAt } from "./tools.mjs";
 
+const { max, min } = Math;
 /** The lower and upper edge of the windows in each storey, from the lowest up. */
 const LOW = [[92.54, 94.14], [96.05, 97.65], [99.56, 101.12]], HIGH = [[103.1, 104.65], [106.4, 107.95], [109.67, 111.22], [113.0, 114.55]];
 /** Where the wall's edges lie: the white sheet metal of the low roofs, and the concrete edges of the tower. */
@@ -236,7 +237,8 @@ function masts(P, F) {
   P.block(F, { kind: 4, color: "#77746d" }, x0, x1, y0, y1, 120.2, 120.95, { cap: L.tar });
   P.turned(F, L.steel, [x0 + 0.35, 75.6], [[0, 118.9], [0.1, 118.9], [0.1, 119.6], [0, 119.6]], { sides });
   P.wall(F, [x0, y1], [x0, y0]).boss(L.plastic, [y1 - 75.6, 119.3], [[0.36, 0.02], [0.33, 0.1], [0, 0.12]], { sides: P.phone ? 10 : 20 });
-  const mast = (x, y, foot, top, look = dark, r = 0.1) => { P.rod(F, L.steel, [[x, y, foot - 0.5], [x, y, top - 0.15]], 0.035, { sides: 5 }); P.block(F, look, x - r, x + r, y - 0.13, y + 0.13, foot, top, { under: look }); };
+  // An arm holds each antenna on the rail.
+  const mast = (x, y, foot, top, look = dark, r = 0.1) => { P.rod(F, L.steel, [[x, y, foot - 0.5], [x, y, top - 0.15]], 0.035, { sides: 5 }); P.rod(F, L.steel, [[x, y, 120.6], [min(x1 - 0.05, max(x0 + 0.05, x)), min(y1 - 0.05, max(y0 + 0.05, y)), 120.6]], 0.035, { sides: 5 }); P.block(F, look, x - r, x + r, y - 0.13, y + 0.13, foot, top, { under: look }); };
   for (const [x, y, foot, top, look] of [[-5.5, 78.15, 117.6, 121.2], [-5.6, 77.6, 119.9, 122.9], [-5.55, 76.5, 120, 122.4], [-5.65, 75.7, 120.2, 123.1, { kind: 4, color: "#c9b3a6" }], [-5.55, 74.6, 119.9, 123.0], [-5.4, 73.6, 117.9, 121.2], [-3.6, 73.7, 120, 122.8], [-1.7, 74.2, 120, 122.9], [-1.65, 77.4, 120, 122.8], [-3.5, 78.05, 120, 122.6]]) mast(x, y, foot, top, look);
   for (const [x, y] of [[-5.3, 77.3], [-5.3, 74.2]]) P.rod(F, L.steel, [[x, y, 120.9], [x, y, 124.7]], [0.04, 0.015], { sides: 5 });
   if (!P.phone) for (const [x, y, z] of [[-4.8, 76.9, 121.2], [-4.6, 75.1, 121.7], [-2.6, 76.2, 121.1]]) { P.rod(F, L.steel, [[x, y, 120.9], [x, y, z + 0.5]], 0.04, { sides: 5 }); P.turned(F, L.plastic, [x, y], [[0, z - 0.25], [0.19, z - 0.22], [0.19, z + 0.22], [0, z + 0.25]], { sides: 10 }); }

@@ -35,7 +35,7 @@ export function vereinsheim() {
   for (const [x, w] of [[66.9, 1.2], [70, 1.35], [73.9, 1.4], [77.2, 1.45], [80.6, 1.4], [83.9, 1.4]]) small(sw, x - 51.9, w, 1.75, 2.8, { pane: "#c6d0d3" });
   // Toward the village: small windows below, and two tall ones with closed shutters and rails above them.
   for (const y of [-3.27, -1.22, 0.83]) small(se, y + 8.7, 1.55, 1.75, 2.6);
-  for (const y of [-3.25, -1.17]) { se.win(y + 8.7, 1.52, 3.2, 5.2, { cols: 1, shut: 1, shutter: "#d3d6d5", ...frame }); for (const z of [3.45, 3.7, 3.95, 4.2]) se.box(y + 7.86, y + 9.54, z, z + 0.035, 0.16, "#b9bec0", { back: 0.12 }); }
+  for (const y of [-3.25, -1.17]) { se.win(y + 8.7, 1.52, 3.2, 5.2, { cols: 1, shut: 1, shutter: "#d3d6d5", ...frame }); for (const z of [3.45, 3.7, 3.95, 4.2]) se.box(y + 7.86, y + 9.54, z, z + 0.035, 0.16, "#b9bec0", { back: 0.06 }); }
   // Toward the stand.
   for (const y of [3.4, 1.3]) small(nw, 5.4 - y, 1.4, 1.6, 2.6);
   for (const [y, shut] of [[-1.4, 0], [-3.1, 0], [-4.7, 1]]) small(nw, 5.4 - y, 1, 3.95, 5.25, { rows: 2, shut });
@@ -73,7 +73,7 @@ export function tribuene() {
   for (const y of [9.35, -0.2, -9.45]) steps.forEach(([x, z]) => block(x - 0.4, x + 0.05, y - 0.55, y + 0.55, G, z - 0.17, "#c8c8c1"));
   steps.forEach(([x, z], r) => { for (let i = 0; i < 27; i++) { const y = i < 14 ? 8.5 - i * 0.585 : -1.25 - (i - 14) * 0.585, c = SEATS[(i + r) % 2]; block(x + 0.06, x + 0.46, y - 0.22, y + 0.22, z + 0.02, z + 0.1, c); block(x + 0.42, x + 0.49, y - 0.21, y + 0.21, z + 0.08, z + 0.42, c); } });
   // Boards under the eaves behind the platform, over panes that nobody sees, and tables to stand at.
-  const hang = wall([44.2, W], [44.2, -W]); boards(hang, [[0.45, 3.4, "#dde5d8"], [3.5, 6.4, "#33415f"], [7.15, 9.2, "#b7423c"], [9.2, 11, "#ecebe4"], [11, 13.1, "#b7423c"], [13.9, 19.6, "#e2e6dc"]], 2.55, 3.3); for (const u of [0.42, 6.55, 7, 13.35, 13.7, 19.7]) hang.box(u - 0.025, u + 0.025, 1.45, 3.6, 0.04, "#9aa0a2");
+  const hang = wall([44.2, W], [44.2, -W]); boards(hang, [[0.45, 3.4, "#dde5d8"], [3.5, 6.4, "#33415f"], [7.15, 9.2, "#b7423c"], [9.2, 11, "#ecebe4"], [11, 13.1, "#b7423c"], [13.9, 19.6, "#e2e6dc"]], 2.55, 3.3); for (const u of [0.42, 6.55, 7, 13.35, 13.7, 19.7]) hang.box(u - 0.025, u + 0.025, 1.45, 3.6, 0.04, "#9aa0a2"); for (const [a, b] of [[0.42, 6.55], [7, 13.35], [13.7, 19.7]]) for (const z of [2.6, 3.22]) hang.box(a, b, z, z + 0.03, 0.03, "#9aa0a2");
   for (const y of [5.6, 3.2, -0.6, -3, -6.4]) { block(42.55, 43.05, y - 1.1, y + 1.1, 1.38, 1.43, "#b98f57"); for (const k of [-0.75, 0.75]) block(42.62, 42.98, y + k - 0.03, y + k + 0.03, 0.67, 1.38, "#3f5a49"); }
   block(37.85, 37.93, -10.2, -10.12, -0.6, low(37.9), "#4a4f50"); block(43.3, 43.85, -9.8, -9.2, 0.67, 1.5, "#3c4143");
   return s.done({ id: "w1569174748", name: "Tribüne im Letter Sportpark", photos: [CLUB], notes: "The club's own photos show the seats, the pillars, the steps and the boards. The boards carry plain colors here, without names or the club's crest. The panes behind the seats are left out, because they are clear." });

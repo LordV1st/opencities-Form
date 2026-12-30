@@ -77,6 +77,17 @@ def origin_of(model):
     return made.get("at") or made["sections"][0]["outline"][0]
 
 
+def hanging(model):
+    """A line for each piece of a model that hangs in the air. A file of a place is looked at where it stands. Any other .json file doesn't say where the ground is, so nothing is known about it."""
+    place = model.resolve().parent.parent
+    if model.suffix != ".glb" and not (place / "place.json").is_file():
+        return []
+    ran = subprocess.run(["node", ROOT / "site/scripts/floating.mjs", *([model] if model.suffix == ".glb" else [place, model.name])], capture_output=True, text=True)
+    if not ran.stdout:
+        raise SystemExit(f"Can't tell whether something hangs in the air:\n{ran.stderr.strip()}")
+    return ran.stdout.splitlines()[:-1]
+
+
 def photos_of(job, folder, corners, held, pool):
     """The photos of a job, with their cameras, and with what they show. That takes seconds, so `pool` works it out while the models are drawn. Those held back are only checked unless `held`."""
     out = {}
@@ -151,8 +162,9 @@ def look_at_photos(shots, photos):
 
 def worse_in(entry):
     """What speaks against the new version."""
+    loose = [f"{len(entry['loose'])} {'piece hangs' if len(entry['loose']) == 1 else 'pieces hang'} in the air"] if entry["loose"] else []
     photos = [f"photo {n} fits less well" for n, p in entry["photos"].items() if p["shared"][-1] < p["shared"][0] - 0.005]
-    return photos + [f"{n} shows more of the inside" for n, v in entry["views"].items() if v["inside_seen"][1] > v["inside_seen"][0] + 0.0005]
+    return loose + photos + [f"{n} shows more of the inside" for n, v in entry["views"].items() if v["inside_seen"][1] > v["inside_seen"][0] + 0.0005]
 
 
 def main():
@@ -181,6 +193,8 @@ def main():
     with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor() as pool:
         work, made = Path(work), Path(work) / "round"
         made.mkdir()
+        # That takes about as long as drawing the model.
+        loose = pool.submit(hanging, o.model)
         against, old = earlier(before, o.model, keep, work) if before else (None, None)
         files = [*([old] if old else []), o.model]
         spots = [origin_of(f) for f in files]
@@ -192,7 +206,7 @@ def main():
             photos = photos_of(job, folder, corners, o.accept, pool)
             shots = drawing.take({n: cameras.around(front + a, up, corners, *SIZE) for n, (a, up) in views.items()}, light)
             photo_shots = drawing.take({n: p["cam"] for n, p in photos.items()}, light)
-        entry = dict(round=last.get("round", 0) + 1, against=against, accept=o.accept, note=o.note, origin=origin, size=size, front=front, below=below, job=path and str(path), entries=job.get("photos", []), views={}, places=[], photos={})
+        entry = dict(round=last.get("round", 0) + 1, against=against, accept=o.accept, note=o.note, origin=origin, size=size, front=front, below=below, job=path and str(path), entries=job.get("photos", []), views={}, places=[], photos={}, loose=loose.result())
         if old:
             entry["views"], entry["places"], sheet = look_at_views(shots, size)
         else:
@@ -221,6 +235,8 @@ def tell(now, log, start, into):
     for i, p in enumerate(now["places"], 1):
         x, y, z = p["at"]
         print(f"{i}. {p['view']}: {p['what']}, {' by '.join(map(size, p['size']))}, at x {x}, y {y}, z {z}{on_map(x, z) if on_map else ''}")
+    for line in now["loose"]:
+        print(f"Hangs in the air: {line}")
     first = {p["name"]: p for p in start["entries"]} if start else {}
     for name, p in now["photos"].items():
         so_far = [r["photos"][name]["shared"][-1] for r in log if name in r["photos"]] + p["shared"][-1:]

@@ -21,15 +21,16 @@ MORE = np.r_[BOX, [(0.3, 1.2, 0.5), (-0.6, 2.1, -1.4), (0.8, 0.4, 1.1)]]
 
 DRAW = """import { writeFileSync } from "node:fs";
 import { glb, rect, shape } from "./site/scripts/art/tools.mjs";
-const [file, out, open] = process.argv.slice(1), s = shape(), wall = "paint #b0a898";
+const [file, out, open, loose] = process.argv.slice(1), s = shape(), wall = "paint #b0a898";
 s.skin(wall, [0, 2].map((y) => rect(0, 0, 2, 2, y)), { cap: !open, base: true });
 s.box(wall, 0, 1, 0.4, 2 * out, 0.8, 1.2);
+if (loose) s.box(wall, 0, 0, 0.5, 0.5, 2.3, 2.6);
 writeFileSync(file, glb(s));"""
 
 
-def box(file, out, open_top=""):
-    """Draws a box of 2 m with a knob that sticks out in the south. Without its top, one can look into it."""
-    subprocess.run(["node", "--input-type=module", "-e", DRAW, file, str(out), open_top], cwd=Path(__file__).resolve().parents[3], check=True)
+def box(file, out, open_top="", loose=""):
+    """Draws a box of 2 m with a knob that sticks out in the south. Without its top, one can look into it. A `loose` stone floats 30 cm over it."""
+    subprocess.run(["node", "--input-type=module", "-e", DRAW, file, str(out), open_top, loose], cwd=Path(__file__).resolve().parents[3], check=True)
 
 
 class Cameras(unittest.TestCase):
@@ -164,6 +165,17 @@ class Rounds(unittest.TestCase):
             self.assertIn("open", [p["what"] for p in log[3]["places"]])
             self.assertEqual([(r["round"], r["against"], r["note"]) for r in log], [(1, None, ""), (2, "round 1", "longer knob"), (3, "round 1", ""), (4, "round 3", "")])
             self.assertTrue(all((model.parent / "rounds" / f"{n:02}" / "views.jpg").exists() for n in (1, 2, 3, 4)))
+
+    def test_a_stone_that_floats(self):
+        with tempfile.TemporaryDirectory() as folder:
+            model = Path(folder) / "box.glb"
+            box(model, 0.1)
+            self.assertNotIn("Hangs in the air", self.rounds(model)[0])
+            box(model, 0.1, loose="loose")
+            said, log = self.rounds(model, "--accept")
+            self.assertIn("Hangs in the air: box.glb: a piece of 0.50 by 0.30 by 0.50 m is 30 cm away from everything", said)
+            self.assertIn("NOT ACCEPTED: 1 piece hangs in the air", said)
+            self.assertEqual(len(log[1]["loose"]), 1)
 
     def test_a_building_that_moves_on_the_map(self):
         with tempfile.TemporaryDirectory() as folder:

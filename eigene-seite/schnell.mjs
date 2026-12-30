@@ -38,6 +38,7 @@ const CHECKS = {
   "Tests des Live-Servers": () => npm("test", "-w", "opencities-live"),
   "Tests von opencities.dev": () => npm("test", "-w", "site"),
   "Typen der 3D-Ansicht": () => npm("run", "typecheck", "-w", "site"),
+  "Nichts hängt in der Luft": () => run(process.execPath, ["site/scripts/floating.mjs", "places/de/oelde"], { cwd: root }),
   "Karte von Oelde": () => npm("run", "check", "--", "places/de/oelde"),
 };
 /** What went wrong, without the hundreds of tests that passed. */
