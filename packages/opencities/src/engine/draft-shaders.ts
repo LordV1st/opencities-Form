@@ -96,7 +96,7 @@ export const draftFragment = /* glsl */ `
     if (close > 0.0) c *= mix(vec3(1.0), real(at, dx, dy, from), close);
     #endif
     c = weathered(c, vPos, vDist, soft ? 0.85 : 0.6);
-    gl_FragColor = vec4(haze(c * (uGround + lamplight(vPos)), vDist), uShown);
+    gl_FragColor = vec4(haze(c, vDist), uShown);
   }`;
 
 /** The stems of small trees. */

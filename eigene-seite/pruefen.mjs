@@ -620,7 +620,7 @@ if (what === "tageszeit") {
   const shows = async (clock, word, live, after) => {
     const sun = sunAt(center, at(clock)), when = `${after}, at ${clock}`;
     // The map gets a new sun only a few times a second, and without a graphics card a picture takes longer than that.
-    await page.waitForFunction((s) => !window.sun || Math.hypot(window.sun.up - s.up, window.sun.toward - s.toward) < 0.1, sun, { timeout: 15_000 }).catch(async () => wrong.push(`${when}: the sun stands at ${JSON.stringify(await page.evaluate(() => window.sun))} instead of ${JSON.stringify(sun)}`));
+    await page.waitForFunction((s) => !window.sun || Math.hypot(window.sun.up - s.up, window.sun.toward - s.toward) < 0.1, sun, { timeout: 60_000 }).catch(async () => wrong.push(`${when}: the sun stands at ${JSON.stringify(await page.evaluate(() => window.sun))} instead of ${JSON.stringify(sun)}`));
     const now = await page.evaluate(() => { const text = (q) => document.querySelector(q).textContent, input = document.querySelector("#page input"); return { step: text("#page .step b"), said: input.getAttribute("aria-valuetext"), value: Number(input.value), weather: text("#weather span"), light: text("#light span"), live: document.querySelector("#page .pair button").getAttribute("aria-pressed") === "true" }; });
     expect(now.step === `${clock} Uhr` && now.said === now.step && now.value === stepOf(clock), `${when}: the slider shows ${now.step}, says ${now.said} and stands at ${now.value}`);
     expect(now.weather.endsWith(` · ${clock} Uhr`) !== live && now.live === live, `${when}: the button of the weather says "${now.weather}"`);
@@ -942,6 +942,8 @@ if (what === "anhalten") {
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.12,30`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 120_000 });
+  // The light between the houses takes about 50 pictures for each of its two squares. That is a second or two on a phone, and minutes without a graphics card.
+  await page.waitForFunction(() => { const light = window.oelde.depth(); return !light || (light.on === 1 && !light.busy); }, null, { timeout: 300_000, polling: 500 });
   await wait(12_000);
   // With a time of their own, buses and trains don't catch up with the clock every half minute while everything stands. On a slow computer one of those moments falls into every look.
   await page.evaluate(() => { window.oelde.buses(window.oelde.buses().clock); window.oelde.trains(window.oelde.trains().clock); });

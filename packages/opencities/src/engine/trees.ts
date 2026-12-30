@@ -3,7 +3,7 @@ import { early } from "./aside.ts";
 import { bytesOf, handOver, picture } from "./pictures.ts";
 import { SOFT_EDGES } from "./soft-edges.ts";
 import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, GROWN, HALF, KINDS } from "./tree-shaders.ts";
-import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, RED, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
+import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, plain, RED, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
 
 type Uniforms = Record<string, THREE.IUniform>;
 /** Trees of one square, sorted into smaller squares so the ones near a person are found quickly. */
@@ -43,8 +43,17 @@ const TURNS: Record<keyof typeof SHEETS, readonly ([name: TreeName, color: reado
 };
 /** Leaves that were always there and never turn. */
 const EVERGREEN: Leafing = { leaf: -1e4, color: 1e4, fall: 1e4 };
+/** What the usual tree of a shape is called in a year, or null when it stays green, as every shape without a picture does. */
+export function nameOf(shape: number, tall: number, conifers = false): TreeName | null {
+  if (!conifers && ![shape, plain(shape)].some((s) => LEAFED.has(s))) return null;
+  const [family, kind] = kindOf(shape, tall, 0, conifers);
+  return TURNS[family ? "woods" : conifers ? "conifers" : "broadleaf"][kind]?.[0] ?? null;
+}
+/** The trees that have few leaves or none on a day. */
+export const bareOn = (year: Year | null): TreeName[] => (year ? (Object.keys(year.trees) as TreeName[]).filter((name) => year.day < year.trees[name].leaf + 10 || year.day > year.trees[name].fall) : []);
 /** The shapes that every place has pictures for, and the ones that need the pictures of a wood. */
 export const PICTURED = { broadleaf: [USUAL, ROUND, SPREADING, OVAL, RED], conifers: [USUAL, CONE], woods: [OAK, BEECH, HARDWOOD, SOFTWOOD, POPLAR, PINE, LARCH, SPRUCE] } as const;
+const LEAFED = new Set<number>([...PICTURED.broadleaf, ...PICTURED.woods]);
 
 /** Which family a tree belongs to, 0 for the place's own and 1 for the woods, and which kind of it. Small ones are young trees with leaves almost to the ground. */
 export function kindOf(shape: number, tall: number, variation: number, conifers = false): [family: number, kind: number] {

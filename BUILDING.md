@@ -551,6 +551,22 @@ What we learned:
 - **`rise` lifts the colors over the ground like a blanket,** the higher the more there is of something, with waves that run down its slopes. `eigene-seite/seite/themen/laerm.js` shows noise that way. From far away the height says more than the colors, and close by it would hide the houses, so it lies flat within 300 m. A mark that is drawn on the blanket can hide behind its ridge, so a ring for the middle of the view belongs on the page. `city.aimsAt()` says what lies there.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
+## Light between the houses
+
+With `skylight: true`, the map works out how much of the sky each spot sees. Yards, narrow lanes and the ground under trees get darker, sunny walls and paving light up what is beside them, and trees cast shadows on walls. Without it, all of the shade is equally bright, and trees shade only the ground. So far only Oelde's own page turns it on, in `eigene-seite/seite/karte.js`. It needs a place with ground heights, and does nothing where other maps lie beside it, because those would keep the old light. `skylight.ts` works it out, and `skylight-shader.ts` is what every surface reads.
+
+- **It follows rays once, not in every picture.** From straight above, the graphics chip writes down how high everything is. From each spot of that picture it follows lines outward and sees what stands in the way. This is done again only when people go to another part of the city, or when the sun moves. A surface then just reads three pictures, so it also works on phones.
+- **One bounce of light is enough.** Sunny ground gives back the color of its photo, and sunny walls a warm gray.
+- **There are two squares,** a fine one around the spot people look at and one that is four times as wide. The work is cut into about 50 small steps for each, one in every picture, and the old square shows until the new one is ready. When only the sun moves, the open sky stays as it is.
+- **Nothing under a roof is known.** From above, a bridge or a carport looks like a solid block, so everything below gets a third of the light. Only along its edge, a roof takes over what is known right beside it. Without that, walls below the eaves had dark stripes.
+- **Trees shade everything below the line from their top to the sun,** as if they were solid down to the ground. They still lay their shadows on the ground themselves, because those pictures show leaves. A tree without leaves is left out, so walls are sunnier in winter.
+- **Every spot is looked up once.** `lookAround()` reads what is known about a spot and keeps it, and `skylit()`, `leafy()` and the others only work with that. The first version read the same pictures again in each of them, in loops, and a Mac took up to 7.6 ms longer for a picture of the center. Reading them once left 1.5 ms of that. Long shaders cost more than their parts: even turned off, the old one took 4 ms.
+- **From far above it is off.** Between 1,100 and 1,900 m away it fades, because a yard is only a few pixels wide there.
+- **Darker corners make a picture darker,** so the shade and the ground get a little more light in return, in `DEEP` and `LOW_SUN`. They do so only where the light is known. Before, all ground got it, and a brighter ring lay around the known part. An old year in `past()` is drawn without all this, because it would show the shadows of today's trees.
+- **A new material** takes part when it has the uniforms and defines of `buildDetail`, calls `lookAround()` with the spot and the way it faces, and then wraps the light it gets from the sky in `skylit()`. Whatever lies flat on the ground gets its light from `onGround()`, or it glows between dark houses. Water and single plants multiply `uGround` by `grounded()`, plants once each in their vertex shader. What may lie on a bridge too calls `lookAround()` and then `lying()`. It brings its light from street lamps along as `lamps`, because no house darkens that. Shadows of trees come with `reached()`, and `unblocked()` leaves them out. A test names a shader that forgets to look.
+- **To compare,** `oelde.deepen(false)` in the browser's console turns it off, and `oelde.deepen(true)` on. `depth()` says when it is done.
+- **What didn't fit:** browsers have no hardware ray tracing yet. Light worked out from the finished picture (SSAO, SSGI) costs time in every picture and needs its own smoothing of edges, and SSGI also needs WebGPU, for which every shader here would have to be written again. Path tracing takes seconds to minutes for one picture. It is good for comparing: Blender's Cycles showed how dark lanes and crowns should be.
+
 ## Numbers as pillars
 
 `city.pillars({ list })` puts up one upright block for each number, and people can walk along them. `eigene-seite/seite/themen/klima.js` is the example: 145 years on a market square, each as tall and as red as it was warm.
@@ -739,7 +755,7 @@ What we learned:
 - **Keep only the detail, not the color.** Half means as bright as all stones together, as with the scans in `floors/`. So a wall keeps the color that a plan allows, and one picture serves every color.
 - **A picture made by AI has its light in it, a scan doesn't.** A scan of roof tiles was flat without its second picture of heights. The AI's tiles show their curve and their shadow, and look right without any of that. The light always comes from above, which suits a roof but would not suit a floor.
 - **Try it before you keep it.** Paving stones from a picture looked like the calculated ones from every height, so we left them out.
-- **It costs little:** 27 KB that load with the first houses of a draft, and 3 MB on the graphics chip. With it, the paint of these houses reads 9 pictures, and phones allow 16.
+- **It costs little:** 27 KB that load with the first houses of a draft, and 3 MB on the graphics chip. With it and the light between the houses, their paint reads 10 pictures, and phones allow 16.
 - **Say that a picture was made by AI,** in `SOURCES.md` of the place and on the page about sources. Google's terms ask for it too.
 
 ## Cars on parking lots

@@ -48,10 +48,12 @@ export type Crown = { x: number; y: number; z: number; wide: number; high: numbe
 const WIDE: Record<number, number> = { [CONE]: 0.25, [COLUMN]: 0.2, [SLENDER]: 0.36, [SOFTWOOD]: 0.38, [POPLAR]: 0.33, [PINE]: 0.33 }, BROAD = 0.56;
 /** How far past a crown or the edge of a roof the way should lead, in meters, so that a bough in the wind or a gutter doesn't cover a small thing. */
 const SPARE = 0.8;
+/** Where the middle of a crown is and half its height, for a tree that is 1 tall. */
+export const CROWN = { middle: 0.6, high: 0.42 } as const;
 /** A crown as it is drawn. `i` is where the numbers of its tree start in the list of trees that the map draws. */
 export function crownAt(trees: Int16Array, i: number, ground: Ground, streamed = false): Crown {
   const x = trees[i] / 2, z = -trees[i + 1] / 2, tall = tallOf(trees[i + 2]) / 10, shape = shapeIn(trees[i + 2]);
-  return { x, y: ground(x, z) + tall * 0.6, z, wide: tall * (WIDE[shape] ?? WIDE[plain(shape)] ?? BROAD) * girthOf(trees, i, streamed), high: tall * 0.42 };
+  return { x, y: ground(x, z) + tall * CROWN.middle, z, wide: tall * (WIDE[shape] ?? WIDE[plain(shape)] ?? BROAD) * girthOf(trees, i, streamed), high: tall * CROWN.high };
 }
 /** The crowns within some meters of a spot, with some room around them. */
 export function crownsNear(trees: Int16Array | null, ground: Ground, x: number, z: number, within: number, streamed = false): Crown[] {

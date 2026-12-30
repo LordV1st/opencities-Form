@@ -516,7 +516,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       }
     },
     /** Whether ground or water close by is still being made, for a page that only draws when something changes. */
-    growing: () => Boolean(water?.growing() || hills?.growing()),
+    growing: () => Boolean(water?.growing() || hills?.growing() || detail.around?.growing()),
     /** Keeps the sky and weather around the view. */
     follow(eye: THREE.Vector3, target: THREE.Vector3, distance: number, /** With a headset on, how far the haze sits. */ worn = 0) {
       sky.position.copy(eye);
@@ -690,6 +690,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     setHelp(on: boolean) {
       help = on ? 1 : 0;
     },
+    /** Turns the light between the houses on or off. */
+    deepen(on: boolean, now?: boolean) { detail.around?.set(on, now); }, depth: () => detail.around?.status() ?? null,
     setTime(t: Daylight) {
       pictures.set(light.set(t));
     },
@@ -709,7 +711,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       const planted = water && detail.trees();
       if (planted) water?.mirror(planted);
       const toward = (u: { value: number }, goal: number) => (u.value += (goal - u.value) * step);
-      detail.settle(step);
+      detail.settle(step, storm.value);
       past?.settle(step);
       toward(helping, help);
       toward(storm, weather.storm);
@@ -722,7 +724,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       sight += (weather.clear - sight) * step;
       rain.o.visible = rain.level.value > 0.01;
       flakes.o.visible = flakes.level.value > 0.01;
-      light.settle(step, storm.value, (exact) => detail.shade(undefined, exact), weather.storm * weather.glow, weather.soft);
+      light.settle(step, storm.value, (exact) => detail.shade(undefined, exact), weather.storm * weather.glow, weather.soft, detail.around?.deep());
       reachShadows();
       for (const own of arriving) {
         const a = own.arrival!;
