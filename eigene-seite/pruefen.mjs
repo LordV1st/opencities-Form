@@ -65,6 +65,7 @@
 //   node eigene-seite/pruefen.mjs messen [folder] [polterkuhle,wald]   how fast a finished page opens and moves, to compare two versions: what it loads, how long it
 //                                           is busy, and what each view costs in triangles and time. A phone with a slow processor, and
 //                                           GERAET=computer as this computer. Only on a quiet computer, in turns, and more than once.
+//                                           viertel,garten,fuss shows the model houses of the new quarter from above, up close and on foot, and only when named.
 //                                           Without a graphics card, only the shadows and the ground are really drawn until a view is measured. So the
 //                                           first line then says what the page itself does. GRAFIK=metal uses the graphics card of a Mac for everything.
 //                                           FARBEN=1 says what each kind of paint takes, BILD=1 takes a picture of each view, and DATEIEN=20 lists the largest files
@@ -1272,7 +1273,7 @@ if (what === "baeume") {
 
 if (what === "messen") {
   // Latitude, longitude, compass direction, meters away, how far the view looks down, and meters above the ground.
-  const VIEWS = { start: null, rathaus: [51.8272, 8.1446, 200, 180, 0.35, 10], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], polterkuhle: [51.81834, 8.12768, 335, 60, 0.3, 4], park: [51.8188, 8.1424, 125, 60, 0.25, 8], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], /** Among the people in the pedestrian street. */ lange: [51.82453, 8.1441, 352, 25, 0.2, 1], /** On foot, where the view before looked. */ fuss: null };
+  const VIEWS = { start: null, rathaus: [51.8272, 8.1446, 200, 180, 0.35, 10], siedlung: [51.8225, 8.1535, 40, 160, 0.45, 6], polterkuhle: [51.81834, 8.12768, 335, 60, 0.3, 4], park: [51.8188, 8.1424, 125, 60, 0.25, 8], wald: [51.7985, 8.209, 200, 420, 0.5, 20], weit: [51.822, 8.15, 20, 2200, 0.6, 20], /** Among the people in the pedestrian street. */ lange: [51.82453, 8.1441, 352, 25, 0.2, 1], /** The model houses of the new quarter, from above and among their gardens. Only when named, because they stay for the views after them. */ viertel: [51.8286, 8.1682, 0, 700, 0.6, 4], garten: [51.8286, 8.1682, 0, 45, 0.3, 3], /** On foot, where the view before looked. */ fuss: null }, NEW = ["viertel", "garten"];
   const name = process.argv[3] ?? "oelde", only = process.argv[4]?.split(","), round = (n, by = 1) => Math.round(n / by) * by, phone = process.env.GERAET !== "computer", wire = await context.newCDPSession(page), files = [], from = new Map();
   await wire.send("Network.enable");
   wire.on("Network.responseReceived", (e) => from.set(e.requestId, e.response.url));
@@ -1302,8 +1303,12 @@ if (what === "messen") {
   if (process.env.DATEIEN) for (const f of files.sort((a, b) => b.bytes - a.bytes).slice(0, Number(process.env.DATEIEN))) console.log(`  ${(f.at - began).toFixed(0)} ms ${(f.bytes / 1e6).toFixed(2)} MB ${f.name}`);
   await wire.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   for (const [view, camera] of Object.entries(VIEWS)) {
-    if (only && !only.includes(view)) continue;
+    if (only ? !only.includes(view) : NEW.includes(view)) continue;
     const many = files.length;
+    if (NEW.includes(view) && !await page.evaluate(() => window.oelde.draftStatus())) {
+      await page.fill("#q", "Bauplatz"); await page.waitForSelector("#hits li[id]"); await page.press("#q", "Enter");
+      await page.waitForFunction(() => { const s = window.oelde.draftStatus(); return s && s.houses === s.of && s.shown === 1; }, null, { timeout: 240_000 });
+    }
     if (camera) { await page.evaluate(([lat, lon, facing, distance, rise, lift]) => { window.oelde.time("afternoon"); window.oelde.setCamera({ at: [lat, lon], facing, distance, rise, lift }); }, camera); await wait(2000); }
     if (view === "fuss") { await press("#go"); await onFoot(); await wait(2000); }
     // Until everything that belongs into this view stands, and nothing more has come for a while.
@@ -2538,7 +2543,15 @@ if (what === "bauland") {
   };
   page.on("request", (r) => { const [, name] = r.url().match(/\/(bauland-haeuser|bauland-strassen|bauland|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
   /** Waits for the streets with so many model houses, or with `null` until neither is there. */
-  const stand = (many) => page.waitForFunction((n) => { const s = window.oelde.draftStatus(); return n === null ? !s : s?.houses === n && s.of === n && s.shown === 1; }, many, { timeout: 90_000 }).catch(async () => wrong.push(`The model houses stay at ${JSON.stringify(await page.evaluate(() => window.oelde.draftStatus()))} instead of ${many}`));
+  const stand = async (many) => {
+    // A computer without a graphics card may need two minutes for all of them. So this gives up only when a while went by without one more.
+    for (let last = null; ;) {
+      if (await page.waitForFunction((n) => { const s = window.oelde.draftStatus(); return n === null ? !s : s?.houses === n && s.of === n && s.shown === 1; }, many, { timeout: 60_000 }).catch(() => null)) return;
+      const now = JSON.stringify(await page.evaluate(() => window.oelde.draftStatus()));
+      if (now === last) return void wrong.push(`The model houses stay at ${now} instead of ${many}`);
+      last = now;
+    }
+  };
   const blades = () => page.evaluate(() => window.oelde.draftStatus().blades);
   const areas = (list, bars) => page.waitForFunction(([n, m]) => { const s = window.oelde.areaStatus(); return n ? s?.areas === n && s.bars.many === m && s.on === 1 : !s?.on; }, [list, bars], { timeout: 60_000 }).catch(async () => wrong.push(`The plots stay at ${JSON.stringify(await page.evaluate(() => window.oelde.areaStatus()))} instead of ${list}`));
   const find = async (text) => { await page.fill("#q", text); await page.waitForSelector("#hits li[id]"); await page.press("#q", "Enter"); };
@@ -2621,6 +2634,12 @@ if (what === "bauland") {
   const last = away(await walker()); expect(last < 3, `Someone who walks to the door of a model house stops ${last.toFixed(1)} m before it, or behind it`);
   await shot(`${device}-fuss`);
   await press("#away"); await areas(plots.length + 1, 0);
+  // On a phone the middle of the first view lies on a field south of the quarter, because the sheet covers it. Whoever sets out there wants to see the houses too.
+  await page.evaluate(({ at, angle, distance, rise }) => window.oelde.setCamera({ at, facing: (-angle * 180) / Math.PI, distance, rise }), overview); await wait(1500);
+  await press("#go"); await onFoot();
+  const from = await walker(), off = Math.min(...plots.map((p) => { const [x, z] = metersOf(p.walk); return Math.hypot(x - from.x, z - from.z); }));
+  expect(off < 12, `Whoever sets out while the whole new quarter shows starts ${off.toFixed(0)} m from the nearest plot`);
+  await shot(`${device}-los`);
   await finish();
 }
 

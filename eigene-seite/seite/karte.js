@@ -821,7 +821,7 @@ const setOut = async (spot) => {
   // Whoever is still on the way to a sight starts there, not halfway.
   land();
   // An animal that people look at waits until they stand beside it.
-  const close = (s) => (s && farFrom(s.at) < 60 ? s : null), animal = spot ? null : close(city.animal({}));
+  const close = (s, far = 60) => (s && farFrom(s.at) < far ? s : null), animal = spot ? null : close(city.animal({}));
   if (animal) city.animal({ keep: animal.id });
   // None of them works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = $("photos").disabled = true;
@@ -829,8 +829,8 @@ const setOut = async (spot) => {
   say("Die Straße wird geladen …", { wait: true });
   try {
     guide.names(city);
-    const front = spot || animal ? null : close(active?.front?.(farFrom)), aim = spot ?? animal ?? front;
-    const { goal } = city.gaze(), from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
+    // From high up the middle of the map can lie beside all of the theme, above all on a phone, where the sheet covers it.
+    const { goal } = city.gaze(), front = spot || animal ? null : close(active?.front?.(farFrom), Math.max(60, goal.distance * 0.4)), aim = spot ?? animal ?? front, from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
     // Just too far away to scare it.
