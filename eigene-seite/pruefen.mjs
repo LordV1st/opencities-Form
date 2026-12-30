@@ -827,6 +827,8 @@ if (what === "anhalten") {
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.12,30`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 120_000 });
+  // The light between the houses takes about 50 pictures for each of its two squares. That is a second or two on a phone, and minutes without a graphics card.
+  await page.waitForFunction(() => { const light = window.oelde.depth(); return !light || (light.on === 1 && !light.busy); }, null, { timeout: 300_000, polling: 500 });
   await wait(12_000);
   // With a time of their own, buses and trains don't catch up with the clock every half minute while everything stands. On a slow computer one of those moments falls into every look.
   await page.evaluate(() => { window.oelde.buses(window.oelde.buses().clock); window.oelde.trains(window.oelde.trains().clock); });
