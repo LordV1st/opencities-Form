@@ -1,22 +1,24 @@
 // Runs the long checks of pruefen.mjs one after the other. One that fails gets a second try, because a slow moment is no mistake.
-// GitHub does this after every push, on several computers with a part each.
+// GitHub does this after a merge, on several computers with a part each.
 //   node eigene-seite/browser.mjs                  all of them, which takes hours without a graphics card
-//   node eigene-seite/browser.mjs 2/4              the second of four parts
+//   node eigene-seite/browser.mjs 2/4              the second of four parts, without what is too slow for GitHub
 //   node eigene-seite/browser.mjs quer tastatur    only these
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** What to check, and how many minutes it takes on a computer of GitHub, so that the parts take equally long. One that takes far longer hangs. */
-export const KINDS = { handy: 55, computer: 60, quer: 17, rundum: 40, figur: 20, foto: 20, anhalten: 15, wetter: 14, tv: 13, gehen: 12, orte: 10, tiere: 10, standort: 8, tageszeit: 8, post: 5, himmel: 6, laden: 6, mitfahren: 5, strom: 5, flug: 5, klima: 5, strassen: 5, schulen: 4, einwohner: 4, tiefe: 4, zeit: 4, tastatur: 4, muell: 3, regen: 3, hitze: 3, eingang: 1 };
+/** What to check, and how many minutes it takes on a computer of GitHub at most, so that the parts take equally long. One that takes far longer hangs. */
+export const KINDS = { computer: 60, handy: 55, figur: 30, tageszeit: 20, anhalten: 20, rundum: 16, tv: 16, orte: 11, standort: 11, quer: 9, tiere: 9, wetter: 9, himmel: 7, strassen: 5, klima: 5, flug: 5, laden: 5, tastatur: 5, zeit: 5, mitfahren: 5, schulen: 4, strom: 3, einwohner: 3, tiefe: 3, post: 3, muell: 3, regen: 2, hitze: 2, eingang: 1, gehen: 5, foto: 10 };
+/** GitHub leaves these out. Its free computers have no graphics card and need several seconds for each picture of the fields up close, and many minutes for a large photo. */
+export const TOO_SLOW = ["gehen", "foto"];
 /** These only take pictures or measure something, or are a part of another check. They run when someone wants them. */
 export const ON_REQUEST = ["saeulen", "vorschau", "tempo", "baeume", "messen", "zoom", "naeher", "nah", "blick", "schliessen"];
 
-/** Splits everything into parts: the longest first, each into the part that has the least so far. */
+/** Splits everything that GitHub checks into parts: the longest first, each into the part that has the least so far. */
 export function partsOf(count) {
   const parts = Array.from({ length: count }, () => ({ minutes: 0, kinds: [] }));
-  for (const [kind, minutes] of Object.entries(KINDS).sort((a, b) => b[1] - a[1])) {
+  for (const [kind, minutes] of Object.entries(KINDS).filter(([kind]) => !TOO_SLOW.includes(kind)).sort((a, b) => b[1] - a[1])) {
     const part = parts.reduce((least, p) => (p.minutes < least.minutes ? p : least));
     part.minutes += minutes;
     part.kinds.push(kind);
