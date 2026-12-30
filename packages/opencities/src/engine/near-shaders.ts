@@ -202,7 +202,7 @@ export const nearFragment = /* glsl */ `
       #endif
     }
     float sky = mix(0.5, 1.24, sqrt(open));
-    vec3 ambient = uShade * mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y) * sky;
+    vec3 ambient = uShade * overcast(mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y), uStorm) * sky;
     // Light the ground sends back up warms the underside of ledges.
     ambient += uBeam * vec3(0.10, 0.085, 0.06) * (0.5 - 0.5 * n.y) * open;
     vec3 lit = paint * (ambient + uBeam * sun * 0.68);
