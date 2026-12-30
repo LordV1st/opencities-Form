@@ -28,6 +28,7 @@ Wayside crosses, shrines, chapels, pumps and the stations of the Way of the Cros
 
 - **A monument stands on height 0 and faces south,** toward -y, in meters.
 - **Shapes come from openly licensed photos, and sizes are estimated** from what stands beside them. Each function says so. Never trace a photo, and never put one on a model.
+- **Measure what a change did,** with `npm run compare`, before you look at it again. It shows the old and the new version from four sides on one picture, and says where the model changed. See `site/scripts/compare/README.md`.
 - **Names of private people are only hinted at,** as lines that nobody can read.
 - **A finished light copy lies exactly on its original.** `denkmal_packen.py` hides it, or it would shade the next picture black.
 - **Packing the picture's pieces can take longer than all the rest.** Fine carving and letters break into thousands of small pieces, and fitting their outlines into each other took a quarter of an hour. Above 3,000 triangles only their boxes are fitted, which takes seconds.
