@@ -11,6 +11,9 @@ NAMES = [n for n, _ in JOINTS]
 #: The fingers besides the thumb, and how much more each curls than the first, in degrees.
 CURL = {"index": 0, "middle": 3, "ring": 6, "pinky": 8}
 
+#: Where an armpit is below the shoulder, how far around it the hold is made softer (all of it up to here, none from there on), and over how much of the body it is evened out. As shares of the upper arm.
+PIT, NEAR, FAR, WIDE = .4, .3, .8, .25
+
 
 def smooth(a, b, x):
     k = np.clip((x - a) / (b - a), 0, 1)
@@ -79,11 +82,42 @@ def holds(o):
     return held
 
 
+def shares(held):
+    """How much each joint holds each corner, so that it adds up to 1."""
+    return held / np.maximum(1e-9, held.sum(1, keepdims=True))
+
+
 def strongest(held):
     """The four joints that hold each corner the most, which are all that the viewer knows, and their shares."""
     four = np.argsort(-held, 1)[:, :4]
-    share = np.take_along_axis(held, four, 1)
-    return four, share / np.maximum(1e-9, share.sum(1, keepdims=True))
+    return four, shares(np.take_along_axis(held, four, 1))
+
+
+def group(o, name, weights):
+    g = o.vertex_groups.new(name=name)
+    for i in np.nonzero(weights > 0)[0]:
+        g.add([int(i)], float(weights[i]), "REPLACE")
+    return name
+
+
+def loosen(meshes, whole, J):
+    """Lets what lies in the armpits follow trunk and arm more softly. MakeHuman's clothes go from one to the other within a centimeter there, and tear open below an arm that someone lifts.
+
+    Each corner is held as the skin around it is on average, also the skin that the clothes hide. That depends only on where it is, so a coat, its lining and the shirt below it still move as one."""
+    at, held = corners(whole), shares(holds(whole))
+    for o in meshes:
+        v, own = corners(o), shares(holds(o))
+        for s in "lr":
+            shoulder, elbow = J[f"upperarm_{s}"], J[f"lowerarm_{s}"]
+            long = np.linalg.norm(elbow - shoulder)
+            far = lambda x: np.linalg.norm(x - shoulder + [0, 0, PIT * long], axis=1) / long
+            much, some = 1 - smooth(NEAR, FAR, far(v)), far(at) < FAR + 3 * WIDE
+            mine = much > 0
+            near = np.exp(-((v[mine, None] - at[some]) ** 2).sum(-1) / (2 * (WIDE * long) ** 2))
+            own[mine] += (shares(near @ held[some]) - own[mine]) * much[mine, None]
+        o.vertex_groups.clear()
+        for name, weights in zip(NAMES, own.T):
+            group(o, name, weights)
 
 
 def applied(o):
