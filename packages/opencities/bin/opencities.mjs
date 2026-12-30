@@ -67,7 +67,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
       --extract city.osm.pbf              A downloaded map file, which it always needs
   opencities relief places/de/oelde      Read finer ground from the same scan, so banks, ramps and hills get their real shape. Run it after "water"
   opencities fields places/de/oelde      Read its fields and what grows on them this year. Only in North Rhine-Westphalia so far
-  opencities turbines places/de/oelde    Read its wind turbines, built and planned. Only in Germany so far
+  opencities turbines places/de/oelde    Read its wind turbines, built and planned, with the permits in turbine-permits.json. Only in Germany so far
   opencities power places/de/oelde       Read whose power lines cross it, for the pylons measured in its power-scan.json
       --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
   opencities woods places/de/oelde       Give the trees in its woods their kind. Only in North Rhine-Westphalia so far

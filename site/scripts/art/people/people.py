@@ -12,7 +12,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageFilter
 
 from drape import CLOTH, drape
-from mesh import CURL, NAMES, applied, corners, grouped, holds, only, pieces, smooth, spread, strongest, triangles
+from mesh import CURL, NAMES, applied, corners, grouped, holds, loosen, only, pieces, smooth, spread, strongest, triangles
 
 ROOT = Path(os.environ.get("PEOPLE", "/tmp/people-made"))
 MPFB = "bl_ext.user_default.mpfb"
@@ -36,11 +36,11 @@ SUITS = {
 BUTTONED = {"male_casualsuit03", "female_elegantsuit01"}
 #: Makes a skin that is pale in its picture as warm as the others.
 WARMER = {"young_caucasian_female": (.97, .90, .84)}
-#: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0). `tall` is in meters.
+#: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0). `tall` is in meters. Who `lifts` an arm higher than the shoulder, for balloons or the buttons of a lift, needs softer armpits. The others only walk.
 #: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, who is a child, and whose clothes have silver bands. It also colors their tops, trousers and hair, except where `dyed` says how they are.
 PEOPLE = {
-    "loader": dict(tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
-    "mate": dict(tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="culturalibre_hair_02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
+    "loader": dict(lifts=True, tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
+    "mate": dict(lifts=True, tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="culturalibre_hair_02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
     "anna": dict(tall=1.70, gender=0, age=.5, muscle=.5, weight=.46, race=WHITE, skin="young_caucasian_female", eyes="green", wear=["male_casualsuit05", "shoes01"], hair="ponytail01", pace=1.3, hairs=["#7a5636", "#b08a55", "#3b2a20"]),
     "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear=["male_casualsuit03", "shoes04"], hair="toigo_curled_under_bob", pace=1.08, hairs=["#d3d1cc", "#a9a6a0", "#8d8078"]),
     "karin": dict(tall=1.68, gender=0, age=.64, muscle=.5, weight=.55, race=WHITE, skin="middleage_caucasian_female", eyes="brownlight", wear=["female_elegantsuit01", "shoes03"], hair="toigo_curled_under_bob_with_bangs", pace=1.3, hairs=["#3b2a20", "#5e4630", "#553226"]),
@@ -48,7 +48,7 @@ PEOPLE = {
     "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear=["male_casualsuit02", "shoes04"], hair="culturalibre_hair_02", pace=1.3, hairs=["#5e4630", "#2b2320", "#a07c4f"]),
     "mia": dict(tall=1.36, gender=0, age=.2, muscle=.5, weight=.5, race=WHITE, skin="young_caucasian_female", eyes="brownlight", wear=["male_casualsuit02", "shoes04"], hair="long01", pace=1.02, child=True, hairs=["#b08a55", "#7a5636", "#4a3527"]),
     # Whoever roams the map, seen from close behind all the time. `figure.mjs` packs them.
-    "you": dict(tall=1.76, gender=1, age=.48, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_male", eyes="brownlight", wear=["male_casualsuit05", "shoes01"], hair="culturalibre_hair_02", dyed={"coat": (.62, .11, .09), "shirt": (.86, .85, .81), "trousers": (.17, .24, .37), "hair": (.27, .18, .12)}, side=2048, faces=(16000,)),
+    "you": dict(lifts=True, tall=1.76, gender=1, age=.48, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_male", eyes="brownlight", wear=["male_casualsuit05", "shoes01"], hair="culturalibre_hair_02", dyed={"coat": (.62, .11, .09), "shirt": (.86, .85, .81), "trousers": (.17, .24, .37), "hair": (.27, .18, .12)}, side=2048, faces=(16000,)),
 }
 
 
@@ -61,7 +61,7 @@ def luma(c):
 
 
 def grow(p):
-    """A human with skin, clothes and joints, whose hidden skin is cut away. Gives its rig and each of its meshes with what it is."""
+    """A human with skin, clothes and joints, whose hidden skin is cut away. Gives its rig, each of its meshes with what it is, and its skin before anything was cut away."""
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     human, assets, export, objects = service("humanservice", "HumanService"), service("assetservice", "AssetService"), service("exportservice", "ExportService"), service("objectservice", "ObjectService")
@@ -73,6 +73,8 @@ def grow(p):
     service("targetservice", "TargetService").load_target(body, str(smile), weight=SMILE)
     human.set_character_skin(find(p["skin"] + ".mhmat", "skins"), body, skin_type="GAMEENGINE")
     human.add_builtin_rig(body, "game_engine")
+    bpy.context.view_layer.update()
+    whole = flat(body)
     put = lambda name, folder, kind: human.add_mhclo_asset(find(name + ".mhclo", folder), body, asset_type=kind, material_type="GAMEENGINE", subdiv_levels=0)
     put("low-poly", "eyes", "Eyes"), put("eyebrow001", "eyebrows", "Eyebrows")
     put("eyelashes01", "eyelashes", "Eyelashes")
@@ -92,7 +94,7 @@ def grow(p):
     base = objects.find_object_of_type_amongst_nearest_relatives(root, "Basemesh")
     export.bake_modifiers_remove_helpers(base, bake_masks=True, bake_subdiv=True, remove_helpers=True, also_proxy=True)
     parts = [o for o in objects.get_list_of_children(root) if o.type == "MESH"]
-    return root, parts
+    return root, parts, whole
 
 
 def curl_axis(rig, bone):
@@ -462,7 +464,7 @@ def cut(body, kinds, rim, neck, gloves):
 
 def joined(name, p):
     """One mesh with everything someone wears, thinned, with a layout of its own. Its materials say what each face is."""
-    rig, sources = grow(p)
+    rig, sources, whole = grow(p)
     joints = joints_of(rig)
     neck = joints["neck_01"][2]
     pictures, made = [], []
@@ -488,6 +490,9 @@ def joined(name, p):
         pictures.append((None, None))
     # Before the clothes fall, because MakeHuman's lie farther off the skin, and less of it pokes through.
     bare, rim = bareness(body, made, neck)
+    if p.get("lifts"):
+        loosen([o for o, kind, _ in made if kind != "hair"], whole, joints)
+    bpy.data.objects.remove(whole)
     p["folds"] = drape(made, joints, not BUTTONED.isdisjoint(p["wear"]))
     todo = []
     for f, kind, n in made:
