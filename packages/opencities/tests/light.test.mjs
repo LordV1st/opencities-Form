@@ -179,9 +179,13 @@ test("exact shadows are as long as they really are, almost down to the horizon, 
   for (const up of [61, 41, 20, 5]) {
     const usual = hourOf({ up, toward: 250 }), exact = hourOf({ up, toward: 250, exact: true });
     assert.ok(Math.abs(high(exact) - up) < 0.01, `${high(exact)} instead of ${up}`);
-    assert.ok(high(usual) >= up && exact.dark > usual.dark * 1.5 && exact.dark < 0.75);
-    assert.deepEqual({ ...exact, exact: 0, sun: 0, dark: 0 }, { ...usual, exact: 0, sun: 0, dark: 0 }, "the light is the same");
+    assert.ok(high(usual) >= up && exact.dark > usual.dark * (up < 20 ? 1.1 : 1.5) && exact.dark < 0.75);
+    if (up > 25) assert.deepEqual({ ...exact, exact: 0, sun: 0, dark: 0 }, { ...usual, exact: 0, sun: 0, dark: 0 }, "the light is the same");
   }
+  // In December the sun is never much higher than that, and whoever stands in the garden then still sees a bright day, without a jump while it goes down.
+  const bright = ({ shade, dark }) => (shade[0] + shade[1] + shade[2]) * (1 - dark), of = (up, exact) => bright(hourOf({ up, toward: 220, exact }));
+  assert.ok(of(6, true) > of(6, false) * 1.2 && of(6, true) > 0.9 * of(20, true));
+  for (let up = 30; up > -4; up -= 0.25) assert.ok(Math.abs(of(up, true) - of(up - 0.25, true)) < 0.12, `a jump at ${up} degrees`);
   // Closer to the horizon they would reach over half the town.
   assert.ok(Math.abs(high(hourOf({ up: 0.5, toward: 250, exact: true })) - 4) < 0.01);
   // The moon throws the same as ever.

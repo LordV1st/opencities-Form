@@ -65,20 +65,25 @@ function moonlit(night: Hour, { up, toward, lit }: NonNullable<Sun["moon"]>): Ho
 
 /** The lowest sun whose shadows can be exact, in degrees. They are 14 times as long as what throws them then. */
 const LOWEST = 4;
-/** How much darker exact shadows are while the sun is up. */
-const CLEAR = 1.7;
+/** How much darker exact shadows are under a low sun and under a high one. A low one hardly lights the ground more than the sky does, and it leaves whole streets in the shade. */
+const CLEAR = [1.2, 1.7] as const;
+/** With exact shadows people look at a garden at some hour, where their eyes would have got used to a low sun. So the light of the afternoon, which the sun has from 12 degrees up, holds down to 5, and that of the evening down to the horizon. */
+const seenAs = (up: number) => (up < 0 ? BLUE + (up / BLUE - 1) * (BLUE - 3) : Math.max(up, Math.min(12, 3 + 1.8 * up)));
+/** How much brighter the shade is then too, because nearly everything lies in it. */
+const USED = 1.35;
 /** The light of a moment, between the two lights above whose sun is a little lower and a little higher. */
 export function hourOf(time: Daylight): Hour {
   if (typeof time === "string") return HOURS[time];
-  const { up, toward } = time, { afternoon, noon } = HOURS, night = time.moon ? moonlit(HOURS.night, time.moon) : HOURS.night, morning = toward < 180, moon = up < BLUE, exact = !moon && Boolean(time.exact), low = morning ? HOURS.sunrise : HOURS.sunset;
-  const [from, to, start, end] = moon ? [night, DUSK, NIGHT, BLUE] as const : up < 3 ? [DUSK, low, BLUE, 3] as const : up < 12 ? [low, afternoon, 3, 12] as const : [afternoon, noon, 12, 50] as const, k = smoothstep(up, start, end);
+  const { up, toward } = time, { afternoon, noon } = HOURS, night = time.moon ? moonlit(HOURS.night, time.moon) : HOURS.night, morning = toward < 180, moon = up < BLUE, exact = !moon && Boolean(time.exact), low = morning ? HOURS.sunrise : HOURS.sunset, h = exact ? seenAs(up) : up;
+  const [from, to, start, end] = moon ? [night, DUSK, NIGHT, BLUE] as const : h < 3 ? [DUSK, low, BLUE, 3] as const : h < 12 ? [low, afternoon, 3, 12] as const : [afternoon, noon, 12, 50] as const, k = smoothstep(h, start, end);
   const spot = (a: Spot, b: Spot): Spot => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], hue = (a: string, b: string) => `#${color(a).lerp(color(b), k).getHexString()}`;
+  const more = exact ? lerp(1, USED, smoothstep(up, BLUE, 3) * (1 - smoothstep(up, 8, 25))) : 1, lit = (v: Spot): Spot => [v[0] * more, v[1] * more, v[2] * more];
   return {
     height: Math.max(NIGHT, up), morning, moon, exact, pale: spot(from.pale, to.pale), clouds: [lerp(from.clouds[0], to.clouds[0], k), lerp(from.clouds[1], to.clouds[1], k)],
     sky: hue(from.sky, to.sky), mid: hue(from.mid, to.mid), horizon: hue(from.horizon, to.horizon), storm: hue(from.storm, to.storm),
     sun: moon ? night.sun : exact ? directionOf(Math.max(up, LOWEST), toward) : over(up, toward), disc: moon ? night.disc : directionOf(up, toward),
-    beam: spot(from.beam, to.beam), shade: spot(from.shade, to.shade), ground: spot(from.ground, to.ground), glare: spot(from.glare, to.glare),
-    dark: lerp(from.dark, to.dark, k) * (exact ? lerp(1, CLEAR, smoothstep(up, BLUE, 3)) : 1), night: lerp(from.night, to.night, k),
+    beam: spot(from.beam, to.beam), shade: lit(spot(from.shade, to.shade)), ground: lit(spot(from.ground, to.ground)), glare: spot(from.glare, to.glare),
+    dark: lerp(from.dark, to.dark, k) * (exact ? lerp(1, lerp(...CLEAR, smoothstep(up, 5, 20)), smoothstep(up, BLUE, 3)) : 1), night: lerp(from.night, to.night, k),
   };
 }
 

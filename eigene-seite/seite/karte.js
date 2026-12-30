@@ -223,7 +223,8 @@ let sun = null;
 const sunlight = async () => {
   try { if (!sun) { const { sun: made } = await import("./sonne.js"); made.mount({ city, lend, free: () => ({ middle: middle(), room: frame().free }), toast }); sun = made; } }
   catch (error) { console.error(error); return toast("Der Sonnenstand konnte nicht geladen werden. Bitte noch einmal versuchen."); }
-  sun.open();
+  // What still explains the map would lie over the way of the sun.
+  hint(); sun.open();
 };
 /** The page of a theme. It says the same things in the same order for every theme: what changes the map, what its colors mean, what there is to know, and where the data comes from. A phone shows only the first lines, and whoever sees colors on the map needs those first. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {

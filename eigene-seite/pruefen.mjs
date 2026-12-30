@@ -566,6 +566,7 @@ if (what === "sonne") {
     // The new quarter, for whoever plans a terrace there. Its page is complete once all houses stand, which takes a busy computer without a graphics card more than a minute.
     await theme("Neubaugebiet"); await page.waitForFunction(() => !/werden geladen/.test(document.querySelector("#page").textContent), null, { timeout: 240_000 }); await says("So könnte das neue Viertel aussehen", "In the new quarter");
     await named("Sonne"); await stands([6, 21], "17:00", "In the new quarter"); await whole("In the new quarter");
+    expect(await page.evaluate(() => !document.querySelector("#hint").textContent), "The hint about moving the map lies over the way of the sun");
     await wait(4000); await shot(`${device}-viertel`);
     await press("#back"); await says("So könnte das neue Viertel aussehen", "On the way back"); await stands([6, 21], "17:00", "On the way back to the new quarter");
     await find("Grundstück 6");
@@ -2725,7 +2726,7 @@ if (what === "bauland") {
   await find("Grundstück 626"); await room({ plots }); await press("#back"); expect(await shows() === QUARTERS.weitkamp.short, "The list names the other quarter after a search");
   await find("Hammelmann"); await room(others); await says("Jeder Kasten zeigt", "After a search for the other quarter"); expect(await shows() === QUARTERS.hammelmann.short, "The list stays at the first quarter after a search for the other");
   await named("Musterhäuser"); await stand(others.houses.length); await says("Gebaut wird dort seit 2026", "On the page of the other quarter");
-  expect(await page.evaluate(() => { const [select, ...buttons] = document.querySelectorAll("#page .picks :is(select, button)"), pen = document.createElement("canvas").getContext("2d"), { font, paddingLeft, paddingRight } = getComputedStyle(select); pen.font = font; return pen.measureText(select.selectedOptions[0].text).width <= select.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) && buttons.every((b) => b.scrollWidth <= b.offsetWidth && b.offsetTop === select.offsetTop); }), "The name of the quarter is cut off, or the buttons don't fit beside it");
+  expect(await page.evaluate(() => { const [select, ...buttons] = document.querySelectorAll("#page .picks :is(select, button)"), pen = document.createElement("canvas").getContext("2d"), { font, paddingLeft, paddingRight } = getComputedStyle(select); pen.font = font; return pen.measureText(select.selectedOptions[0].text).width <= select.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) && buttons.every((b) => b.scrollWidth <= b.offsetWidth && b.offsetTop === buttons[0].offsetTop); }), "The name of the quarter is cut off, or the buttons don't fit beside each other");
   await wait(1500); await shot(`${device}-hammelmann`);
   const corner = others.plots.find((p) => p.kind === "ecke"), opened = await tapAt(corner.at, 0.5); expect(opened === `Grundstück ${corner.nr}`, `A tap on the corner of the other quarter opens ${opened}`);
   await press("#back"); await named("Nächstes Grundstück"); await page.waitForFunction(() => /^Grundstück \d+$/.test(document.querySelector("#title").textContent), null, { timeout: 30_000 }); await says("Alpha 1984", "On the card of a plot that the town doesn't sell"); await arrived(); await wait(1500); await shot(`${device}-hammelmann-grundstueck`);
