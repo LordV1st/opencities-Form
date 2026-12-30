@@ -622,13 +622,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (!what || (!what.dot && clearAt(px, py) < what.far - 6)) return null;
     return () => { select(null); onRound?.(rounds!.choose(what.tap)); };
   };
-  /** Where a ray meets the ground, and how far away that is, or null when it never does. */
-  const groundUnder = (ray: THREE.Ray) => {
-    const p = new THREE.Vector3();
+  /** Where a ray meets the ground, or what lies `over` it by so many meters, and how far away that is, or null when it never does. */
+  const groundUnder = (ray: THREE.Ray, over?: (x: number, z: number) => number) => {
+    const p = new THREE.Vector3(), met = () => p.y <= city.ground(p.x, p.z) + (over?.(p.x, p.z) ?? 0);
     let above = 0, below = 0;
-    for (let t = 1; t < 40_000 && !below; t *= 1.02) { ray.at(t, p); if (p.y <= city.ground(p.x, p.z)) below = t; else above = t; }
+    for (let t = 1; t < 40_000 && !below; t *= 1.02) { ray.at(t, p); if (met()) below = t; else above = t; }
     if (!below) return null;
-    for (let i = 0; i < 12; i++) { const t = (above + below) / 2; ray.at(t, p); if (p.y <= city.ground(p.x, p.z)) below = t; else above = t; }
+    for (let i = 0; i < 12; i++) { const t = (above + below) / 2; ray.at(t, p); if (met()) below = t; else above = t; }
     return { x: p.x, z: p.z, far: below };
   };
   /** For the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
@@ -655,11 +655,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (had && !fields.chosen) onField?.(null);
   };
   /** What people see along a ray, and how far away: the ground, or a house in front of it. The spot is a little inside the house, because a wall can stand just outside the outline of what holds for it. */
-  const spotUnder = (ray: THREE.Ray) => { const below = groundUnder(ray), far = clearFor(ray, everySolid()); if (far >= (below?.far ?? Infinity)) return below; const { x, z } = ray.at(far + 2, new THREE.Vector3()); return { x, z, far }; };
+  const spotUnder = (ray: THREE.Ray, over?: (x: number, z: number) => number) => { const below = groundUnder(ray, over), far = clearFor(ray, everySolid()); if (far >= (below?.far ?? Infinity)) return below; const { x, z } = ray.at(far + 2, new THREE.Vector3()); return { x, z, far }; };
   /** While a page has colors over the whole land, a tap asks for the spot. */
   const chooseWash = (px: number, py: number) => {
     if (!wash?.on) return null;
-    const p = spotUnder(rayFrom(px, py));
+    const p = spotUnder(rayFrom(px, py), wash.over);
     return () => { select(null); if (p) { const at = latLon(p.x, p.z); wash!.choose(at); onWash?.(at); } };
   };
   /** While a page has areas over the city, a tap asks for the area whose color people see there, on the ground, on a house or on its column. */
@@ -1948,8 +1948,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Whether a building with a page is at a spot on the screen, from -1 to 1 each way. It chooses nothing. */
     has: (x: number, y: number) => under(x, y) !== null,
-    /** What stands where the view aims, a little below the middle: the spot on the ground, or just inside the house that people see there, and that house's map id if it has one. */
-    aimsAt() { const p = spotUnder(rayAt(0, -0.2)); return p && { at: latLon(p.x, p.z), building: under(0, -0.2) }; },
+    /** What stands where the view aims, in the middle and at this share of its height from the top: the spot on the ground, or just inside the house that people see there, and that house's map id if it has one. With `through`, it is the ground behind any house, which is quick enough to ask for several times a second. */
+    aimsAt(down = 0.6, through = false) { const y = 1 - 2 * down, p = (through ? groundUnder : spotUnder)(rayAt(0, y), wash?.over); return p && { at: latLon(p.x, p.z), get building() { return under(0, y); } }; },
     /** Shows the stops of a tour as numbered pins. `seen` holds the ids already visited, and `aim` the one someone is on the way to, which shows its name. With `above`, they are spots of the page's own: their pins stand so many meters over the ground, leave the picture with their spot, and nothing asks people to click the one in `aim`. */
     tour(stops: Landmark[], seen: string[] = [], aim: string | null = null, above: number | null = null) {
       if (gone()) return;
@@ -2208,7 +2208,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!shaft) return null;
       return { ...shaft.now(), inside: shaft.inside, bore: shaft.bore, scan: (find: string) => `${files}/shaft/find-${find}${city.closeUp.small ? "-small" : ""}.glb` };
     },
-    /** Lays a picture of colors over the whole land, for what changes from spot to spot, such as how hot it gets, or takes it off with null. One picture turns into the next, and air can drift over it. A tap then goes to `onWash`. `choose` marks a spot as if someone had tapped it. */
+    /** Lays a picture of colors over the whole land, for what changes from spot to spot, such as how hot it gets, or takes it off with null. One picture turns into the next, air can drift over it, and it can rise over the ground like a blanket. A tap then goes to `onWash`. `choose` marks a spot as if someone had tapped it. `washStatus` says which spot is marked. */
     async wash(next: { picture?: import("./wash.ts").Wash | null; choose?: [lat: number, lon: number] }) {
       const { terrain } = city;
       if (!terrain) return;
