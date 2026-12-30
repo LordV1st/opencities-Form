@@ -64,7 +64,7 @@ export type Options = {
   camera?: CameraPose;
   /** How close people may come to things, in meters, such as 2 to read a sign. With it, zooming goes toward what they point at, and what they looked at stays in sight when they move away. Two quick taps with a finger zoom too, so a single one counts a moment later. Without it people stay about 90 meters above the houses. */
   closest?: number;
-  /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb` and `clips/sprint.glb` too. Without it they are as fast as a car, to cross a whole city. */
+  /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb`, `clips/sprint.glb` and `clips/dash.glb` too. Without it they are as fast as a car, to cross a whole city. */
   gentle?: boolean;
   /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
   preloaded?: boolean;

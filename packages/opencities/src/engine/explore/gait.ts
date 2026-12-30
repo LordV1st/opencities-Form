@@ -12,7 +12,9 @@ export const STRAIGHT = 0.85;
 /** Meters per second: the slowest steps, a brisk walk, and a run with the stick pushed all the way. */
 const STROLL = 1.2, BRISK = 1.8, RUN = 7;
 /** How fast the figure's clips go over the ground without sliding, in meters per second. */
-export const GROUND = { walk: 1.6, run: 2.5, sprint: 4.7 };
+export const GROUND = { walk: 1.6, run: 2.5, sprint: 4.7, dash: 8.9 };
+/** The most rounds of two steps that anybody takes in a second. Feet that kept up with any speed would blur. */
+const QUICKEST = 2.4;
 /** The share of their speed that people fly with close to the ground, and between which heights it grows to all of it, in meters. The first jump goes as high as the lower one. */
 const LOW = 0.2, ROOFS = 25, SKY = 250;
 
@@ -44,18 +46,21 @@ export const hurryOf = (speed: number, asks: number) => asks > JOGS ? Math.min(1
 const PASSING = 0.25;
 /** Keeps the feet of someone in step with the ground, whatever their speed. `long` is how many seconds each clip takes. */
 export function stridesOf(long: Record<keyof typeof GROUND, number>) {
-  let running = false, goes = 0, runs = 0, rushes = 0, round = PASSING;
+  let running = false, goes = 0, runs = 0, gear = 0, round = PASSING;
+  /** How far one round of steps goes with each clip, in meters. */
+  const reach = { walk: GROUND.walk * long.walk, run: GROUND.run * long.run, sprint: GROUND.sprint * long.sprint, dash: GROUND.dash * long.dash };
   /** The next moment of someone who goes at `speed` on the way to the one that they ask for, which is 0 to stop: how much of each clip shows, which add up to 1, and how far all of them are in one round of two steps. They start where the left foot lands. */
   return (dt: number, speed: number, asks: number) => {
     // Around the speed where a walk turns into a run, they stay with what they do.
     if (asks) running = asks > (running ? JOGS : RUNS);
-    if (!goes) { round = PASSING; runs = Number(running); rushes = 0; }
+    if (!goes) { round = PASSING; runs = Number(running); gear = 0; }
     goes = toward(goes, Math.min(1, speed), dt * (asks ? 5 : 3.5));
     runs = toward(runs, Number(running), dt * 3.5);
-    rushes = toward(rushes, ease(speed, GROUND.run, GROUND.sprint), dt * 3);
-    const fast = ease(runs, 0, 1), show = { walk: goes * (1 - fast), run: goes * fast * (1 - rushes), sprint: goes * fast * rushes }, sum = (of: (clip: keyof typeof GROUND) => number) => show.walk * of("walk") + show.run * of("run") + show.sprint * of("sprint");
-    // Someone who isn't quite going yet takes shorter steps, and feet that kept up with any speed would blur.
-    const most = 1.15 * sum((c) => GROUND[c]), steps = goes ? (speed > most ? most * (speed / most) ** 0.3 : speed) / sum((c) => GROUND[c] * long[c]) : 0;
+    // 0 is a run, 1 a sprint and 2 a dash, so at most two of them show at once.
+    gear = toward(gear, ease(speed, GROUND.run, GROUND.sprint) + ease(speed, GROUND.sprint, RUN), dt * 5);
+    const fast = goes * ease(runs, 0, 1), show = { walk: goes - fast, run: fast * Math.max(0, 1 - gear), sprint: fast * (1 - Math.abs(gear - 1)), dash: fast * Math.max(0, gear - 1) };
+    // Someone who isn't quite going yet takes shorter steps.
+    const stride = show.walk * reach.walk + show.run * reach.run + show.sprint * reach.sprint + show.dash * reach.dash, steps = goes ? Math.min(QUICKEST, speed / stride) : 0;
     // Whoever stops still brings the other foot up beside the first.
     const beside = PASSING + Math.ceil((round - PASSING) * 2 - 1e-6) / 2;
     round = (asks ? round + steps * dt : Math.min(beside, round + Math.max(steps, 1.2) * dt)) % 1;

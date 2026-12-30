@@ -173,7 +173,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   blank.needsUpdate = true;
   const small = onPhone();
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
-  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uLift: { value: 1.6 }, /** How much deeper than the picture of the shadows a spot has to lie to be in one, as a share of its depth. */ uSlack: { value: SLACK }, uShaded: shaded, ...(hilly && { uWideMap: { value: null }, uWideView: { value: new THREE.Matrix4() } }) };
+  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uSunLift: { value: 1.6 }, /** How much deeper than the picture of the shadows a spot has to lie to be in one, as a share of its depth. */ uSlack: { value: SLACK }, uShaded: shaded, ...(hilly && { uWideMap: { value: null }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }), ...(lamps && { LAMPS: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
@@ -221,7 +221,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   let besides: THREE.BufferGeometry[] = [], /** Whether the finer shadows go along with what people look at. */ exact = false, /** Where they are now. */ crisp: Shade | null = null;
   /** The ground whose shadows are fine otherwise, in the middle of the city, and the ground that people look at right now. */
   const usual: Shade = { middle: new THREE.Vector3(), reach: hilly ? 1100 : SHADED }, seen: Shade = { middle: new THREE.Vector3(), reach: usual.reach };
-  const shadeNear = () => { crisp = exact ? { middle: seen.middle.clone(), reach: seen.reach } : usual; uniforms.uSlack.value = SLACK * (crisp.reach / WIDE); uniforms.uLift.value = Math.min(1.6, 3 * castShadows(drawer!, crisp, "uSunMap", "uSunView")); };
+  const shadeNear = () => { crisp = exact ? { middle: seen.middle.clone(), reach: seen.reach } : usual; uniforms.uSlack.value = SLACK * (crisp.reach / WIDE); uniforms.uSunLift.value = Math.min(1.6, 3 * castShadows(drawer!, crisp, "uSunMap", "uSunView")); };
   /** Draws the shadows again. `more` is what casts one besides the buildings, such as the roofs over a platform, and `truly` whether they are exact from now on. */
   const shade = (more?: THREE.BufferGeometry[], truly = exact) => {
     if (more) besides = more;

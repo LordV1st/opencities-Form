@@ -1,4 +1,4 @@
-// How whoever roams the map stands, walks, runs and jumps: the turn of every joint over time, from which `clips.mjs` makes the movements. Steps are those of real people, from `recorded.json`. The angles of the jump are set by eye.
+// How whoever roams the map stands, walks, runs and jumps: the turn of every joint over time, from which `clips.mjs` makes the movements. Steps are those of real people, except that the fastest are partly rebuilt, from `recorded.json`. The angles of the jump are set by eye.
 import { readFileSync } from "node:fs";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { CARRIES, CHEST, HEAD, LEAP, NECK, NUMBERS, PELVIS, poseOf, SPINE } from "../../../../packages/opencities/src/engine/people-pose.ts";
@@ -66,7 +66,7 @@ function bent(body, { lean, legs, ahead, out, elbow }) {
 }
 
 const RECORDED = JSON.parse(readFileSync(new URL("recorded.json", import.meta.url), "utf8"));
-/** One round of steps as a real person took it, from `record.py`, laid on the bones of this figure. `fist` is how far the fingers are bent, in radians. */
+/** One round of steps from `record.py`, laid on the bones of this figure. `fist` is how far the fingers are bent, in radians. */
 export function recorded(body, name, fist) {
   const { seconds, sway, height, turns: { pelvis, chest, head, ...limbs } } = RECORDED[name], count = sway.length, [{ femur, shin }] = body.sides, legs = femur + shin;
   const poses = sway.map((_, i) => {
