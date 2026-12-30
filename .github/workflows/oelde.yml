@@ -20,6 +20,8 @@ jobs:
     name: Schnell
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      teile: ${{ steps.browser.outputs.teile }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -28,21 +30,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node eigene-seite/schnell.mjs
-  # Hours of work for computers without a graphics card, and all branches share twenty of them. So it runs after a merge, where most things break, and for a commit that asks for it.
+      - run: echo "teile=$(node eigene-seite/browser.mjs --teile)" >> "$GITHUB_OUTPUT"
+        id: browser
+        env:
+          TEXT: ${{ github.event.head_commit.message }}
+  # Hours of work for computers without a graphics card, and all branches share twenty of them. So it runs after a merge, where most things break, and for a commit that asks for it. partsFor in browser.mjs decides.
   browser:
     name: Browser, Teil ${{ matrix.teil }}
     needs: schnell
-    if: startsWith(github.event.head_commit.message, 'Merge') || contains(github.event.head_commit.message, '[browser]')
+    if: needs.schnell.outputs.teile != '[]'
     runs-on: ubuntu-latest
     # A newer merge on the same branch makes the older check pointless.
     concurrency:
       group: oelde-browser-${{ github.ref }}-${{ matrix.teil }}
       cancel-in-progress: true
-    timeout-minutes: 200
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        teil: [1/5, 2/5, 3/5, 4/5, 5/5]
+        teil: ${{ fromJSON(needs.schnell.outputs.teile) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -62,7 +68,8 @@ jobs:
       - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
       - run: node eigene-seite/browser.mjs ${{ matrix.teil }}
         id: pruefen
-        timeout-minutes: 180
+        # Long enough for a second try. GitHub stops everything after six hours.
+        timeout-minutes: 330
         # These computers have no graphics card, so they draw fewer pixels and wait longer.
         env:
           SCHARF: 0.5

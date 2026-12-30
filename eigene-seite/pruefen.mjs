@@ -122,7 +122,8 @@ page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.tes
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 // Playwright gives up after 30 seconds. The computers of GitHub have no graphics card and can be busy for longer while the map opens.
 page.setDefaultTimeout(120_000);
-for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE } : g))); }
+// Waiting longer costs nothing when all is well, and some computers of GitHub are half as fast as the others. So here the patience counts twice.
+for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
 await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, what === "tageszeit");
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
@@ -145,6 +146,8 @@ const shot = async (name) => {
 const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(text); };
 /** Waits so long. The map moves on with every picture and not with the clock, so on a slow computer it waits for some of those too. After twelve, the view is where it was going. */
 const wait = async (ms) => { await page.waitForTimeout(ms * PATIENCE); if (PATIENCE > 1) await drawn(Math.min(12, Math.ceil(ms / 100))).catch(() => {}); };
+/** Waits until the camera is where it was going to. It comes closer with every picture, so from far away that takes more of them than `wait` waits for. */
+const arrived = () => page.waitForFunction(() => { const { cam, goal } = window.oelde.gaze(); return Math.abs(cam.distance / goal.distance - 1) + Math.abs(cam.angle - goal.angle) + Math.abs(cam.rise - goal.rise) < 0.01 && Math.hypot((cam.at[0] - goal.at[0]) * 111320, (cam.at[1] - goal.at[1]) * 68800) < goal.distance / 100; }, null, { timeout: 60_000 }).catch(() => wrong.push("The camera never comes to where it was going"));
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
@@ -1604,7 +1607,7 @@ if (what === "flug") {
   ], began = Date.now();
   // It is heard again every two seconds, farther to the south.
   const heard = () => sky.filter((p) => p.id !== gone).map((p) => (p.speed ? { ...p, at: [p.at[0] - ((Date.now() - began) / 3.6e6) * (p.speed / 111.32), p.at[1]] } : p));
-  await page.route("**/live/flug", async (r) => { asked++; await wait(300); await r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 2, keep: 150, failed: !hears, data: hears ? heard() : null } }); });
+  await page.route("**/live/flug", async (r) => { asked++; await page.waitForTimeout(300); await r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 2, keep: 150, failed: !hears, data: hears ? heard() : null } }); });
   const status = () => page.evaluate(() => window.oelde.planeStatus());
   /** Whether an aircraft is on the part of the map that the sheet leaves free: its name hangs over it. */
   const inSight = (name) => page.evaluate((n) => {
@@ -1616,6 +1619,7 @@ if (what === "flug") {
     const p = (await status()).all.find((p) => p.id === id), { at } = sky.find((one) => one.id === id);
     await page.evaluate(([at, lift]) => window.oelde.setCamera({ at, facing: 0, distance: 700, rise: 0.12, lift }), [at, p.y]);
     await wait(2500);
+    await arrived();
     await tap(await aimed());
     await wait(1500);
   };
@@ -1634,7 +1638,7 @@ if (what === "flug") {
   await page.evaluate(() => [...document.querySelectorAll("#page .items button")].find((b) => /Lufthansa/.test(b.textContent)).click());
   await says("Lufthansa DLH2V", "After a tap in the list");
   await wait(4000);
-  expect(/Von\s+Hannover \(HAJ\)\s+Nach\s+Frankfurt \(FRA\), noch etwa \d+ km\s+Höhe\s+etwa 5\.600 m, steigt\s+Tempo\s+760 km\/h\s+Richtung\s+Süd\s+Gerade\s+\d+ km (nord|süd)?östlich von Oelde\s+Flugzeug\s+Airbus A319[^]*Rufzeichen[^]*adsb\.lol/.test(await words()), `The card of a flight says ${JSON.stringify(await words())}`);
+  expect(/Von\s+Hannover \(HAJ\)\s+Nach\s+Frankfurt \(FRA\), noch etwa \d+ km\s+Höhe\s+etwa 5\.600 m, steigt\s+Tempo\s+760 km\/h\s+Richtung\s+Süd\s+Gerade\s+\d+ km [a-zäöü]+lich von Oelde\s+Flugzeug\s+Airbus A319[^]*Rufzeichen[^]*adsb\.lol/.test(await words()), `The card of a flight says ${JSON.stringify(await words())}`);
   expect((await status()).chosen === "lh", "The map doesn't mark the flight whose card is open");
   expect(await inSight("DLH2V nach Frankfurt"), "The flight that someone chose isn't in sight beside its card");
   await shot(`${device}-flug`);

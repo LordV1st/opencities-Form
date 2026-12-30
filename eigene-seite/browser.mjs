@@ -3,13 +3,16 @@
 //   node eigene-seite/browser.mjs                  all of them, which takes hours without a graphics card
 //   node eigene-seite/browser.mjs 2/4              the second of four parts, without what is too slow for GitHub
 //   node eigene-seite/browser.mjs quer tastatur    only these
+//   node eigene-seite/browser.mjs --teile          what GitHub should do for the message of a commit in TEXT
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** What to check, and how many minutes it takes on a computer of GitHub at most, so that the parts take equally long. One that takes far longer hangs. */
-export const KINDS = { computer: 90, handy: 80, figur: 30, tageszeit: 20, anhalten: 20, rundum: 16, tv: 16, orte: 11, standort: 11, quer: 9, tiere: 9, wetter: 9, himmel: 7, strassen: 5, klima: 5, flug: 5, laden: 5, tastatur: 5, zeit: 5, mitfahren: 5, schulen: 4, strom: 3, einwohner: 3, tiefe: 3, post: 3, muell: 3, regen: 2, hitze: 2, eingang: 1, gehen: 5, foto: 10 };
+/** What to check, and how many minutes it takes on a computer of GitHub, so that the parts take equally long. Some of those are half as fast, and one that takes even longer hangs. */
+export const KINDS = { computer: 130, handy: 105, figur: 48, tageszeit: 20, anhalten: 20, rundum: 20, tv: 16, laden: 15, standort: 13, orte: 11, quer: 10, wetter: 9, mitfahren: 9, tiere: 8, himmel: 7, strassen: 6, muell: 6, tastatur: 6, klima: 5, flug: 5, zeit: 5, einwohner: 4, strom: 3, tiefe: 3, post: 3, hitze: 3, schulen: 2, regen: 2, eingang: 1, gehen: 5, foto: 10 };
+/** So many computers of GitHub share the work. More of them wouldn't be done sooner, because the longest check takes as long as each of these parts. */
+const COMPUTERS = 4;
 /** GitHub leaves these out. Its free computers have no graphics card and need several seconds for each picture of the fields up close, and many minutes for a large photo. */
 export const TOO_SLOW = ["gehen", "foto"];
 /** These only take pictures or measure something, or are a part of another check. They run when someone wants them. */
@@ -26,11 +29,20 @@ export function partsOf(count) {
   return parts.map((p) => p.kinds);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+/** What GitHub does for a commit, one entry for each computer: everything after a merge or with [browser] in the message, only two kinds with [browser tv flug], and otherwise nothing. */
+export function partsFor(message) {
+  const [, asked] = message.match(/\[browser((?: \w+)*)\]/) ?? [], kinds = (asked ?? "").split(" ").filter((kind) => Object.hasOwn(KINDS, kind));
+  if (kinds.length) return [kinds.join(" ")];
+  return asked === "" || message.startsWith("Merge") ? Array.from({ length: COMPUTERS }, (_, i) => `${i + 1}/${COMPUTERS}`) : [];
+}
+
+const run = import.meta.url === pathToFileURL(process.argv[1] ?? "").href;
+if (run && process.argv[2] === "--teile") console.log(JSON.stringify(partsFor(process.env.TEXT ?? "")));
+else if (run) {
   const [, , ...asked] = process.argv, [, part, count] = asked[0]?.match(/^(\d+)\/(\d+)$/) ?? [], failed = [];
   const say = (text) => { console.log(`\n${text}`); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${text}\n`); };
   for (const kind of count ? partsOf(Number(count))[part - 1] : asked.length ? asked : Object.keys(KINDS)) {
-    const start = performance.now(), timeout = process.env.GITHUB_ACTIONS ? (10 + 1.5 * KINDS[kind]) * 60_000 : undefined;
+    const start = performance.now(), timeout = process.env.GITHUB_ACTIONS ? (10 + 2.5 * KINDS[kind]) * 60_000 : undefined;
     const look = () => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "pruefen.mjs"), kind], { stdio: "inherit", timeout });
     // One that ran out of time would only do so again.
     const first = look(), late = first.error?.code === "ETIMEDOUT", ok = first.status === 0 || (!late && look().status === 0);

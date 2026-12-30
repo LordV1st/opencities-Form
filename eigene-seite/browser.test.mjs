@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { KINDS, ON_REQUEST, partsOf, TOO_SLOW } from "./browser.mjs";
+import { KINDS, ON_REQUEST, partsFor, partsOf, TOO_SLOW } from "./browser.mjs";
 
 test("every kind of check in the browser runs by itself, or says that it doesn't", () => {
   const [, ports] = readFileSync(new URL("pruefen.mjs", import.meta.url), "utf8").match(/^const PORTS = \{(.*?)\}/m), there = [...ports.matchAll(/(\w+): /g)].map(([, kind]) => kind);
@@ -18,7 +18,13 @@ test("the parts have every check of GitHub once, and take about the same time", 
   }
 });
 
-test("GitHub does every part", () => {
-  const [, list] = readFileSync(new URL("../.github/workflows/oelde.yml", import.meta.url), "utf8").match(/teil: \[(.*)\]/), parts = list.split(", ");
-  assert.deepEqual(parts, parts.map((_, i) => `${i + 1}/${parts.length}`));
+test("the message of a commit says what GitHub does in the browser", () => {
+  const all = ["1/4", "2/4", "3/4", "4/4"];
+  assert.deepEqual(partsFor("Merge the new coats into version 6.1"), all);
+  assert.deepEqual(partsFor("Move a button [browser]\n\nCo-Authored-By: Claude"), all);
+  assert.deepEqual(partsFor("Move a button [browser tv flug]"), ["tv flug"]);
+  assert.deepEqual(partsFor("Move a button"), []);
+  // The words go into a command, so only names of checks get there.
+  assert.deepEqual(partsFor("Move a button [browser tv; rm]"), []);
+  assert.deepEqual(partsFor("Move a button [browser constructor flug]"), ["flug"]);
 });

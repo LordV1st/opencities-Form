@@ -62,7 +62,7 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 GitHub prüft jeden Stand, den ein Thread auf einen Zweig `claude/…` hochlädt. Das Ergebnis steht unter [Actions](https://github.com/LordV1st/opencities-Form/actions) und als Haken oder Kreuz neben dem Commit. `.github/workflows/oelde.yml` startet zwei Stufen:
 
 1. **Schnell:** `node eigene-seite/schnell.mjs`, acht Prüfungen in rund vier Minuten. Der Befehl läuft auch auf dem eigenen Rechner und braucht dort gut eine Minute. Er findet auch Reste von Konflikten und Programme, die sich nicht lesen lassen.
-2. **Browser:** `node eigene-seite/browser.mjs`, wenn die erste Stufe bestanden ist und der letzte Commit mit „Merge“ beginnt oder `[browser]` enthält. Fünf Rechner teilen sich die Arten von `pruefen.mjs`, die in `KINDS` stehen, und sind nach etwa eineinhalb Stunden fertig. Was durchfällt, bekommt einen zweiten Versuch. Fällt es wieder durch, liegen die Bilder drei Tage lang unten auf der Seite des Laufs.
+2. **Browser:** `node eigene-seite/browser.mjs`, wenn die erste Stufe bestanden ist und der letzte Commit mit „Merge“ beginnt oder `[browser]` enthält. Vier Rechner teilen sich die Arten von `pruefen.mjs`, die in `KINDS` stehen, und sind nach gut zwei Stunden fertig. So lange braucht allein der Rundgang am Computer. Mit `[browser tv flug]` im Commit laufen nur diese beiden, auf einem Rechner. Das reicht nach einer Korrektur. Was durchfällt, bekommt einen zweiten Versuch. Fällt es wieder durch, liegen die Bilder drei Tage lang unten auf der Seite des Laufs.
 
 Gut zu wissen:
 
