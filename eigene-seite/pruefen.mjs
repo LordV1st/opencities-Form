@@ -117,6 +117,7 @@ import { shownOf, streamsOf } from "./seite/pendler.js";
 import { onDay } from "./seite/sonnenbahn.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
+import { stepAt } from "./seite/ziehen.js";
 import { PASSWORD, serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
@@ -231,7 +232,7 @@ const windPlan = async () => {
 };
 /** Waits until everything that the view needs is there. */
 const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(), trees = JSON.stringify(window.oelde.treeStatus()); window.calm = s && !s.waiting && s.ready[2] && trees === window.trees ? window.calm + 1 : 0; window.trees = trees; return window.calm > 4; }, null, { timeout: 240_000, polling: 500 }));
-/** A finger that moves to the side, by so many pixels, over the map or what someone sees on foot. */
+/** A finger that moves to the side, by so many pixels, over the map, what someone sees on foot or a slider. The browser itself does nothing for it. */
 const swipe = (dx, from = 200, on = "#city canvas") => page.evaluate(([from, far, on]) => { const c = document.querySelector(on), go = (type, x) => c.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, buttons: 1, clientX: x, clientY: 300 })); c.setPointerCapture = () => {}; go("pointerdown", from); for (let i = 1; i <= 5; i++) go("pointermove", from + (far * i) / 5); go("pointerup", from + far); }, [from, dx, on]);
 /** Waits until the sheet says something. */
 const says = (text, during) => page.waitForFunction((t) => document.querySelector("#sheet:not([hidden])")?.innerText.includes(t), text, { timeout: 60_000 }).catch(async () => wrong.push(`${during}, the page doesn't say "${text}" but ${JSON.stringify(await words())}`));
@@ -560,6 +561,8 @@ if (what === "sonne") {
     await named("Dez."); await stands([12, 21], "15:15", "In the photo mode"); await wait(3000); await shot(`${device}-foto`); await named("Juni"); await stands([6, 21], "18:00", "Back in June in the photo mode");
     await press("#ready"); await stands([6, 21], "18:00", "After the photo mode");
     await press("#weather"); await says("Am 21. Juni um 18:00 Uhr", "After the button on the map");
+    // The page keeps the time, and the parts below start at 17:00.
+    await pull((17 * 60) / STEP); await stands([6, 21], "17:00", "After pulling the slider again");
     await press("#light"); await stands(null, null, "After the button for the light"); expect(!/^Sonnenstand/.test(await title()) || await page.evaluate(() => document.querySelector("#sheet").hidden), "After the button for the light, the page of the sun stays");
   }
   if (parts.includes("viertel")) {
@@ -617,7 +620,7 @@ if (what === "tageszeit") {
   const shows = async (clock, word, live, after) => {
     const sun = sunAt(center, at(clock)), when = `${after}, at ${clock}`;
     // The map gets a new sun only a few times a second, and without a graphics card a picture takes longer than that.
-    await page.waitForFunction((s) => !window.sun || Math.hypot(window.sun.up - s.up, window.sun.toward - s.toward) < 0.1, sun, { timeout: 15_000 }).catch(async () => wrong.push(`${when}: the sun stands at ${JSON.stringify(await page.evaluate(() => window.sun))} instead of ${JSON.stringify(sun)}`));
+    await page.waitForFunction((s) => !window.sun || Math.hypot(window.sun.up - s.up, window.sun.toward - s.toward) < 0.1, sun, { timeout: 60_000 }).catch(async () => wrong.push(`${when}: the sun stands at ${JSON.stringify(await page.evaluate(() => window.sun))} instead of ${JSON.stringify(sun)}`));
     const now = await page.evaluate(() => { const text = (q) => document.querySelector(q).textContent, input = document.querySelector("#page input"); return { step: text("#page .step b"), said: input.getAttribute("aria-valuetext"), value: Number(input.value), weather: text("#weather span"), light: text("#light span"), live: document.querySelector("#page .pair button").getAttribute("aria-pressed") === "true" }; });
     expect(now.step === `${clock} Uhr` && now.said === now.step && now.value === stepOf(clock), `${when}: the slider shows ${now.step}, says ${now.said} and stands at ${now.value}`);
     expect(now.weather.endsWith(` · ${clock} Uhr`) !== live && now.live === live, `${when}: the button of the weather says "${now.weather}"`);
@@ -939,6 +942,8 @@ if (what === "anhalten") {
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.12,30`);
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 120_000 });
+  // The light between the houses takes about 50 pictures for each of its two squares. That is a second or two on a phone, and minutes without a graphics card.
+  await page.waitForFunction(() => { const light = window.oelde.depth(); return !light || (light.on === 1 && !light.busy); }, null, { timeout: 300_000, polling: 500 });
   await wait(12_000);
   // With a time of their own, buses and trains don't catch up with the clock every half minute while everything stands. On a slow computer one of those moments falls into every look.
   await page.evaluate(() => { window.oelde.buses(window.oelde.buses().clock); window.oelde.trains(window.oelde.trains().clock); });
@@ -1703,7 +1708,8 @@ if (what === "ziehen") {
   const hand = await context.newCDPSession(page), touch = (type, x, y, at) => hand.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }], ...(at && { timestamp: at }) });
   const now = () => page.evaluate(() => { const el = document.querySelector("#sheet"), { top, bottom, height } = el.getBoundingClientRect(); return { top, bottom, height, open: !el.hidden, tall: document.querySelector("#pull").getAttribute("aria-expanded") === "true", glides: el.getAnimations().some((a) => !(a instanceof CSSAnimation)) }; });
   const still = async () => { await rests(); return now(); };
-  const middleOf = async (of) => { const { x, y, width, height } = await page.locator(of).boundingBox(); return [x + width / 2, y + height / 2]; };
+  const box = (of) => page.locator(of).boundingBox(), middleOf = async (of) => { const { x, y, width, height } = await box(of); return [x + width / 2, y + height / 2]; };
+  const scroll = (to) => page.evaluate((y) => { document.querySelector("#page").scrollTop = y; }, to);
   /** A finger that moves up or down by so many pixels within 0.2 seconds, from the bar of the sheet or another spot. Unless it throws the sheet, it holds still before it lets go. */
   const drag = async (by, { spot, throws, during = () => {} } = {}) => {
     const [x, y] = spot ?? [195, (await now()).top + 8], before = await now(), start = Date.now() / 1000 - 1;
@@ -1738,7 +1744,7 @@ if (what === "ziehen") {
   await press("#pull");
   expect((await now()).glides, "The arrow doesn't let the sheet glide");
   expect((await still()).height === tall.height, "The arrow doesn't pull the sheet all the way up");
-  await page.evaluate(() => { document.querySelector("#page").scrollTop = 200; });
+  await scroll(200);
   await press("#pull");
   expect((await still()).height === low.height && await page.evaluate(() => document.querySelector("#page").scrollTop === 0), "The low sheet doesn't show its first lines");
   // A pull that starts on a button isn't a tap on it, and new things on the page don't take the sheet away from the finger.
@@ -1772,11 +1778,63 @@ if (what === "ziehen") {
   await tap(await middleOf("#title")); expect((await still()).height === list.height, "A tap on the title moves the sheet");
   expect(!(await drag(250)).open, "A list that someone pulls down stays open");
   await press("#t-orte"); await still(); await tap(await middleOf("#close")); expect(!(await now()).open, "The × does nothing after someone has pulled the sheet");
+  // No spot of the sheet is dead for a finger. While people read, the page scrolls, and from its start on the way down the sheet comes along.
+  await press("#chips .on button"); await press("#pull"); await still();
+  const inside = async () => { const { x, y, height } = await box("#page"); return [x + 60, y + height * 0.4]; };
+  expect(!(await drag(110, { spot: await inside(), during: follows(110, 16) })).tall, "A finger that pulls an open page down from its start doesn't bring the sheet down");
+  await press("#pull"); await still(); await scroll(120);
+  const [px, py] = await inside(), goes = async (...ways) => { await touch("touchStart", px, py); for (const by of ways) await touch("touchMove", px, py + by); }, stays = async (words) => { const { height } = await now(); expect(height === tall.height, `${words}: the sheet is ${height} px high and not ${tall.height} px`); };
+  await goes(20, 40, 60); await stays("Someone scrolls back to the start of a page"); await touch("touchEnd");
+  await scroll(0); await goes(-20, -40, -60); await stays("Someone reads on"); await touch("touchEnd");
+  await page.waitForFunction(() => document.querySelector("#page").scrollTop > 10, null, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("An open page doesn't scroll under a finger"));
+  await scroll(0); await goes(20, 40, 10, -30, -60); await stays("Someone turns around on a page"); expect(await page.evaluate(() => document.querySelector("#page").scrollTop > 20), "Whoever turns around on a page can't read on"); await touch("touchEnd"); await still(); await scroll(0);
+  expect(!(await drag(110, { spot: await middleOf("#pull"), during: follows(110, 16) })).tall, "A pull that starts on the arrow doesn't bring the sheet down, or presses the arrow");
+  // Safari may keep the click of a finger that slipped, and then the page presses the button by itself. Unlike that, this browser says nothing of so short a way.
+  await press("#pull"); await still();
+  const third = await middleOf('#page button:text-is("Baufelder")');
+  await page.evaluate(() => addEventListener("click", (e) => { e.stopImmediatePropagation(); e.preventDefault(); }, { capture: true, once: true }));
+  await touch("touchStart", ...third); await page.evaluate(([x, y]) => { const target = document.elementFromPoint(x, y), at = new Touch({ identifier: 1, target, clientX: x, clientY: y + 3 }); target.dispatchEvent(new TouchEvent("touchmove", { touches: [at], targetTouches: [at], changedTouches: [at], bubbles: true, cancelable: true })); }, third); await touch("touchEnd");
+  await page.waitForFunction((before) => ![...document.querySelectorAll("#page [aria-pressed=true]")].map((b) => b.textContent).join().startsWith(before), was, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("A tap that slips by 3 px on an open page doesn't press the button if the phone keeps the click"));
+  await named("Musterhäuser");
+  /** Two fingers that spread, from two spots. */
+  const spread = async (...spots) => { for (const far of [0, 30, 60, 90]) await hand.send("Input.dispatchTouchEvent", { type: far ? "touchMove" : "touchStart", touchPoints: spots.map(([x, y], id) => ({ id, x, y: y + (id ? -far : far) })) }); await touch("touchEnd"); };
+  await press("#pull"); await still();
+  // A thumb often starts sideways.
+  const [tx, ty] = [150, (await now()).top + 12]; await touch("touchStart", tx, ty); for (const [dx, dy] of [[9, -2], [14, -9], [20, -40], [22, -80], [22, -120]]) await touch("touchMove", tx + dx, ty + dy);
+  await page.waitForFunction((least) => document.querySelector("#sheet").offsetHeight > least, low.height + 80, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("A thumb that starts sideways doesn't pull the sheet up")); await touch("touchCancel"); await still();
+  const gazed = () => page.evaluate(() => JSON.stringify(window.oelde.gaze().goal)), view = await gazed();
+  expect((await drag(-120, { spot: [195, (await now()).top - 10], during: follows(-120) })).tall && await gazed() === view, "A finger just above the sheet doesn't pull it up, or moves the map");
+  // Until then such a finger belongs to the map, for a tap and for two of them.
+  await press("#pull"); await still();
+  const edge = (await now()).top - 10; await spread([195, edge], [195, edge - 120]);
+  expect((await still()).height === low.height && await gazed() !== view, "Two fingers on the map, one of them just above the sheet, pull the sheet, or don't move the map");
+  const title = await page.textContent("#title"); await tap([195, edge]);
+  await page.waitForFunction((t) => document.querySelector("#sheet").hidden || document.querySelector("#title").textContent !== t, title, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("A tap on the map just above the sheet does nothing"));
+  // The slider takes a finger that goes sideways from any spot, also where the browser itself moves it only by its thumb. A finger that goes up means the sheet.
+  await press("#weather"); await still();
+  const pulled = "#page .slider input", track = await box(pulled), value = async () => Number(await page.inputValue(pulled)), spotOf = (part) => track.x + track.width * part, heightOf = async () => (await middleOf(pulled))[1];
+  const stepOf = (part) => stepAt(track.width * part, { width: track.width, thumb: 30, last: 1440 / STEP - 1 }), before = await now();
+  await swipe(0, spotOf(0.2), pulled); expect(await value() === stepOf(0.2), "A tap on the slider doesn't bring its thumb there");
+  await swipe(spotOf(0.6) - spotOf(0.8), spotOf(0.8), pulled); expect(await value() === stepOf(0.6), "A finger beside the thumb of the slider doesn't pull it along");
+  /** A finger on the slider that goes from spot to spot, each a part of its width and so many pixels lower than the first. */
+  const along = async (...spots) => { const y = await heightOf(); for (const [i, [part, down]] of spots.entries()) await touch(i ? "touchMove" : "touchStart", spotOf(part), y + down); };
+  await along([0.9, 0], [0.8, 5], [0.7, 5], [0.4, 30]);
+  expect(await value() === stepOf(0.4) && (await now()).height === before.height, "A finger that goes sideways doesn't pull the slider, or moves the sheet"); await touch("touchEnd");
+  // Whichever way it goes first, one of the two comes along.
+  await along([0.7, 0], [0.702, 5], [0.706, 9], [0.8, 40]); expect((await now()).height < before.height && await value() === stepOf(0.4), "A finger that starts steep on the slider and then turns aside moves nothing"); await touch("touchCancel"); await still();
+  expect((await drag(-120, { spot: [spotOf(0.7), await heightOf()], during: follows(-120, 16) })).tall && await value() === stepOf(0.4), "A finger that goes up from the slider doesn't pull the sheet, or moves the slider");
+  await tap([spotOf(0.8), await heightOf()]); expect(await value() === stepOf(0.8), "A finger that taps the slider doesn't bring its thumb there");
+  expect(!(await drag(110, { spot: [spotOf(0.3), await heightOf()], during: follows(110, 16) })).tall && await value() === stepOf(0.8), "A finger that goes down from the slider of an open page doesn't bring the sheet down");
+  await press("#close");
   // Whoever wants less motion gets none, but the sheet still follows the finger.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await press("#chips .on button");
   await press("#pull"); expect(!(await now()).glides && (await now()).height === tall.height, "The sheet glides although someone wants less motion");
   await drag(130, { during: follows(130) }); expect((await now()).height === low.height, "Without motion, the sheet doesn't go down");
+  // Last, because the page then stays larger.
+  await press("#pull");
+  const reach = await inside(); await spread(reach, [reach[0] + 80, reach[1] - 60]);
+  expect((await now()).height === tall.height && await page.evaluate(() => visualViewport.scale > 1.2), "Two fingers on an open page pull the sheet, or can't make the page larger");
   await page.evaluate(() => window.pose(false));
   await finish();
 }

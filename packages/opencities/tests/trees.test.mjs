@@ -3,6 +3,7 @@ import test from "node:test";
 import { LAYERED, SLENDER, COLUMN, CONE, OPEN, shapeFrom, shapeIn, shapeOf, OVAL, PALM, SPREADING, RED, ROUND, tallOf, SHAPES, USUAL, withShape } from "../src/engine/tree-shapes.mjs";
 import { shapeTrees } from "../src/builder/tree-shapes.mjs";
 import { treeGeometry, treeShapes } from "../src/engine/detail.ts";
+import { fullSize } from "../src/engine/trees.ts";
 
 test("a tree's height and shape share one number, and a file without shapes reads as before", () => {
   for (const [tall, shape] of [[30, USUAL], [360, SPREADING], [999, RED]]) assert.deepEqual([tallOf(withShape(tall, shape)), shapeIn(withShape(tall, shape))], [tall, shape]);
@@ -49,4 +50,14 @@ test("trees are sorted by shape, and a place without shapes is still drawn in on
   assert.deepEqual([near.map((g) => g.count).sort(), far.length], [[1, 1, 2], 1]);
   assert.equal(near.find((g) => g.count === 2).spots.array[6], 9);
   assert.equal(treeShapes(true).sort(spots(10, 110), feet(2))[1].length, 2);
+});
+
+test("trees count as grown in after a few seconds of frames, however short those are", () => {
+  for (const rate of [20, 60, 120]) {
+    let grown = 0, frames = 0;
+    // As `settle` in detail.ts does it, with the share that view.ts gives for one frame.
+    while (!fullSize(grown) && frames < rate * 5) { grown += (1 - grown) * Math.min(1, 2.6 / rate); frames++; }
+    assert.ok(fullSize(grown), `${rate} frames a second`);
+  }
+  assert.ok(!fullSize(0.9));
 });

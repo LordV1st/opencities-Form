@@ -3,7 +3,7 @@ import { CONTRIBUTED, ROOF, WINDOWS } from "./data.ts";
 import { pairs } from "./facades.ts";
 import type { Ground } from "./hills.ts";
 import type { Part } from "./parts.ts";
-import { squared } from "./water-shapes.ts";
+import { shared, squared } from "./water-shapes.ts";
 
 /** One piece of a house, in meters on the grid of its house: x to the right along the front, as seen from the street, and y into the house. The way that a roof slopes is an angle in degrees from the y axis toward the x axis. */
 export type DraftPart = [top: number, base: number, roof: keyof typeof ROOF, rise: number, turn: number, windows: keyof typeof WINDOWS, wall: string, roofColor: string, ...ring: number[]];
@@ -49,11 +49,12 @@ export async function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly 
   for (const [i, { kind, turn, ring, holes = [] }] of floors.entries()) {
     if (i && i % STEP === 0) await rest?.();
     const outline = cornersOf(ring), inner = holes.map(cornersOf), all = [outline, ...inner].flat(), own = [FLOORS.indexOf(kind), (turn * Math.PI) / 180, (i * 0.618034) % 1];
+    // To a millimeter, because joints between slabs are narrow.
+    const corner = shared((east, north) => { const x = x0 + east, z = z0 - north; position.push(x, ground(x, z) + 0.05, z); floor.push(...own); return position.length / 3 - 1; }, 1000);
     for (const t of THREE.ShapeUtils.triangulateShape(outline, inner)) {
       for (const piece of squared(t.map((k): [number, number] => [all[k].x, all[k].y]), PIECE)) {
-        const first = position.length / 3;
-        for (const [east, north] of piece) { const [x, z] = [x0 + east, z0 - north]; position.push(x, ground(x, z) + 0.05, z); floor.push(...own); }
-        for (let k = 2; k < piece.length; k++) index.push(first, first + k - 1, first + k);
+        const at = piece.map(corner);
+        for (let k = 2; k < at.length; k++) index.push(at[0], at[k - 1], at[k]);
       }
     }
   }

@@ -342,6 +342,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #sheet{--low:186px}
 #sheet.low.card{max-height:var(--low)}
 .low #page{overflow:hidden;touch-action:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000);mask-image:linear-gradient(#000 calc(100% - 30px),#0000)}
+/* A finger that rests here before it pulls would mark words instead. */
+#top,.low #page{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pull svg{transition:transform .2s}
 #pull[aria-expanded=true] svg{transform:rotate(180deg)}
 /* One row on a phone: the way back as a mere arrow, the title and the buttons. The bar in the middle says that a finger can pull the sheet. */
@@ -563,7 +565,7 @@ dd{margin:0}
   #sky h2{font-size:20px}
   .tiles{grid-template-columns:1fr}
   /* Here the way back has a row and a name of its own. */
-  #top{grid-template-columns:minmax(0,1fr) auto;padding-top:8px;touch-action:auto}
+  #top{grid-template-columns:minmax(0,1fr) auto;padding-top:8px;touch-action:auto;-webkit-user-select:auto;user-select:auto}
   #title{grid-column:1}
   #close{grid-column:2}
   #back{grid-column:1;justify-self:start;display:flex;align-items:center;gap:2px;padding:0 10px 0 4px}
@@ -635,7 +637,7 @@ dd{margin:0}
   #warn{grid-area:view;place-self:start;margin:64px 0 0 10px;z-index:2}
   #warn button{width:46px;min-height:44px;padding:0;border:0;border-radius:10px;box-shadow:var(--shade);overflow:hidden}
   #warn :is(span,button>svg){position:absolute;clip-path:inset(50%)}
-  .low #page{overflow:hidden auto;touch-action:auto;-webkit-mask-image:none;mask-image:none}
+  .low #page{overflow:hidden auto;touch-action:auto;-webkit-user-select:auto;user-select:auto;-webkit-mask-image:none;mask-image:none}
   #pull{display:none}
   #over{right:10px}
   #chips:not(:has(.plays)),#chips>:not(.plays),#weather{display:none}

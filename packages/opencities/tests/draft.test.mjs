@@ -52,3 +52,9 @@ test("a hole stays open, and grass grows only where a lawn or a verge lies", asy
   // Each piece has a number of its own, so that no two gardens look the same.
   assert.equal(new Set(Array.from({ length: at.count }, (_, i) => shape.getAttribute("aFloor").getZ(i))).size, 3);
 });
+
+test("pieces of the same ground share their corners, and other ground has its own", async () => {
+  const lawn = { kind: "lawn", turn: 0, ring: [0, 0, 30, 0, 30, 6, 0, 6] }, slabs = { ...lawn, kind: "slabs" }, cornersOf = async (floors) => { const at = (await groundOfDraft(floors, [100, 50], () => 0)).getAttribute("position"); return Array.from({ length: at.count }, (_, k) => `${at.getX(k)},${at.getZ(k)}`); };
+  const one = await cornersOf([lawn]), both = await cornersOf([lawn, slabs]);
+  assert.equal(new Set(one).size, one.length); assert.equal(both.length, 2 * one.length);
+});

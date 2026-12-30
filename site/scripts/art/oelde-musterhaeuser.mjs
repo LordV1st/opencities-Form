@@ -295,7 +295,8 @@ export const KINDS = {
   reiheEnde: { zones: [3], roof: "Pultdach", ...shedRoof({ wide: 5, deep: 9, low: 5.75, pitch: 8, slim: true, ends: [true, false] }) },
   kette: { zones: [4], roof: "Pultdach", ...chain({ wide: 9.6, deep: 10.2, low: 3.3, pitch: 12, garage: [3.4, 2.2] }) },
   mfhSattel: { zones: [5, 6], roof: "Satteldach", ...flats({ wide: 14.8, deep: 13, pitch: 15 }) },
-  mfhZelt: { zones: [5, 6, "wa2"], roof: "Zeltdach", ...flats({ wide: 14.8, deep: 13, pitch: 14, hipped: true }) },
+  // Its longer sides are flatter than `pitch`, and the viewer lays rows of tiles only from 13 degrees on.
+  mfhZelt: { zones: [5, 6, "wa2"], roof: "Zeltdach", ...flats({ wide: 14.8, deep: 13, pitch: 16.5, hipped: true }) },
   stadt: { zones: ["wa1"], roof: "Flachdach", ...town({ wide: 6, deep: 10.5, top: 6.6, ends: [false, false] }) },
   stadtEnde: { zones: ["wa1"], roof: "Flachdach", ...town({ wide: 6, deep: 10.5, top: 6.6, ends: [true, false] }) },
   halb: { zones: ["wa3"], roof: "Satteldach", ...saddle({ wide: 6.9, deep: 11, eaves: 6, pitch: 22, tall: true, ends: [true, false], over: 0.12 }) },

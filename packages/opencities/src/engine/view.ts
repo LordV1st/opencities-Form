@@ -66,6 +66,8 @@ export type Options = {
   closest?: number;
   /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb`, `clips/sprint.glb` and `clips/dash.glb` too. Without it they are as fast as a car, to cross a whole city. */
   gentle?: boolean;
+  /** Works out how much of the sky each spot between houses and trees sees, and lets sunny ground and walls throw light back. Only for places with ground heights and without neighboring maps, which wouldn't have it. See "Light between the houses" in BUILDING.md. */
+  skylight?: boolean;
   /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
   preloaded?: boolean;
   /** What screen readers call the map. */
@@ -245,7 +247,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -263,7 +265,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The colors that the page wants over the land, also while their code still loads. */
   let dyed: import("./wash.ts").Wash | null = null;
   /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
-  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null;
+  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null, /** Whether its bricks and tiles come from a picture. */ pictured = false;
   const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
@@ -315,6 +317,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([urgent<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
+  const skylightHere = skylight && !place.beside?.length ? import("./skylight.ts").catch(() => null) : null;
   // The counts say how many cars the city starts with. Without them, cars are spread evenly.
   const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code, find: code.streetFinder(file) })).catch(() => null) : null;
   // So do its finer heights. Without them, the ground keeps its own squares.
@@ -444,7 +447,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), lamps: Boolean(place.things), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), lamps: Boolean(place.things), skylight: await skylightHere, water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
   const city = await buildCity(data, style, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
@@ -2152,6 +2155,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Tints every building by how much is known about it. */
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
+    /** Turns the light between the houses on or off, to compare. With `now` the next picture has all of it. */
+    deepen(on: boolean, now?: boolean) { city.deepen(on, now); wake(); },
+    /** How far that light is, or null in a city without it. */
+    depth: () => city.depth(),
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
     time(t: Daylight) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that the page asked for, or null where there are no fields. */
@@ -2286,17 +2293,27 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     washStatus: () => wash?.status() ?? null,
     /** Stands houses with their gardens on the map although nobody has built them, such as what a plan would allow, or takes them away again with null. The real map stays as it is under them. `houses` alone changes only the houses on the plan that is there, such as their colors. It resolves once all of them stand. */
     async draft({ plan, houses }: { plan?: import("./draft-shapes.ts").Draft | null; houses?: import("./draft-shapes.ts").DraftHouse[] }) {
+      const stones = !pictured && (houses ?? plan?.houses)?.length ? city.closeUp.stones(renderer) : null;
       if (plan !== undefined) {
         drafting = plan; drafts = plan?.houses ?? [];
         const { draftOf } = plan ? await import("./draft.ts") : {};
         if (gone() || drafting !== plan) return;
         clearDraft(); outgoing = drafted;
-        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
+        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh, pictured }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
         if (!plan) clearDraft();
       }
       // They may come while the plan is still on its way.
       if (houses) drafts = houses;
-      const mine = drafted, up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
+      const mine = drafted;
+      if (stones) {
+        // Houses wait no longer than a moment for the picture. If it comes later, they stand up again, as with other colors.
+        let late = false;
+        const dressed = stones.then((here) => { pictured = here; if (here && late && !gone() && drafted === mine) void mine?.build(drafts); });
+        await Promise.race([dressed, new Promise((done) => setTimeout(done, 1500))]);
+        late = true;
+        if (gone() || drafted !== mine) return;
+      }
+      const up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
       // Their walls stop walks and taps, as those of the map do.
       if (parts !== looseParts) { looseParts = parts; loose = parts ? solidsOf({ ...data, buildings: [], parts, models: [] }, city.ground, true) : []; wallsChanged(); }
       await Promise.all(up);
@@ -2427,6 +2444,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (put && !gone()) {
           olden.cover(paint, camera.position);
           put();
+          // The light between the houses knows only today's trees.
+          city.deepen(wish.year === null);
           // What was chosen may not stand there any more.
           letGo();
         }

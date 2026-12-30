@@ -146,7 +146,7 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
     const down = beside(l.shore, px, pz), up = beside(l.top, px, pz), t = down / (down + up || 1);
     return l.level + (Math.max(land(px, pz), l.level) - l.level) * (t * (1.45 - 0.45 * t));
   });
-  return (x, z) => {
+  const ground: Ground = (x, z) => {
     const plain = land(x, z), k = key(Math.floor(x / CELL), Math.floor(z / CELL)), l = cells.get(k);
     if (!l) return plain;
     for (const b of over.get(k) ?? []) if (onBridge(b, x, z)) return plain;
@@ -155,6 +155,12 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
     for (const on of l) low = Math.min(low, on());
     return low;
   };
+  return Object.assign(ground, {
+    wet: (west: number, north: number, east: number, south: number) => {
+      for (let i = Math.floor(west / CELL) - 1; i <= Math.floor(east / CELL) + 1; i++) for (let j = Math.floor(north / CELL) - 1; j <= Math.floor(south / CELL) + 1; j++) if (cells.has(key(i, j))) return true;
+      return false;
+    },
+  });
 }
 /** How wide the bank of an island is, in meters. */
 export const ISLE = 1.3;
@@ -190,4 +196,9 @@ export function squared(ring: Spot[], size: number, from = 0, halves = false, cu
     for (let z = first(b); z < d; z += size) lay(clip(clip(strip, ([, v]) => v - z), ([, v]) => z + size - v), x, z, size, cuts?.(Math.round((x - from) / size), Math.round((z - from) / size)) ?? 0);
   }
   return out;
+}
+/** Gives a spot the number that `add` gave it before, so that squares which touch share their corners. `parts` says into how many parts a meter is cut to tell two spots apart. */
+export function shared(add: (x: number, z: number) => number, parts = 100) {
+  const known = new Map<number, number>();
+  return ([x, z]: Spot) => { const key = Math.round(x * parts) * 1e8 + Math.round(z * parts); let at = known.get(key); if (at === undefined) known.set(key, (at = add(x, z))); return at; };
 }
