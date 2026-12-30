@@ -140,6 +140,8 @@ const fromPicture = /* glsl */ `
   }
 `;
 
+/** How near a tree has to be until all of its leaves are its own. At 1 it would only just get the first. */
+export const GROWN = 0.42;
 /**
  * Which trees stand close enough for their real shape. Among many trees, one is always about to change, so nobody may notice when. On the way closer, boughs first grow out of the
  * picture one after the other, in the picture's own light. Only when all are there the picture fades, and the light inside the crown takes over.
@@ -180,92 +182,113 @@ export const edge = /* glsl */ `
   float covered(float a, float cut) { return clamp((a - cut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0); }
 `;
 
+/** Trees up close. With `GROWN` for those that have all of their own leaves, which leaves out the pictures. Those are drawn as wood and as leaves, because the graphics chip skips wood that something hides, but nothing behind a cutout: `LEAF` says which one it is. */
 export const closeTreeVertex = /* glsl */ `
   ${fog}
   ${sunlight}
   ${place}
+  #ifndef GROWN
   ${closeness}
   ${pictures}
   ${toPicture}
+  flat varying float vOwn;
+  #endif
   uniform vec3 uBark[${KINDS}]; uniform vec3 uTint[${KINDS}];
   attribute vec3 aLeaf; // where on the sheet of boughs, and 0 for wood or 1 to 2 for leaves, in the order they grow
+  #ifndef GROWN
   attribute vec3 aFoot; // where a bough grows from
+  #endif
   ${yearOf}
-  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
+  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
-    mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), cam = inside(cameraPosition - middle, turn, size), d = normalize(cam);
-    float away = distance(cameraPosition, middle), at = nearness(away), here = 1.0 - smoothstep(0.76, 1.0, at), first = max(aLeaf.z - 1.0, 0.0) * 0.65;
-    vec3 p = mix(aFoot, position, smoothstep(first, first + 0.35, here));
-    vPos = bent(stand(p, turn, size)); vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
+    mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), p = position; float fades = 1.0;
+    #ifndef GROWN
+    vec3 cam = inside(cameraPosition - middle, turn, size), d = normalize(cam); float away = distance(cameraPosition, middle), at = nearness(away), first = max(aLeaf.z - 1.0, 0.0) * 0.65;
+    float here = 1.0 - smoothstep(0.76, 1.0, at), own = 1.0 - smoothstep(${GROWN}, 0.8, at);
+    // A bough that hasn't grown yet has no size, so nothing is worked out for its corners, above all no shadow.
+    if (here <= first) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    p = mix(aFoot, position, smoothstep(first, first + 0.35, here));
+    vOwn = smoothstep(first, first + 0.35, own); if (aLeaf.z < 0.5) fades = smoothstep(0.6, 1.0, here);
     picture(cam, p - MIDDLE - cam, normalize(vec3(d.x, max(d.y, 0.02), d.z)), uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
-    float own = smoothstep(0.42, 0.8, 1.22 - at); vOwn = smoothstep(first, first + 0.35, own);
+    #endif
+    vPos = bent(stand(p, turn, size)); vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
     vNormal2 = normal; vNormal2.xz = turn * normal.xz;
     #ifdef YEAR
     season(); vAutumn = uAutumn[int(aGround.w)];
     #endif
-    vLeaf = aLeaf; vBark = vec4(uBark[int(aGround.w)], size.y); vTurn = vec4(turn[0], fract(aTree.w * 91.7), aLeaf.z > 0.5 ? 1.0 : smoothstep(0.6, 1.0, here));
+    vLeaf = aLeaf; vBark = vec4(uBark[int(aGround.w)], size.y); vTurn = vec4(turn[0], fract(aTree.w * 91.7), fades);
     vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
-    gl_Position = at < 1.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_Position = projectionMatrix * mv;
   }
 `;
 export const closeTreeFragment = /* glsl */ `
   ${fog}
   ${look}
-  ${direction}
   ${edge}
-  ${grain}
   precision highp sampler3D;
+  #ifndef GROWN
+  ${direction}
+  ${grain}
   ${pictures}
   ${fromPicture}
+  flat varying float vOwn;
+  #endif
   ${inYear}
   uniform sampler2D uBoughs; uniform sampler2D uBarkPicture; uniform sampler3D uInside; uniform float uKinds;
-  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
+  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
+    #ifndef GROWN
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
+    #endif
     vec3 eye = normalize(cameraPosition - vPos), face = normalize(cross(dFdx(vPos), dFdy(vPos))), paint; float cover = 1.0;
-    vec4 bough = texture2D(uBoughs, vLeaf.xy);
-    vec2 texel = fwidth(vLeaf.xy) * vec2(textureSize(uBoughs, 0));
     #ifdef YEAR
     float which = 0.5, left = vYear.x; // the leaf's number, and how much of it is there
     #endif
-    // Bark is laid on from two sides, 70 cm wide, whichever a face looks to more.
-    vec3 bark = texture2D(uBarkPicture, (abs(face.x) > abs(face.z) ? vPos.zy : vPos.xy) / 0.7).rgb;
-    // The light inside the crown comes from one grid for all cards. It is read a little inside each shape's own part.
-    vec3 in3 = vec3(vIn.x / ${(2 * HALF).toFixed(2)} + 0.5, vIn.y / ${(2 * HALF).toFixed(2)}, vIn.z / ${(2 * HALF).toFixed(2)} + 0.5);
-    vec4 light = texture(uInside, vec3(in3.xz, (clamp(in3.y, 0.032, 0.968) + floor(vIn.w + 0.5)) / uKinds));
-    vec3 n = normalize(light.xyz * 2.0 - 1.0); n.xz = mat2(vTurn.x, vTurn.y, -vTurn.y, vTurn.x) * n.xz;
-    // People see the side of a leaf that looks at them, so light from behind the tree hardly reaches it.
-    n = normalize(n + eye * 0.5);
-    if (vLeaf.z > 0.5) {
+    bool leaf = LEAF;
+    // Half of a card is empty, so nothing else is worked out before that is known.
+    if (leaf) {
+      vec4 bough = texture2D(uBoughs, vLeaf.xy);
+      vec2 texel = fwidth(vLeaf.xy) * vec2(textureSize(uBoughs, 0));
       paint = tinted(bough.rgb, vTint); cover = covered(bough.a, mix(0.5, 0.3, smoothstep(1.0, 12.0, max(texel.x, texel.y))));
       // A card seen from its edge would give itself away as a line.
       cover *= smoothstep(0.1, 0.4, abs(dot(face, eye)));
-      #ifdef YEAR
       if (cover < 0.1) discard;
+      #ifdef YEAR
       // Every leaf falls by itself. The twigs stay.
       vec2 size = vec2(textureSize(uBoughs, 0)), sheet = vec2(uKinds, 2.0);
       float green = leafy(bough.rgb); which = dice(floor(vLeaf.xy * size / 9.0));
       float stays = mix(1.0, there(which), green); left = mix(vYear.x, stays, green);
       paint = dressed(bough.rgb, vTint, green, which, stays, 0.5);
       if (stays < 1.0) cover *= max(stays, (1.0 - vYear.x) * branches((fract(vLeaf.xy * sheet) - vec2(0.5, 0.0)) * 0.9, length(texel / size * sheet)));
+      if (cover < 0.1) discard;
       #endif
-    } else { paint = vBark.rgb * bark * 1.7; n = normalize(n * 0.5 + normalize(vNormal2)); }
-    if (cover < 0.1) discard;
+    }
+    // Bark is laid on from two sides, 70 cm wide, whichever a face looks to more.
+    else paint = vBark.rgb * texture2D(uBarkPicture, (abs(face.x) > abs(face.z) ? vPos.zy : vPos.xy) / 0.7).rgb * 1.7;
+    // The light inside the crown comes from one grid for all cards. It is read a little inside each shape's own part.
+    vec3 in3 = vec3(vIn.x / ${(2 * HALF).toFixed(2)} + 0.5, vIn.y / ${(2 * HALF).toFixed(2)}, vIn.z / ${(2 * HALF).toFixed(2)} + 0.5);
+    vec4 light = texture(uInside, vec3(in3.xz, (clamp(in3.y, 0.032, 0.968) + floor(vIn.w + 0.5)) / uKinds));
+    vec3 n = normalize(light.xyz * 2.0 - 1.0); n.xz = mat2(vTurn.x, vTurn.y, -vTurn.y, vTurn.x) * n.xz;
+    // People see the side of a leaf that looks at them, so light from behind the tree hardly reaches it.
+    n = normalize(n + eye * 0.5);
+    if (!leaf) n = normalize(n * 0.5 + normalize(vNormal2));
     #ifdef YEAR
     // Without leaves the sky reaches every branch.
     light.a = mix(max(light.a, 0.8), light.a, vYear.x);
     #endif
     vec3 color = lit(paint, n, light.a, vTurn.z, vSunny, eye);
+    #ifndef GROWN
     // A bough that has just grown shows what the picture showed there. One after the other, they change to their own leaves.
-    if (vOwn < 1.0 && vLeaf.z > 0.5) {
+    if (vOwn < 1.0 && leaf) {
       vec3 l; vec4 was = seen(l), then = vec4(tinted(was.rgb, vTint), 1.0);
       #ifdef YEAR
       then.rgb = dressed(was.rgb, vTint, leafy(was.rgb), which, left, 0.5);
       #endif
       color = mix(lit(then.rgb, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, eye), color, vOwn);
     }
+    #endif
     gl_FragColor = vec4(haze(color, vDist), cover);
   }
 `;

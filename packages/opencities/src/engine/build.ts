@@ -20,6 +20,7 @@ import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksO
 import type { Beside } from "./helper.ts";
 import { sandOnIslands } from "./islets.ts";
 import { gridOf, type ReliefFile, reliefFrom, reliefOf, settle } from "./relief.ts";
+import { HOUSE_MARK, HOUSES } from "./turns.ts";
 import type { WaterFile } from "./water.ts";
 import { buildingFragment, buildingVertex, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
@@ -198,7 +199,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     shadow?: ReturnType<typeof makeShadow>;
     box: THREE.Box3;
     model?: number;
-    arrival?: { show: { value: number }; settled: THREE.ShaderMaterial };
+    arrival?: { show: { value: number }; settled: THREE.ShaderMaterial; turn: number };
     bytes: number;
   };
   const standing = new Set<Standing>(), mounted = new Set<() => void>();
@@ -209,6 +210,13 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   /** What trees, people and houses stand on: the ground with the beds of streams in it. The light, the shadows and the photo come with `buildDetail`, which already needs it. */
   let ground: Ground = land;
   const underfoot: Ground = (x, z) => ground(x, z);
+  /** When a house in this box is drawn. */
+  const turnOf = (box: () => THREE.Box3) => {
+    if (!hills) return HOUSES.usual;
+    if (!ground.wet) return HOUSES.first;
+    const { min, max } = box();
+    return ground.wet(min.x, min.z, max.x, max.z) ? HOUSES.usual : HOUSES.first;
+  };
   const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale, data.hills?.relief ? land : undefined);
   const extra = { defines: detail.defines, uniforms: detail.uniforms };
 
@@ -266,11 +274,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
   const lit = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uTone: tones, uHelp: helping, uWalls: colors(look.walls), uRoofs: colors(look.roofs) };
-  const paintOf = (defines: Defines, show = { value: 1 }) => new THREE.ShaderMaterial({ defines: { ...defines, ...extra.defines }, vertexShader: buildingVertex, fragmentShader: buildingFragment, uniforms: { ...lit, ...extra.uniforms, uShow: show }, side: THREE.DoubleSide, transparent: show.value < 1 });
+  const paintOf = (defines: Defines, show = { value: 1 }) => new THREE.ShaderMaterial({ defines: { ...defines, ...extra.defines }, vertexShader: buildingVertex, fragmentShader: buildingFragment, uniforms: { ...lit, ...extra.uniforms, uShow: show }, side: THREE.DoubleSide, transparent: show.value < 1, ...HOUSE_MARK });
   const skins = new Map<string, THREE.ShaderMaterial>(), paintFor = (defines: Defines) => { const key = Object.keys(defines).join(), p = skins.get(key) ?? paintOf(defines); skins.set(key, p); return p; };
   /** Squares that just arrived, on their way to fully visible. */
   const arriving = new Set<Standing>();
-  const makeStanding = ({ make, defines, model }: House, fresh: boolean, measure: boolean, /** The same shape as `make` and `compactOf` give, if the helper made it. */ made?: THREE.BufferGeometry): Standing => {
+  const makeStanding = ({ make, defines, model, dry }: House, fresh: boolean, measure: boolean, /** The same shape as `make` and `compactOf` give, if the helper made it. */ made?: THREE.BufferGeometry): Standing => {
     const geometry = made ?? make();
     let fade: THREE.ShaderMaterial | undefined;
     try {
@@ -280,13 +288,14 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       letGo(geometry);
       const show = { value: 0 }, settled = paintFor(defines);
       if (fresh) fade = paintOf(defines, show);
-      const solid = new THREE.Mesh(geometry, fade ?? settled);
-      solid.renderOrder = 10;
+      const solid = new THREE.Mesh(geometry, fade ?? settled), turn = dry ? HOUSES.first : turnOf(() => geometry.boundingBox!);
+      // While it fades in, the ground has to be there already.
+      solid.renderOrder = fresh ? HOUSES.usual : turn;
       solid.matrixAutoUpdate = false;
       solid.userData.house = true;
       if (model !== undefined) solid.visible = !hidden.has(model);
       const own: Standing = { make, solid, box: geometry.boundingBox!.clone(), model, bytes };
-      if (fresh) own.arrival = { show, settled };
+      if (fresh) own.arrival = { show, settled, turn };
       if (!hills) { own.shadow = makeShadow(shadowVertex, geometry); own.shadow.frustumCulled = false; }
       return own;
     } catch (error) {
@@ -480,7 +489,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     async load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       hills?.draw(renderer, detail.small);
       await rest();
-      detail.load(renderer, done, rest);
+      detail.load(renderer, done, rest, hills && (() => hills.floor(renderer)));
       const photo = () => { if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done); };
       if (data.beyond?.plain) later = () => { surround(); photo(); }; else photo();
     },
@@ -535,7 +544,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     bygone: hills && detail.swap ? { scene, terrain: hills, small: detail.small, ...detail.swap } : null,
     /** What a landmark's detailed version needs from the city. */
     closeUp: {
-      scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },
+      scene, small: detail.small, turnOf, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },
       swap(index: number, detailed: boolean) { if (closed) return; if (detailed) hidden.add(index); else hidden.delete(index); const m = landmarks.get(index); if (m) m.visible = !detailed; },
       /** Puts up sections that belong to no building of the map, and gives a way to take them down. The shadows follow with `shade`. With `fresh` they fade in, as a new square does. */
       raise(parts: Part[], { known = 0, fresh = false } = {}) {
@@ -695,6 +704,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         if ((a.show.value += 0.02 + step * 0.6) < 1) continue;
         const fade = own.solid.material;
         own.solid.material = a.settled;
+        own.solid.renderOrder = a.turn;
         own.arrival = undefined;
         arriving.delete(own);
         fade.dispose();

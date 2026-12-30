@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { aside } from "./aside.ts";
+import { aside, sunPicture } from "./aside.ts";
 import { type Ground, leanOf } from "./hills.ts";
 import { readsAstc } from "./ktx2.ts";
 import { handOver, picture } from "./pictures.ts";
@@ -164,7 +164,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   blank.needsUpdate = true;
   const small = onPhone();
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
-  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
+  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: null }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
@@ -177,7 +177,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
   const castShadows = (renderer: THREE.WebGLRenderer, reach: number, mapName: string, viewName: string) => {
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
-    const target = maps.get(mapName) ?? new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
+    const target = maps.get(mapName) ?? sunPicture(size, THREE.UnsignedIntType);
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 10, back * 2), only = new THREE.Scene();
     camera.position.copy(light.uSun.value).multiplyScalar(back);
     camera.lookAt(0, 0, 0);
@@ -331,7 +331,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     treesFailed: (x: number, z: number) => streaming?.treesFailed(x, z) ?? false,
     cancelTreesPrep: () => streaming?.cancelTreesPrep(),
     shade,
-    load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
+    /** `floor` gets the shader of the ground ready for the streets up close. */
+    load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>, floor?: (() => Promise<void>) | null) {
       drawer = renderer;
       shade();
       const forest = streaming ? null : fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b));
@@ -370,7 +371,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (first) Promise.all(photosFrom(renderer, every, true)).then(seen, () => {});
       const full = (names: readonly Band[]) => Promise.all(photosFrom(renderer, names)).then(seen, () => {});
       void full(bands);
-      closer?.start(renderer, done).catch(() => { bands = every; void full(["mid", "near"]); });
+      closer?.start(renderer, done, floor).catch(() => { bands = every; void full(["mid", "near"]); });
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {

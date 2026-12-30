@@ -5,7 +5,7 @@ import { DOOR, houseShape, rotorShape, towerShape as closeTowerShape, wordSheet 
 import { closeFragment, closeVertex, lampFragment, lampVertex, turbineFragment, turbineShadowFragment, turbineShadowVertex, turbineVertex } from "./turbine-shaders.ts";
 import { dotsOf, PLANNED, type Hit } from "./dots.ts";
 import type { Ground } from "./hills.ts";
-import { SOFT_EDGES } from "./lettering.ts";
+import { SOFT_EDGES } from "./soft-edges.ts";
 
 export type { Turbine, TurbineFile } from "./turbine-shapes.ts";
 /** A turbine that someone asks about, in meters: `tip` is the highest point its blades reach, `house` how long the house behind them is, and `foot` how far its tower reaches from its middle on the ground. */

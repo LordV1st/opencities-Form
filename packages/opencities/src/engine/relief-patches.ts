@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FLOOR_FAR } from "./floors.ts";
 import type { Ask } from "./helper.ts";
 import type { Ground } from "./hills.ts";
 import { DEEPEST, PARTS, type Relief } from "./relief.ts";
@@ -16,6 +17,8 @@ const LATE = 25;
 const MOVED = 20, STAYS = 60;
 /** How far the finest ground reaches and how many patches of it there are, on a computer and on a phone. */
 const REACH = [1100, 780], MOST = [25, 9];
+/** Up to this many meters from the eye a patch can show floors. They end at `FLOOR_FAR`, but that counts straight ahead, and toward the corners of a wide picture the same ground is farther away. */
+const FLOORS = 2 * FLOOR_FAR;
 /** The widest piece of ground that is drawn at once. */
 const LARGEST = 4 * CELLS;
 /** Where a patch is, in the ground's own squares. */
@@ -149,7 +152,7 @@ type Piece = { mesh: THREE.Mesh; box: THREE.Box3; patches: Patch[]; /** Its patc
 const ASKED = 3;
 
 /** The ground in patches of half a kilometer: the ones near the view with every height, the others with the ground's own squares. Those are drawn together, up to 16 of them in a piece, because hundreds of patches would take a phone longer than all that lies on them. They start loose, so the map opens sooner, and those that are looked at get their squares first. Where a wide map draws nothing but the ground, larger pieces of `grid` are enough. */
-export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, small = false, grid?: ReturnType<typeof terrainGrid>, ground?: Ground, /** The ground as it is first shown, from the page's helper, and how to ask it for what comes later. */ laid?: Laid | null, ask?: Ask | null) {
+export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, small = false, grid?: ReturnType<typeof terrainGrid>, ground?: Ground, /** The ground as it is first shown, from the page's helper, and how to ask it for what comes later. */ laid?: Laid | null, ask?: Ask | null, /** What the patches around the eye wear once there are floors to see. It shares its uniforms with `material`. */ floored?: THREE.ShaderMaterial | null) {
   const mesh = new THREE.Group(), phone = small ? 1 : 0;
   const fine = new Map<Patch, Piece>(), asked = new Set<Patch>();
   let closed = false, close = false, pending = 0, before = -Infinity, sorted: [number, number, number, number] | null = null, /** The patches that should have every height. */ wanted = new Set<Patch>(), /** The helper works on a whole piece. */ busy = false;
@@ -217,6 +220,8 @@ export function reliefPatches(relief: Relief, material: THREE.ShaderMaterial, sm
         changed.add(piece);
       }
       changed.forEach(share);
+      const floors = floored?.uniforms.uFloorOn.value > 0;
+      for (const { box, full } of fine.keys()) full!.material = floors && distanceTo(box, eye) < FLOORS ? floored! : material;
       if (!waiting.length) return;
       if (!sorted || Math.hypot(sorted[0] - eye.x, sorted[1] - eye.z) + Math.hypot(sorted[2] - target.x, sorted[3] - target.z) > MOVED) {
         sorted = [eye.x, eye.z, target.x, target.z];

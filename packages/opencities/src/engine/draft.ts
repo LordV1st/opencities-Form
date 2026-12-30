@@ -6,6 +6,7 @@ import { hedgesOf } from "./hedges.ts";
 import type { Ground } from "./hills.ts";
 import { growsOf, lawnOf, reachOf } from "./lawn.ts";
 import type { Part } from "./parts.ts";
+import { BESIDE_HOUSES } from "./turns.ts";
 
 type Host = {
   draft: Draft; /** The ground with its streets, as people see it. */ ground: Ground; scene: THREE.Scene; renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera;
@@ -29,7 +30,7 @@ export function draftOf({ draft, ground, scene, renderer, camera, uniforms: city
   scene.add(group);
   const paint = new THREE.ShaderMaterial({ defines, vertexShader: draftVertex, fragmentShader: draftFragment, uniforms, /* Among the solid things and before all that stand on it, so it can't cover anybody's feet. */ transparent: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, side: THREE.DoubleSide,
     // Leaves the mark of open water, so the real streets, which are drawn for whoever walks, stay out of the new ones. See `DRY` in streets.ts.
-    stencilWrite: true, stencilRef: 2, stencilWriteMask: 2, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }), soil = new THREE.Mesh(new THREE.BufferGeometry(), paint);
+    ...BESIDE_HOUSES, stencilRef: 2, stencilWriteMask: 2, stencilZPass: THREE.ReplaceStencilOp }), soil = new THREE.Mesh(new THREE.BufferGeometry(), paint);
   // Over the photo, the painted streets and what grows on the fields.
   soil.renderOrder = 5.7; soil.visible = false; group.add(soil);
   const spots = (flat: readonly number[]) => { const out: [number, number][] = []; for (let i = 0; i < flat.length; i += 2) out.push([from[0] + flat[i], from[1] - flat[i + 1]]); return out; }, kindOf = (name: string) => Object.keys(HEDGES).indexOf(name);

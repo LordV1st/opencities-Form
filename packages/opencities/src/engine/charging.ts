@@ -4,7 +4,7 @@ import { type ChargingFile, type ChargingStation, lookOf, type PointState, point
 import { postFragment, postShadowFragment, postShadowVertex, postVertex } from "./charging-shaders.ts";
 import { dotsOf } from "./dots.ts";
 import type { Ground } from "./hills.ts";
-import { SOFT_EDGES } from "./lettering.ts";
+import { SOFT_EDGES } from "./soft-edges.ts";
 
 export type { ChargingFile, ChargingStation, PointState, StationState } from "./charging-shapes.ts";
 /** A station that someone asks about, with what it says right now. */

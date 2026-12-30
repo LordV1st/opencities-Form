@@ -1,18 +1,20 @@
 import * as THREE from "three";
-import { aside } from "./aside.ts";
+import { aside, sunPicture } from "./aside.ts";
 import { isKtx2, ktx2 } from "./ktx2.ts";
+import { SOFT_EDGES } from "./soft-edges.ts";
 import type { Part } from "./parts.ts";
 import { bitmapOf } from "./pictures.ts";
 import { nearFragment, nearMeans, nearShade, nearVertex } from "./near-shaders.ts";
+import { HOUSE_MARK, HOUSES } from "./turns.ts";
 
 /** What the city offers a detailed landmark: its light, and a way to put the plain shape away while the detailed one shows. */
-export type Host = { scene: THREE.Scene; small: boolean; skin: { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> }; swap: (index: number, detailed: boolean) => void; /** Shows a building's sections in place of its simple version, and returns how to put that back. */ sections: (index: number, parts: Part[], known: number) => () => void; /** Draws the shadows of the whole city again. */ shade: () => void };
+export type Host = { scene: THREE.Scene; small: boolean; /** When a house in this box is drawn, as its `renderOrder`. */ turnOf: (box: () => THREE.Box3) => number; skin: { defines: Record<string, number>; uniforms: Record<string, THREE.IUniform> }; swap: (index: number, detailed: boolean) => void; /** Shows a building's sections in place of its simple version, and returns how to put that back. */ sections: (index: number, parts: Part[], known: number) => () => void; /** Draws the shadows of the whole city again. */ shade: () => void };
 export type Spot = { index: number; name: string; /** Its own spot in the scene. */ at: THREE.Vector3; box: THREE.Box3; /** A building made of sections, which are drawn like the rest of the city. */ sections?: { get: (signal: AbortSignal) => Promise<Part[]>; triangles: number; known: number } };
 /** What detail takes on the graphics chip. */
 export type Cost = { triangles: number; bytes: number };
 type Head = { corners: number; faces: number; low: number[]; step: number; palette: string; drawn: number; picture: number; /** Where each picture is on the sheet. A fifth number says how much brighter than its own paint a lit picture shines after dark. */ spots?: number[][] };
 type Shown = { spot: Spot; cost: Cost; away: () => void; own?: Own };
-type Own = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shadow: THREE.WebGLRenderTarget; /** The average of each picture on its sheet. */ means: THREE.WebGLRenderTarget; sun: THREE.Vector3 };
+type Own = { mesh: THREE.Mesh; uniforms: Record<string, THREE.IUniform>; shadow: THREE.WebGLRenderTarget; /** The average of each picture on its sheet. */ means: THREE.WebGLRenderTarget; sun: THREE.Vector3 };
 
 /** Meters from a landmark where its detail starts to load, and where it is let go. */
 const NEAR = 560, GONE = 1000;
@@ -67,6 +69,23 @@ export function readNear(file: ArrayBuffer) {
   return { head, index, place, normal, color, picture, image: head.picture ? all.slice(at) : null };
 }
 
+/** The parts that the shader of a landmark is compiled in, by kinds of surface. One that knows every kind takes the graphics chip far longer for each spot. Those with cutouts are drawn by themselves and after everything else, because the chip can't skip what they hide, and would work out every wall behind another one. */
+const SKINS = ["PLAIN", "PICTURES", "ROOMS", "CUTOUTS"], skinFor = (kind: number) => (kind < 10 ? 0 : kind < 12 ? 3 : kind < 15 ? 1 : 2);
+/** For the parts that another mesh with the same shape draws. */
+const NOTHING = new THREE.MeshBasicMaterial({ visible: false });
+/** Puts the triangles of each part together, and says where in the list each part is. */
+export function bySkin(index: Uint32Array, place: Uint16Array) {
+  // A triangle has the kind of its last corner, as on the graphics chip.
+  const skins = new Uint8Array(index.length / 3), many = SKINS.map(() => 0);
+  for (let i = 0; i < skins.length; i++) many[(skins[i] = skinFor(place[index[i * 3 + 2] * 4 + 3] & 15))] += 3;
+  let end = 0;
+  const starts = many.map((count) => (end += count) - count), groups = SKINS.flatMap((skin, k) => (many[k] ? [{ start: starts[k], count: many[k], skin }] : []));
+  if (groups.length < 2) return { index, groups };
+  const out = new Uint32Array(index.length);
+  for (let i = 0; i < skins.length; i++) { const to = starts[skins[i]]; starts[skins[i]] += 3; for (let c = 0; c < 3; c++) out[to + c] = index[i * 3 + c]; }
+  return { index: out, groups };
+}
+
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. `astc` names the landmarks whose picture this phone gets packed. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void, astc = new Set<string>()) {
   const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), sight = new THREE.Matrix4(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN), /** Which way the view went when it last turned. */ facing = new THREE.Quaternion();
@@ -98,7 +117,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
     return true;
   };
 
-  const load = async (spot: Spot) => {
+  const load = async (spot: Spot, renderer: THREE.WebGLRenderer) => {
     const stop = new AbortController();
     loading = { spot, stop };
     try {
@@ -111,7 +130,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       }
       const r = await fetch(`${folder}/${spot.name}${astc.has(spot.name) ? "-astc" : host.small ? "-small" : ""}.bin`, { signal: stop.signal });
       if (!r.ok) throw new Error(`${spot.name}: ${r.status}`);
-      const { head, index, place, normal, color, picture, image } = readNear(await unpack(r)), packed = !!image && isKtx2(image), g = new THREE.BufferGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+      const { head, index: all, place, normal, color, picture, image } = readNear(await unpack(r)), { index, groups } = bySkin(all, place), packed = !!image && isKtx2(image), g = new THREE.BufferGeometry(), blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
       let sheet: THREE.Texture = blank;
       blank.needsUpdate = true;
       if (image) {
@@ -133,16 +152,24 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       g.setAttribute("aColor", new THREE.BufferAttribute(color, 4, true));
       g.setAttribute("aPicture", new THREE.BufferAttribute(picture, 2, true));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(32768, 32768, 32768), 57000);
-      const shadow = new THREE.WebGLRenderTarget(side, side, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(side, side, THREE.UnsignedShortType) }), means = new THREE.WebGLRenderTarget(16, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
-      const material = new THREE.ShaderMaterial({ defines: host.skin.defines, vertexShader: nearVertex, fragmentShader: nearFragment, side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { ...host.skin.uniforms, uSheet: { value: sheet }, uMeans: { value: means.texture }, uSpots: { value: Array.from({ length: 16 }, (_, i) => new THREE.Vector4(...(head.spots?.[i] ?? [0, 0, 1, 1]))) }, uShine: { value: Array.from({ length: 16 }, (_, i) => head.spots?.[i]?.[4] ?? 1) }, uOwnMap: { value: shadow.depthTexture }, uOwnView: { value: new THREE.Matrix4() }, uOwnCell: { value: 1 }, uFoot: { value: spot.at.y } } });
-      const mesh = new THREE.Mesh(g, material);
+      const shadow = sunPicture(side, THREE.UnsignedShortType), means = new THREE.WebGLRenderTarget(16, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+      const uniforms: Record<string, THREE.IUniform> = { ...host.skin.uniforms, uSheet: { value: sheet }, uMeans: { value: means.texture }, uSpots: { value: Array.from({ length: 16 }, (_, i) => new THREE.Vector4(...(head.spots?.[i] ?? [0, 0, 1, 1]))) }, uShine: { value: Array.from({ length: 16 }, (_, i) => head.spots?.[i]?.[4] ?? 1) }, uOwnMap: { value: shadow.depthTexture }, uOwnView: { value: new THREE.Matrix4() }, uOwnCell: { value: 1 }, uFoot: { value: spot.at.y } };
+      const materials = groups.map(({ start, count, skin }, i) => {
+        g.addGroup(start, count, i);
+        return new THREE.ShaderMaterial({ defines: { ...host.skin.defines, [skin]: 1 }, vertexShader: nearVertex, fragmentShader: nearFragment, side: THREE.DoubleSide, uniforms, ...HOUSE_MARK, ...(skin === "CUTOUTS" && SOFT_EDGES) });
+      });
+      const wear = (cut: boolean) => materials.map((m, i) => ((groups[i].skin === "CUTOUTS") === cut ? m : NOTHING)), mesh = new THREE.Mesh(g, wear(false)), close = () => { host.scene.remove(mesh); for (const o of [g, ...materials, sheet, blank, shadow, means]) o.dispose(); };
       mesh.position.set(spot.at.x + head.low[0], spot.at.y + head.low[1], spot.at.z + head.low[2]);
       mesh.scale.setScalar(head.step);
-      mesh.renderOrder = 10;
-      mesh.updateMatrixWorld();
       mesh.userData.house = true;
+      // Its paving and its plants can reach farther than the light shape.
+      mesh.renderOrder = host.turnOf(() => new THREE.Box3().setFromObject(mesh));
+      if (groups.some(({ skin }) => skin === "CUTOUTS")) mesh.add(Object.assign(new THREE.Mesh(g, wear(true)), { renderOrder: HOUSES.usual }));
+      // Until its shaders are ready the light shape stays, or the map would stand still.
+      await renderer.compileAsync(mesh, new THREE.PerspectiveCamera(), host.scene);
+      if (gone || stop.signal.aborted) return close();
       host.scene.add(mesh);
-      shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, shadow, means, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); host.scene.remove(mesh); for (const o of [g, material, sheet, blank, shadow, means]) o.dispose(); } });
+      shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, uniforms, shadow, means, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); close(); } });
       host.swap(spot.index, true);
     } catch {
       // The plain shape stays, unless the picture that didn't open has an ordinary version.
@@ -158,8 +185,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: nearMeans, blending: THREE.NoBlending, depthTest: false, depthWrite: false, uniforms: { uSheet: { value: null }, uSpots: { value: [] } } }));
   page.frustumCulled = false;
   /** Works out the average of each picture of a landmark. */
-  const average = (renderer: THREE.WebGLRenderer, { mesh, means }: Own) => {
-    const before = renderer.getRenderTarget(), { uSheet, uSpots } = mesh.material.uniforms;
+  const average = (renderer: THREE.WebGLRenderer, { uniforms: { uSheet, uSpots }, means }: Own) => {
+    const before = renderer.getRenderTarget();
     page.material.uniforms.uSheet.value = uSheet.value; page.material.uniforms.uSpots.value = uSpots.value;
     renderer.setRenderTarget(means);
     aside(renderer, () => renderer.render(page, new THREE.Camera()));
@@ -169,7 +196,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   const cast = (renderer: THREE.WebGLRenderer, spot: Spot, s: Own, sun: THREE.Vector3) => {
     // Without a sun yet, it is new, or the graphics chip lost it.
     if (!s.sun.lengthSq()) average(renderer, s);
-    const ball = spot.box.getBoundingSphere(new THREE.Sphere()), r = ball.radius * 1.03, camera = new THREE.OrthographicCamera(-r, r, r, -r, 1, r * 2 + 2), only = new THREE.Scene(), { uSheet, uSpots } = s.mesh.material.uniforms;
+    const ball = spot.box.getBoundingSphere(new THREE.Sphere()), r = ball.radius * 1.03, camera = new THREE.OrthographicCamera(-r, r, r, -r, 1, r * 2 + 2), only = new THREE.Scene(), { uSheet, uSpots, uOwnView, uOwnCell } = s.uniforms;
     camera.position.copy(ball.center).addScaledVector(sun, r + 1);
     camera.lookAt(ball.center);
     camera.updateMatrixWorld();
@@ -182,8 +209,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
     renderer.clear();
     aside(renderer, () => renderer.render(only, camera));
     renderer.setRenderTarget(before);
-    s.mesh.material.uniforms.uOwnView.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    s.mesh.material.uniforms.uOwnCell.value = (2 * r) / s.shadow.width;
+    uOwnView.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    uOwnCell.value = (2 * r) / s.shadow.width;
     s.sun.copy(sun);
   };
 
@@ -208,7 +235,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       if (!loading && !(calm.distanceTo(eye) < 2 && known === spots.length)) {
         // Of those that will stay, the ones on the screen come first.
         const all = worth(), wait = all.filter((o) => !o.open), next = wait.find(({ spot }) => view.intersectsBox(spot.box)) ?? wait[0];
-        if (next && fits(next.spot, all)) void load(next.spot);
+        if (next && fits(next.spot, all)) void load(next.spot, renderer);
         else { calm.copy(eye); known = spots.length; }
       }
       if (stale && (!loading || performance.now() - stale > SETTLED)) { stale = 0; host.shade(); }

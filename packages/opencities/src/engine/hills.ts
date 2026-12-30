@@ -10,6 +10,7 @@ import { flat, heightsIn, type Relief } from "./relief.ts";
 import { type Laid, reliefPatches } from "./relief-patches.ts";
 import { beyondFragment, LIGHT, terrainFragment, terrainVertex } from "./shaders.ts";
 import { PATCH_CELLS, terrainChunks, terrainGrid, terrainPatches } from "./terrain.ts";
+import { HOUSE_GONE } from "./turns.ts";
 
 /** Real ground heights on a square grid, in decimeters above the sea. Each number is the change from the one before it, row by row from the north, which keeps the file small. */
 export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Finer heights for the whole map, from relief.json. They hold those of `fine` too. */ relief?: Relief; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
@@ -17,10 +18,10 @@ export type Hills = { /** The elevation that counts as 0, where it isn't the sea
 export type Beyond = Hills & { ring: number; /** It has no photo of its own. */ bare?: boolean; /** Fields and woods around a city, not mountains, so the map itself keeps the look of a city's ground. */ plain?: boolean };
 /** A raised road, or a bridge cable when it is under 2 meters wide: width, then east, north and up for each point, in half meters. */
 export type Deck = [width: number, ...line: number[]];
-/** Goes through everything that draws the ground with `material` right now. The patches of finer ground take it as a list, which `list` says, and they change when someone comes closer. */
-export const eachGround = (mesh: THREE.Object3D, material: THREE.Material, tell: (o: THREE.Mesh, list: boolean) => void) => mesh.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const list = Array.isArray(o.material); if ((list ? o.material[0] : o.material) === material) tell(o, list); });
+/** Goes through everything that draws the ground right now, from the `mesh` of `buildHills`, whatever it wears. The patches of finer ground take their material as a list, which `list` says, and they change when someone comes closer. */
+export const eachGround = (mesh: THREE.Object3D, tell: (o: THREE.Mesh, list: boolean) => void) => mesh.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.pit) tell(o, Array.isArray(o.material)); });
 /** The ground's height in meters at a place in the scene. */
-export type Ground = (x: number, z: number) => number;
+export type Ground = ((x: number, z: number) => number) & { /** Whether there may be a stream or a lake within 16 m of a rectangle, from its west and north side to its east and south side. Only ground with water in it says so. */ wet?: (west: number, north: number, east: number, south: number) => boolean };
 
 const FLAT: Ground = () => 0;
 
@@ -117,16 +118,18 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, small = false, wide = false, laid?: Laid | null, ask?: Ask | null) {
   const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && !hills.relief ? finerFor(hills) : undefined);
   const map = { value: null as THREE.Texture | null };
-  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }), ...(uniforms.uFloorOn && { FLOORED: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide, ...HOUSE_GONE });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
-  const patches = hills.relief ? reliefPatches(hills.relief, material, small, grid, hills.relief.ground, laid, ask) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
+  // The floors are seen by few people, and only right around them, but every pixel of the ground would pay for them. So where the ground has patches, those farther away wear a shader without them.
+  const { FLOORED, ...rest } = material.defines, plain = hills.relief && FLOORED ? new THREE.ShaderMaterial({ defines: rest, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: material.uniforms, side: THREE.DoubleSide, ...HOUSE_GONE }) : null;
+  const patches = hills.relief ? reliefPatches(hills.relief, plain ?? material, small, grid, hills.relief.ground, laid, ask, plain && material) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
   const mesh = patches?.mesh ?? new THREE.Mesh(grid.exact({ x0: 0, z0: 0, x1: across - 1, z1: across - 1 }), material);
   if (!patches) {
     mesh.renderOrder = 5;
     mesh.frustumCulled = false;
   }
-  if (below) mesh.add(below);
+  if (below) { below.userData.pit = true; mesh.add(below); }
   let target: THREE.WebGLRenderTarget | null = null;
   let closed = false;
   return {
@@ -135,6 +138,8 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
     /** What the ground is painted with. The banks of streams wear it too. */
     material,
+    /** Builds the shader for the floors while people still see the photo, so that the map doesn't stand still when they show. */
+    floor: async (renderer: THREE.WebGLRenderer) => { if (plain && !closed) await renderer.compileAsync(new THREE.Mesh(new THREE.BufferGeometry(), material), new THREE.PerspectiveCamera()).catch(() => {}); },
     /** The floors and walls where the ground is cut open, if it is anywhere. */
     below,
     follow: patches?.follow,
@@ -153,6 +158,7 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
       if (closed) return;
       closed = true;
       patches?.dispose();
+      plain?.dispose();
       below?.geometry.dispose();
       below?.material.dispose();
       target?.dispose();

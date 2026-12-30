@@ -1,0 +1,15 @@
+import * as THREE from "three";
+
+/**
+ * When a house is drawn. The ground has 5. A house comes `first`, so the graphics chip never works out ground that nobody sees behind it, which is much of a street. Close to water it keeps its `usual` turn, because water opens the ground and forgets what is in front of it.
+ */
+export const HOUSES = { first: 4.5, usual: 10 };
+
+/** The bit in the stencil that says a house shows there. Shadows, water and blades of grass use the lower ones, and the shaft the higher ones. */
+const HOUSE = 0x20;
+/** Leaves the mark. */
+export const HOUSE_MARK = { stencilWrite: true, stencilRef: HOUSE, stencilWriteMask: HOUSE, stencilZPass: THREE.ReplaceStencilOp } as const;
+/** For the ground, which takes the mark away where it hides a house. */
+export const HOUSE_GONE = { ...HOUSE_MARK, stencilRef: 0 } as const;
+/** For what is laid on the ground without a depth of its own and drawn as if a little nearer, such as fields. From far away that can be many meters, so without this it would cover the houses in front of it. */
+export const BESIDE_HOUSES = { stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilFuncMask: HOUSE, stencilWriteMask: 0 } as const;

@@ -29,7 +29,7 @@ export function coatsOver({ mesh, material, below }: Coated, paints: THREE.Shade
         coat.geometry = o.geometry; coat.material = own(i); coat.visible = o.visible; coat.frustumCulled = o.frustumCulled;
       });
       if (below) { lay(below, (i) => floors[i]); floors.forEach((floor, i) => { floor.visible = paints[i].visible; }); }
-      eachGround(mesh, material, (o, list) => lay(o, (i) => (list ? lists[i] : paints[i])));
+      eachGround(mesh, (o, list) => lay(o, (i) => (list ? lists[i] : paints[i])));
       while (group.children.length > many) group.remove(group.children[group.children.length - 1]);
     },
     /** Takes the coats off the ground and forgets their paints, but not the pictures in them. */

@@ -22,9 +22,10 @@ export const patches = /* glsl */ `
   const vec2 TURNED = vec2(0.545, 0.839); const float SMALLER = 0.83;
   float patchAt(vec2 at, vec2 scan, float ragged) { return smoothstep(0.38, 0.62, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged); }`;
 
-/** `underfoot` draws the ground right around someone from scans of real ground. `at` is the spot, `c` the photo with its streets so far, and `n` which way the ground faces. */
+/** With FLOORED, `underfoot` draws the ground right around someone from scans of real ground. `at` is the spot, `c` the photo with its streets so far, and `n` which way the ground faces. */
 export const floorShader = /* glsl */ `
   #ifdef SHARP_GROUND
+  #ifdef FLOORED
   ${scans}
   uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor; uniform mediump sampler2DArray uFloorShape;
   ${clouds}
@@ -103,5 +104,8 @@ export const floorShader = /* glsl */ `
     n = normalize(n + near * (1.0 - 0.6 * chalk) * vec3(slope.x, 0.0, slope.y));
     return mix(c, own, near);
   }
+  #else
+  const vec2 floorHere = vec2(0.0);
+  #endif
   #endif
 `;
