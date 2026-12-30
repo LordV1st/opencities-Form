@@ -42,6 +42,14 @@ test("a tap finds the area, also in the gap beside it and when nobody sees it", 
   assert.deepEqual(sheet.at(50, 50), []);
 });
 
+test("a tap goes through a frame to what lies in it", () => {
+  const sheet = laid();
+  sheet.show([{ ring: square(10, 10, 20), color: "#8c2981", much: 0.6 }, { ring: square(0, 0), color: "#ffb52e", much: 0, line: "#ffb52e", outlined: true, through: true }]);
+  assert.deepEqual(sheet.at(20, -20), [0]);
+  assert.deepEqual(sheet.at(60, -60), []);
+  assert.ok(sheet.status().lined > 0);
+});
+
 test("the lines are drawn again after the graphics chip lost them", () => {
   const scene = new THREE.Scene(), sheet = laid(scene), corners = () => scene.children[1].children[0].geometry.getAttribute("position");
   sheet.show([{ ring: square(0, 0), color: "#8c2981", much: 0.3, line: "#8c2981" }]);

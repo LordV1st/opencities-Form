@@ -47,7 +47,8 @@ Units differ, and mixing them up puts things in the wrong spot:
 ## This fork
 
 - It is a fork of `william-wei-zhu/opencities`, and its `main` differs from the original's. Start a contribution to the original from the original's `main`, and leave this file out of it.
-- Oelde's own website, in German and for Cloudflare Pages, is the folder `eigene-seite/`. If it is missing, you are on `main` or an older branch. Ask which branch is current before you change anything about Oelde, and follow `eigene-seite/README.md` there. `npm test` leaves its tests out.
+- Oelde's own website, in German and for Cloudflare Pages, is the folder `eigene-seite/`. If it is missing, you are on `main` or an older branch. Ask which branch is current before you change anything about Oelde, and follow `eigene-seite/README.md` there. `npm test` leaves its tests out, and `node eigene-seite/schnell.mjs` runs them with everything else that is quick. GitHub does that too after a push, and then uses the page in a browser: see „Automatisch prüfen“ there.
+- Merge another branch of Oelde with `node eigene-seite/mischen.mjs origin/<branch>`. It leaves fewer conflicts than `git merge`.
 - Whoever changes the shape of a building, an animal or another model compares it with the version before, with `npm run compare`. `site/scripts/compare/README.md` explains it.
 - The newest of those branches keep Oelde in parts, with `apart` in its `place.json`. Its models aren't in `scene.json` there, and step 2 adds them. "Add a sign, a bench or a fence" in that branch's `AGENTS.md` explains it.
 

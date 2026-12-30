@@ -12,8 +12,9 @@
 import { a2 } from "./a2.js";
 import { flug } from "./flug.js";
 import { laden } from "./laden.js";
+import { warnung } from "./warnung.js";
 import { wetter } from "./wetter.js";
 
 /** `bauen.mjs --ohne=a2` leaves one out. */
 const without = typeof OHNE === "undefined" ? [] : OHNE;
-export const SOURCES = Object.fromEntries(Object.entries({ laden, a2, flug, wetter }).filter(([id]) => !without.includes(id)));
+export const SOURCES = Object.fromEntries(Object.entries({ laden, a2, flug, warnung, wetter }).filter(([id]) => !without.includes(id)));

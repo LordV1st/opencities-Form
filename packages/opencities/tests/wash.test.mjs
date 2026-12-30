@@ -23,7 +23,7 @@ test("colors lie on the ground as it is drawn, turn into the next ones and fade 
   patch.geometry = near;
   wash.step(9, 0, 900);
   assert.ok(coats.every((o) => o.geometry === near), "closer by, the ground has another shape");
-  assert.deepEqual(wash.status(), { on: true, turned: 1, blows: 0 });
+  assert.deepEqual(wash.status(), { on: true, chosen: null, turned: 1, blows: 0 });
   assert.equal(own().uFrom.value.image.width, 1);
   assert.equal(own().uTo.value.premultiplyAlpha, true, "a color counts as much as it covers");
   const before = own().uTo.value;
@@ -94,4 +94,25 @@ test("a ring marks the spot that someone chose, and dispose takes everything out
   own().uTo.value.addEventListener("dispose", () => gone++);
   wash.dispose();
   assert.deepEqual([scene.children.length, gone], [0, 1]);
+});
+
+test("a picture can rise like a blanket, which lies flat for whoever comes close", () => {
+  // Nothing in the west, and 100 in the east.
+  const { wash, own } = made(false), blanket = { box, wide: 10, high: 5, colors: new Uint8Array(200).fill(255), rise: { heights: Uint8Array.from({ length: 50 }, (_, i) => (i % 10 > 4 ? 100 : 0)), up: 0.5, waves: 10 } };
+  wash.show(blanket);
+  wash.step(9, 0, 5000);
+  assert.deepEqual([own().uUp.value.toArray(), own().uLifted.value, own().uStep.value], [[0, 50, 10], 1, 200]);
+  assert.deepEqual([...own().uToRise.value.image.data.slice(20, 30)], [0, 0, 0, 51, 102, 153, 204, 255, 204, 153], "its edge is a slope, and it ends where the picture does");
+  assert.deepEqual([wash.over(-900, 0), wash.over(500, 0), wash.over(5000, 0)], [0, 50, 0], "a tap meets the blanket and not the ground below it");
+  wash.step(1, 0, 1000);
+  assert.ok(wash.over(500, 0) > 10 && wash.over(500, 0) < 40, String(wash.over(500, 0)));
+  wash.step(1, 0, 200);
+  assert.equal(wash.over(500, 0), 0);
+  // It sinks while its colors fade away, and the next picture lies on the ground.
+  wash.show(picture([255, 0, 0, 255]));
+  wash.step(0.7, 0, 5000);
+  assert.deepEqual([own().uUp.value.x, own().uUp.value.y, wash.over(500, 0)], [50, 0, 0]);
+  wash.step(9, 0, 5000);
+  wash.step(0.1, 0, 5000);
+  assert.deepEqual([own().uUp.value.x, own().uLifted.value, own().uFromRise.value.image.width], [0, 0, 1]);
 });

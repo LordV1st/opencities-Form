@@ -27,9 +27,10 @@ export const unevenOn = (ground: Ground, off = 0.05) => {
   let end: Point | null = null, high = 0;
   return (a: Point, b: Point) => { const p = a === end ? high : ground(a[0], -a[1]), q = ground(b[0], -b[1]); end = b; high = q; return [0.25, 0.5, 0.75].some((t) => Math.abs(ground(a[0] + (b[0] - a[0]) * t, -a[1] - (b[1] - a[1]) * t) - p - (q - p) * t) > off); };
 };
+/** The way from one point to the next in `n` steps, without the first point. */
+export const split = (q: Point, p: Point, n: number) => Array.from({ length: n }, (_, k): Point => [q[0] + ((p[0] - q[0]) * (k + 1)) / n, q[1] + ((p[1] - q[1]) * (k + 1)) / n]);
 /** The same line with more points, so that it follows the ground and never dips into it. */
 export function finer(line: Point[], uneven: (a: Point, b: Point) => boolean): Point[] {
-  const split = (q: Point, p: Point, n: number) => Array.from({ length: n }, (_, k): Point => [q[0] + ((p[0] - q[0]) * (k + 1)) / n, q[1] + ((p[1] - q[1]) * (k + 1)) / n]);
   const even = line.flatMap((p, i) => (i ? split(line[i - 1], p, Math.max(1, Math.ceil(far(p, line[i - 1]) / STEP))) : [p]));
   return even.flatMap((p, i) => (i && uneven(even[i - 1], p) ? split(even[i - 1], p, Math.max(1, Math.ceil(far(p, even[i - 1]) / FINE))) : [p]));
 }
@@ -48,7 +49,12 @@ export function shapeOf(strips: Strip[]) {
     const c = rgb(ink), e = rgb(edge);
     line.forEach(([x, y], i) => {
       if (i) { index.set([o - 2, o - 1, o, o - 1, o + 1, o], k); k += 6; }
-      for (const w of [-1, 1]) { xyz.set([x, up[i], -y], o * 3); across.set([side[i][0], -side[i][1]], o * 2); place.set([shift?.[i] ?? 0, w, yields ? -wide : wide], o * 3); color.set(c, o * 3); edges.set(e, o * 3); route[o++] = of; }
+      // Lists for each corner would take longer than all the rest.
+      for (let w = -1; w < 2; w += 2) {
+        const a = o * 3;
+        xyz[a] = x; xyz[a + 1] = up[i]; xyz[a + 2] = -y; across[o * 2] = side[i][0]; across[o * 2 + 1] = -side[i][1]; place[a] = shift?.[i] ?? 0; place[a + 1] = w; place[a + 2] = yields ? -wide : wide;
+        color.set(c, a); edges.set(e, a); route[o++] = of;
+      }
     });
   }
   const shape = new THREE.BufferGeometry();

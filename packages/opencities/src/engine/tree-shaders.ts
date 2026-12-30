@@ -21,6 +21,16 @@ const place = /* glsl */ `
   /** From a tree that is 1 tall to its spot on the map, and back for a direction. */
   vec3 stand(vec3 p, mat2 turn, vec3 size) { p *= size; p.xz = turn * p.xz; return p + footOf(); }
   vec3 inside(vec3 d, mat2 turn, vec3 size) { d.xz = d.xz * turn; return d / size; }
+  uniform vec4 uGale; uniform float uTime; // how far gusts bend the trees to the east and south, and how far the wind has carried the gusts there
+  /** Where a spot of a tree on the map is while gusts bend it. The foot stays. The gusts run over the town with the wind, about 200 m from one to the next, and small trees swing faster than tall ones. Nothing here may depend on the direction alone, or every tree would jump when the wind turns. */
+  vec3 bent(vec3 p) {
+    if (dot(uGale.xy, uGale.xy) < 0.000001) return p;
+    float tall = max(aTree.z, 1.0), up = clamp((p.y - aGround.x) / tall, 0.0, 1.1), own = aTree.w * 40.0, swing = uTime * 9.0 / sqrt(tall) + own;
+    vec2 at = aTree.xy - uGale.zw;
+    float gust = 0.5 + 0.25 * (sin(at.x * 0.031 + 1.3 * sin(at.y * 0.017)) + sin(at.y * 0.027 + 1.3 * sin(at.x * 0.019)));
+    p.xz += tall * up * up * (uGale.xy * (0.06 + 0.12 * gust + 0.04 * (0.4 + gust) * sin(swing)) + vec2(-uGale.y, uGale.x) * 0.025 * (0.4 + gust) * sin(swing * 0.73 + own));
+    return p;
+  }
 `;
 
 /**
@@ -186,7 +196,7 @@ export const closeTreeVertex = /* glsl */ `
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), cam = inside(cameraPosition - middle, turn, size), d = normalize(cam);
     float away = distance(cameraPosition, middle), at = nearness(away), here = 1.0 - smoothstep(0.76, 1.0, at), first = max(aLeaf.z - 1.0, 0.0) * 0.65;
     vec3 p = mix(aFoot, position, smoothstep(first, first + 0.35, here));
-    vPos = stand(p, turn, size); vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
+    vPos = bent(stand(p, turn, size)); vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
     picture(cam, p - MIDDLE - cam, normalize(vec3(d.x, max(d.y, 0.02), d.z)), uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
     float own = smoothstep(0.42, 0.8, 1.22 - at); vOwn = smoothstep(first, first + 0.35, own);
     vNormal2 = normal; vNormal2.xz = turn * normal.xz;
@@ -280,7 +290,7 @@ export const cardVertex = /* glsl */ `
     vec3 cam = inside(cameraPosition - middle, turn, size), d = normalize(cam), seen = normalize(vec3(d.x, max(d.y, 0.02), d.z));
     axes(d, right, up);
     vec3 p = right * position.x * uWide[int(aGround.w)] + up * position.y * ${(HALF * 0.97).toFixed(3)}, ray = p - cam;
-    vPos = stand(p + MIDDLE, turn, size);
+    vPos = bent(stand(p + MIDDLE, turn, size));
     picture(cam, ray, seen, uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
     vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown); vTint = uTint[int(aGround.w)];
     vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
@@ -347,7 +357,7 @@ export const cardShadowVertex = /* glsl */ `
     axes(sideOf(cell), right, up);
     vec2 at = position.xy * vec2(uWide[int(aGround.w)], ${(HALF * 0.97).toFixed(3)});
     vAt = onSheet(cell, pictureOf()) + fromMiddle(at);
-    vec3 p = laid(stand(MIDDLE + right * at.x + up * at.y, turn, size));
+    vec3 p = laid(bent(stand(MIDDLE + right * at.x + up * at.y, turn, size)));
     // The picture is from almost the sun's side. This keeps the foot of the shadow at the foot of the tree.
     p.xz += aTree.xy - laid(stand(MIDDLE - right * dot(right, MIDDLE) - up * dot(up, MIDDLE), turn, size)).xz;
     p.y = aGround.x + dot(aGround.yz, p.xz - aTree.xy);

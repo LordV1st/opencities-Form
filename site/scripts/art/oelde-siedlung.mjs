@@ -20,7 +20,8 @@ export const street = (plan, walls) => (n) => {
   return { ...b, done: (id, estimated, { name = "Haus", brick } = {}) => ({ id: `w${id}`, zero, brick, name, shapeSources: [...sources(id), AERIAL], notes: said(estimated), sections: b.out }) };
 };
 
-function home(east, north, turn) {
+/** A house on its own grid, without a street or a file: `out` holds its sections. */
+export function home(east, north, turn) {
   const b = house(east, north, turn), { add, block, plane, roof, saddle } = b;
 
   const wall = (p, q) => {

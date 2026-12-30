@@ -55,6 +55,14 @@ test("the wind blows away from where it comes from", () => {
   assert.ok(effectsOf({ wind: { from: 0, speed: 1 } }).sway < 1 && gale.sway > 1.5);
 });
 
+test("only strong gusts bend the trees, and the way the wind blows", () => {
+  const bow = (gusts, from = 225) => effectsOf({ wind: { from, speed: 8, gusts } }).bow, much = (gusts) => Math.hypot(...bow(gusts));
+  assert.deepEqual(effectsOf(null).bow, [0, 0]); assert.equal(much(undefined), 0); assert.equal(much(10), 0);
+  [12, 15, 20, 25, 29].map(much).reduce((a, b) => { assert.ok(b > a && b <= 1.000001, `${b} after ${a}`); return b; });
+  near(much(60), 1); assert.ok(bow(29)[0] > 0.7 && bow(29)[1] < -0.7, "to the northeast");
+  near(bow(29, 270)[0], 1); near(bow(29, 270)[1], 0);
+});
+
 test("more cloud cover makes more clouds", () => {
   assert.equal(shareOf(null, false), 0.38); assert.equal(shareOf(null, true), 0.26); assert.equal(shareOf(0, false), 0);
   const eighths = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => shareOf(n / 8, false));

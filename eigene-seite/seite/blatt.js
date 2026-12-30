@@ -26,7 +26,7 @@ const around = (old, fresh, stays) => {
   for (const part of [...fresh.childNodes]) { const kept = stays.find(([, it]) => it === part)?.[0]; if (kept) next = kept.nextSibling; else old.insertBefore(part, next); }
 };
 /** Puts new content in place of the old, if it is different. A slider and a list to choose from stay the same ones, so that they aren't lost under the finger that pulls them, and don't close while people choose. What they call when someone changes them stays the first one too, so it has to look up what holds by then. */
-const put = (el, ...parts) => {
+export const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;
@@ -162,12 +162,12 @@ addEventListener("pointercancel", () => { from = null; });
 export const rows = (list) => { const dl = make("dl", "", { className: "rows" }); for (const [label, value] of list) dl.append(make("dt", label), make("dd", value)); return dl; };
 /** What several things say about themselves: a sign, the thing with a note below it, and one word. */
 export const states = (list) => { const box = make("ul", "", { className: "states" }); for (const { mark, text, note, word } of list) { const li = make("li"), what = make("span", text); if (note) what.append(make("small", note)); li.append(mark, what, make("b", word)); box.append(li); } return box; };
-/** Messages with a color, a title and a line below it, some of them to open. `head` stands above those that follow it. */
+/** Messages with a color, a title and a line below it, some of them to open. A `slice` gives a part of the dot, from 0 to 1, another color. `head` stands above those that follow it. */
 export const items = (list) => {
   const box = make("ul", "", { className: "items" });
-  for (const { head, color, faint, name, line, press } of list) {
+  for (const { head, color, slice, faint, name, line, press } of list) {
     const li = make("li", head ?? "", { className: head ? "head" : "" });
-    if (!head) { const body = make(press ? "button" : "div", "", { onclick: press ?? null }), dot = make("i", "", { className: faint ? "faint" : "" }), words = make("span", name); dot.style.backgroundColor = color; words.append(make("small", line)); body.append(dot, words); li.append(body); }
+    if (!head) { const body = make(press ? "button" : "div", "", { onclick: press ?? null }), dot = make("i", "", { className: faint ? "faint" : "" }), words = make("span", name); dot.style.backgroundColor = color; if (slice) dot.style.backgroundImage = `conic-gradient(${slice.color} ${slice.part * 100}%, transparent 0)`; words.append(make("small", line)); body.append(dot, words); li.append(body); }
     box.append(li);
   }
   return box;

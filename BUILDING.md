@@ -534,6 +534,7 @@ What we learned:
 - **Pixels are rounded off in the shader.** One can be as large as a house. For a tap, read the pixel itself and don't mix it with its neighbors.
 - **Colors go over whatever is there,** so ripe fields and flowers turn plain meanwhile. If they kept their colors, nobody could tell them from the picture's.
 - **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
+- **`rise` lifts the colors over the ground like a blanket,** the higher the more there is of something, with waves that run down its slopes. `eigene-seite/seite/themen/laerm.js` shows noise that way. From far away the height says more than the colors, and close by it would hide the houses, so it lies flat within 300 m. A mark that is drawn on the blanket can hide behind its ridge, so a ring for the middle of the view belongs on the page. `city.aimsAt()` says what lies there.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
 ## Numbers as pillars
@@ -616,6 +617,23 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 - **Someone who holds the phone up can find them.** `planeStatus()` says where each is drawn and `outlook()` where the eye is, so a page can tell which one the phone points at. `mark` lets that one stand out, and nobody hears a tap meanwhile.
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
 - **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
+
+## Streams of lights
+
+`city.streams({ show: { list, roads } })` lets lights drive between the city and the places around it, one for each person or whatever else a page counts, and `onStream` hears taps on them. `back` turns all of them around, such as in the evening. `eigene-seite/seite/themen/pendler.js` is the example, with the people who come to Oelde for work and those who leave. Nothing of it loads before a page asks for it.
+
+- **They take the fastest way, and the page says that this is assumed.** Numbers of commuters say where people start and end, and never which road they take. `roads` are pieces between two junctions with the seconds that each takes, and `fastest.ts` finds the way. `eigene-seite/pendlerwege.mjs` makes them from OpenStreetMap and keeps only those that somebody needs.
+- **Arches through the air were our first try, and nobody could read them.** From far away they made a star, and from close by a scribble over the town. On roads that people know, the same numbers explain themselves.
+- **A line below the lights is as wide as many take that road.** So a still picture says it too, and so does the page for people who want less motion.
+- **Everybody keeps to the side where people drive there, and each color has a lane of its own.** Lanes are as many pixels apart from everywhere, or two colors would mix into white.
+- **Time goes slower the closer the view is.** So a light is as fast on the screen from everywhere, and close to the road it drives as fast as a car.
+- **A tap on a house means the house.** The roads of the commuters run all through the town, and at first two of three taps there chose a stream. So buildings and everything small count first.
+- **Only from far away do roads show faintly through houses.** There a town would swallow them. From close by the same lines lay across the roof of a church.
+- **A light starts or ends at a junction that the page names.** Take those beside squares where many people live or work, and never the home of one.
+- **Lights are worked out for each picture,** because each has a way of its own. 15,000 of them take less than a millisecond, since only those on their way count. Both the lights and the lines are a single shape.
+- **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees, as it does for aircraft.
+- **Their signs stay readable at the edge.** A sign that would be cut off there moves inward, and beside or below the buttons that the page named with `city.covered(list)`.
+- **Nothing glows against bright ground.** At night the lights add up, so a busy stream is brighter. By day they cover the ground instead. Dusk suits them best, so the example brings the light of a November morning.
 
 ## Water after heavy rain
 
@@ -724,6 +742,15 @@ What we learned:
 - **What is estimated:** the colors, how long a bloom lasts, how tall a crop is on a day, and all dates that a page doesn't give. After its harvest a field gets the same crop again.
 - **Never trust a single observer.** At first the dates came from the one station near Oelde. More than a third of them, 53 of 138, lay outside what nine in ten stations within 60 km had written down: rape was said to bloom on 20 May 1976, and the harvest came 41 days later. The weather service marks such dates as right. So each date is now the middle of all stations within 60 km, and at least five of them must have one.
 - **A station can lead to a person.** Volunteers watch at home, so leave out the number, name and spot of a station.
+
+### Trees in a storm
+
+`city.weather({ wind: { from: 240, speed: 14, gusts: 24 } })` bends the trees with the gusts, in meters a second. `bow` in `engine/air.ts` says how far: not at all below 11 m/s, where only branches move, and as far as it goes at 29 m/s, where trees fall. `eigene-seite/seite/wetter.js` is the example, with the gusts that a station measured or that an official warning expects.
+
+- **Everything that draws a tree must bend it the same way:** the pictures from far away, the leaves up close and the shadows. All three call `bent` in `tree-shaders.ts`. Otherwise a tree jumps where one takes over from the other. Palms, trees whose pictures are missing and mirrors in the water are drawn in other ways and stay straight.
+- **Nothing may jump when the wind turns.** At first the gusts were waves along the direction of the wind. A report that turned it by 30 degrees moved the waves by many lengths a few kilometers from the center, and every tree snapped over at once. Now the pattern of the gusts lies still in the air, and the wind carries it along.
+- **It costs nothing in calm weather.** `bent` gives the spot back as it was, so the pictures stay the same to the pixel.
+- **What is estimated:** how far a crown leans. All kinds and sizes lean by the same share of their height, and trees in the woods as far as those that stand alone.
 
 ## Kinds of trees in the woods
 

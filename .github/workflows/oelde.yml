@@ -1,0 +1,84 @@
+# Checks the page of Oelde after every push to a branch of Claude's threads. `eigene-seite/README.md` explains it under „Automatisch prüfen“.
+name: Oelde
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - eigene-seite/**
+      - packages/**
+      - live/**
+      - site/**
+      - places/de/oelde/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/oelde.yml
+      - "!**/*.md"
+permissions:
+  contents: read
+jobs:
+  schnell:
+    name: Schnell
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      teile: ${{ steps.browser.outputs.teile }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node eigene-seite/schnell.mjs
+      - run: echo "teile=$(node eigene-seite/browser.mjs --teile)" >> "$GITHUB_OUTPUT"
+        id: browser
+        env:
+          TEXT: ${{ github.event.head_commit.message }}
+  # Hours of work for computers without a graphics card, and all branches share twenty of them. So it runs after a merge, where most things break, and for a commit that asks for it. partsFor in browser.mjs decides.
+  browser:
+    name: Browser, Teil ${{ matrix.teil }}
+    needs: schnell
+    if: needs.schnell.outputs.teile != '[]'
+    runs-on: ubuntu-latest
+    # A newer merge on the same branch makes the older check pointless.
+    concurrency:
+      group: oelde-browser-${{ github.ref }}-${{ matrix.teil }}
+      cancel-in-progress: true
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: ${{ fromJSON(needs.schnell.outputs.teile) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install chromium
+      # The page asks for the font of the device. The one here is so wide that words don't fit, and Inter is as wide as the iPhone's.
+      - run: |
+          sudo apt-get install -y -qq --no-install-recommends fonts-inter
+          mkdir -p ~/.config/fontconfig
+          for name in sans-serif system-ui; do echo "<match><test name='family'><string>$name</string></test><edit name='family' mode='prepend' binding='strong'><string>Inter</string></edit></match>"; done | sed '1i <fontconfig>' | sed '$a </fontconfig>' > ~/.config/fontconfig/fonts.conf
+          fc-match system-ui | grep Inter
+      - run: node eigene-seite/kacheln.mjs
+      - run: node site/scripts/prepare.mjs de/oelde
+      - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
+      - run: node eigene-seite/browser.mjs ${{ matrix.teil }}
+        id: pruefen
+        # Long enough for a second try. GitHub stops everything after six hours.
+        timeout-minutes: 330
+        # These computers have no graphics card, so they draw fewer pixels and wait longer.
+        env:
+          SCHARF: 0.5
+          GEDULD: 2
+      - uses: actions/upload-artifact@v6
+        if: failure() && steps.pruefen.outputs.bilder
+        with:
+          name: bilder-${{ strategy.job-index }}
+          path: ${{ steps.pruefen.outputs.bilder }}
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: ignore

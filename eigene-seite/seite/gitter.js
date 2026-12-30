@@ -1,4 +1,4 @@
-// The squares of 100 by 100 meters in which the statistical offices count. baualter.json, einwohner.json, wege.json and, for squares of 1 by 1 km, tiermeldungen.json name a square by the lines of the grid to its west and to its south, and `gitter.mjs` writes where that grid lies.
+// The squares of 100 by 100 meters in which the statistical offices count. baualter.json, einwohner.json, pendler.json, wege.json and, for squares of 1 by 1 km, tiermeldungen.json name a square by the lines of the grid to its west and to its south, and `gitter.mjs` writes where that grid lies.
 import { beyondOf } from "./bau.js";
 
 /** Gives the latitude and longitude of a corner. `i` and `j` count the lines between the squares, 100 meters apart, to the east and to the north. */

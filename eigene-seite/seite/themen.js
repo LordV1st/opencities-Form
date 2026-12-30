@@ -2,6 +2,7 @@
 // the legend always belong together. README.md says what a theme needs, under "Ein neues Thema".
 import { a2 } from "./themen/a2.js";
 import { age } from "./themen/age.js";
+import { bauland } from "./themen/bauland.js";
 import { bplan } from "./themen/bplan.js";
 import { bus } from "./themen/bus.js";
 import { charge } from "./themen/charge.js";
@@ -12,10 +13,12 @@ import { felder } from "./themen/felder.js";
 import { flug } from "./themen/flug.js";
 import { grenze } from "./themen/grenze.js";
 import { hitze } from "./themen/hitze.js";
+import { laerm } from "./themen/laerm.js";
 import { mit } from "./themen/mit.js";
 import { klima } from "./themen/klima.js";
 import { muell } from "./themen/muell.js";
 import { natur } from "./themen/natur.js";
+import { pendler } from "./themen/pendler.js";
 import { regen } from "./themen/regen.js";
 import { solar } from "./themen/solar.js";
 import { strom } from "./themen/strom.js";
@@ -31,7 +34,7 @@ export const GROUPS = [["alltag", "Im Alltag"], ["erleben", "Erleben"], ["natur"
 /** What is still being made. Only a draft shows it (`bauen.mjs --ausblick`), so that people see how the menu grows. */
 const SOON = [].map((t) => ({ ...t, soon: true }));
 /** A page can do without live data, as in `bauen.mjs --ohne=a2`, and then without its theme. The calendar hears the same taps as the fields, which come first and so answer them while neither is on. */
-export const THEMES = [bus, muell, charge, wege, bplan, tours, a2, mit, flug, zeit, tiefe, tiere, felder, natur, hitze, klima, regen, wind, solar, dach, strom, einwohner, age, denkmal, grenze].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
+export const THEMES = [bus, muell, charge, wege, bplan, bauland, tours, a2, mit, flug, zeit, tiefe, tiere, felder, natur, hitze, laerm, klima, regen, wind, solar, dach, strom, einwohner, pendler, age, denkmal, grenze].filter((t) => typeof OHNE === "undefined" || !OHNE.includes(t.live));
 export const MENU = AUSBLICK ? [...THEMES, ...SOON] : THEMES;
 
 /** Everything on the map whose taps a theme hears, one thing or a list. */

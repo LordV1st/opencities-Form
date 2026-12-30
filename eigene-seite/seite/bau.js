@@ -29,13 +29,18 @@ export const number = (n, digits = 0) => (FORMATS[digits] ??= new Intl.NumberFor
 export const together = (list) => new Intl.ListFormat("de-DE").format(list);
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 export const powerOf = (kw, digits = 0) => (kw >= 1000 ? `${number(kw / 1000, 1)} Megawatt` : `${number(kw, digits)} Kilowatt`);
-const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
+const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"], SIDES = ["nördlich", "nordöstlich", "östlich", "südöstlich", "südlich", "südwestlich", "westlich", "nordwestlich"];
 /** A direction in degrees as a point of the compass, such as "Südost". */
 export const wayOf = (direction) => POINTS[Math.round(direction / 45) % 8];
+/** What lies there, such as "südöstlich". */
+export const sideOf = (direction) => SIDES[Math.round(direction / 45) % 8];
 /** A day in words, such as "30. Dezember 2026". */
 export const inWords = (day) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const DAYS = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
 /** The day in Oelde, such as "2026-12-30", wherever the visitor's own clock is. */
-export const dayOf = (time) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(time);
+export const dayOf = (time) => DAYS.format(time);
+/** The day that is so many days after another. Those on which the clocks change don't have 24 hours, so never add them to a time. */
+export const dayAfter = (day, by) => new Date(Date.parse(`${day}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
 /** A distance the way people say it. */
 export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.round(meters / 50) * 50))} m` : `${number(meters / 1000, 1)} km`);
 /** Since when a plant runs, or that it is only planned. The month that the register names for some of those may be over by now, so this never says that a plant doesn't run yet. */
@@ -62,10 +67,12 @@ export const beyondOf = ({ center, box }) => {
   const wide = 111320 * Math.cos((center[0] * Math.PI) / 180);
   return ([lat, lon]) => { const x = (lon - center[1]) * wide, y = (lat - center[0]) * 111320; return Math.max(box[0] - x, box[1] - y, x - box[2], y - box[3]); };
 };
+/** Numbers from 0 to 1 that are the same on every visit. */
+export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Loads something only when it is asked for, and only once. After an error it can be tried again. */
 export const lazy = (load) => { let got = null; return () => (got ??= load().catch((error) => { got = null; throw error; })); };
-/** An outline that a file keeps as whole millionths of a degree north and east, from the middle of the map and then from corner to corner. */
-export const ringOf = (steps, [lat, lon]) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([lat + (n += steps[i]) / 1e6, lon + (e += steps[i + 1]) / 1e6]); return ring; };
+/** An outline that a file keeps as whole millionths of a degree north and east, or as other parts of it, from the middle of the map and then from corner to corner. */
+export const ringOf = (steps, [lat, lon], parts = 1e6) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([lat + (n += steps[i]) / parts, lon + (e += steps[i + 1]) / parts]); return ring; };
 /** The same the other way round, without the last corner, which repeats the first. */
 export const stepsOf = (ring, [lat, lon]) => {
   const out = [];
@@ -73,6 +80,8 @@ export const stepsOf = (ring, [lat, lon]) => {
   for (const [y, x] of ring.slice(0, -1)) { const n = Math.round((y - lat) * 1e6), e = Math.round((x - lon) * 1e6); if (out.length && n === a && e === b) continue; out.push(n - a, e - b); [a, b] = [n, e]; }
   return out;
 };
+/** A large number in words, as rough as such numbers are, such as "etwa 2.400". */
+export const about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
 /** The middle of some spots, and how many meters they are apart from side to side. */
 export const spanOf = (spots) => { const [s, n, w, e] = [[0, Math.min], [0, Math.max], [1, Math.min], [1, Math.max]].map(([k, pick]) => spots.reduce((m, p) => pick(m, p[k]), spots[0][k])); return { at: [(s + n) / 2, (w + e) / 2], across: Math.max((n - s) * 111320, (e - w) * 111320 * Math.cos((s * Math.PI) / 180)) }; };
 /** Where a link leads, such as "potts.de". */
