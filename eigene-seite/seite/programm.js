@@ -12,7 +12,7 @@ import { STEP } from "./licht.js";
 import { SIGHTS } from "./ziele.js";
 
 /** The light is that of a long summer day, whenever people watch: from the morning at the first stop to the evening at the last. */
-export const DAY = { month: 5, day: 21, from: 9.5, to: 19 };
+export const DAY = { on: [6, 21], from: 9.5, to: 19 };
 /** How long a stop lasts if it doesn't say so, in seconds. Long enough to read its words twice. */
 const LONG = 13;
 

@@ -15,7 +15,7 @@ import { bringIn, cut, listed, turnOf, type Rows, type Spot, type Squares } from
 import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
-import type { Daylight } from "./light.ts";
+import type { Daylight, Sun } from "./light.ts";
 import { AMONG, climbed, HIGHEST, LOWEST, type Pane, standAt, steady, windowOf } from "./pane.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
@@ -267,6 +267,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
+  /** The way of the sun, and the day of it that the page wants to see, also while its code still loads. */
+  let sunPath: import("./sunpath.ts").SunPath | null = null, sunDay: import("./sunpath.ts").SunDay | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
   let flights: import("./planes.ts").Plane[] | null = null;
   /** The streams of lights that the page wants to see, also while their code still loads, and whether they go the other way. */
@@ -1263,6 +1265,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
     if (streams && !streams.step(dt, flow, away)) { streams.dispose(); streams = null; }
+    sunPath?.step(dt, camera, look, { width, height, roams: roams || Boolean(outlook) });
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
     if (rounds && !rounds.step(dt, flow, camera.position, look, away, roams)) { rounds.dispose(); rounds = null; }
@@ -1724,6 +1727,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wash?.dispose();
     pillars?.dispose();
     planes?.dispose();
+    sunPath?.dispose();
     streams?.dispose();
     fauna?.dispose();
     roofPaint?.dispose();
@@ -1778,7 +1782,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); sunPath?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -2323,6 +2327,18 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return found && animalFacts(found);
     },
     pillarStatus: () => pillars?.status() ?? null,
+    /** Shows where the sun goes over a `day` and where it stands at a moment of it, for whoever wants to know where the sun comes from, or no longer with null. On the map it is a dome over the ground in the middle of the free part, which the page describes with `middle` and `room` as shares of the height of the map. For whoever walks it is at the sky, and houses hide it as they hide the real sun. The light itself comes from `time()`, with `exact` for shadows as they really are. Give the same `day` again while only the moment changes. */
+    async sunpath(next: { day: import("./sunpath.ts").SunDay; sun: Sun; free?: { middle: number; room: number } } | null) {
+      sunDay = next?.day ?? null;
+      if (!next) { sunPath?.dispose(); sunPath = null; return; }
+      const { sunPathOf } = await import("./sunpath.ts");
+      // Another day or none may have been asked for meanwhile.
+      if (gone() || sunDay !== next.day) return;
+      sunPath ??= sunPathOf({ scene: city.scene, ground: city.surface, still, wake, scale: city.scale, dense });
+      sunPath.show(next.day, next.sun, next.free);
+    },
+    /** For tests: where the dome stands and how large it is, or null while nobody sees one. */
+    sunpathStatus: () => sunPath?.status() ?? null,
     /** Shows aircraft in the sky, the most important first, or none with null. The page gives a new list whenever it hears something new, and in between they fly on. A tap on one goes to `onPlane`, and `choose` does the same as a tap. `mark` lets one stand out and tells nobody, or none with null. On the map they fly at a fifth of their height, and over people who walk where they really are. */
     async planes(next: { list?: import("./planes.ts").Plane[] | null; choose?: string; mark?: string | null }) {
       if (next.list !== undefined) flights = next.list;

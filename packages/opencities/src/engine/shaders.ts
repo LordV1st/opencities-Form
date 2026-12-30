@@ -74,7 +74,7 @@ export const photo = /* glsl */ `
 /** Whether the sun reaches a spot, or another building is in the way. */
 export const sunlight = /* glsl */ `
   #ifdef PHOTO
-  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded;
+  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded, uLift;
   #ifdef HILLS
   // On slopes, shadows can't be flattened onto the ground, so a second, wider map carries them to the edge of the city.
   uniform sampler2D uWideMap; uniform mat4 uWideView;
@@ -88,7 +88,7 @@ export const sunlight = /* glsl */ `
   }
   #endif
   float reached(vec3 p, vec3 n) {
-    vec3 s = (uSunView * vec4(p + n * 1.6, 1.0)).xyz * 0.5 + 0.5;
+    vec3 s = (uSunView * vec4(p + n * uLift, 1.0)).xyz * 0.5 + 0.5;
     float edge = max(abs(s.x - 0.5), abs(s.y - 0.5));
     #ifdef HILLS
     if (uShaded < 0.5) return 1.0;

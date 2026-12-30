@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { strays } from "../src/engine/detail.ts";
 import { buildLight, hourOf, HOURS } from "../src/engine/light.ts";
 import { equator, heaven, skyLight } from "../src/engine/heaven.ts";
 import { skyUniforms } from "../src/engine/sky.ts";
@@ -171,4 +172,31 @@ test("shadows go along with a sun that someone pulls, and fade when it jumps", (
   turns = 0;
   for (let up = -6; up > -40; up--) { set({ up, toward: 300 + up }); run(30, 0.1); }
   assert.equal(turns, 1);
+});
+
+test("exact shadows are as long as they really are, almost down to the horizon, and darker than the usual ones", () => {
+  const high = ({ sun: [x, y, z] }) => (Math.asin(y / Math.hypot(x, y, z)) * 180) / Math.PI;
+  for (const up of [61, 41, 20, 5]) {
+    const usual = hourOf({ up, toward: 250 }), exact = hourOf({ up, toward: 250, exact: true });
+    assert.ok(Math.abs(high(exact) - up) < 0.01, `${high(exact)} instead of ${up}`);
+    assert.ok(high(usual) >= up && exact.dark > usual.dark * 1.5 && exact.dark < 0.75);
+    assert.deepEqual({ ...exact, exact: 0, sun: 0, dark: 0 }, { ...usual, exact: 0, sun: 0, dark: 0 }, "the light is the same");
+  }
+  // Closer to the horizon they would reach over half the town.
+  assert.ok(Math.abs(high(hourOf({ up: 0.5, toward: 250, exact: true })) - 4) < 0.01);
+  // The moon throws the same as ever.
+  assert.deepEqual(hourOf({ up: -20, toward: 0, exact: true }), hourOf({ up: -20, toward: 0 }));
+});
+
+test("the map hears when shadows become exact, also from a sun that stands still, and moves the fine ones on only when that shows", () => {
+  const light = buildLight(), heard = [];
+  // From so high up, the usual light already comes from where the sun is.
+  light.set({ up: 61, toward: 180 }); for (let i = 0; i < 5; i++) light.settle(1, 0, (exact) => heard.push(exact));
+  light.set({ up: 61, toward: 180, exact: true }); for (let i = 0; i < 5; i++) light.settle(1, 0, (exact) => heard.push(exact));
+  light.set({ up: 61, toward: 180 }); for (let i = 0; i < 5; i++) light.settle(1, 0, (exact) => heard.push(exact));
+  assert.deepEqual(heard, [false, true, false]);
+  const at = (x, reach = 200) => ({ middle: new Vector3(x, 0, 0), reach }), moves = (x, reach, rests) => strays(at(0), at(x, reach), rests);
+  assert.ok(!moves(40, 200, true) && moves(60, 200, true), "at rest");
+  assert.ok(!moves(60, 200, false) && moves(110, 200, false), "on the way");
+  assert.ok(!moves(0, 280, true) && moves(0, 320, true) && !moves(0, 320, false) && moves(0, 60, false), "closer and farther away");
 });

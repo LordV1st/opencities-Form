@@ -688,7 +688,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       sight += (weather.clear - sight) * step;
       rain.o.visible = rain.level.value > 0.01;
       flakes.o.visible = flakes.level.value > 0.01;
-      light.settle(step, storm.value, detail.shade, weather.storm * weather.glow, weather.soft);
+      light.settle(step, storm.value, (exact) => detail.shade(undefined, exact), weather.storm * weather.glow, weather.soft);
       reachShadows();
       for (const own of arriving) {
         const a = own.arrival!;

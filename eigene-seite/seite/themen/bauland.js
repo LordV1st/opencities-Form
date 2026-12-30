@@ -45,7 +45,7 @@ export const bauland = {
   // On a phone held upright its near edge hardly looks wider than the far one, so the view can be closer.
   over: ({ all }) => { const view = all(CORNERS, 0, 0.72); return { ...view, facing: 340, distance: view.distance * (upright() ? 0.8 : 1) }; },
   onPhoto: () => ({ theme: houses ? "Neubaugebiet Weitkamp II, Musterhäuser" : "Neubaugebiet Weitkamp II, Baufelder", credit: "Musterhäuser nach Bebauungsplan Nr. 143 der Stadt Oelde, nicht gebaut" }),
-  panel(city, { refresh, open, look }) {
+  panel(city, { refresh, open, look, sunlight }) {
     const show = (to) => { if (houses === to) return; houses = to; city.select(null); void lay(city); refresh(); };
     const paint = (to) => {
       if (wall !== to) { wall = to; void drawn().then((all) => city.draft({ houses: code.paintedOf(all.houses, wall) })); refresh(); }
@@ -56,7 +56,7 @@ export const bauland = {
     const page = (id, title, items, note) => () => open({ id: `bauland-${id}`, title, note, items: () => items }), count = free().length;
     return {
       none: !count,
-      choices: [{ name: "Musterhäuser", pressed: houses, press: () => show(true) }, { name: "Baufelder", pressed: !houses, press: () => show(false) }],
+      choices: [{ name: "Musterhäuser", pressed: houses, press: () => show(true) }, { name: "Baufelder", pressed: !houses, press: () => show(false) }, { name: "Sonne", icon: "i-light", press: sunlight }],
       ...(houses && { swatches: [{ name: "Mix", title: "Alle erlaubten Farben gemischt", color: "linear-gradient(135deg, #efece4 45%, #95523f 45%)", pressed: wall === null, press: () => paint(null) }, ...WALLS.map(({ short, name, color }, i) => ({ name: short, title: name, color, pressed: wall === i, press: () => paint(i) }))] }),
       text: houses ? `So könnte das neue Viertel aussehen, wenn sich alle an den Bebauungsplan halten. Die Häuser sind Beispiele, gebaut wird dort anderes. Für Größe, Dach und Höhen ein Grundstück ${TAP}.` : `Jeder Kasten zeigt, wo auf dem Grundstück ein Haus stehen darf und wie hoch es höchstens wird. Für die Regeln ein Grundstück ${TAP}.`,
       legend: [{ color: FREE, name: `Frei am ${inWords(data.free)}`, value: String(count) }, { color: FRAME.color, name: "Rand des Baugebiets" }],
@@ -68,7 +68,7 @@ export const bauland = {
     };
   },
   find: ownerOf,
-  card: (p) => code.cardOf(p, data.free, houses),
+  card: (p, city, { sunlight }) => ({ ...code.cardOf(p, data.free, houses), more: [{ name: "Sonnenstand", icon: "i-light", press: sunlight }] }),
   more: "Nächstes freies Grundstück",
   entries: async () => { await wanted(); return free().map((p) => ({ name: `Grundstück ${p.nr}, Weitkamp II`, kind: `frei am ${inWords(data.free)}`, inside: p.nr, lat: p.at[0], lon: p.at[1] })); },
   visit(city, nr) { return viewOf(city, plots.find((p) => p.nr === nr)); },

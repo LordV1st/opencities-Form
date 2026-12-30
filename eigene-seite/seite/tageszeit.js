@@ -6,7 +6,9 @@ const { center: CENTER } = KARTE;
 /** What the button switches through. */
 const LIGHTS = ["Tag", "Abend", "Nacht"];
 let city = null, /** The moment that counts as right now. It stands still while someone holds the map still. */ now = Date.now(), /** Minutes since midnight, or null for right now. */ minutes = null, /** Whether someone chose the time, and not a theme. */ chosen = false, tell = () => {}, today = null, /** Another day whose light and weather a theme shows for a while. */ lent = null, /** Whether the map just got a sun, and whether another one waits. */ resting = false, waits = false;
-const sun = () => sunAt(CENTER, lent?.when ?? (minutes === null ? now : momentOf(minutes, now)));
+/** The moment that people chose, or right now, and the one that the map shows. */
+const own = () => (minutes === null ? now : momentOf(minutes, now)), moment = () => lent?.when ?? own();
+const sun = () => ({ ...sunAt(CENTER, moment()), ...(lent?.exact && { exact: true }) });
 const shine = () => {
   waits = resting;
   if (resting) return;
@@ -22,6 +24,8 @@ export const daytime = {
   /** The time on the map, in minutes since midnight, and whether that is the time right now. */
   get minutes() { return lent ? minutesAt(lent.when) : minutes ?? minutesAt(now); },
   get live() { return minutes === null && !lent; },
+  /** The same as a moment, on the day whose light the map shows. */
+  get when() { return moment(); },
   /** Where the sun stands then, the word for its light, and the one that the button switches to next. */
   get sun() { return sun(); },
   get word() { return wordOf(sun()); },
@@ -31,9 +35,9 @@ export const daytime = {
   /** Someone wants to see this time, or null for right now. */
   choose(to) { if (!city) return; lent?.taken(); chosen = true; now = Date.now(); go(to); },
   turn() { this.choose(this.day[this.next]); },
-  /** A theme brings the day along, unless someone chose the time. */
-  brighten() { if (!chosen && this.word !== "Tag") go(this.day.Tag); },
-  /** Shows another day until it is called with null: `when` is the moment, `air` its weather for `city.weather`, `name` and `icon` stand on the button of the weather, and `taken` hears that someone chose something else instead. */
+  /** A theme brings the day along, unless someone chose the time. What is lent says nothing about that, because it ends one day. */
+  brighten() { if (!chosen && wordOf(sunAt(CENTER, own())) !== "Tag") go(this.day.Tag); },
+  /** Shows another day until it is called with null: `when` is the moment, `air` its weather for `city.weather`, `exact` asks for shadows as long as they really are, `name` and `icon` stand on the button of the weather, `page` is what it opens instead of its own, with `id`, `title` and `open`, and `taken` hears that someone chose something else instead. */
   lend(day) { lent = day; if (city) { shine(); tell(); } },
   get lent() { return lent; },
   /** The clock went on. */

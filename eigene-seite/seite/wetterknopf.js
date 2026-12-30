@@ -8,19 +8,17 @@ import { daytime } from "./tageszeit.js";
 import { warning } from "./warnstreifen.js";
 import { airOf, gusty, symbolOf, wordsOf } from "./wetter.js";
 
-let city = null, walks = false, /** Whether someone would rather see the sun. */ fair = false;
+let city = null, /** Opens the page about where the sun stands. */ sunlight = null, walks = false, /** Whether someone would rather see the sun. */ fair = false;
 /** A page can be built without the weather. The time of day stays. */
 const SOURCES = [$("about-time"), $("about-weather")].filter(Boolean), MEASURED = SOURCES.length > 1, live = follow("wetter", () => blow()), now = () => (live.state.fresh ? live.state.data : null);
 
 const STEPS = Array.from({ length: 1440 / STEP }, (_, i) => ({ name: `${timeOf(i * STEP)} Uhr` }));
 /** The colors of the sky below the slider, from midnight to midnight, so that people see where the day is. */
 const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", bright = "#8cc3ea"; return [[dark, rise - 60], [low, rise], [bright, rise + 75], [bright, set - 75], [low, set], [dark, set + 60]].map(([color, minutes]) => ({ color, at: minutes / STEP })); };
-const time = () => {
-  const { day, minutes } = daytime, { rise, set } = day;
-  return slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => daytime.choose(to * STEP), marks: [{ at: (rise + set) / 2 / STEP, name: `Sonne von ${timeOf(rise)} bis ${timeOf(set)} Uhr` }], track: skyOf(day) });
-};
+/** A slider over a day, whose sun rises and sets at `day`. */
+export const hours = ({ day, minutes, change }) => slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => change(to * STEP), marks: [{ at: (day.rise + day.set) / 2 / STEP, name: `Sonne von ${timeOf(day.rise)} bis ${timeOf(day.set)} Uhr` }], track: skyOf(day) });
 /** The slider, and the choices for the light below it. */
-const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
+const light = () => [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
@@ -30,7 +28,7 @@ const page = {
   id: "weather", shows: ["warnung"], low: true, title: MEASURED ? "Tageszeit und Wetter" : "Tageszeit",
   body() {
     const data = now(), told = data ? measured(data) : live.state.failed ? [make("p", `Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter${warning.gusts && !fair ? ", nur der Wind weht so wie in der Warnung" : ""}.`)] : [];
-    return [...light(), ...warning.lines(), ...told, details(...SOURCES)];
+    return [...light(), ...warning.lines(), ...told, buttons([{ name: "Sonnenstand zeigen", icon: "i-light", press: sunlight }]), details(...SOURCES)];
   },
 };
 /** Fills the button and the page anew. */
@@ -42,7 +40,7 @@ const show = () => {
   button.hidden = walks;
   button.querySelector("use").setAttribute("href", `#${lent ? lent.icon : data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
   button.querySelector("span").textContent = words;
-  button.setAttribute("aria-label", `${words}. ${page.title} einstellen`);
+  button.setAttribute("aria-label", `${words}. ${lent?.page?.title ?? page.title} einstellen`);
   sheet.fresh("weather");
 };
 /** Brings the weather to the map. The answer may come before the map. */
@@ -51,8 +49,8 @@ const blow = () => { if (!city) return; const data = now(), { lent } = daytime; 
 export const weather = {
   /** Asks while the map still loads, so that it opens in the right weather, and for warnings too. */
   start() { if (MEASURED) live.start(); warning.start(blow); },
-  /** The map is there. */
-  mount(map) { city = map; blow(); },
+  /** The map is there. `showSun` opens the page about where the sun stands. */
+  mount(map, showSun) { city = map; sunlight = showSun; blow(); },
   /** Another day has come, or the one that was lent is over. */
   blow,
   /** The time on the map is another one. */
@@ -63,5 +61,5 @@ export const weather = {
   walking(on) { walks = on; show(); },
   /** Opens the page, on a phone always as low as at first, because people look at the map while they pull the slider. */
   open() { if (sheet.page?.id !== page.id) sheet.push({ ...page }, true); },
-  toggle() { if (sheet.page?.id === page.id) sheet.close(); else this.open(); },
+  toggle() { const { id, open } = daytime.lent?.page ?? { id: page.id, open: this.open }; if (sheet.page?.id === id) sheet.close(); else open(); },
 };

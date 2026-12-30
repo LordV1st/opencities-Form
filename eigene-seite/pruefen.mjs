@@ -20,6 +20,9 @@
 //   node eigene-seite/pruefen.mjs warnung   made-up warnings of the weather service: none, one, two, one that runs out and no answer. With the strip below the
 //                                           map, the page with the words, the way back, the photo mode, the keyboard and the trees. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs tageszeit the slider for the time of day, at a quarter past twelve on a day in December, and GERAET=handy on a phone
+//   node eigene-seite/pruefen.mjs sonne [tag,viertel,themen]   where the sun stands: the search, other days and the slider, then the new quarter, one of its plots
+//                                           and a walk there, and then themes with a light of their own, an old map, the TV mode and the way back.
+//                                           GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs foto      takes photos of the map and in the street, on a computer, and with GERAET=handy or quer on a phone. The finished
 //                                           ones land beside the pictures of the page, and are compared with what the page showed
 //   node eigene-seite/pruefen.mjs post [karte]  a letter with photos and a spot on the map, from the form to the inbox and out of it again. With "karte" only the
@@ -97,6 +100,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
+import { directionOf } from "../packages/opencities/src/engine/light.ts";
 import { schoolsOf } from "./schulen.mjs";
 import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
@@ -108,6 +112,7 @@ import { wordsOf } from "./seite/natur.js";
 import { titleOf } from "./seite/plaene.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
 import { shownOf, streamsOf } from "./seite/pendler.js";
+import { onDay } from "./seite/sonnenbahn.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { PASSWORD, serve } from "./zeigen.mjs";
@@ -117,9 +122,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { sonne: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -127,7 +132,7 @@ const channel = process.env.CHANNEL ?? (what === "eingang" ? "chromium" : null);
 const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "warnung", "schulen", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -139,7 +144,8 @@ page.setDefaultTimeout(120_000);
 // Waiting longer costs nothing when all is well, and some computers of GitHub are half as fast as the others. So here the patience counts twice.
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
-await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, what === "tageszeit");
+// The two that hold the clock still have a light of their own. With such a clock, this would also never stop to click.
+await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, ["tageszeit", "sonne"].includes(what));
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
 await page.addInitScript(() => {
   const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), held = new Map(), later = new Map();
@@ -162,6 +168,11 @@ const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(te
 const wait = async (ms) => { await page.waitForTimeout(ms * PATIENCE); if (PATIENCE > 1) await drawn(Math.min(12, Math.ceil(ms / 100))).catch(() => {}); };
 /** Waits until the camera is where it was going to. It comes closer with every picture, so from far away that takes more of them than `wait` waits for. */
 const arrived = () => page.waitForFunction(() => { const { cam, goal } = window.oelde.gaze(); return Math.abs(cam.distance / goal.distance - 1) + Math.abs(cam.angle - goal.angle) + Math.abs(cam.rise - goal.rise) < 0.01 && Math.hypot((cam.at[0] - goal.at[0]) * 111320, (cam.at[1] - goal.at[1]) * 68800) < goal.distance / 100; }, null, { timeout: 60_000 }).catch(() => wrong.push("The camera never comes to where it was going"));
+/** How many of these spots are out of the picture or below the sheet of a phone. Each is so many meters east and south of the middle of the city, and above the ground. */
+const cutOff = (spots) => page.evaluate((all) => {
+  const map = document.querySelector("#city").getBoundingClientRect(), sheet = document.querySelector("#sheet"), low = innerWidth < 900 && !sheet.hidden ? sheet.getBoundingClientRect().top : innerHeight;
+  return all.filter((spot) => { const { x, y } = window.oelde.inFront(...spot); return Math.abs(x) > 1 || Math.abs(y) > 1 || map.top + (0.5 - y / 2) * map.height > low; }).length;
+}, spots);
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Waits until the sheet of a phone has come to rest. A page that is held still draws nothing, so it is asked by the clock. */
 const rests = () => page.waitForFunction(() => !document.querySelector("#sheet").getAnimations().length, null, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("The sheet never comes to rest"));
@@ -496,6 +507,98 @@ if (what === "warnung") {
   await finish();
 }
 
+if (what === "sonne") {
+  const device = process.env.GERAET ?? "handy", NOW = Date.parse("2026-12-30T12:15:00+01:00"), asked = [], title = () => page.textContent("#title"), live = () => page.evaluate(() => !/ Uhr$/.test(document.querySelector("#weather span").textContent));
+  page.on("request", (r) => { if (/\/sunpath-[^/]*\.js$/.test(r.url())) asked.push(r.url()); });
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde && window.opened, null, { timeout: 240_000 });
+  await page.waitForFunction(() => /°C/.test(document.querySelector("#weather span").textContent), null, { timeout: 30_000 });
+  expect(!asked.length, "The way of the sun loads before anybody asks for it");
+  const center = await page.evaluate(() => window.oelde.place.center);
+  /** Waits until the map shows the sun of this day and time, or with null until it shows none. */
+  const stands = async (day, clock, after) => {
+    const sunOf = () => { const [hour, minute] = clock.split(":").map(Number), { up, toward } = sunAt(center, onDay(day, hour * 60 + minute, NOW)); return directionOf(up, toward); };
+    await page.waitForFunction((want) => { const now = window.oelde.sunpathStatus(); return want ? now && Math.hypot(...now.sun.map((v, i) => v - want[i])) < 0.01 : !now; }, day && sunOf(), { timeout: 30_000 }).catch(async () => wrong.push(`${after}, the map shows ${JSON.stringify(await page.evaluate(() => window.oelde.sunpathStatus()))} instead of ${day ? `the sun of ${clock} on ${day}` : "nothing"}`));
+    const button = await sky();
+    if (day) expect(button.startsWith(`${day[1]}. `) && button.endsWith(` · ${clock} Uhr`), `${after}, the button of the weather says "${button}"`);
+    else expect(!/^\d+\. (März|Juni|September|Dezember) · \d\d:\d\d Uhr$/.test(button), `${after}, the button of the weather still says "${button}"`);
+  };
+  /** Whether the ring of the winds shows as a whole, beside the panel or above the sheet. */
+  const whole = async (after) => {
+    await rests(); await wait(1500); await arrived(); await wait(500);
+    const cut = await cutOff(await page.evaluate(() => {
+      const { at: [x, y, z], far } = window.oelde.sunpathStatus(), [lat, lon] = window.oelde.place.center, ground = window.oelde.knoll([lat - z / 111320, lon + x / (111320 * Math.cos((lat * Math.PI) / 180))]);
+      return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([a, b]) => [x + a * far, z + b * far, y - ground]);
+    }));
+    expect(!cut, `${after}, the ring of the winds is cut off in ${cut} of its four directions`);
+  };
+  const find = async (text) => { await page.fill("#q", text); await page.waitForSelector("#hits li[id]"); await page.press("#q", "Enter"); }, parts = process.argv[3]?.split(",") ?? ["tag", "viertel", "themen"];
+  if (parts.includes("tag")) {
+    await find("Terrasse");
+    await says("Am 21. Juni um 17:00 Uhr steht die Sonne im Westen, 41 Grad hoch.", "After a search for a terrace");
+    await stands([6, 21], "17:00", "After the search"); await whole("After the search");
+    expect(asked.length === 1, `The file for the way of the sun has another name now (${asked}), so nothing says any more that it loads too early`);
+    expect(await page.evaluate(() => matchMedia("(min-width:900px)").matches || document.querySelector("#sheet").classList.contains("low")), "The page of the sun covers the map");
+    const cut = await page.evaluate(() => { const low = Math.min(innerHeight, document.querySelector("#sheet").getBoundingClientRect().bottom); return [...document.querySelectorAll("#page .buttons, #page .pair, #page .step, #page .slider")].slice(0, 3).filter((e) => e.getBoundingClientRect().bottom > low).length; });
+    expect(!cut, "The sheet cuts off the days or the time");
+    await shot(`${device}-juni`);
+    // In December the sun has set at 17:00. The map then shows it an hour before, and goes back to 17:00 in June.
+    await named("Dez."); await says("Am 21. Dezember um 15:15 Uhr", "On the shortest day"); await stands([12, 21], "15:15", "On the shortest day");
+    await wait(2000); await shot(`${device}-dezember`);
+    await named("Juni"); await stands([6, 21], "17:00", "Back in June");
+    expect(await pull((9 * 60) / STEP), "The slider is made anew under the finger");
+    await says("Am 21. Juni um 09:00 Uhr steht die Sonne im Osten", "After pulling the slider"); await stands([6, 21], "09:00", "After pulling the slider");
+    await pull((23 * 60) / STEP); await says("geht die Sonne um 21:5", "After the set of the sun"); await stands([6, 21], "23:00", "After the set of the sun");
+    await wait(2000); await shot(`${device}-nacht`);
+    await named("Sonnenstand ausschalten"); await stands(null, null, "After switching it off"); expect(await live(), "After switching it off, the map doesn't go back to now");
+    // It comes back as people left it, from the page of the weather too, and the button on the map leads to it then.
+    await press("#weather"); await named("Sonnenstand zeigen"); await stands([6, 21], "23:00", "From the page of the weather");
+    await pull((18 * 60) / STEP); await press("#close"); await stands([6, 21], "18:00", "After closing the page");
+    await press("#weather"); await says("Am 21. Juni um 18:00 Uhr", "After the button on the map");
+    await press("#light"); await stands(null, null, "After the button for the light"); expect(!/^Sonnenstand/.test(await title()) || await page.evaluate(() => document.querySelector("#sheet").hidden), "After the button for the light, the page of the sun stays");
+  }
+  if (parts.includes("viertel")) {
+    // The new quarter, for whoever plans a terrace there.
+    await theme("Neubaugebiet"); await says("So könnte das neue Viertel aussehen", "In the new quarter");
+    await named("Sonne"); await stands([6, 21], "17:00", "In the new quarter"); await whole("In the new quarter");
+    await wait(4000); await shot(`${device}-viertel`);
+    await press("#back"); await says("So könnte das neue Viertel aussehen", "On the way back"); await stands([6, 21], "17:00", "On the way back to the new quarter");
+    await find("Grundstück 6");
+    await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 60_000 }); await arrived();
+    await begins("Sonnenstand"); await says("Am 21. Juni um 17:00 Uhr", "On the card of a plot"); await whole("At a plot"); await wait(3000); await shot(`${device}-garten`);
+    // Where someone walks, it is at the sky around them, and they look toward it first.
+    await press("#go"); await onFoot(); await wait(3000);
+    const { at, far, facing } = await page.evaluate(() => { const { at, far, sun: [x, , z] } = window.oelde.sunpathStatus(), off = window.oelde.walker().facing() + Math.atan2(x, -z); return { at, far, facing: Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) }; });
+    expect(far > 1000 && at[1] < 200, `On foot the way of the sun isn't at the sky but at ${at}, ${far} m wide`);
+    expect(facing < 0.2, `Someone who sets out looks ${(facing * 57.3).toFixed()} degrees past the sun`);
+    await shot(`${device}-fuss`);
+    await press("#away"); await page.waitForFunction(() => !document.body.classList.contains("roams"), null, { timeout: 30_000 });
+    await stands([6, 21], "17:00", "After the walk");
+  }
+  if (parts.includes("themen")) {
+    // A theme that shows the light of another day takes over, and gives back the light of now.
+    const heat = async () => { await theme("Hitzetag"); await page.waitForFunction(() => /15:00 Uhr$/.test(document.querySelector("#weather span").textContent), null, { timeout: 60_000 }).catch(async () => wrong.push(`The day of the heat doesn't show its light but "${await sky()}"`)); };
+    await find("Sonnenstand"); await stands([6, 21], "17:00", "After a search for the sun"); await heat(); await page.waitForFunction(() => !window.oelde.sunpathStatus(), null, { timeout: 15_000 }).catch(() => wrong.push("The way of the sun stays over a theme with a light of its own"));
+    await press("#chips .on button + button"); await page.waitForFunction(() => /°C/.test(document.querySelector("#weather span").textContent), null, { timeout: 30_000 }).catch(async () => wrong.push(`After the day of the heat, the map doesn't go back to now but says "${await sky()}"`));
+    // The other way around, the sun takes over from the theme.
+    await heat(); await find("Sonnenstand"); await stands([6, 21], "17:00", "Over a theme with a light of its own");
+    await press("#chips .on button + button"); await stands([6, 21], "17:00", "After that theme ends");
+    // Over the land of an old map it stays, because the sun went the same way then.
+    await theme("Zeitreise"); await stands([6, 21], "17:00", "Over an old map"); await wait(5000); await shot(`${device}-damals`);
+    // The TV mode shows its own light, and the map goes on with now afterwards.
+    await press("#t-mehr"); await begins("TV-Modus"); await page.waitForFunction(() => document.body.classList.contains("watches"), null, { timeout: 120_000 }); await stands(null, null, "In the TV mode");
+    await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.body.classList.contains("watches"), null, { timeout: 60_000 }).catch(() => wrong.push("Escape doesn't end the TV mode"));
+    await stands(null, null, "After the TV mode");
+    // The way back of a phone and of a browser ends it like everything else.
+    await find("Sonnenstand"); await stands([6, 21], "17:00", "Before the way back");
+    // On a phone nothing else is open. Beside the map of a computer the page of the sun goes first, because it opened last.
+    await wait(1500); await page.goBack(); await stands(null, null, "After going back");
+    expect(!/^Sonnenstand/.test(await words()), "After going back, the page of the sun stays");
+  }
+  await finish();
+}
+
 if (what === "tageszeit") {
   const at = (clock) => Date.parse(`2026-12-28T${clock}:00+01:00`), stepOf = (clock) => minutesAt(at(clock)) / STEP, LAST = 1440 / STEP - 1, device = process.env.GERAET ?? "computer";
   await page.clock.setFixedTime(new Date(at("12:15")));
@@ -521,7 +624,7 @@ if (what === "tageszeit") {
   // The search leaves it open, and opens it again after someone pulled it up and closed it. On a phone it is low then, so the map stays in view.
   for (const before of [[], ["#pull", "#close"]]) {
     for (const button of before) await press(button);
-    await page.fill("#q", "Sonnenuntergang");
+    await page.fill("#q", "Uhrzeit");
     await page.waitForSelector("#hits li");
     await page.press("#q", "Enter");
     expect(await page.evaluate(() => { const sheet = document.querySelector("#sheet"); return !sheet.hidden && document.querySelector("#title").textContent === "Tageszeit und Wetter" && (matchMedia("(min-width:900px)").matches || sheet.classList.contains("low")); }), "The search doesn't open the slider for the time of day, or not low enough to see the map");
@@ -2572,10 +2675,7 @@ if (what === "bauland") {
   await wait(1500); await arrived(); await shot(`${device}-viertel`);
   expect(await blades() === 0, `${await blades()} blades of grass are drawn for someone who sees the whole quarter from above`);
   // The frame around the quarter shows as a whole, beside the panel or above the sheet.
-  const cut = await page.evaluate((ring) => {
-    const [a, b] = window.oelde.place.center, map = document.querySelector("#city").getBoundingClientRect(), low = innerWidth < 900 ? document.querySelector("#sheet").getBoundingClientRect().top : innerHeight;
-    return ring.filter(([lat, lon]) => { const { x, y } = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 1); return Math.abs(x) > 1 || y > 1 || map.top + (0.5 - y / 2) * map.height > low; }).length;
-  }, frameOf({ at, ...rest }));
+  const cut = await cutOff(await page.evaluate((ring) => { const [a, b] = window.oelde.place.center; return ring.map(([lat, lon]) => [(lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 1]); }, frameOf({ at, ...rest })));
   expect(!cut, `${cut} corners of the frame around the quarter are out of view`);
   await page.setViewportSize(size); await wait(600);
   // The green strip in the south lies in the frame and belongs to no plot, and the frame is no answer to a tap.
