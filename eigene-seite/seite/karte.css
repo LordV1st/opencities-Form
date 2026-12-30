@@ -341,7 +341,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(120px + env(safe-area-inset-to
 #sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - 76px);margin:0 8px 8px;background:var(--page);border-radius:var(--sheet);box-shadow:var(--shade);overflow:hidden}
 #sheet:not(.card,.full){max-height:min(64%,calc(100% - 76px))}
 /* It reaches up to the search then, and what is between them would only show at its corners. */
-.reads:has(#sheet.full:not(.low,[hidden])) :is(#chips,#tools){visibility:hidden}
+@media (max-width:559px){.reads:has(#sheet.full:not(.low,[hidden])) :is(#chips,#tools){visibility:hidden}}
 /* What a theme or a list shows is on the map, so its sheet opens with its first lines, and people pull it up for the rest. */
 #sheet.low:not(.card){max-height:clamp(var(--least,176px),33%,264px)}
 /* Colors below a slider need a bit more. */
@@ -586,8 +586,8 @@ dd{margin:0}
 }
 /* Beside a phone's small map there is no room for the name of the page, but screen readers still say it. */
 @media not all and (min-width:900px),(orientation:landscape) and (max-height:520px){#head{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
-/* A computer has room for all of them, one group below the other. */
-@media (min-width:900px) and (min-height:541px){
+/* A computer has room for all of them, one group below the other. On a touch screen with the own spot they need 593 pixels. */
+@media (min-width:900px) and (min-height:601px){
   #tools #look{display:none}
   /* Nobody opens anything there, so without the own spot there is nothing left in it. */
   #own:has(#here[hidden]),:is(.shoots,.places) #own{display:none}
@@ -595,6 +595,8 @@ dd{margin:0}
   #tools #looks{display:contents}
   #looks div{display:grid;padding:4px;border-radius:var(--round);background:var(--glass);box-shadow:var(--shade)}
   #looks div+div{margin:0;border:0}
+  /* In a low window they reach down to the hint. */
+  #hint{right:var(--rail);max-width:calc(100% - var(--rail) - 10px)}
 }
 @media (min-width:900px){#msg .hello{display:none}#plan:not(.large){width:200px;height:200px}#street{left:224px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 450px)}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
@@ -625,9 +627,9 @@ dd{margin:0}
 /* On a low screen, four buttons in a column would reach the small map. */
 @media (max-height:520px){#moves{grid-auto-columns:1fr}#down{grid-area:1/1}#gaze{grid-area:2/1}#hover{grid-area:1/2}#jump{grid-area:2/2}}
 /* What the hint says is done by whoever opens the buttons, and it would lie over them. */
-@media (min-width:560px) and (max-height:540px){#tools.open~#hint{visibility:hidden}}
-/* On a small phone held sideways, the lights share their corner with the weather. While they are open, it is theirs. */
-@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:700px){#tools.open~#weather{visibility:hidden}}
+@media (min-width:560px) and (max-height:600px){#tools.open~#hint{visibility:hidden}}
+/* On a phone held sideways, the lights reach into the corner of the weather. While they are open, it is theirs. */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:899px){#tools.open~#weather{visibility:hidden}}
 /* A small phone: the buttons still end above the edge. */
 @media (orientation:portrait) and (max-height:620px),(orientation:landscape) and (max-height:370px) and (min-width:560px){#tools{gap:6px}#tools button{height:44px}#tools svg{width:20px;height:20px}}
 /* Where six colors or the columns of a table have no room beside each other. */
