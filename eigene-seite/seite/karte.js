@@ -25,7 +25,7 @@ const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0]
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const fingers = matchMedia("(pointer: coarse)").matches, carried = fingers && canLocate();
-let city = null, me = null, flight = 0, bound = null, names = {}, /** Tells the way back of the browser that something opened or closed, see zurueck.js. */ changed = () => {};
+let city = null, me = null, flight = 0, /** The flight that is on its way. */ flies = null, bound = null, names = {}, /** Tells the way back of the browser that something opened or closed, see zurueck.js. */ changed = () => {};
 
 // Messages.
 let slow = 0;
@@ -319,7 +319,7 @@ const showChips = () => {
 };
 /** Looks what fits once the map has come to rest, not while it moves, rides along or shows no buttons for it. */
 const judge = async () => {
-  if (!city || me || document.hidden || busy() || !$("ride").hidden) return;
+  if (!city || me || document.hidden || busy() || !$("ride").hidden || flies === flight) return;
   const { at, distance } = city.gaze().goal, now = [at[0].toFixed(3), at[1].toFixed(3), Math.round(Math.log2(distance) * 2), ready.size].join();
   if (now === judged) return;
   if (now !== rested) { rested = now; return; }
@@ -361,6 +361,7 @@ const glide = (asked, done, cut) => {
   // Whoever shares a view had the camera there by hand. A view of the page itself stays higher over the houses.
   const pose = typeof asked === "function" ? () => city.settled(asked()) : asked.free ? asked : city.settled(asked);
   const turn = ++flight, { cam, lift } = city.gaze(), way = wayTo({ ...cam, facing: facingOf(cam), lift }, pose), long = calm ? 0 : Math.min(3200, 900 + way.far * 0.6), start = performance.now();
+  flies = turn;
   bound = { turn, get pose() { return way.at(1); } };
   const step = (now) => {
     if (turn !== flight || me) return cut?.();
@@ -369,6 +370,7 @@ const glide = (asked, done, cut) => {
     if (t < 1) return void requestAnimationFrame(step);
     // It drives on, so the view doesn't stay there.
     if (typeof asked === "function") bound = null;
+    flies = null;
     done?.();
   };
   requestAnimationFrame(step);
