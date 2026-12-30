@@ -17,7 +17,7 @@ export const TURBINE_SOURCE = { name: "Marktstammdatenregister, Bundesnetzagentu
 const MAKERS = [[/enercon/i, "Enercon"], [/vestas/i, "Vestas"], [/tacke/i, "Tacke"], [/^ge |general electric/i, "GE"], [/neg micon/i, "NEG Micon"], [/siemens gamesa/i, "Siemens Gamesa"], [/siemens/i, "Siemens"], [/senvion|repower/i, "Senvion"], [/^an wind/i, "AN"], [/hsw|husumer/i, "HSW"], [/nordex/i, "Nordex"]];
 /** The everyday name of a type, such as "Enercon E-115" or "Nordex N163", without the maker twice, the power or the height of the tower. An entry without either has null there. */
 export function modelOf(maker, type) {
-  const own = (type ?? "").replace(/\s*\/?\s*(TCS\s?\d+|NH\s?\d+|[\d.,]+\s?kW)\b/gi, "").replace(/ (6\.X|EP\d( E\d)?( R\d)?)$/i, "").replace(/^enercon-/i, "E-").replace(/^n[- ]?(\d)/i, "N$1").replace(/^nordex\s+/i, "").replace(/^n (\d)/i, "N$1").replace(/(\d)\/(\d\.X|\d(\.\d)?(-\d\.\d)?)$/i, "$1").trim();
+  const own = (type ?? "").replace(/\s*\/?\s*(TCS\s?\d+|NH\s?\d+|[\d.,]+\s?kW)\b/gi, "").replace(/ (6\.X|EP\d( E\d)?( R\d)?)$/i, "").replace(/^enercon-/i, "E-").replace(/^n[- ]?(\d)/i, "N$1").replace(/^nordex\s+/i, "").replace(/^n (\d)/i, "N$1").replace(/^HSW(\d)/i, "HSW $1").replace(/(\d)\/(\d\.X|\d(\.\d)?(-\d\.\d)?)$/i, "$1").trim();
   const by = MAKERS.find(([look]) => look.test(maker))?.[1] ?? (maker ?? "").split(" ")[0];
   // Two makers were bought by the one that the register names today.
   if (/^südwind/i.test(own)) return own;

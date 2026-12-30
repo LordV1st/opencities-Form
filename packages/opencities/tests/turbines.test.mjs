@@ -19,7 +19,7 @@ const file = () => ({ source: "Example Register", license: "CC0", read: "2026-12
 const about = { center, reach: 6000, sources: [{ name: "Example Register", license: "CC0" }] };
 
 test("a type gets its everyday name", () => {
-  for (const [maker, type, name] of [["Vestas Deutschland GmbH", "V80 / 2.000 kW", "Vestas V80"], ["Nordex Energy GmbH", "N149/4.0-4.5 NH164", "Nordex N149"], ["Nordex Germany GmbH", "N163/6.8/TCS164", "Nordex N163"], ["Nordex SE", "N-163 6.X", "Nordex N163"], ["Nordex Energy GmbH", "Nordex N 117", "Nordex N117"], ["Nordex Energy GmbH", "Südwind S46/600KW", "Südwind S46"], ["ENERCON GmbH", "E-82 E2", "Enercon E-82 E2"], ["ENERCON GmbH", "Enercon-58", "Enercon E-58"], ["GE Renewable Germany GmbH", "GE 6.0-164", "GE 6.0-164"], ["GE Wind Energy GmbH", "TW 1.5 sl", "Tacke TW 1.5 sl"], ["HSW Husumer Schiffswerft GmbH & Co. KG", "HSW 1000", "HSW 1000"]]) assert.equal(modelOf(maker, type), name);
+  for (const [maker, type, name] of [["Vestas Deutschland GmbH", "V80 / 2.000 kW", "Vestas V80"], ["HSW Husumer Schiffswerft GmbH & Co. KG", "HSW1000", "HSW 1000"], ["Nordex Energy GmbH", "N149/4.0-4.5 NH164", "Nordex N149"], ["Nordex Germany GmbH", "N163/6.8/TCS164", "Nordex N163"], ["Nordex SE", "N-163 6.X", "Nordex N163"], ["Nordex Energy GmbH", "Nordex N 117", "Nordex N117"], ["Nordex Energy GmbH", "Südwind S46/600KW", "Südwind S46"], ["ENERCON GmbH", "E-82 E2", "Enercon E-82 E2"], ["ENERCON GmbH", "Enercon-58", "Enercon E-58"], ["GE Renewable Germany GmbH", "GE 6.0-164", "GE 6.0-164"], ["GE Wind Energy GmbH", "TW 1.5 sl", "Tacke TW 1.5 sl"], ["HSW Husumer Schiffswerft GmbH & Co. KG", "HSW 1000", "HSW 1000"]]) assert.equal(modelOf(maker, type), name);
 });
 
 test("the register becomes a list without names of people", () => {

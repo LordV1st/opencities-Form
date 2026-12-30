@@ -41,6 +41,9 @@ const rings = (foot: number, neck: number, to: number, flare: number): Tower => 
 /** The three newest types of Nordex share one house. */
 const delta = (blade: Make["blade"], short: Tower, tall: Tower): Make => ({ look: "delta", house: [-8.3, 4.3, 4.2, -1.75, 1.85], hub: [6.4, 2.75, 2.5], blade, tower: (hub) => (hub >= 140 ? tall : short), rack: 1.17, lamps: [1.45, -7.55], red: true });
 
+/** The same house, sold with blades of two lengths. */
+const TW15: Make = { look: "tacke1500", house: [-6.2, 2.2, 2.9, -1.5, 1.75], hub: [3.6, 1.45, 1.5], blade: [2.9, 7, 1.05], tower: steel(4, 2.5) };
+
 /**
  * The types that the viewer draws as they are. All others get the typical sizes of `sizesOf`.
  * Measured by their makers: the houses and blades of Nordex N133, N149 and N163 ("Abmessungen Maschinenhaus und Rotorblätter", E0004289528, 2021), the GE Cypress ("Technische Beschreibung und Daten 5.5-158", 2020) and the blades of the Vestas V52 (General Specification 946506).
@@ -50,7 +53,8 @@ const delta = (blade: Make["blade"], short: Tower, tall: Tower): Make => ({ look
  */
 export const MAKES: Record<string, Make> = {
   "Tacke TW 600 e": { look: "tacke600", house: [-3.9, 1.5, 2.3, -1.15, 1.35], hub: [2.35, 0.95, 0.95], blade: [1.9, 4.5, 0.75], tower: steel(4.1, 2.2) },
-  "Tacke TW 1.5 sl": { look: "tacke1500", house: [-6.2, 2.2, 2.9, -1.5, 1.75], hub: [3.6, 1.45, 1.5], blade: [2.9, 7, 1.05], tower: steel(4, 2.5) },
+  "Tacke TW 1.5 sl": TW15,
+  "Tacke TW 1.5s": TW15,
   "Nordex N43": { look: "cylinder", house: [-4.4, 1.5, 1.75, -0.88, 0.88], hub: [2.3, 0.8, 1.35], blade: [1.75, 4.2, 0.7], tower: { foot: 14.4, neck: 1.7, lattice: true } },
   "Nordex N50": { look: "cylinder", house: [-5.2, 1.8, 2.3, -1.15, 1.15], hub: [2.75, 1.05, 1.6], blade: [2.05, 5, 0.8], tower: steel(4, 2.1) },
   "Südwind S46": { look: "suedwind", house: [-5.2, 1.6, 3.1, -1.25, 1.4], hub: [2.5, 0.95, 1.4], blade: [1.9, 4.5, 0.75], tower: steel(3.8, 2.1) },
