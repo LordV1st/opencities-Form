@@ -33,6 +33,13 @@ test("a tap reaches a bus, but not through a building in front of it", () => {
   assert.equal(tap(house(40)), null, "nobody sees the bus through this house");
 });
 
+test("a bus that is too far away to be seen doesn't take a tap", () => {
+  const { buses } = city(), camera = new THREE.PerspectiveCamera(38, 1, 1, 40_000);
+  buses.clock(30_000, 0);
+  const tap = (far) => { buses.step(0.05, new THREE.Vector3(), far, null); const bus = buses.buses()[0]; camera.position.set(bus.x, bus.y + far * 0.8, bus.z + far * 0.6); camera.lookAt(bus.x, bus.y + 4, bus.z); camera.updateMatrixWorld(); return buses.under(400, 400, camera, 800, 800, 3, false, () => Infinity); };
+  assert.ok("bus" in tap(3000)); assert.equal(tap(12_000), null);
+});
+
 test("where nothing moves, the buses and their times still keep up with the clock", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2027, 0, 12, 8) });
   const { buses, step } = city();
