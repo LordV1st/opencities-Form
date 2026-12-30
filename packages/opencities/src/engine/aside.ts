@@ -1,4 +1,4 @@
-import { Color, DepthTexture, LessEqualCompare, LinearFilter, NearestFilter, RedFormat, type TextureDataType, type WebGLRenderer, WebGLRenderTarget } from "three";
+import { Color, DepthTexture, LessEqualCompare, LinearFilter, NearestFilter, type Object3D, PerspectiveCamera, RedFormat, type Scene, type TextureDataType, type WebGLRenderer, WebGLRenderTarget } from "three";
 
 /** Draws something that isn't for anyone's eyes, such as a shadow map. While someone wears a headset, three.js would otherwise draw it from where they look. */
 export function aside(renderer: Pick<WebGLRenderer, "xr">, draw: () => void) {
@@ -12,6 +12,11 @@ export function into(renderer: WebGLRenderer, target: WebGLRenderTarget, draw: (
   renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear();
   aside(renderer, draw);
   renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
+}
+/** Builds the shaders of something before `scene` shows it, so that the map doesn't stand still then. Beside another map, a surface first learns what to leave out, because that changes its shader. See `teach` in beside.ts. */
+export function early(renderer: WebGLRenderer, what: Object3D, scene: Scene) {
+  (scene.userData.teach as ((o: Object3D) => void) | undefined)?.(what);
+  return renderer.compileAsync(what, new PerspectiveCamera(), scene);
 }
 /** A picture of how far away everything is from the sun, for `sunOn` in shaders.ts. The graphics chip compares its depths and blends the answers by itself, which takes a quarter of the readings. */
 export function sunPicture(side: number, type: TextureDataType) {

@@ -115,6 +115,17 @@ test("only the patches around the eye have streets in their shader, and only onc
   ground.dispose();
 });
 
+test("the shader with streets is built for a shape like the ground's, in the light of its scene, and after a neighbor taught it", async () => {
+  const ground = buildHills({ ...hills, relief }, [], { uSharpWide: { value: [1] }, uFloorOn: { value: 0 } }), taught = [], built = [], scene = { userData: { teach: (o) => taught.push(o.material) } };
+  await ground.floor({ async compileAsync(o, _, where) { assert.equal(taught.length, 1); built.push([o.material, Object.keys(o.geometry.attributes).sort(), where]); } }, scene);
+  const [{ geometry }] = ground.mesh.children;
+  assert.deepEqual(taught, [ground.material]);
+  assert.equal(built.length, 1); assert.equal(built[0][0], ground.material); assert.equal(built[0][2], scene);
+  assert.deepEqual(built[0][1], Object.keys(geometry.attributes).sort());
+  assert.ok(built[0][1].includes("normal") && built[0][1].includes("position"));
+  ground.dispose();
+});
+
 test("a raised road that the finer ground would bury comes up", () => {
   const ground = (x) => (x > 20 && x < 40 ? 6 : 0), decks = [[8, 0, 0, 4, 200, 0, 4], [8, 0, 200, 20, 200, 200, 20], [0.4, 0, 0, 0, 200, 0, 0]], free = structuredClone(decks);
   settle(decks, ground);

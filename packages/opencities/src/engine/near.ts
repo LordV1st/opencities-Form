@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { aside, sunPicture } from "./aside.ts";
+import { aside, early, sunPicture } from "./aside.ts";
 import { isKtx2, ktx2 } from "./ktx2.ts";
 import { SOFT_EDGES } from "./soft-edges.ts";
 import type { Part } from "./parts.ts";
@@ -166,7 +166,7 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
       mesh.renderOrder = host.turnOf(() => new THREE.Box3().setFromObject(mesh));
       if (groups.some(({ skin }) => skin === "CUTOUTS")) mesh.add(Object.assign(new THREE.Mesh(g, wear(true)), { renderOrder: HOUSES.usual }));
       // Until its shaders are ready the light shape stays, or the map would stand still.
-      await renderer.compileAsync(mesh, new THREE.PerspectiveCamera(), host.scene);
+      await early(renderer, mesh, host.scene);
       if (gone || stop.signal.aborted) return close();
       host.scene.add(mesh);
       shown.set(spot.index, { spot, cost: costOf(spot), own: { mesh, uniforms, shadow, means, sun: new THREE.Vector3() }, away() { host.swap(spot.index, false); close(); } });

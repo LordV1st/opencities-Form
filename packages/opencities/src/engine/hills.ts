@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { into } from "./aside.ts";
+import { early, into } from "./aside.ts";
 import type { Ask } from "./helper.ts";
 import { type Pit, pitWalls, sunk } from "./pit.ts";
 import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
@@ -138,8 +138,13 @@ export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, 
     beaches: hasSand(paint) ? { uPaint: map, uHalf: material.uniforms.uHalf, uSandColor: material.uniforms.uSandColor } : null,
     /** What the ground is painted with. The banks of streams wear it too. */
     material,
-    /** Builds the shader for the floors while people still see the photo, so that the map doesn't stand still when they show. */
-    floor: async (renderer: THREE.WebGLRenderer) => { if (plain && !closed) await renderer.compileAsync(new THREE.Mesh(new THREE.BufferGeometry(), material), new THREE.PerspectiveCamera()).catch(() => {}); },
+    /** Builds the shader for the floors while people still see the photo, so that the map doesn't stand still when they show. It needs a shape of the ground, because three.js builds other shaders for shapes with other data. */
+    async floor(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
+      if (!plain || closed) return;
+      let shape: THREE.BufferGeometry | undefined;
+      eachGround(mesh, (o) => { shape ??= o.geometry; });
+      await early(renderer, new THREE.Mesh(shape, material), scene).catch(() => {});
+    },
     /** The floors and walls where the ground is cut open, if it is anywhere. */
     below,
     follow: patches?.follow,

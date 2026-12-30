@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { early } from "./aside.ts";
 import { bytesOf, handOver, picture } from "./pictures.ts";
 import { SOFT_EDGES } from "./soft-edges.ts";
 import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, GROWN, HALF, KINDS } from "./tree-shaders.ts";
@@ -72,6 +73,8 @@ const SLACK = 5;
 
 /** How far the camera may move and turn before it is looked up again which of them are in the picture, in meters and radians. */
 const STEP = 1, TURN = 0.05;
+/** Whether trees have grown in. Each frame adds a share of what is missing, so they never get to exactly 1. */
+export const fullSize = (grown: number) => grown > 0.99;
 /** How far a tree reaches from its middle, in its own height, also while a gust bends it. */
 const REACH = 1.15;
 
@@ -236,7 +239,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
   /** The trees with real leaves that are in the picture, and a few beside it, so that a small move changes nothing. It runs before each picture, because a photo is drawn in tiles, and two cities beside each other are seen by different cameras. */
   const show = (camera: THREE.Camera) => {
     if (back < lost) return;
-    const grown = families.reduce((n, { own }, i) => n + (own.uGrown.value === 1 ? 1 << i : 0), 0);
+    const grown = families.reduce((n, { own }, i) => n + (fullSize(own.uGrown.value) ? 1 << i : 0), 0);
     from.setFromMatrixPosition(camera.matrixWorld); way.setFromRotationMatrix(camera.matrixWorld);
     if (from.distanceTo(drawn.from) < STEP && way.angleTo(drawn.way) < TURN && camera.projectionMatrix.equals(drawn.lens) && Math.abs(close.value - drawn.close) < 0.01 * drawn.close && grown === drawn.grown) return;
     drawn.from.copy(from); drawn.way.copy(way); drawn.lens.copy(camera.projectionMatrix); drawn.close = close.value; drawn.grown = grown;
@@ -262,7 +265,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     ready(renderer: THREE.WebGLRenderer) {
       everywhere.forEach((p) => handOver(renderer, p));
       // Trees with all of their leaves come only once someone is close, and the map must not stand still then.
-      void renderer.compileAsync(crowns, new THREE.PerspectiveCamera(), scene).catch(() => {});
+      void early(renderer, crowns, scene).catch(() => {});
     },
     /** Gets the pictures again after the graphics chip lost them. Until then no tree is drawn, because without its picture each one is a black square. */
     async again(renderer: THREE.WebGLRenderer) {
