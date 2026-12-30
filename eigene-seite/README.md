@@ -255,7 +255,9 @@ Alle Farben, Rundungen und Schatten stehen oben in `karte.css` als Variablen, ei
 
 - **Die dunkle Fassung** kommt mit dem Licht der Karte: Steht es auf „Nacht“, setzt `darken()` in `karte.js` die Klasse `night`, und im Fotomodus immer. Die Einstellung des Geräts zählt nicht, damit Karte und Knöpfe zusammenpassen.
 - **Knöpfe über der Karte** stehen in Gruppen nach ihrem Zweck (`class="group float"`). Was die Ansicht verändert, gehört hinter „Ansicht“ in eine der beiden Reihen von `#looks`. Am Computer stehen alle Gruppen untereinander.
-- **Mindestens 44 Pixel** hoch und breit ist alles, was ein Finger treffen soll, auch bei 320 Pixeln Breite.
+- **Mindestens 44 Pixel** hoch und breit ist alles, was ein Finger treffen soll, auch bei 320 Pixeln Breite. Kein Wort ist kleiner als 12 Pixel, auch das prüft der Test.
+- **Unter den Knöpfen endet jede Karte:** `karte.js` misst, wie tief „Standort“, „Umsehen“ und „Ansicht“ reichen, und gibt es als `--own` weiter. Was neu über der Karte aufgeht, ruft `unroll(false)` auf, damit die Tafel „Ansicht“ nicht darüber liegen bleibt. Für Seiten im Blatt geschieht das von selbst.
+- **Impressum, Datenschutz, Quellen und Eingang** haben keine Karte, nach der sie sich richten könnten. Sie sind dunkel, wenn das Gerät auf dunkel steht. Ihre Farben stehen in `text.css` und müssen dieselben sein.
 - **Alte Namen beim Mischen:** Bis zum 30. Dezember 2026 hießen die Farben anders. Kommt aus einem älteren Zweig eine davon zurück, nennt der Test die Stelle und den neuen Namen.
 
 ## Texte auf der Karte
