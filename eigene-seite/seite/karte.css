@@ -8,8 +8,8 @@
   color-scheme:light;
   /* These are the same by day and at night: the ring of the keyboard, words that lie right on the map, and the corners. A corner inside another one is rounder by as much as it is further out. */
   --gold:#ffc94d;--ring:#2a1310;--tell:#1f1a1ce0;--told:#fff;--round:22px;--inner:18px;--card:14px;--sheet:28px;
-  /* How far the buttons of the map reach in from its right edge. */
-  --rail:76px;
+  /* What the buttons of the map take of its right side, with a gap beside them. */
+  --rail:82px;
 }
 .night{
   --page:#1f1c1e;--glass:#1f1c1ee6;--ink:#f6f1ee;--soft:#c0b5b0;--line:#ffffff29;--fill:#302c2e;--hover:#423d3f;
@@ -83,7 +83,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #hits li.none{display:block;cursor:default;background:none}
 #hits.offers::before{content:"Vorschläge";display:block;padding:7px 10px 3px;font-size:14px;font-weight:600;color:var(--soft)}
 /* Beside them stand the buttons of the map. */
-#chips{display:flex;gap:6px;max-width:calc(100% - var(--rail) + 6px);align-items:center}
+#chips{display:flex;gap:6px;max-width:calc(100% - var(--rail) + 10px);align-items:center}
 #chips>*{flex:none;border-radius:var(--round)}
 #chips button{display:flex;align-items:center;gap:6px;padding:0 14px 0 11px;font-size:14.5px}
 #chips svg{width:20px;height:20px}
@@ -555,7 +555,7 @@ dd{margin:0}
   #menu{padding:2px 10px 8px;border-bottom:1px solid var(--line)}
   #ways{flex-direction:column;overflow:hidden auto;padding:0 12px 12px}
   /* The search and its suggestions share a row with the buttons of the map. */
-  #over{gap:10px;right:calc(var(--rail) + 6px + env(safe-area-inset-right))}
+  #over{gap:10px;right:calc(var(--rail) + env(safe-area-inset-right))}
   #chips{max-width:100%}
   #tools{top:calc(10px + env(safe-area-inset-top))}
   /* Here the light always stands below it, and there is room for a word on the shutter. */
