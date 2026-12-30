@@ -12,7 +12,7 @@ const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
 
 /**
  * Light that doesn't come straight from the sun, and the shadows of trees. `lookAround` finds out what is known about a spot, once for each pixel or corner, and the others only work with that. Without
- * a look, or without `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
+ * it, or without `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
  * with the light that sunny ground and walls throw back. `leafy` says how much sun gets past the trees. `onGround` looks by itself and lights the ground, where `sunny` says how much of the sun
  * reaches it, and `storm` how much of the sun the clouds take.
  *
@@ -27,13 +27,14 @@ export const skylight = /* glsl */ `
   /** How much a square counts for a spot. It ends softly. */
   float covers(vec4 box, vec2 p) { vec2 at = abs(p - box.xy); return box.w > 0.0 ? 1.0 - smoothstep(0.84, 0.98, max(at.x, at.y) / box.z) : 0.0; }
   void readAround(int i, vec3 p, vec3 n, float part) {
-    // A little way out from a wall, or its own house would shade it.
-    vec4 box = uAroundBox[i]; vec2 at = (p.xz + n.xz * box.z * box.w * 3.2 - box.xy) / box.z * 0.5 + 0.5;
+    // The sky is read a little way out from a wall, or its own house would shade it. Shadows of trees fit only the spot itself.
+    vec4 box = uAroundBox[i]; vec2 on = (p.xz - box.xy) / box.z * 0.5 + 0.5, at = on + n.xz * box.w * 1.6;
     vec4 below = textureLod(uAround, vec3(at, uAroundSlot[i].y), 0.0);
-    hereSky += part * textureLod(uAround, vec3(at, uAroundSlot[i].x), 0.0); hereBeside += part * textureLod(uAround, vec3(at, uAroundSlot[i].y + 1.0), 0.0); hereBelow += part * below.rgb;
+    hereSky += part * textureLod(uAround, vec3(at, uAroundSlot[i].x), 0.0); hereBeside += part * textureLod(uAround, vec3(on, uAroundSlot[i].y + 1.0), 0.0); hereBelow += part * below.rgb;
     hereOver += part * (p.y - uAroundLow[i].x - below.a * uAroundLow[i].y);
   }
   void lookAround(vec3 p, vec3 n) {
+    hereSky = hereBeside = vec4(0.0); hereBelow = vec3(0.0); hereOver = hereKnown = 0.0;
     if (uAroundOn.x <= 0.0) return;
     float fine = covers(uAroundBox[0], p.xz), coarse = (1.0 - fine) * covers(uAroundBox[1], p.xz);
     hereKnown = fine + coarse;

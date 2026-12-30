@@ -129,6 +129,7 @@ export const pillarFragment = /* glsl */ `
     }
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
+    lookAround(vWorld, n);
     if (sun > 0.0) sun *= reached(vWorld, n);
     #endif
     vec3 light = uShade * mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y) + uBeam * sun * 0.6;

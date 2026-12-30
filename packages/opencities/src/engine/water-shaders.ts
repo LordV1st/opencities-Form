@@ -305,6 +305,7 @@ export const plantFragment = /* glsl */ `
   ${sunlight}
   varying vec3 vColor; varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   void main() {
+    lookAround(vPos, vec3(0.0));
     float lit = reached(vPos, vec3(0.0, 1.0, 0.0));
     vec3 light = uShade * 0.62 + uBeam * 0.52 * lit * (0.55 + 0.45 * abs(dot(normalize(vNormal2), uSun)));
     vec3 c = mix(vColor, vec3(0.88, 0.90, 0.93), uSnow * 0.55 * smoothstep(0.3, 0.9, vNormal2.y));
