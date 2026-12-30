@@ -118,19 +118,19 @@ function stationFrom({ from, spots }, when) {
   const [began, ...a] = spots[i], [ends, ...b] = spots[j], h = ends - began, t = (now - began) / h, [p, v, q, w] = [2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, 3 * t ** 2 - 2 * t ** 3, t ** 3 - t ** 2];
   return [0, 1, 2].map((k) => (p * a[k] + q * b[k]) / 10 + ((v * a[k + 3] + w * b[k + 3]) / 10_000) * h);
 }
-/** The space station over a spot, or null when nobody knows: how many kilometers it is `far` from there and `high` over the earth, and whether the sun shines on it. Without the sun nobody sees it. */
+/** The space station over a spot, or null when nobody knows: how many kilometers it is `far` from there and `high` over the earth, whether the sun shines on it (`lit`), and whether the sky behind it is too bright (`day`). People only see it with the one and without the other. */
 export function stationAt(track, place, when) {
   const from = track && stationFrom(track, when);
   if (!from) return null;
   const now = wobbled(when), way = times(around(place, when), less(times(now, from), standing(place, when))), sun = sunFrom(when), along = dot(from, sun);
-  return { at: unit(way), far: long(way), high: long(from) - 6371, lit: along > 0 || long(from.map((v, i) => v - along * sun[i])) > 6400 };
+  return { at: unit(way), far: long(way), high: long(from) - 6371, lit: along > 0 || long(from.map((v, i) => v - along * sun[i])) > 6400, day: sunAt(place, when).up >= DARK };
 }
 /** The way that the station takes over the sky around a moment, from horizon to horizon, as one arrow every ten seconds, or null while it is below. */
 export function wayOver(track, place, when) {
   const at = (t) => { const is = stationAt(track, place, t); return is && is.at[2] > 0 ? is.at : null; }, walk = (by) => { const all = []; for (let t = when + by, a; (a = at(t)); t += by) all.push(a); return all; }, here = at(when);
   return here && [...walk(-10_000).reverse(), here, ...walk(10_000)];
 }
-/** Each time that the space station goes over a spot in the 24 hours after a moment: when it comes and goes, from which direction to which, its highest point `top`, and whether people can see it for a while. Without the sun on it, or by day, they can't. */
+/** Each time that the space station goes over a spot in the 24 hours after a moment: when it comes and goes, from which direction to which, its highest point `top`, whether people can see it for a while (`seen`), and whether it is `day` then. */
 export function passesOver(track, place, now) {
   if (!track?.spots.length) return [];
   const all = [], STEP = 15_000, end = Math.min(now + DAY, track.from + track.spots.at(-1)[0] * 1000);
@@ -143,10 +143,10 @@ export function passesOver(track, place, now) {
       if (!is || spot.up < -25) when += 3 * MINUTE;
       continue;
     }
-    if (!pass) all.push((pass = { from: when, start: spot.toward, top: { when, ...spot }, shines: 0 }));
+    if (!pass) all.push((pass = { from: when, start: spot.toward, top: { when, ...spot }, day: is.day, shines: 0 }));
     pass.to = when; pass.end = spot.toward;
-    if (spot.up > pass.top.up) pass.top = { when, ...spot };
-    if (is.lit && sunAt(place, when).up < DARK) pass.shines += STEP;
+    if (spot.up > pass.top.up) { pass.top = { when, ...spot }; pass.day = is.day; }
+    if (is.lit && !is.day) pass.shines += STEP;
   }
   return all.filter((p) => p.to - p.from > MINUTE).map(({ shines, ...p }) => ({ ...p, seen: shines > MINUTE }));
 }
@@ -156,10 +156,10 @@ export const moonOver = (place, when) => { const { moon } = heavenAt(place, when
 
 /** How high something has to stand so that houses don't hide it, in degrees. */
 const CLEAR = 12;
-/** The sky over a spot now and every ten minutes of the next 24 hours. */
-export const aheadOf = (place, now) => Array.from({ length: 145 }, (_, i) => { const STEP = 10 * MINUTE; return heavenAt(place, i ? (Math.floor(now / STEP) + i) * STEP : now); });
-/** The first of these moments when something stands high enough for people to see it, or nothing. `at` gives its arrow for one of them. The moon also shows by day. */
-export const seenIn = (ahead, at, byDay = false) => ahead.find((is) => (byDay || is.dark) && riseOf(at(is)) >= CLEAR);
+/** The sky over a spot every ten minutes of the next 24 hours. */
+export const aheadOf = (place, now) => Array.from({ length: 144 }, (_, i) => { const STEP = 10 * MINUTE; return heavenAt(place, (Math.floor(now / STEP) + 1 + i) * STEP); });
+/** The first of these moments when something stands high enough for people to see it, or half as high if it doesn't get there, or nothing. `at` gives its arrow for one of them, and `shows` says whether it can be seen at all then. */
+export const seenIn = (ahead, at, shows) => { const from = (least) => ahead.find((is) => shows(is) && riseOf(at(is)) >= least); return from(CLEAR) ?? from(CLEAR / 2); };
 /** When something comes up over the horizon next, and where, or null if it doesn't within a day. */
 export function risesFrom(at, now) {
   const STEP = 5 * MINUTE, low = (when) => at(when)[2] < 0;

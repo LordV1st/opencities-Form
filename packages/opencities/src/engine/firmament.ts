@@ -3,6 +3,7 @@
 // after the sky and as far away as can be, so houses, trees and hills cover them. Loaded only when a page asks for it.
 import * as THREE from "three";
 import { lineFragment, lineVertex, moonFragment, moonVertex, nameFragment, nameVertex, starFragment, starVertex } from "./firmament-shaders.ts";
+import { later } from "./later.ts";
 import type { Arrow } from "./pane.ts";
 import type { skyUniforms } from "./sky.ts";
 
@@ -94,11 +95,12 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
   let drawn: Heavens["path"] = null;
 
   // ---- The moon.
-  const uAt = { value: new THREE.Vector3(0, -1, 0) }, uRight = { value: new THREE.Vector3() }, uHigher = { value: new THREE.Vector3() }, uShines = { value: new THREE.Vector3() }, face = keep(new THREE.Texture());
-  const moon = add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2.1, 2.1)), paint(moonVertex, moonFragment, { uAt, uRight, uHigher, uShines, uHalf: { value: Math.tan(MOON * RAD) }, uFace: { value: face } })), 0.5);
-  moon.visible = false;
+  const uAt = { value: new THREE.Vector3(0, -1, 0) }, uRight = { value: new THREE.Vector3() }, uHigher = { value: new THREE.Vector3() }, uShines = { value: new THREE.Vector3() }, plain = keep(new THREE.DataTexture(new Uint8Array([190, 190, 190, 255]), 1, 1)), uFace: THREE.IUniform<THREE.Texture> = { value: plain };
+  plain.needsUpdate = true;
+  add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2.1, 2.1)), paint(moonVertex, moonFragment, { uAt, uRight, uHigher, uShines, uHalf: { value: Math.tan(MOON * RAD) }, uFace })), 0.5);
+  // Until its picture is there, the moon is plain. Where there is no connection, the picture is asked for again.
   let gone = false;
-  new THREE.ImageLoader().load(chart.moon.face, (image) => { if (gone) return; Object.assign(face, { image, minFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true }); moon.visible = true; wake(); }, undefined, () => { /* The rest of the sky works without it. */ });
+  const painting = later(async () => { const next = await new THREE.TextureLoader().loadAsync(chart.moon.face); Object.assign(next, { minFilter: THREE.LinearFilter, generateMipmaps: false }); uFace.value = next; return next; }, wake);
 
   // ---- Names. All of them are in one picture, and each has a row that says where it is right now.
   type Name = { id: string; text: string; at: THREE.Vector3; /** A star or the middle of a constellation, which turn with the sky. */ from?: number[]; ink: number[]; size: number; weight: number; wide: number; /** How far it stands from its thing: 0 for right on it, and otherwise the pixels to its left edge. */ beside: number; /** Whether it stands below the moon. */ below: boolean; /** From how high up it shows. */ least: number; always: boolean; much: number };
@@ -201,6 +203,7 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
       // The moon's own north is up on its picture, and its right side is on the right for whoever looks at it.
       const at = into(next.moon.at, uAt.value), higher = into(next.moon.pole, uHigher.value).addScaledVector(at, -uHigher.value.dot(at)).normalize(), right = uRight.value.crossVectors(at, higher), sun = into(next.moon.sun, seen);
       uShines.value.set(sun.dot(right), sun.dot(higher), -sun.dot(at));
+      painting.call();
       move();
       const path = next.path ?? null;
       if (path !== drawn) {
@@ -223,6 +226,6 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
       lines.visible = uNames.value > 0; way.visible = lines.visible && Boolean(drawn); stars.visible = uniforms.uNight.value > EARLY;
       return [comes, lights || waits, settle(dt, camera)].some(Boolean);
     },
-    dispose() { gone = true; group.removeFromParent(); for (const o of trash) o.dispose(); sky.uReal.value = 0; wake(); },
+    dispose() { gone = true; painting.dispose(); group.removeFromParent(); for (const o of trash) o.dispose(); sky.uReal.value = 0; wake(); },
   };
 }

@@ -22,7 +22,8 @@ const place = () => {
   is = sky.at(when, track()); things = sky.things(is);
   if (!is.station) way = null; else if (!way || when < way.from || when > way.to) { const spots = sky.way(track(), when); way = { spots, from: when - 600_000, to: when + 600_000 }; }
   done = performance.now();
-  drawn?.show({ ...is, path: way?.spots });
+  // Nobody would know what a dot without a name is, which stands still for a minute and then jumps.
+  drawn?.show({ ...is, ...(looks ? { path: way?.spots } : { station: null }) });
 };
 
 /** While someone looks around, what moves fast has its new place in each picture. */

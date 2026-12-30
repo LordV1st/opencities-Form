@@ -66,6 +66,8 @@ test("each part of a month has its word", () => {
 test("the list of stars is whole, and the best known ones stand where people know them", () => {
   assert.ok(chart.stars.length > 1500 && chart.stars.every((s) => s.length === 4 && s.every(Number.isFinite)));
   for (const [name, figure, star] of chart.named) assert.ok(chart.stars[star] && chart.figures.some((f) => f.id === figure && f.name), name);
+  // A nova that flares up once in 80 years stands beside the Northern Crown, and Mira fades for months.
+  for (const [ra, dec] of [[23988, 2592], [3484, -298]]) assert.ok(!chart.stars.some((s) => Math.abs(s[0] - ra) < 10 && Math.abs(s[1] - dec) < 10));
   const is = sky.at(NIGHT), at = (id) => spotOf(sky.things(is).find((t) => t.id === id).to);
   const pole = at("Polarstern"), orion = at("Ori");
   assert.ok(Math.abs(pole.up - OELDE[0]) < 1 && (pole.toward < 1.5 || pole.toward > 358.5), "the pole star stands in the north");
@@ -78,6 +80,8 @@ test("the buttons say what shows now, and when the rest does", () => {
   assert.deepEqual(finds.slice(0, 2).map((f) => f.id), ["mond", "iss"]);
   assert.ok(!one("mond").now && one("iss").now && one("jupiter").now && !one("venus").now && one("venus").when > NIGHT);
   assert.ok(!one("iss", sky.finds(NIGHT)), "without its way there is no button for the station");
+  // What stopped showing a moment ago isn't offered for that time.
+  for (let when = Date.parse("2027-01-20T06:00:00Z"); when < Date.parse("2027-01-20T07:30:00Z"); when += 60_000) for (const f of sky.finds(when)) assert.ok(f.when >= when, `${f.name} for ${new Date(f.when).toISOString()} at ${new Date(when).toISOString()}`);
   // By day only the moon shows, and stars have to wait for the evening.
   const day = sky.finds(MORNING, track);
   assert.ok(one("mond", day).now && day.filter((f) => f.now).every((f) => f.id === "mond" || f.id === "iss"));
@@ -90,10 +94,16 @@ test("the words fit what is there", () => {
   assert.equal(sky.tell("wagen", is)[1][0], "Sieben Sterne im Sternbild Großer Bär"); assert.match(sky.tell("iss", is)[1].join(), /über der Erde,Im Erdschatten/);
   const moon = sky.later("mond", NIGHT);
   assert.deepEqual([moon.title, moon.text], ["Der Mond zeigt sich ab 02:50 Uhr", "Er geht um 01:17 Uhr im Osten auf, als abnehmender Halbmond."]);
-  const pass = sky.later("iss", NIGHT + 50 * 60_000, track);
+  const pass = sky.later("iss", NIGHT + 50 * 60_000, track), next = pass.pass;
   assert.match(pass.title, /^ISS über Oelde um 01:00 Uhr$/); assert.match(pass.text, /^Von Südwesten nach Osten, bis 48 Grad hoch\. Im Erdschatten/); assert.ok(pass.pass.to > pass.when);
   assert.deepEqual(sky.later("iss", NIGHT), { title: "Heute keine ISS über Oelde", text: "In den nächsten 24 Stunden kommt sie nicht vorbei." });
   assert.match(sky.later("venus", NIGHT).title, /^Venus: ab 06:10 Uhr$/);
+  // Around new moon there is nothing to see, but people still ask for it.
+  const thin = Date.parse("2027-01-07T20:00:00Z"), none = sky.finds(thin).find((f) => f.id === "mond");
+  assert.ok(none && !none.when && !none.now); assert.equal(sky.later("mond", thin).title, "Heute ist Neumond"); assert.ok(!sky.things(sky.at(Date.parse("2027-01-08T10:00:00Z"))).length);
+  // In the evening the same pass is called visible in the plan and in the sky, also before the first stars.
+  const shift = Date.parse("2027-03-07T17:57:00Z") - next.top.when, dusk = { ...track, from: track.from + shift };
+  for (let when = NIGHT + shift; when < NIGHT + shift + 7_200_000; when += 60_000) { const is = sky.at(when, dusk); if (is.station?.lit) assert.equal(/blinkt/.test(sky.tell("iss", is)[1][1]), !is.station.day); }
   // In June they are up only while the sun is.
   for (const id of ["Ori", "Sirius"]) assert.match(sky.later(id, Date.parse("2026-06-15T20:00:00Z")).title, /heute nicht zu sehen$/);
 });

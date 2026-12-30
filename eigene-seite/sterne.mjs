@@ -32,9 +32,11 @@ const real = ([ra, dec]) => dec > SOUTH && ra !== dec;
 // Some say how bright a star is without the word for the light that people see. That only counts where nothing better is known.
 // Bright ones have to be in the catalog of the Hipparcos satellite too, or stars that exploded centuries ago would shine again.
 const found = rows.map(([mag, ra, dec, kind, band, listed]) => ({ at: [Number(ra), Number(dec)], mag: Number(mag), color: colorOf(kind), sure: Boolean(band), listed })).filter((s) => s.color >= 0 && real(s.at) && (s.listed || s.mag > 2.9)).sort((a, b) => b.sure - a.sure || a.mag - b.mag);
+/** These are as bright as their entry says only for some days or weeks: a nova that comes back about every 80 years, and stars that swell and fade over a year. Mostly nobody sees them without a telescope. */
+const SELDOM = { "T Coronae Borealis": [239.88, 25.92], Mira: [34.84, -2.98], "Chi Cygni": [297.64, 32.91], "R Hydrae": [202.43, -23.28], "R Cassiopeiae": [359.6, 51.39], "U Orionis": [88.95, 20.18] };
 /** Without the parts of double stars, which people see as one. */
 const stars = [];
-for (const star of found) if (!stars.some((s) => apart(s.at, star.at) < 0.05)) stars.push(star);
+for (const star of found) if (![...stars.map((s) => s.at), ...Object.values(SELDOM)].some((at) => apart(at, star.at) < 0.05)) stars.push(star);
 stars.sort((a, b) => a.mag - b.mag);
 if (stars.length < 1800) throw new Error(`Only ${stars.length} stars. Has the answer changed?`);
 

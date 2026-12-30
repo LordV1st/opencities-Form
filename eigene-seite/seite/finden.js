@@ -27,15 +27,15 @@ export function planeFinder(city, wanted) {
   };
 }
 
-/** The real sky, see sternhimmel.js. `glance` shows the map at another time for a while, and `behind` says what is in front of the stars right now. */
-export function starFinder(stars, { glance, behind }) {
+/** The real sky, see sternhimmel.js. `glance` shows the map at another time for a while, `live` says whether it shows the time that it is, `now` brings that back, and `behind` says what is in front of the stars right now. */
+export function starFinder(stars, { glance, live, now: goLive, behind }) {
   let aimed = null, wanted = null, /** Another time that the map shows meanwhile. `pass` says that the station flies over right now. */ other = null, /** The buttons for what there is to find, and when they were last right. */ offered = [], checked = 0;
   /** Each button says when its thing shows. They keep their order until the map shows another time, so that none moves away under a finger. */
   const offer = (anew) => {
     const old = anew ? [] : offered.map((b) => b.dataset.id), box = $("finds");
     // A new one, such as the station once its way has come, goes to where it belongs.
     const all = stars.finds().map((f, i) => ({ ...f, place: old.includes(f.id) ? old.indexOf(f.id) : i - 0.5 })).sort((a, b) => a.place - b.place), now = all.map(({ id, name, now, when }) => {
-      const b = offered.find((one) => one.dataset.id === id) ?? make("button", "", { onclick: () => seek(id === wanted ? null : id) }), said = now ? "jetzt" : `${id === "iss" ? "um" : "ab"} ${clock(when)} Uhr`;
+      const b = offered.find((one) => one.dataset.id === id) ?? make("button", "", { onclick: () => seek(id === wanted ? null : id) }), said = !when ? "heute nicht" : now && live() ? "jetzt" : `${now || id === "iss" ? "um" : "ab"} ${clock(when)} Uhr`;
       if (b.dataset.said !== said) { Object.assign(b.dataset, { id, said }); b.replaceChildren(make("span", name), make("small", said)); }
       return b;
     });
@@ -71,8 +71,8 @@ export function starFinder(stars, { glance, behind }) {
     ring: (hit, goal) => Boolean(goal) && !(hit && stars.things().find((t) => t.id === hit.id)?.large),
     aim(id) { aimed = id; if (id && id === wanted) seek(null); else mark(); },
     say(hit, goal, pose) {
-      const time = other && `Der Himmel um ${clock(stars.when)} Uhr${other.pass ? `, ${stars.fast}-mal so schnell` : ""}.`, missing = wanted && !stars.things().some((t) => t.id === wanted) ? stars.later(wanted) : null;
-      if (other) act("Zurück zu jetzt", () => show(null)); else if (missing?.when) act(missing.pass ? "Überflug ansehen" : `${clock(missing.when)} Uhr zeigen`, () => show({ ...missing, id: wanted })); else act();
+      const time = !live() && `Der Himmel um ${clock(stars.when)} Uhr${other?.pass ? `, ${stars.fast}-mal so schnell` : ""}.`, missing = wanted && !stars.things().some((t) => t.id === wanted) ? stars.later(wanted) : null;
+      if (missing?.when && !other) act(missing.pass ? "Überflug ansehen" : `${clock(missing.when)} Uhr zeigen`, () => show({ ...missing, id: wanted })); else if (!live()) act("Zurück zu jetzt", () => { show(null); goLive(); offer(true); }); else act();
       if (missing) return [missing.title, [missing.text]];
       if (hit) return stars.tell(hit.id);
       if (goal) return [wayTo(goal), [`Dort: ${stars.tell(goal.id)[0]}`, time].filter(Boolean)];

@@ -3129,6 +3129,15 @@ if (what === "nachthimmel") {
   expect(!(await finds()).some((f) => /^(Orion|Jupiter) jetzt/.test(f)), `By day the sky offers ${(await finds()).join(", ")}`);
   await wait(2500); await shot("tag");
   await press("#land");
+  // Whoever chose the night by day looks at the sky of that evening. The buttons say which time that is, and one leads back to now.
+  await page.evaluate(() => { const light = document.querySelector("#light"); for (let i = 0; i < 3 && light.textContent.trim() !== "Nacht"; i++) light.click(); });
+  await press("#peek");
+  await point(200, -40);
+  await saysThere("^Blick nach .*\\| Der Himmel um \\d\\d:\\d\\d Uhr\\.", "In a night that someone chose");
+  expect(!/jetzt/.test((await finds()).join()) && (await finds()).some((f) => /^Orion um \d\d:\d\d Uhr$/.test(f)), `In a night that someone chose the sky offers ${(await finds()).join(", ")}`);
+  await press("#later");
+  await page.waitForFunction(() => document.querySelector("#light span").textContent === "Tag" && document.querySelector("#later").hidden, null, { timeout: 30_000 }).catch(() => wrong.push("„Zurück zu jetzt“ doesn't bring the day back"));
+  await press("#land");
   // Whoever walks through the town at night has the same sky over them, with its names only while they look through the phone.
   await page.clock.setFixedTime(new Date(NOW));
   await press("#weather"); await named("Jetzt"); await press("#close");

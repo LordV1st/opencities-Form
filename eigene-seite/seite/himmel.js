@@ -79,7 +79,7 @@ addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPro
 
 export const heaven = {
   get on() { return Boolean(page); },
-  /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `planes` whether it looks for aircraft and `id` is one to lead people to, and otherwise `stars` promises the real sky, with `glance` and `behind` for `starFinder`, `phone` follows the phone in place of `follow` where the page does so already, and `done` hears when it ends, with the id of an aircraft whose card should open. */
+  /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `planes` whether it looks for aircraft and `id` is one to lead people to, and otherwise `stars` promises the real sky, with `glance`, `live`, `now` and `behind` for `starFinder`, `phone` follows the phone in place of `follow` where the page does so already, and `done` hears when it ends, with the id of an aircraft whose card should open. */
   start(given) {
     page = given;
     came = document.activeElement;
