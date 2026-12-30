@@ -15,14 +15,14 @@ on:
       - "!**/*.md"
 permissions:
   contents: read
-# A newer push to the same branch makes the older run pointless.
-concurrency:
-  group: oelde-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   schnell:
     name: Schnell
     runs-on: ubuntu-latest
+    # A newer push to the same branch makes the older check pointless.
+    concurrency:
+      group: oelde-schnell-${{ github.ref }}
+      cancel-in-progress: true
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -32,16 +32,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node eigene-seite/schnell.mjs
-  # These have no graphics card, so it takes an hour. A Mac of GitHub has one, but none was free on December 29, 2026.
+  # Hours of work for computers without a graphics card, and all branches share twenty of them. So it runs after a merge, where most things break, and for a commit that asks for it.
   browser:
     name: Browser, Teil ${{ matrix.teil }}
     needs: schnell
+    if: startsWith(github.event.head_commit.message, 'Merge') || contains(github.event.head_commit.message, '[browser]')
     runs-on: ubuntu-latest
+    concurrency:
+      group: oelde-browser-${{ github.ref }}-${{ matrix.teil }}
+      cancel-in-progress: true
     timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
-        teil: [1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12]
+        teil: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
