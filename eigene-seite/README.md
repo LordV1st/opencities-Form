@@ -62,11 +62,11 @@ Impressum und Datenschutzhinweis sind sorgfältig vorbereitete Entwürfe und kei
 GitHub prüft jeden Stand, den ein Thread auf einen Zweig `claude/…` hochlädt. Das Ergebnis steht unter [Actions](https://github.com/LordV1st/opencities-Form/actions) und als Haken oder Kreuz neben dem Commit. `.github/workflows/oelde.yml` startet zwei Stufen:
 
 1. **Schnell:** `node eigene-seite/schnell.mjs`, acht Prüfungen in rund vier Minuten. Der Befehl läuft auch auf dem eigenen Rechner und braucht dort gut eine Minute. Er findet auch Reste von Konflikten und Programme, die sich nicht lesen lassen.
-2. **Browser:** `node eigene-seite/browser.mjs`, wenn die erste Stufe bestanden ist und der letzte Commit mit „Merge“ beginnt oder `[browser]` enthält. Fünf Rechner teilen sich die Arten von `pruefen.mjs`, die in `KINDS` stehen, und sind nach gut einer Stunde fertig. Was durchfällt, bekommt einen zweiten Versuch. Fällt es wieder durch, liegen die Bilder drei Tage lang unten auf der Seite des Laufs.
+2. **Browser:** `node eigene-seite/browser.mjs`, wenn die erste Stufe bestanden ist und der letzte Commit mit „Merge“ beginnt oder `[browser]` enthält. Fünf Rechner teilen sich die Arten von `pruefen.mjs`, die in `KINDS` stehen, und sind nach etwa eineinhalb Stunden fertig. Was durchfällt, bekommt einen zweiten Versuch. Fällt es wieder durch, liegen die Bilder drei Tage lang unten auf der Seite des Laufs.
 
 Gut zu wissen:
 
-- **Nur Programm und Karte lösen eine Prüfung aus,** reine Textänderungen nicht. Ein neuer Stand bricht dieselbe Prüfung des vorigen ab.
+- **Nur Programm und Karte lösen eine Prüfung aus,** reine Textänderungen nicht. Eine neue Zusammenführung bricht den Browser der vorigen ab.
 - **Die Rechner haben keine Grafikkarte** und zeichnen die Karte drei- bis fünfmal so langsam wie unsere Cloud. Mit `SCHARF=0.5` zeichnen sie weniger Bildpunkte, und mit `GEDULD=2` wartet `pruefen.mjs` überall doppelt so lange. Die Mac-Rechner von GitHub hätten eine Grafikkarte (`GRAFIK=metal`), am 29. Dezember 2026 war aber eine Viertelstunde lang keiner frei, und GitHub brach den Lauf ab.
 - **`gehen` und `foto` lässt GitHub aus,** weil sie dort nie fertig werden (`TOO_SLOW` in `browser.mjs`). Wer das Gehen oder den Fotomodus ändert, startet sie selbst: `node eigene-seite/browser.mjs gehen foto`, zusammen eine Viertelstunde.
 - **Eine neue Prüfung darf nicht auf die Uhr bauen.** Die Karte kommt mit jedem Bild höchstens 0,05 Sekunden voran, auf einem langsamen Rechner also viel weniger als die Uhr. `wait` wartet mit `GEDULD` deshalb auch auf bis zu zwölf gezeichnete Bilder. Noch besser ist `page.waitForFunction` mit dem, was am Ende zu sehen sein soll.

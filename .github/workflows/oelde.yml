@@ -19,10 +19,6 @@ jobs:
   schnell:
     name: Schnell
     runs-on: ubuntu-latest
-    # A newer push to the same branch makes the older check pointless.
-    concurrency:
-      group: oelde-schnell-${{ github.ref }}
-      cancel-in-progress: true
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -38,10 +34,11 @@ jobs:
     needs: schnell
     if: startsWith(github.event.head_commit.message, 'Merge') || contains(github.event.head_commit.message, '[browser]')
     runs-on: ubuntu-latest
+    # A newer merge on the same branch makes the older check pointless.
     concurrency:
       group: oelde-browser-${{ github.ref }}-${{ matrix.teil }}
       cancel-in-progress: true
-    timeout-minutes: 170
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       matrix:
@@ -65,7 +62,7 @@ jobs:
       - run: node eigene-seite/bauen.mjs --ordner --ohne=a2
       - run: node eigene-seite/browser.mjs ${{ matrix.teil }}
         id: pruefen
-        timeout-minutes: 150
+        timeout-minutes: 180
         # These computers have no graphics card, so they draw fewer pixels and wait longer.
         env:
           SCHARF: 0.5

@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** What to check, and how many minutes it takes on a computer of GitHub at most, so that the parts take equally long. One that takes far longer hangs. */
-export const KINDS = { computer: 60, handy: 55, figur: 30, tageszeit: 20, anhalten: 20, rundum: 16, tv: 16, orte: 11, standort: 11, quer: 9, tiere: 9, wetter: 9, himmel: 7, strassen: 5, klima: 5, flug: 5, laden: 5, tastatur: 5, zeit: 5, mitfahren: 5, schulen: 4, strom: 3, einwohner: 3, tiefe: 3, post: 3, muell: 3, regen: 2, hitze: 2, eingang: 1, gehen: 5, foto: 10 };
+export const KINDS = { computer: 90, handy: 80, figur: 30, tageszeit: 20, anhalten: 20, rundum: 16, tv: 16, orte: 11, standort: 11, quer: 9, tiere: 9, wetter: 9, himmel: 7, strassen: 5, klima: 5, flug: 5, laden: 5, tastatur: 5, zeit: 5, mitfahren: 5, schulen: 4, strom: 3, einwohner: 3, tiefe: 3, post: 3, muell: 3, regen: 2, hitze: 2, eingang: 1, gehen: 5, foto: 10 };
 /** GitHub leaves these out. Its free computers have no graphics card and need several seconds for each picture of the fields up close, and many minutes for a large photo. */
 export const TOO_SLOW = ["gehen", "foto"];
 /** These only take pictures or measure something, or are a part of another check. They run when someone wants them. */
@@ -30,7 +30,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [, , ...asked] = process.argv, [, part, count] = asked[0]?.match(/^(\d+)\/(\d+)$/) ?? [], failed = [];
   const say = (text) => { console.log(`\n${text}`); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${text}\n`); };
   for (const kind of count ? partsOf(Number(count))[part - 1] : asked.length ? asked : Object.keys(KINDS)) {
-    const start = performance.now(), timeout = process.env.GITHUB_ACTIONS ? (10 + 2 * KINDS[kind]) * 60_000 : undefined;
+    const start = performance.now(), timeout = process.env.GITHUB_ACTIONS ? (10 + 1.5 * KINDS[kind]) * 60_000 : undefined;
     const look = () => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "pruefen.mjs"), kind], { stdio: "inherit", timeout });
     // One that ran out of time would only do so again.
     const first = look(), late = first.error?.code === "ETIMEDOUT", ok = first.status === 0 || (!late && look().status === 0);

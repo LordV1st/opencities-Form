@@ -2976,6 +2976,8 @@ if (what !== "quer") {
   await page.waitForSelector("#hits li:first-child b");
   await page.press("#q", "Enter");
   await areas(() => document.querySelector("#sheet.card #title")?.textContent === "Straßenpumpe am Estinghauserhof" && window.oelde.areaStatus().areas > 150, "The search doesn't open a monument");
+  // Its flight takes the view along for three seconds, whoever moves it meanwhile.
+  await wait(4000);
   await press("#chips .on button + button");
   await areas(() => window.oelde.areaStatus().on === 0, "The monuments stay after their theme is off");
   // A rebuilt cross opens its card without the theme too, although it is thinner than a finger, and „Heranzoomen“ leads right in front of it. The tap that opens the card presses nothing on it.
