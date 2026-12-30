@@ -7,6 +7,12 @@ import { FACADE } from "./shaders.ts";
 
 /** One real section of a building, as OpenStreetMap or a contributor describes it. Heights are half meters. */
 export type Part = [top: number, base: number, roof: number, rise: number, turn: number, look: number, wall: string, roofColor: string, group: number, id: string | 0, ...ring: number[]];
+/** A wall whose windows are known: its two corners in half meters as its section has them, and what it is made of, where 1 is brick, 2 plaster and 3 unknown. Then its color, where that isn't the one of its building. Then five numbers for each window or door: how far it is from the first corner, how high its lower edge is above the foot of the building, how wide and how high it is, all in decimeters, and 1 for a door or 2 for a shop window. */
+export type Front = [ax: number, ay: number, bx: number, by: number, made: number, color: string, ...holes: number[]];
+/** Which side of an outline a known wall is, by its first corner, or -1. Outline and wall are both in half meters. */
+export const sideOf = (ring: number[], [ax, ay, bx, by]: Front) => { for (let i = 0; i < ring.length; i += 2) if (ring[i] === ax && ring[i + 1] === ay && ring[(i + 2) % ring.length] === bx && ring[(i + 3) % ring.length] === by) return i / 2; return -1; };
+/** How tall the shader takes a pane to be that stands alone and ends at `edge`, because it takes the parapet off again. */
+const withParapet = (edge: number) => edge + (edge > 5.8 ? 1.2 : 0.3);
 /** Moves the chosen sides of an outline inward, or outward when `by` is below 0. Null when it is too narrow for that. */
 export function setBack(ring: THREE.Vector2[], free: boolean[], by: number) {
   const n = ring.length, sides = ring.map((a, i) => { const d = ring[(i + 1) % n].clone().sub(a).normalize(), k = free[i] ? by : 0; return { d, p: new THREE.Vector2(a.x - d.y * k, a.y + d.x * k) }; });
@@ -46,7 +52,7 @@ const within = (p: THREE.Vector2, ring: THREE.Vector2[]) => { let on = false; ri
 type Spot = readonly [x: number, y: number, up: number];
 
 /** Real setbacks, tapers, domes and spires, in their real colors where someone recorded them. */
-export function partGeometry(parts: Part[], known: (id: string | 0) => number, ground: Ground, glass?: number, rest: Part[] = []) {
+export function partGeometry(parts: Part[], known: (id: string | 0) => number, ground: Ground, glass?: number, rest: Part[] = [], fronts: Record<string, Front[]> = {}) {
   const all = cornersOf({ position: 3, normal: 3, aWall: 2, aBuild: 4, aPaint: 3 });
   const tops = new Map<number, number>();
   // `rest` holds the rest of the same buildings, when that is already drawn. They share its footing.
@@ -76,7 +82,7 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     const [x0, x1, y0, y1] = ring.reduce(([a, b, d, e], p) => [Math.min(a, p.x), Math.max(b, p.x), Math.min(d, p.y), Math.max(e, p.y)], [1e9, -1e9, 1e9, -1e9]);
     const single = facade === FACADE.glass && Math.hypot(x1 - x0, y1 - y0) < 2.5 && top - base < 3.5;
     // Floors are counted up to the gutter, because no window fits where a roof cuts through it.
-    const pitch = roof === ROOF.pointed || roof === ROOF.gable || roof === ROOF.slope, seed = (group * 7.31) % 97, drawn = [seed, kind, facade, single ? top + (top > 5.8 ? 1.2 : 0.3) : pitch && rise <= 12 ? Math.max(eaves, 2) : top];
+    const pitch = roof === ROOF.pointed || roof === ROOF.gable || roof === ROOF.slope, seed = (group * 7.31) % 97, drawn = [seed, kind, facade, single ? withParapet(top) : pitch && rise <= 12 ? Math.max(eaves, 2) : top];
     const rgb = (c: string) => (c ? new THREE.Color(c).toArray() : [-1, -1, -1]);
     const wallPaint = rgb(wallColor), roofPaint = roofColor ? rgb(roofColor) : roof ? wallPaint : [-1, -1, -1];
     const put = ([x, y, up]: Spot, n: number[], u: number, v: number, color: number[], back?: number, about = drawn) => all.put(x, up + foot, -y, n[0], n[1], n[2], u, v, about, color, back);
@@ -176,6 +182,28 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     if (roof === ROOF.arcade || roof === ROOF.board) for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) for (const i of [t[0], t[2], t[1]]) put([ring[i].x, ring[i].y, from(ring[i])], [0, -1, 0], 0, -1, roof === ROOF.board ? wallPaint : [0.62, 0.6, 0.56]);
 
     const attic = pitch && group < CONTRIBUTED && !base2 && eaves > 2 && (facade === FACADE.punched || facade === FACADE.ribbon || facade === FACADE.piers);
+    /** One window or door on a wall from `p` to `q`, on its own. Its height in decimeters goes with what is known about the building, and 100 more makes it a door, 200 a shop window. A window has a sill under it. */
+    const hole = (p: THREE.Vector2, q: THREE.Vector2, [nx, nz]: number[], low: number, tall2: number, nth: number, door = 0, paint = wallPaint) => {
+      const tenths = Math.min(99, Math.floor(tall2 * 10 + 1e-6)), edge = low + tenths / 10, foot2 = door === 1 ? low : low - 0.06, about = [seed, kind + 4 * (tenths + 100 * door), FACADE.glass, withParapet(edge)];
+      const out = (s: THREE.Vector2) => [s.x + nx * 0.04, s.y - nz * 0.04], [a, b] = [out(p), out(q)];
+      for (const [[x, y], z, u] of [[a, foot2, nth], [b, foot2, nth + 1], [b, edge, nth + 1], [a, foot2, nth], [b, edge, nth + 1], [a, edge, nth]] as const) put([x, y, z], [nx, 0, nz], u, z, paint, undefined, about);
+    };
+    // Where the windows of a wall are known, each stands on it on its own, and the wall itself is drawn without any.
+    const usual = { about: drawn, paint: wallPaint, real: false }, own = new Map<THREE.Vector2, typeof usual>();
+    for (const wall of (!base2 && fronts[id]) || []) {
+      const [, , , , made, color, ...holes] = wall, i = sideOf(flat, wall);
+      if (i < 0) continue;
+      const a = ring[i], b = ring[(i + 1) % ring.length], len = a.distanceTo(b), at = (m: number) => a.clone().lerp(b, m / len), paint = color ? rgb(color) : wallPaint;
+      own.set(a, { about: [seed, kind + 4 * made, FACADE.punched, drawn[3]], paint, real: true });
+      for (let i = 0; i < holes.length; i += 5) {
+        const [left, low, wide, high] = holes.slice(i, i + 4).map((v) => v / 10), p = at(Math.max(0.05, left)), q = at(Math.min(len - 0.05, left + wide));
+        // What starts at the foot of the building, such as a door, goes down to the ground in front of it, where that falls away.
+        const start = low + (low < 0.3 ? Math.min(lift, ...[p, q].map((s) => ground(s.x, -s.y) - foot)) : lift), room = Math.min(lift + low + high, upTo(p) - 0.1, upTo(q) - 0.1) - start;
+        if (p.distanceTo(q) > 0.3 && room > 0.3) hole(p, q, [(b.y - a.y) / len, (b.x - a.x) / len], start, room, i / 5, holes[i + 4], paint);
+      }
+    }
+    // A ridge cuts a wall in two, and both halves are the same front.
+    let front = usual;
     let bays = single ? Math.floor(Math.abs(x0 * 31 + y0 * 17)) % 97 : 0;
     outline.forEach((a, i) => {
       const b = outline[(i + 1) % outline.length], len = a.distanceTo(b);
@@ -183,21 +211,20 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
       const nx = (b.y - a.y) / len, nz = (b.x - a.x) / len, whole = len > BAY[facade] * 1.5, start = whole ? Math.ceil(bays) : bays;
       const to = start + (whole ? Math.round(len / BAY[facade]) : len / BAY[facade]);
       const ha = upTo(a), hb = upTo(b), la = from(a), lb = from(b);
-      const first = all.put(a.x, la + foot, -a.y, nx, 0, nz, start, la, drawn, wallPaint);
-      all.put(b.x, lb + foot, -b.y, nx, 0, nz, to, lb, drawn, wallPaint);
-      const over = all.put(b.x, hb + foot, -b.y, nx, 0, nz, to, hb, drawn, wallPaint);
+      if (own.size && ring.includes(a)) front = own.get(a) ?? usual;
+      const { about, paint } = front;
+      const first = all.put(a.x, la + foot, -a.y, nx, 0, nz, start, la, about, paint);
+      all.put(b.x, lb + foot, -b.y, nx, 0, nz, to, lb, about, paint);
+      const over = all.put(b.x, hb + foot, -b.y, nx, 0, nz, to, hb, about, paint);
       all.again(first);
       all.again(over);
-      all.put(a.x, ha + foot, -a.y, nx, 0, nz, start, ha, drawn, wallPaint);
+      all.put(a.x, ha + foot, -a.y, nx, 0, nz, start, ha, about, paint);
       bays = to;
       // Windows under the roof, in a gable that is otherwise a bare wall: on each side of the ridge, and further out and up where a large one has room.
       const [crest, side, up, foot2] = ha > hb ? [a, b, ha, hb] : [b, a, hb, ha], fall = (up - foot2) / len;
-      if (!attic || up - foot2 < 2.6 || len < 2.4) return;
-      const at = (d: number) => crest.clone().lerp(side, d / len).add(new THREE.Vector2(nx, -nz).multiplyScalar(0.04)), room = up - fall * 1.5 - 1.5 - foot2;
-      for (let sill = foot2 + Math.min(1.1, room); room >= 0.3 && up - fall * 1.5 >= sill + 1.49; sill += 3) for (let d = 0.6; d + 1.2 < len && up - fall * (d + 0.9) >= sill + 1.49; d += 2.8) {
-        const [p, q] = [at(d), at(d + 0.9)], pane = [seed, kind, FACADE.glass, sill + 1.2 + (sill > 4.6 ? 1.2 : 0.3)];
-        for (const [s, z, u] of [[p, sill, -1], [q, sill, 0], [q, sill + 1.2, 0], [p, sill, -1], [q, sill + 1.2, 0], [p, sill + 1.2, -1]] as const) put([s.x, s.y, z], [nx, 0, nz], u, z, wallPaint, undefined, pane);
-      }
+      if (!attic || front.real || up - foot2 < 2.6 || len < 2.4) return;
+      const at = (d: number) => crest.clone().lerp(side, d / len), room = up - fall * 1.5 - 1.5 - foot2;
+      for (let sill = foot2 + Math.min(1.1, room), nth = 0; room >= 0.3 && up - fall * 1.5 >= sill + 1.49; sill += 3) for (let d = 0.6; d + 1.2 < len && up - fall * (d + 0.9) >= sill + 1.49; d += 2.8) hole(at(d), at(d + 0.9), [nx, nz], sill, 1.2, nth++);
     });
   }
   return all.done();

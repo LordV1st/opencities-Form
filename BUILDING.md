@@ -221,6 +221,19 @@ Open building models have no wall colors, so the viewer picks a likely one. Wher
 - **Lay real walls and results side by side,** in several parts of town. Our first tone made the east of town too light and orange, and no number had told us.
 - `measured` and `guessed` hold a color by map id. `source` and `read` say where they come from and when. Buildings in `buildings/` keep their own colors.
 
+### Real windows
+
+The viewer guesses the windows of an ordinary house: one for every 3.4 m of wall and every floor. `fronts.json` in the place's folder says where they really are, and `partGeometry` in `engine/parts.ts` puts each of them on its wall on its own. `Front` there describes the form. It is part of the squares, so it needs no request of its own. For Oelde it holds 284 walls of 60 houses in and near the town center, with 856 windows, doors and shop windows, in 7 KB. What we learned:
+
+- **Photos from straight above aren't enough.** In the state's 3D mesh, which is made of them, 16 of 28 walls could be read. Oblique photos from four sides, with 14 cm to a pixel, showed 86% of the length of the free walls in the town center.
+- **Straighten the photo onto the walls of our map.** Its camera is known, so each wall can be cut out and turned until a meter is as long everywhere. Test for each spot whether another house or a tree is in front of it. With a grid of meters over it, a person or an agent reads about 46 houses in an hour.
+- **No ready program found them.** A search for contrast found 39 of 168 windows, and a small recognizer that takes words found 3 of 10. A whole town would need one that learned from such photos.
+- **Lay the finished windows over the photo again.** That showed three we had missed.
+- **Sections of one house can share a wall.** Then the same window was read twice, a hand apart, and both flickered. Keep it on the outermost wall only. `npm run check` names windows that another section hides.
+- **Read the material too.** Several houses whose color in the mesh looked like gray plaster are red brick.
+- **What is estimated:** how a shop window in deep shade is divided. Walls that no photo shows keep their guessed windows. Half-timbering can't be drawn this way.
+- **Use the photos to measure, and never show them,** because they show homes and gardens. Say on the page for the sources that the windows were read from them.
+
 ## Ground, photos and trees
 
 - **Hills:** the builder keeps ground heights only when a place has at least 25 m of relief. Flat places get sharper streets and shadows without them.

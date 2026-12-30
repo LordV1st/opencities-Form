@@ -9,7 +9,7 @@ import { modelGeometry } from "./engine/models.ts";
 import { partGeometry } from "./engine/parts.ts";
 import { cut } from "./engine/squares.ts";
 import { STYLES } from "./engine/styles.ts";
-import { sceneIn } from "./builder/apart.mjs";
+import { frontsIn, sceneIn } from "./builder/apart.mjs";
 import { keep } from "./kept.mjs";
 import { STREAMED } from "./streamed.mjs";
 
@@ -23,9 +23,9 @@ export function weightOf(data, center, look, stream = false) {
   const add = (g) => { compact(g); for (const a of [g.index, ...Object.values(g.attributes)]) bytes += a.array.byteLength; };
   const roads = decksOf(base.decks ?? [], look.road, base.deckColors, { ground, banks: base.banks ?? (base.posts && []), posts: base.posts, paths: base.deckPaths });
   for (const { key, d = [], o = [] } of spots) {
-    const { b, p, t, m = [] } = rows.get(key);
+    const { b, p, t, m = [], f } = rows.get(key);
     if (b.length) add(buildingGeometry({ ...base, stadiums: [], buildings: b.map(([, ...row]) => row) }, ground, known, look.glass, b.map(([n]) => n), stream));
-    if (p.length + t.length) add(partGeometry([...p, ...t], known, ground, look.glass));
+    if (p.length + t.length) add(partGeometry([...p, ...t], known, ground, look.glass, [], f));
     if (d.length + o.length) add(roads(d, o));
     for (const [n, model] of m) add(modelGeometry([model], known, [n]));
   }
@@ -34,5 +34,5 @@ export function weightOf(data, center, look, stream = false) {
 
 export function weightOfPlace(folder) {
   const read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = read("place.json"), own = existsSync(join(folder, "buildings")) ? readdirSync(join(folder, "buildings")).filter((f) => f.endsWith(".json")).map((f) => read(`buildings/${f}`)) : [];
-  return weightOf(applyEdits(sceneIn(folder), { buildings: Object.fromEntries(own.map((b) => [b.id, b])), businesses: [] }, place.center), place.center, STYLES[place.style] ?? STYLES.city, STREAMED.has(place.id));
+  return weightOf(applyEdits({ ...sceneIn(folder), fronts: frontsIn(folder) }, { buildings: Object.fromEntries(own.map((b) => [b.id, b])), businesses: [] }, place.center), place.center, STYLES[place.style] ?? STYLES.city, STREAMED.has(place.id));
 }
