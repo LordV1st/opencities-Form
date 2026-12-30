@@ -1,7 +1,7 @@
 // The aircraft in the sky around Oelde, as volunteers with antennas hear them right now. Only flights of airlines have a name
 // here, see live/flug.js. On the map all of them fly at a fifth of their height, so that they fit into the picture.
 import { apart, MIDDLE, toward } from "../../live/erde.js";
-import { link, number, upright, wayOf } from "../bau.js";
+import { link, number, sideOf, upright, wayOf } from "../bau.js";
 import { clock } from "../laden.js";
 import { follow } from "../live.js";
 import { nearest } from "./naechste.js";
@@ -19,9 +19,8 @@ export const titleOf = (p) => (p.call ? [p.line, p.call].join(" ") : p.name);
 /** Nobody can hear the height to the meter, so it is rounded, and more so far up. */
 const highOf = (high) => `${number(high >= 1000 ? Math.round(high / 100) * 100 : Math.round(high / 10) * 10)} m`;
 const climbs = ({ climb }) => (climb > 1.5 ? ", steigt" : climb < -1.5 ? ", sinkt" : "");
-const POINTS = { Nord: "nördlich", Nordost: "nordöstlich", Ost: "östlich", Südost: "südöstlich", Süd: "südlich", Südwest: "südwestlich", West: "westlich", Nordwest: "nordwestlich" };
 /** Where it is, seen from the town. */
-export const whereOf = (at) => { const far = apart(MIDDLE, at); return far < ABOVE ? "über Oelde" : `${number(far)} km ${POINTS[wayOf(toward(MIDDLE, at))]} von Oelde`; };
+export const whereOf = (at) => { const far = apart(MIDDLE, at); return far < ABOVE ? "über Oelde" : `${number(far)} km ${sideOf(toward(MIDDLE, at))} von Oelde`; };
 /** How high it flies, and where from and to, each in one line for someone who holds the phone up. */
 export const flightOf = (p) => `${highOf(p.high)} hoch${climbs(p)}`;
 export const tripOf = (p) => [p.from && `von ${p.from.name}`, p.to ? `nach ${p.to.name}` : p.call && "Ziel nicht bekannt"].filter(Boolean).join(" ").replace(/^./, (c) => c.toUpperCase());

@@ -41,7 +41,7 @@ test("whoever searches for the short name of a theme gets no other theme first",
 
 test("the names that themes had on their buttons still find them", () => {
   const list = entriesOf(THEMES);
-  for (const [word, id] of [["Dächer", "dach"], ["Touren", "tours"], ["Leitungen", "strom"], ["Baupläne", "bplan"], ["Einwohner", "einwohner"], ["Früher", "zeit"], ["Tiefe", "tiefe"], ["Grenze", "grenze"], ["Müll", "muell"], ["Wind", "wind"], ["Natur", "natur"], ["Solar", "solar"]]) assert.ok(search(list, word).slice(0, 2).some((entry) => entry.theme?.id === id), `${word}: ${search(list, word).map((e) => e.name)}`);
+  for (const [word, id] of [["Dächer", "dach"], ["Touren", "tours"], ["Leitungen", "strom"], ["Baupläne", "bplan"], ["Einwohner", "einwohner"], ["Pendler", "pendler"], ["Berufsverkehr", "pendler"], ["Früher", "zeit"], ["Tiefe", "tiefe"], ["Grenze", "grenze"], ["Müll", "muell"], ["Wind", "wind"], ["Natur", "natur"], ["Solar", "solar"]]) assert.ok(search(list, word).slice(0, 2).some((entry) => entry.theme?.id === id), `${word}: ${search(list, word).map((e) => e.name)}`);
 });
 
 test("the white icon is easy to see on the color of its theme", () => {

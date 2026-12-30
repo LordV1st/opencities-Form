@@ -617,6 +617,23 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
 - **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
 
+## Streams of lights
+
+`city.streams({ show: { list, roads } })` lets lights drive between the city and the places around it, one for each person or whatever else a page counts, and `onStream` hears taps on them. `back` turns all of them around, such as in the evening. `eigene-seite/seite/themen/pendler.js` is the example, with the people who come to Oelde for work and those who leave. Nothing of it loads before a page asks for it.
+
+- **They take the fastest way, and the page says that this is assumed.** Numbers of commuters say where people start and end, and never which road they take. `roads` are pieces between two junctions with the seconds that each takes, and `fastest.ts` finds the way. `eigene-seite/pendlerwege.mjs` makes them from OpenStreetMap and keeps only those that somebody needs.
+- **Arches through the air were our first try, and nobody could read them.** From far away they made a star, and from close by a scribble over the town. On roads that people know, the same numbers explain themselves.
+- **A line below the lights is as wide as many take that road.** So a still picture says it too, and so does the page for people who want less motion.
+- **Everybody keeps to the side where people drive there, and each color has a lane of its own.** Lanes are as many pixels apart from everywhere, or two colors would mix into white.
+- **Time goes slower the closer the view is.** So a light is as fast on the screen from everywhere, and close to the road it drives as fast as a car.
+- **A tap on a house means the house.** The roads of the commuters run all through the town, and at first two of three taps there chose a stream. So buildings and everything small count first.
+- **Only from far away do roads show faintly through houses.** There a town would swallow them. From close by the same lines lay across the roof of a church.
+- **A light starts or ends at a junction that the page names.** Take those beside squares where many people live or work, and never the home of one.
+- **Lights are worked out for each picture,** because each has a way of its own. 15,000 of them take less than a millisecond, since only those on their way count. Both the lights and the lines are a single shape.
+- **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees, as it does for aircraft.
+- **Their signs stay readable at the edge.** A sign that would be cut off there moves inward, and beside or below the buttons that the page named with `city.covered(list)`.
+- **Nothing glows against bright ground.** At night the lights add up, so a busy stream is brighter. By day they cover the ground instead. Dusk suits them best, so the example brings the light of a November morning.
+
 ## Water after heavy rain
 
 `npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
