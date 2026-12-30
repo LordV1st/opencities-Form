@@ -31,6 +31,8 @@ VIEWS, LIGHT = {"vorn": (0, 0), "schräg": (45, 25), "Seite": (90, 0), "hinten":
 # Kept back while someone works on a model, with light from the right. Every time they were used they move on, because whoever has seen them would work toward them.
 HELD, ON, LAMP = {"Abnahme 1": (215, 40), "Abnahme 2": (305, 12)}, 50, (0.7, 0.25, 0.65)
 SIZE, PHOTO = (1200, 900), 1600
+# So many pieces that hang in the air are named after a round.
+FEW = 10
 
 
 def asked():
@@ -75,6 +77,20 @@ def origin_of(model):
     if not ("at" in made or made.get("sections")):
         raise SystemExit(f"{model} has no shape of its own")
     return made.get("at") or made["sections"][0]["outline"][0]
+
+
+def hanging(model):
+    """A line for each piece of a model that hangs in the air. A file of a place is looked at where it stands. None if nobody can tell: any other .json file doesn't say where the ground is."""
+    place = model.resolve().parent.parent
+    what = [model] if model.suffix == ".glb" else [place, model.name] if (place / "place.json").is_file() else None
+    if not what:
+        return None
+    ran = subprocess.run(["node", ROOT / "site/scripts/floating.mjs", *what], capture_output=True, text=True)
+    if ran.stdout:
+        return ran.stdout.splitlines()[:-1]
+    # A place that can't be put together right now, such as one whose ground was changed, says nothing against this model.
+    print(f"Can't tell whether something hangs in the air:\n{ran.stderr.strip()}")
+    return None
 
 
 def photos_of(job, folder, corners, held, pool):
@@ -149,10 +165,12 @@ def look_at_photos(shots, photos):
     return numbers, sheets.table(rows, [(sheets.OUT, "Modell ragt über"), (sheets.IN, "Modell fehlt"), (None, "Prozent: so viel der Fläche deckt sich")])
 
 
-def worse_in(entry):
-    """What speaks against the new version."""
+def worse_in(entry, start):
+    """What speaks against the new version. What hung in the air when the work began is no reason, or some models could never be accepted. Neither is it when nobody knows, as with rounds from before anybody looked."""
+    before, now = (start or {}).get("loose"), entry["loose"]
+    loose = [f"{len(now)} instead of {len(before)} pieces hang in the air"] if None not in (before, now) and len(now) > len(before) else []
     photos = [f"photo {n} fits less well" for n, p in entry["photos"].items() if p["shared"][-1] < p["shared"][0] - 0.005]
-    return photos + [f"{n} shows more of the inside" for n, v in entry["views"].items() if v["inside_seen"][1] > v["inside_seen"][0] + 0.0005]
+    return loose + photos + [f"{n} shows more of the inside" for n, v in entry["views"].items() if v["inside_seen"][1] > v["inside_seen"][0] + 0.0005]
 
 
 def main():
@@ -181,6 +199,8 @@ def main():
     with tempfile.TemporaryDirectory() as work, ThreadPoolExecutor() as pool:
         work, made = Path(work), Path(work) / "round"
         made.mkdir()
+        # That takes about as long as drawing the model.
+        loose = pool.submit(hanging, o.model)
         against, old = earlier(before, o.model, keep, work) if before else (None, None)
         files = [*([old] if old else []), o.model]
         spots = [origin_of(f) for f in files]
@@ -192,7 +212,7 @@ def main():
             photos = photos_of(job, folder, corners, o.accept, pool)
             shots = drawing.take({n: cameras.around(front + a, up, corners, *SIZE) for n, (a, up) in views.items()}, light)
             photo_shots = drawing.take({n: p["cam"] for n, p in photos.items()}, light)
-        entry = dict(round=last.get("round", 0) + 1, against=against, accept=o.accept, note=o.note, origin=origin, size=size, front=front, below=below, job=path and str(path), entries=job.get("photos", []), views={}, places=[], photos={})
+        entry = dict(round=last.get("round", 0) + 1, against=against, accept=o.accept, note=o.note, origin=origin, size=size, front=front, below=below, job=path and str(path), entries=job.get("photos", []), views={}, places=[], photos={}, loose=loose.result())
         if old:
             entry["views"], entry["places"], sheet = look_at_views(shots, size)
         else:
@@ -201,7 +221,7 @@ def main():
         if photos:
             entry["photos"], sheet = look_at_photos(photo_shots, photos)
             sheet.save(made / "photos.jpg", quality=88)
-        entry["worse"] = worse_in(entry)
+        entry["worse"] = worse_in(entry, start)
         shutil.copy(o.model, made / f"model{o.model.suffix}")
         into = keep / f"{entry['round']:02}"
         shutil.copytree(made, into, dirs_exist_ok=True)
@@ -221,6 +241,11 @@ def tell(now, log, start, into):
     for i, p in enumerate(now["places"], 1):
         x, y, z = p["at"]
         print(f"{i}. {p['view']}: {p['what']}, {' by '.join(map(size, p['size']))}, at x {x}, y {y}, z {z}{on_map(x, z) if on_map else ''}")
+    loose, known = now["loose"] or [], None not in (now["loose"], (start or {}).get("loose"))
+    for line in loose[:FEW]:
+        print(f"Hangs in the air: {line}")
+    if len(loose) > FEW:
+        print(f"... and {len(loose) - FEW} more. `npm run floating` names them all.")
     first = {p["name"]: p for p in start["entries"]} if start else {}
     for name, p in now["photos"].items():
         so_far = [r["photos"][name]["shared"][-1] for r in log if name in r["photos"]] + p["shared"][-1:]
@@ -229,6 +254,8 @@ def tell(now, log, start, into):
             print(f"  Its entry in the job isn't the one from round {start['round']}, so these numbers can't be compared with the ones before.")
     if now["accept"]:
         print("NOT ACCEPTED: " + ", and ".join(now["worse"]) if now["worse"] else "The numbers say nothing against it. Whether it looks better, only the sheet can say.")
+        if not known:
+            print("Nobody could compare what hangs in the air with the start of the work, so look at that yourself.")
     else:
         print("Held back until --accept: " + ", ".join(["two views", *(f"photo {p['name']}" for p in now["entries"] if p.get("hold"))]))
     print("Look at " + " and ".join(str(p) for p in sorted(into.glob("*.jpg"), reverse=True)))

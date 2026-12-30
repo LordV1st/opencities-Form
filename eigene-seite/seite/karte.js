@@ -102,11 +102,11 @@ const ORTE = { id: "orte", tab: "orte", title: "Orte", full: true }, THEMEN = { 
 const frame = (ahead) => {
   const { width: w, height: h, top } = $("city").getBoundingClientRect(), { fov } = city.gaze(), sees = { wide: w / h, up: fov };
   if (wide.matches) return { ...sees, free: 0.8, down: 0 };
-  const high = ($("over").getBoundingClientRect().bottom + (ahead ? 46 : 0) - top) / h, low = 1 - ((ahead ? parseFloat(getComputedStyle($("sheet")).getPropertyValue("--low")) : $("sheet").offsetHeight) + 8) / h;
+  const high = ($("over").getBoundingClientRect().bottom + (ahead ? 46 : 0) - top) / h, low = 1 - ((ahead ? parseFloat(getComputedStyle($("sheet")).getPropertyValue("--low")) : sheet.high) + 8) / h;
   return { ...sees, free: low - high, down: (0.6 - (high + low) / 2) * 2 * Math.tan((fov * Math.PI) / 360) };
 };
 /** Where the middle of what nothing covers is, from the top of the map, as a share of its height. */
-const middle = () => { if (wide.matches) return 0.5; const { height: h, top } = $("city").getBoundingClientRect(); return (($("over").getBoundingClientRect().bottom - top) / h + 1 - ($("sheet").offsetHeight + 8) / h) / 2; };
+const middle = () => { if (wide.matches) return 0.5; const { height: h, top } = $("city").getBoundingClientRect(); return (($("over").getBoundingClientRect().bottom - top) / h + 1 - (sheet.high + 8) / h) / 2; };
 const standsAt = () => [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE];
 /** The spot that a theme tells about while people move on, and whether they are on foot: where they walk, or what lies in a ring in the middle of what nothing covers. Without `on`, the ring goes. `covered` says that something else fills the screen right now. */
 const ear = (on) => {

@@ -51,6 +51,7 @@
     "check": "node packages/opencities/bin/opencities.mjs check",
     "speed": "node site/scripts/speed.mjs",
     "compare": "python3 site/scripts/compare/compare.py",
+    "floating": "node site/scripts/floating.mjs",
     "dev": "npm run dev -w site",
     "live": "npm run dev -w opencities-live",
     "build": "npm run build -w site",

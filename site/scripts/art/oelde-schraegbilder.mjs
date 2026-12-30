@@ -154,7 +154,7 @@ export function kreuzkirche_anbau() {
   const inner = [[4.6, 14], [7.2, 11.5], [9.8, 9.3], [13.6, 7.5]], outer = arc.map(([x, y]) => [x - 0.25, y - 0.45]);
   for (const [line, z] of [[inner, 4.98], [outer, 4.66]]) for (let i = 0; i + 1 < line.length; i++) beam([...line[i], z], [...line[i + 1], z], 0.14);
   for (const [[x, y], z] of [...[1, 2].map((i) => [inner[i], 4.8]), ...[0, 2, 4, 7].map((i) => [outer[i], 4.5])]) block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, 0, z, BEAM);
-  for (const [x, y, z] of [[7.9, 12.8, 5.1], [7.4, 11.2, 5.2], [9.5, 8.5, 5.4], [13.9, 9, 5.1], [17.3, 8.6, 5]]) block(x - 0.18, x + 0.18, y - 0.18, y + 0.18, z, z + 0.18, WHITE);
+  for (const [x, y, z] of [[7.9, 12.8, 4.96], [7.4, 11.2, 5.06], [9.5, 8.5, 5.24], [13.9, 9, 5.03], [17.3, 8.6, 5]]) block(x - 0.18, x + 0.18, y - 0.18, y + 0.18, z, z + 0.18, WHITE);
 
   // The roofed way toward the church
   const way = [[20.35, 5.6], [30.63, 4.02], [30.39, 2.03], [35.2, 1.4], [35.75, 6.85], [31.09, 7.5], [20.54, 8.89]]; add(way, 5.2, 5.72, WHITE, { roofColor: FLAT });

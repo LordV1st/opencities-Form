@@ -99,7 +99,7 @@ function word(P, f, look, u, z, high, d0, d1, edge) {
   const k = high / 689; let x = u;
   for (const [i, c] of [..."Rathaus"].entries()) {
     const set = i < 3 ? "bold" : "plain", { wide, rings } = LETTERS[set][c], [ring, ...holes] = rings.map((r) => r.map(([a, b]) => [x + a * k, z + b * k]));
-    if (P.phone) f.sheet(look, ring, d1, { holes }); else f.solid(look, ring, d0, d1, { holes, edge });
+    if (P.phone) f.sheet(look, ring, d0, { holes }); else f.solid(look, ring, d0, d1, { holes, edge });
     x += wide * k * (set === "bold" ? 0.97 : 0.95);
   }
 }
@@ -434,7 +434,7 @@ export function copperBuilding(m, light, phone) {
   wing(P, big);
   // Edges of metal around the flat roofs.
   if (!phone) { for (const f of [west, north]) f.box(L.copper, 0, f === west ? Y - 5.6 : X, 102.74, 102.8, -0.2, 0.04, { tint: "#d9dfda" }); s.box(L.copper, 0, a, 103.93, 103.98, -0.12, 0.05, { tint: "#d9dfda" }); s.box(L.copper, b, X, 103.93, 103.98, -0.12, 0.05, { tint: "#d9dfda" });
-    for (const [x, y, l] of [[17.75, 11.1, 1.2], [17.75, 12.9, 1.5], [17.75, 14.7, 0.9]]) { P.block(A, L.steel, x - 0.35, x + 0.35, y - l / 2, y + l / 2, 102.2, 102.85, { tint: "#d5d8d8" }); P.block(A, L.steel, x - 0.42, x + 0.42, y - l / 2 - 0.05, y + l / 2 + 0.05, 102.85, 102.9, { tint: "#c4c8c8" }); } }
+    for (const [x, y, l] of [[17.75, 11.1, 1.2], [17.75, 12.9, 1.5], [17.75, 14.7, 0.9]]) { P.block(A, L.steel, x - 0.35, x + 0.35, y - l / 2, y + l / 2, 102.05, 102.85, { tint: "#d5d8d8" }); P.block(A, L.steel, x - 0.42, x + 0.42, y - l / 2 - 0.05, y + l / 2 + 0.05, 102.85, 102.9, { tint: "#c4c8c8" }); } }
   under(P);
 }
 const HIGH = 103.3, LEVEL = 102.2, ridgeAt = 3.3, edgeAt = -2, END = 17.95, NW = 9.44;

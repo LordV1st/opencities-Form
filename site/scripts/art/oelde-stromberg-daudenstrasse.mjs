@@ -44,7 +44,7 @@ export function daudenstrasse_1() {
   }, BEAM, { d: 0.036 }); braces(f, [[0.42, 0.5, 1.22, 4.9], [21.87, 0.5, 20.82, 4.9]], BEAM, WHITE);
   for (const u of [...left, ...right]) { inBay(f, u, 1.24, 3.57, 4.83); low(u) ? inBay(f, u, 1.24, 1.28, 2.56) : inBay(f, u, 1.24, 1.09, 2.58, { rows: 2, bar: 0.36 }); }
   f.box(11.73, 12.9, 0.12, 2.78, 0.02, "#26302e"); f.door(12.32, 1.0, 0.2, 2.72, "#2e3b38", { over: 0.4, d: 0.05, leaves: 1, panel: "#364541" }); for (let z = 0.4; z < 2.1; z += 0.16) f.bar(11.95, z, 12.7, z + 0.1, 0.03, 0.085, "#26312e", { step: 1 }); f.box(11.6, 13.05, 0, 0.16, 0.3, "#a99d8a");
-  for (const u of [7.35, 18.95]) f.bar(u, 4.06, u + 0.42, 4.2, 0.06, 0.32, "#4b4745", { step: 1, back: 0.2 });
+  for (const u of [7.35, 18.95]) { f.bar(u, 4.06, u + 0.42, 4.2, 0.06, 0.32, "#4b4745", { step: 1, back: 0.2 }); f.box(u + 0.19, u + 0.23, 4.11, 4.15, 0.3, "#4b4745"); }
   f.pipe(0.05, 0.2, 4.9, "#4a4a4a", 0.14); f.pipe(W - 0.02, 0.2, 4.9, "#4a4a4a", 0.14);
 
   // The dormer: dark boards, four windows between grey shutters
@@ -189,7 +189,7 @@ export function daudenstrasse_12() {
   const d = g.wall([0, 0], [GW, 0]), side = g.wall([-0.02, 8.95], [0, 0]); for (const [u0, u1] of [[0.85, 3.75], [4.65, 5.72]]) { d.box(u0, u1, 0.05, 2.62, 0.02, DOOR); for (let u = u0 + 0.12; u < u1 - 0.04; u += 0.24) d.box(u, u + 0.045, 0.05, 2.6, 0.04, shade(DOOR, -20)); }
   ivy(d, [[5.5, 2.3], [6.0, 3.0], [GW, 3.0]]); for (const h of [d, side]) for (let i = 0; i < 4; i++) h.box(0, h.long, 3.52 + i * 0.22, 3.71 + i * 0.22, 0.1, "#efeeea", { back: 0.05 });
   // Slats and an awning over the terrace
-  for (const y of [0.5, 4.4, 8.2]) { g.block(3.9, 4.02, y, y + 0.12, 3.5, 5.35, "#c8c4ba"); g.facet([[3.7, y, 5.3], [6.76, y, 5.95], [6.76, y + 0.12, 5.95], [3.7, y + 0.12, 5.3]], null, "#c8c4ba", "#c8c4ba"); } for (let i = 0; i < 6; i++) g.block(3.8 + i * 0.52, 3.9 + i * 0.52, 0.35, 8.6, 5.4 + i * 0.11, 5.5 + i * 0.11, "#cfcbc1");
+  for (const y of [0.5, 4.4, 8.2]) { g.block(3.9, 4.02, y, y + 0.12, 3.5, 5.35, "#c8c4ba"); g.facet([[3.7, y, 5.3], [6.76, y, 5.95], [6.76, y + 0.12, 5.95], [3.7, y + 0.12, 5.3]], null, "#c8c4ba", "#c8c4ba"); } for (let i = 0; i < 6; i++) g.block(3.8 + i * 0.52, 3.9 + i * 0.52, 0.35, 8.6, 5.33 + i * 0.11, 5.43 + i * 0.11, "#cfcbc1");
   g.facet([[3.75, -0.1, 5.45], [6.9, -0.1, 6.0], [6.9, 0.3, 6.05], [3.75, 0.3, 5.5]], 5.35, "#a9a7a1", "#b5b3ad");
   const about = `${HEIGHTS} The front follows a photo, with its ivy, which hides the windows of the ground floor in the middle. The other sides are estimated, and the roof windows at the back are left out.`;
   return [
@@ -363,7 +363,7 @@ export function daudenstrasse_20() {
   // The wing: red plaster to the garden and bricks between the timber of its gable
   const w0 = 18.87, up = (y) => (y < 16.7 ? 3.7 + ((y - 12.4) * 4.05) / 4.3 : 7.75 - ((y - 16.7) * 4.05) / 4.25);
   add([[10.88, 13.33], [w0, 13.43], [18.81, 20.55], [10.21, 20.45], [10.21, 17.3]], 0, 3.72, PLASTER);
-  facet([[11.0, 12.4, up(12.4)], [w0, 12.4, up(12.4)], [w0, 16.7, 7.75], [9.1, 16.7, 7.75], [11.0, 14.2, up(14.2)]], 3.6, BRICK, TILE); facet([[w0, 16.7, 7.75], [w0, 20.95, 3.7], [10.2, 20.95, 3.7], [10.2, 17.4, up(17.4)], [9.1, 17.4, up(17.4)], [9.1, 16.7, 7.75]], 3.6, PLASTER, TILE); block(11.2, 19.3, 12.3, 12.44, 3.56, 3.7, GREY); block(15.2, 19.1, 13.0, 13.04, 4.4, 4.56, "#8b7f78"); block(10.2, 19.2, 20.92, 21.06, 3.56, 3.7, GREY);
+  facet([[11.0, 12.4, up(12.4)], [w0, 12.4, up(12.4)], [w0, 16.7, 7.75], [9.1, 16.7, 7.75], [11.0, 14.2, up(14.2)]], 3.6, BRICK, TILE); facet([[w0, 16.7, 7.75], [w0, 20.95, 3.7], [10.2, 20.95, 3.7], [10.2, 17.4, up(17.4)], [9.1, 17.4, up(17.4)], [9.1, 16.7, 7.75]], 3.6, PLASTER, TILE); block(11.2, 19.3, 12.3, 12.44, 3.56, 3.7, GREY); block(15.2, 19.1, 13.0, 13.04, 4.3, 4.56, "#8b7f78"); block(10.2, 19.2, 20.92, 21.06, 3.56, 3.7, GREY);
   const n = wall([10.88, 13.33], [w0, 13.43]); n.timber({ posts: [0.95, 2.14, 3.2, 4.45, 5.55, 6.72, 7.9].map((u) => [u, 0.1, 3.72, 0.17]), rails: rails([[0, 7.98]], [3.62, 2.62, 1.26, 0.16], 0.14) }, INK, { d: 0.036 }); n.box(0.02, 0.9, 0.05, 1.2, 0.055, "#22292c"); n.box(3.3, 4.36, 0.05, 2.55, 0.055, "#22292c"); n.door(3.83, 0.96, 0.08, 2.1, "#2c3c42", { d: 0.075, panel: "#374a51" }); win(n, 3.38, 4.28, 2.14, 2.5, 4, 1); n.box(3.2, 4.46, 0, 0.1, 0.4, STONE);
   win(n, 1.04, 2.02, 1.32, 2.5, 4, 3, 0.06); frame(n, 5.58, 6.68, 1.32, 2.86); win(n, 5.7, 6.56, 1.38, 2.78, 4, 5); n.pipe(7.72, 0.1, 3.6, GREY);
   const q = wall([w0, 13.43], [18.81, 20.55]), at = (u) => up(13.43 + u), P = [0.09, 1.14, 2.28, 3.45, 4.64, 5.88, 7.03]; q.box(0, 7.12, 0, 3.72, 0.02, BRICK); edge(q, [[-1.05, 3.7], [3.27, 7.75], [7.52, 3.7]], 3.6, BRICK, INK, TILE, { out: 0.45, thick: 0.34, rim: RIM }); q.rows(0, 7.12, 0.2, 3.5, 0.3, shade(BRICK, -14), { d: 0.026, high: 0.02 });

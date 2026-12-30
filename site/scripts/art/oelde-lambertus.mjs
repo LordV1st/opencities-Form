@@ -49,7 +49,7 @@ function tower(P) {
   helm(P, B, L.slate, [x, y], { half, z0: TOP, z1: 133.6, z2: 141.3, r: 2.45, cap: L.lead });
   eavesAround(P, B, L, [x, y], half, TOP + 0.02, 0.35, { high: 0.14, pipes: [0.86], low: GROUND });
   for (const deg of [180, 270]) { const a = (deg * Math.PI) / 180, k = 3.75; dormer(P, B, { front: L.louver, slate: L.slate, edge: L.board }, [x + Math.cos(a) * k, y + Math.sin(a) * k, TOP + (half - k) * up], deg, { w: 0.62, h: 0.62, tip: 0.5, rise: up }); }
-  dormer(P, B, { front: L.louver, slate: L.slate, edge: L.board }, [x, y + 4, TOP + (half - 4) * up], 90, { w: 1.6, h: 1.5, tip: 0.5, rise: up }); dormer(P, B, { front: L.louver, slate: L.slate, edge: L.lead }, [x + 1.75, y, 136.3], 0, { w: 0.6, h: 0.75, tip: 0.5, rise: 3.1 });
+  dormer(P, B, { front: L.louver, slate: L.slate, edge: L.board }, [x, y + 4, TOP + (half - 4) * up], 90, { w: 1.6, h: 1.5, tip: 0.5, rise: up }); dormer(P, B, { front: L.louver, slate: L.slate, edge: L.lead }, [x + 1.58, y, 136.3], 0, { w: 0.6, h: 0.75, tip: 0.5, rise: 3.1 });
   P.turned(B, L.lead, [x, y], [[0.2, 140.7], [0.1, 141.2], [0.05, 141.5]], { sides: 8 }); ironCross(P, B, { iron: L.iron }, [x, y], 141.55, 1.75, { r: 0.14 }); cock(P, B, L.gold, [x, y], 143.3, { turn: 200 });
 }
 
