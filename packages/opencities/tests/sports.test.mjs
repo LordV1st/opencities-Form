@@ -38,6 +38,8 @@ test("someone starts and stops softly on a way, and arrives when they should", (
 test("nobody on the pitch in Lette jumps, slides far or runs into someone else", () => {
   for (const place of file.places) {
     const steps = 1 / 20, all = [];
+    // Nor does anyone where a round starts over, however long it takes.
+    for (const session of place.sessions) for (const [i, person] of session.people.entries()) { const at = person.does[0].from, [a, b] = [-1e-3, 1e-3].map((d) => jointsAt(place, session, person, at + d).spots); assert.ok(Math.max(...a.map((v, j) => far(v, b[j]))) < 0.05, `${session.id}, person ${i + 1} jumps when the round starts over`); }
     for (const session of place.sessions) for (const [i, person] of session.people.entries()) {
       let was = jointsAt(place, session, person, 0).spots;
       const long = Math.min(session.takes, 30);
@@ -89,5 +91,6 @@ test("the check says what is wrong with a plan", () => {
   assert.match(broken((s) => { s.people[0].does[1].move = "fly"; }), /movement that doesn't exist: fly/);
   assert.match(broken((s) => { delete s.people[0].does[0].at; }), /"at" which there is the movement shot/);
   assert.match(broken((s) => { s.people[0].does.reverse(); }), /in the order/);
+  assert.match(broken((s) => { s.people[0].does = [s.people[0].does[1]]; }), /ends where it starts/);
   assert.match(broken((s) => { s.balls[0].pop(); }), /ball 1 needs moments/);
 });

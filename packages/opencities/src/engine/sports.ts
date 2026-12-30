@@ -94,7 +94,7 @@ export function sportsOf({ file, scene, ground, spot, ...host }: Host) {
     /** Moves everybody on by `flow` seconds, seen from `eye` toward `look`. */
     step(flow: number, eye: THREE.Vector3, look: THREE.Vector3) {
       clock += flow;
-      const near = Math.min(...spots.map(([x, z]) => Math.hypot(x - eye.x, z - eye.z)));
+      const near = Math.min(...spots.map(([x, z]) => Math.hypot(x - eye.x, ground(x, z) - eye.y, z - eye.z)));
       if (near < LOADS) { people.call(); training.call(); } else if (near > LEAVES && people.here) again();
       const crowd = people.here, now = training.here;
       group.visible = near < FAR && !!crowd && !!now;

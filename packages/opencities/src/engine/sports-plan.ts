@@ -84,8 +84,8 @@ function doing({ move, x, z, turn, way, back, round, long }: Laid, t: number, mo
   if (!way) return { x, z, turn, into: t, held: () => (move === "stand" ? stands() : moves.at(move, t, legs)) };
   const [gone, pace] = comeBy(way.long, long, t, round), [e, n] = spotAt(way, gone), [ax, ay] = spotAt(way, gone - AHEAD), [bx, by] = spotAt(way, gone + AHEAD), looks = Math.atan2(bx - ax, ay - by) + (back ? PI : 0), root = { x: e, z: -n, turn: looks };
   if (move === "walk") return { ...root, into: t, held: () => stands(((back ? -1 : 1) * gone) / size, pace) };
-  // The steps are as quick as the way goes by, so no foot slides. Whoever is slow stands up more.
-  const into = gone / (moves.list[move].speed * legs * size), runs = () => moves.at(move, into, legs);
+  // The steps are as quick as the way goes by, so no foot slides. A round holds a whole number of them, so that nobody jumps where it starts over. Whoever is slow stands up more.
+  const { speed, long: once } = moves.list[move], steps = way.long / (speed * legs * size * once), into = gone * (round ? Math.round(steps) : steps) * once / way.long, runs = () => moves.at(move, into, legs);
   return { ...root, into, held: pace < 0.7 ? () => between(stands(), runs(), pace / 0.7) : runs };
 }
 /** What someone does at a second of a session, going over softly from what they did before. */

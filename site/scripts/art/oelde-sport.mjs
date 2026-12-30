@@ -109,15 +109,15 @@ function shooting(takes_, spots) {
     { ...coach, does: [{ from: 0, move: "stand", at: [...by, -35] }, { from: takes_ * 0.35, move: "walk", way: [by, walks] }, { from: takes_ * 0.35 + 5, move: "stand", at: [...walks, -50] }, { from: takes_ * 0.8, move: "walk", way: [walks, by] }] }], balls: plan.map(({ balls }, i) => plain(around(balls, takes_, i * half))) };
 }
 
-/** Four who run around the pitch, two and two. */
+/** Four who run around the pitch, two and two, behind the nets of its goals, which are 2 m deep. */
 function laps() {
   const lap = (out, r) => { const [w, e, s, n] = [LEFT - 1 - out, RIGHT + 0.9 + out, -GOAL - 2.6 - out, GOAL + 2.6 + out], bend = (x, y, from) => Array.from({ length: 7 }, (_, i) => { const a = (from + i * 15) * RAD; return [x + r * cos(a), y + r * sin(a)]; }); return [[e, 0], ...bend(e - r, n - r, 0), ...bend(w + r, n - r, 90), ...bend(w + r, s + r, 180), ...bend(e - r, s + r, 270), [e, 0]].map(spot); };
-  const ways = [lap(0, 2.2), lap(-0.7, 1.5)], takes = short(wayThrough(ways[0]).long / 2.65);
+  const ways = [lap(0.75, 2.9), lap(0, 2.2)], takes = short(wayThrough(ways[0]).long / 2.65);
   return { id: "runden", takes, rank: 0.12, people: PEOPLE.runners.map((p, i) => ({ ...p, does: [{ from: short(takes - [40, 39.7, 38.9, 38.4][i]), move: "jog", way: ways[i % 2] }] })) };
 }
 
 const file = {
-  source: "Booca All Sports", license: "CC BY 4.0", read: "2026-12-30",
+  source: "Booca All Sports", license: "CC-BY-4.0", read: "2026-12-30",
   notes: "Everybody here is made up, and so is when they train. The movements are from Booca All Sports, and the pitch with its lines and goals is the real one.",
   places: [{ id: "sportpark-lette", name: "Training im Letter Sportpark", at: ZERO.map((v) => short(v, 7)), facing: short(FACING, 3), high: 0.04, sessions: [
     laps(), shooting(22, [[-1, 33], [4.4, 32.4]]), passing(PEOPLE.passers, [-9, -26], [5, -23], 3.8), juggles("jonglieren", "juggle", PEOPLE.juggler, [15, -12, -140], 0.25), juggles("oberschenkel", "thighs", PEOPLE.kid, [11, -16, 40], 0.6),

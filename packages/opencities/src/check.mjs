@@ -536,6 +536,8 @@ export function checkSports(b, { sources = [] }) {
         if (!ATHLETES.some((f) => f.name === who)) bad.push(`${one} is a figure that doesn't exist: ${who}`);
         if (!(size > 0.8 && size < 1.2 && number(seed) && [top, legs, hair].every((c) => HEX.test(c)))) bad.push(`${one} needs a size from 0.8 to 1.2, a seed, and the colors of top, trousers and hair`);
         if (!does?.length || does.some((d, k) => !(d.from >= (k ? does[k - 1].from + 0.1 : 0) && d.from < does[0].from + takes))) return bad.push(`${one} needs steps in the order in which they happen, all of them within one round of ${takes} seconds`);
+        // Someone with a single way goes round and round.
+        if (does.length === 1 && does[0].way && (does[0].move === "walk" || !spots(does[0].way) || String(does[0].way[0]) !== String(does[0].way.at(-1)))) bad.push(`${one} needs a way that ends where it starts, and a movement that repeats, to go round and round`);
         for (const { move, at, way } of does) {
           const go = SPORTS[move]?.speed > 0 || move === "walk";
           if (!SPORTS[move] && move !== "stand" && move !== "walk") bad.push(`${one} does a movement that doesn't exist: ${move}`);

@@ -152,9 +152,9 @@ The map began as a square of 6 km around the market square, and the villages of 
 `site/scripts/art/oelde-sportpark-lette.mjs` draws the clubhouse and the stand of the Letter Sportpark, and `oelde-sportpark-platz.mjs` the pitch, the tennis courts, the hut and the terrace.
 
 - **Run them in this order,** and again after the ground changes: `oelde.mjs sportpark_vereinsheim sportpark_tribuene`, `oelde-sportpark-platz.mjs`, and then `npm run solar`, because the clubhouse carries 232 modules.
-- **Use one grid for the whole site.** Pitch, stand, clubhouse and courts all stand in line, so one grid that follows the pitch turns almost every number into a round one.
+- **Use one grid for the whole site.** Everything stands in line there, so a grid along the pitch gives round numbers almost everywhere.
 - **Measure a mast by its shadow.** The floodlights are too thin for the 3D mesh. Their shadows in the aerial photo, compared with the shadow of a roof whose height is known, gave 15.3 m, and a photo agreed.
-- **Lay the modules after the roof is right.** `npm run solar` had put them on the old, simple roof. The register knows how many there are, so count them: the strips in `solar-areas.json` now give exactly 232.
+- **Lay the modules after the roof is right.** `npm run solar` had put them on the old, simple roof. The register knows how many there are, so count them: the strips in `solar-areas.json` give 232.
 - **Cut flat ground into larger squares.** The map is flat under the pitch in squares of 8 m, so `squares: 4` in `putYard` made its file a third smaller, and on phones the turf kept its picture. Check first that the ground is flat there: under the tennis courts it isn't.
 - **Look at a detailed house from far away too.** Above 5,000 triangles the site joins small pieces, and the fine steps of the white gable became large ones. With fewer, wider strips the clubhouse stays whole, and `trim` lays smooth boards over them up close.
 - **Give a pitch no id of its own.** A model with an id is solid up to its highest point, so people could neither walk on the pitch nor tap the stand behind its floodlights. Only the hut has one, in `eigene-seite/korrekturen.json`.
