@@ -2192,6 +2192,8 @@ if (what === "bauland") {
   await page.evaluate((to) => window.oelde.setCamera(to), { at: before, facing: plots.find((p) => p.nr === 626).facing, distance: 60, rise: 0.6, lift: 2 }); await wait(1500);
   await page.evaluate(() => window.oelde.draft({ plan: null })); await stand(0);
   await press("#go"); await page.evaluate((plan) => { void window.oelde.draft({ plan }); }, draftOf(built)); await onFoot(); await stand(houses.length); await wait(3000);
+  // The light of the frame would shine through the walls.
+  await areas(plots.length, 0);
   const [a0, b0] = await page.evaluate(() => window.oelde.place.center), metersOf = ([lat, lon]) => [(lon - b0) * 111320 * Math.cos((a0 * Math.PI) / 180), (a0 - lat) * 111320], [doorX, doorZ] = metersOf(door), away = ({ x, z }) => Math.hypot(x - doorX, z - doorZ), first = away(await walker());
   expect(first < 12, `Whoever sets out in the new quarter starts ${first.toFixed(0)} m from the door of the house in the middle of the map`);
   // From the path to the door straight toward it, until something stops them. Whoever comes from the side slides along the wall and past the house. A slow computer needs its time for that.
@@ -2202,6 +2204,7 @@ if (what === "bauland") {
   await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1000);
   const last = away(await walker()); expect(last < 3, `Someone who walks to the door of a model house stops ${last.toFixed(1)} m before it, or behind it`);
   await shot(`${device}-fuss`);
+  await press("#away"); await areas(plots.length + 1, 0);
   await finish();
 }
 

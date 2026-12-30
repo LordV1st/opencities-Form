@@ -11,7 +11,7 @@ const CORNERS = [[51.82685, 8.16407], [51.82957, 8.17141]];
 const MIDDLE = [0, 1].map((k) => (CORNERS[0][k] + CORNERS[1][k]) / 2), wallsView = () => ({ at: [51.8285, 8.1665], facing: 300, distance: upright() ? 230 : 190, rise: 0.35, lift: 3 });
 /** Whether someone who looks from there can tell the color of the walls: close enough, not from straight above, and in the quarter. */
 const seesWalls = ({ at: [lat, lon], distance, rise }) => distance < 400 && rise < 0.9 && Math.hypot((lat - MIDDLE[0]) * 111_320, (lon - MIDDLE[1]) * 68_800) < 400;
-let /** The file with the plots, once it is here, and `../bauland.js`, which knows the rules. */ data = null, code = null, plots = [], /** The outline of the whole quarter. */ frame = [], on = false, /** Whether the model houses stand, or only the room for them. */ houses = true, /** The wall that all houses have, or null for a mix. */ wall = null;
+let /** The file with the plots, once it is here, and `../bauland.js`, which knows the rules. */ data = null, code = null, plots = [], /** The outline of the whole quarter. */ frame = [], on = false, /** Whether someone walks. Its light would shine through the walls of the houses then. */ afoot = false, /** Whether the model houses stand, or only the room for them. */ houses = true, /** The wall that all houses have, or null for a mix. */ wall = null;
 const wanted = lazy(() => Promise.all([import("../../bauland.json", { with: { type: "json" } }), import("../bauland.js")]).then(([{ default: all }, made]) => { data = all; code = made; plots = made.plotsOf(all); frame = made.frameOf(all); }));
 /** The houses with their gardens, which are seven times as large and which the search doesn't need. */
 const drawn = lazy(() => import("../../bauland-haeuser.json", { with: { type: "json" } }).then(({ default: all }) => all));
@@ -20,7 +20,7 @@ const free = () => plots.filter((p) => p.euro);
 const areasOf = () => plots.flatMap((p) => [
   { ring: p.ring, of: p.nr, ...(p.euro ? { color: FREE, much: houses ? 0.14 : 0.3, line: FREE, dot: 12, yields: true } : { color: "#ffffff", much: 0, line: "#ffffff", outlined: !houses }) },
   ...(houses ? [] : [{ ring: p.room, of: p.nr, color: code.ZONES[p.zone].color, much: 0, tall: code.ZONES[p.zone].top, free: 0 }]),
-]).concat({ ring: frame, ...FRAME });
+]).concat(afoot ? [] : { ring: frame, ...FRAME });
 /** Which plot each area belongs to. */
 const ownerOf = (i) => plots[houses ? i : i >> 1], placeOf = (p) => plots.indexOf(p) * (houses ? 1 : 2);
 /** Stands the model houses on the map, or takes them away. */
@@ -34,8 +34,9 @@ export const bauland = {
   id: "bauland", name: "Neubaugebiet", group: "alltag", icon: "i-plot", color: "#b4531f",
   line: "Weitkamp II: was Bauherren dürfen", words: ["Weitkamp II", "Weitkamp", "Baugebiet", "Bauplatz", "Bauplätze", "Bauland", "Baugrundstück", "Grundstück", "Grundstücke", "Hausbau", "Haus bauen", "Musterhaus", "Musterhäuser", "Baufeld", "Bebauungsplan 143", "Zur Alten Eiche", "An den Weiden"], layer: "city", taps: "onArea", stays: true,
   async on(city) { on = true; if (houses) void drawn().catch(() => {}); await wanted(); if (on) await lay(city); },
-  off(city) { on = false; void city.areas({ list: null }); void city.draft({ plan: null }); },
+  off(city) { on = afoot = false; void city.areas({ list: null }); void city.draft({ plan: null }); },
   near: ({ count, distance }) => (data && distance < 1500 ? count(plots, 200) / 10 : 0),
+  roams(city, to) { afoot = to; if (data) void city.areas({ list: areasOf() }); },
   // The map knows no streets here yet, so a walk would start in the next quarter.
   front: (from) => { const [p] = [...plots].sort((a, b) => from(a.at) - from(b.at)); return p && { walk: p.walk, at: p.at }; },
   // The whole quarter, a little from the side, so that roofs and heights can be told apart.

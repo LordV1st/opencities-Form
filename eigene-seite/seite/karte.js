@@ -781,6 +781,7 @@ const roaming = (on) => {
   document.body.classList.toggle("roams", on);
   weather.walking(on);
   if (!active?.stays) leaveTheme();
+  active?.roams?.(city, on);
   sheet.close();
 };
 /** Whether someone walks with nothing to ride and near the ground, and whether they stand right before something of the theme. Then they see it through their own eyes, because their figure would stand in front of it. */
