@@ -82,5 +82,5 @@ export const skylight = /* glsl */ `
   float crowned() { return 1.0; }
   float leafy() { return 1.0; }
   #endif
-  vec3 onGround(vec3 c, vec3 p, float sunny, float storm) { return grounded(mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)) * uGround, p, sunny * (1.0 - storm)); }
+  vec3 onGround(vec3 c, vec3 p, float sunny, float storm, vec3 lamps) { c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)); return grounded(c * uGround, p, sunny * (1.0 - storm)) + c * lamps; }
 `;

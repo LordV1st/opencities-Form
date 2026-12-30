@@ -197,7 +197,7 @@ function fewer(s, most, error, { colors, crumbs = 0 }) {
 const unpictured = (s, which) => ({ ...s, color: s.color.map((c, i) => { const t = Math.floor(i / 3); return s.kind[t] >= PICTURE && which(t) ? s.flat[t] : c; }), kind: s.kind.map((k, t) => (k >= PICTURE && which(t) ? s.under[t] : k)) });
 
 /** Pictures with holes, such as wire mesh or a tuft of grass. They don't take the light from what stands behind them. */
-async function airyOf(sheet, spots) {
+export async function airyOf(sheet, spots) {
   const airy = new Set(), { width, height } = sheet ? await sharp(sheet).metadata() : {};
   for (const [i, [x, y, w, h]] of spots.entries()) {
     const part = { left: Math.floor(x * width), top: Math.floor(y * height), width: Math.max(1, Math.floor(w * width)), height: Math.max(1, Math.floor(h * height)) }, { channels } = await sharp(sheet).extract(part).stats();

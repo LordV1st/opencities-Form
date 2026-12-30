@@ -2,14 +2,14 @@ import * as THREE from "three";
 import type { SceneData } from "./build.ts";
 import type { Scenery } from "./scenery.ts";
 import type { Model } from "./models.ts";
-import type { Part } from "./parts.ts";
+import type { Front, Part } from "./parts.ts";
 import { pitched } from "./parts.ts";
 import type { Ridges } from "./pick.ts";
 import { tileOf } from "./grid.ts";
 import { type Heavy, type Keep, lighten } from "./heavy.ts";
 
 /** What one square of the map holds. A building's number decides its colors and windows, so it stays the same whichever square it is in. */
-export type Rows = { b: [number: number, id: string | 0, height: number, ...ring: number[]][]; p: Part[]; /** Buildings that were given a pitched roof. */ t: Part[]; /** Light landmarks, each with its place in the whole list. */ m?: [number: number, model: Model][]; /** Contributed buildings that are here in their simple version. All of their detail is in a file of its own. */ x?: Heavy[]; /** Its smallest pieces are in a file of their own, `<key>-small`, which loads after the first view. */ s?: true; /** How much is known about each building, where that is more than nothing. */ k?: Record<string, number>; /** The shapes of its houses, where the page's helper makes them. Null when it couldn't. See helper.ts. */ made?: Promise<THREE.BufferGeometry[] | null> };
+export type Rows = { b: [number: number, id: string | 0, height: number, ...ring: number[]][]; p: Part[]; /** Buildings that were given a pitched roof. */ t: Part[]; /** Light landmarks, each with its place in the whole list. */ m?: [number: number, model: Model][]; /** Contributed buildings that are here in their simple version. All of their detail is in a file of its own. */ x?: Heavy[]; /** Its smallest pieces are in a file of their own, `<key>-small`, which loads after the first view. */ s?: true; /** How much is known about each building, where that is more than nothing. */ k?: Record<string, number>; /** Walls with their windows as they really are. */ f?: Record<string, Front[]>; /** The shapes of its houses, where the page's helper makes them. Null when it couldn't. See helper.ts. */ made?: Promise<THREE.BufferGeometry[] | null> };
 /** Where a square is: its name, which is its tile on the web map grid as `zoom_x_y`, then west, south, east and north in half meters, then how high it reaches in meters. `d` and `o` list its raised roads and their posts. */
 export type Spot = { key: string; box: [number, number, number, number]; high: number; d?: number[]; o?: number[]; integrity?: string; bytes?: number; /** `<key>-tight.json` holds the same square in a smaller file. See pack.ts. */ tight?: true; /** The same in `<key>-packed.json`, which has the sections of detailed houses as they are. Older maps have it. */ packed?: true };
 export type Squares = { /** Changes whenever the map does, so an old and a new file are never mixed. */ made: string; spots: Spot[]; /** `base-packed.json` holds the same map in a smaller file. See pack.ts. */ packed?: boolean; stream?: boolean; scenery?: Scenery; baseIntegrity?: string; sceneIntegrity?: string };
@@ -45,7 +45,7 @@ export function cut(data: SceneData, center: [lat: number, lon: number], tiles?:
   for (const [list, into] of [[light.parts, "p"], [tiled, "t"]] as const) {
     const groups = new Map<number, Part[]>();
     for (const p of list) { const g = groups.get(p[8]); if (g) g.push(p); else groups.set(p[8], [p]); }
-    for (const g of groups.values()) add(g.flatMap((p) => p.slice(10) as number[]), 2, Math.max(...g.map((p) => p[0])) / 2, g.reduce((n, p) => n + p.length * (stream && p[2] === 2 ? 8 : 2), 0), (r) => { r[into].push(...g); const own = into === "p" && light.details.get(g[0][8]); if (own) (r.x ??= []).push([g[0][8], own.id, own.triangles]); });
+    for (const g of groups.values()) add(g.flatMap((p) => p.slice(10) as number[]), 2, Math.max(...g.map((p) => p[0])) / 2, g.reduce((n, p) => n + p.length * (stream && p[2] === 2 ? 8 : 2), 0), (r) => { r[into].push(...g); const real = data.fronts?.[g[0][9]]; if (real) (r.f ??= {})[g[0][9]] = real; const own = into === "p" && light.details.get(g[0][8]); if (own) (r.x ??= []).push([g[0][8], own.id, own.triangles]); });
   }
   (data.decks ?? []).forEach(([width, ...line], i) => {
     let size = line.length * 2;
@@ -88,7 +88,7 @@ export function cut(data: SceneData, center: [lat: number, lon: number], tiles?:
   const widest = new Map<string, Thing[]>(), down = 2 ** (finest - WIDEST);
   for (const t of things) { const k = `${Math.floor(t.x / down)},${Math.floor(t.y / down)}`, l = widest.get(k); if (l) l.push(t); else widest.set(k, [t]); }
   for (const [k, list] of widest) { const [x, y] = k.split(",").map(Number); divide(list, WIDEST, x, y); }
-  const { gone: _, ...rest } = data;
+  const { gone: _, fronts: __, ...rest } = data;
   return { base: { ...rest, buildings: [], parts: [], models: [] }, spots, rows, details: new Map([...light.details.values()].map((d) => [d.id, d.parts])) };
 }
 
@@ -144,11 +144,21 @@ export function bringIn({ spots, load, steps, small, first = [], eye, gone: clos
     const own = await load(`${spot.key}-small`).catch(() => null);
     if (own) for (const step of small!(rows, own)) { if (over()) return; await step(); await breathe(6); }
   };
+  /** Builds whichever of these has arrived, nearest first, instead of waiting for one that is still on its way. */
+  const asTheyArrive = async (list: (readonly [number, Spot])[]) => {
+    const left = new Set(list);
+    while (left.size && !over()) {
+      // Of those that are here already, the race gives the first in the list.
+      const s = await Promise.race([...left].map((s) => coming.get(s[1])!.then(() => s)));
+      left.delete(s);
+      await one(s);
+    }
+  };
   const open = async () => {
     const seen = next().filter(([turn]) => turn < 0);
     fetchAhead(seen, seen.length);
     for (const step of first) { if (over()) return; step(); await breathe(30); }
-    for (const s of seen) if (!over()) await one(s);
+    await asTheyArrive(seen);
   };
   const opening = open();
   const whole = opening.then(async () => {

@@ -10,11 +10,11 @@ export type DraftPart = [top: number, base: number, roof: keyof typeof ROOF, ris
 /** A house of some kind on its spot, in meters east and north. `turn` is how far its front is turned from east toward north, in degrees. With `flip` it is drawn as in a mirror. `kinds` are the pieces that it is put together from, such as a house and its solar panels. `paint` gives the colors that the pieces name a color of their own, and a wall that is made of `brick`. */
 export type DraftHouse = { kinds: string[]; at: [east: number, north: number]; turn: number; flip?: true; paint: Record<string, string>; brick?: string[] };
 /** What a piece of ground is made of. The order is the number that the shader knows it by. */
-export const FLOORS = ["lawn", "stones", "slabs", "bed"] as const;
+export const FLOORS = ["lawn", "stones", "slabs", "bed", "verge", "asphalt", "walk", "paved", "cycle", "gutter", "kerb", "gravel"] as const;
 export type Draft = {
   /** The spot that everything else is counted from. */ at: [lat: number, lon: number];
   kinds: Record<string, DraftPart[]>; houses: DraftHouse[];
-  /** Ground that covers the photo, a later one over the ones before it: what it is, which way its pattern runs, and its corners in meters east and north. */ floors: { kind: (typeof FLOORS)[number]; turn: number; ring: number[] }[];
+  /** Ground that covers the photo, a later one over the ones before it: what it is, which way its pattern runs, its corners in meters east and north, and those of the holes in it. */ floors: { kind: (typeof FLOORS)[number]; turn: number; ring: number[]; holes?: number[][] }[];
   /** `kind` is a name in hedge-kinds.ts. A line is a list of spots in meters east and north. */ hedges: { kind: string; wide: number; tall: number; line: number[] }[];
   /** Small trees with a round crown on a stem of `foot` meters. */ trees: { kind: string; at: [east: number, north: number]; wide: number; tall: number; foot: number }[];
 };
@@ -42,15 +42,14 @@ const PIECE = 3;
 /** After how many pieces of ground the page may answer in between. */
 const STEP = 40;
 
-/** The ground of a draft as one shape on the hills, in the order of the list. `aFloor` is what it is made of, and which way its pattern runs, in radians. */
+/** The ground of a draft as one shape on the hills, in the order of the list. `aFloor` is what it is made of, which way its pattern runs, in radians, and a number between 0 and 1 of each piece's own. */
 export async function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly [number, number], ground: Ground, rest?: () => Promise<void>) {
   const position: number[] = [], floor: number[] = [], index: number[] = [];
-  for (const [i, { kind, turn, ring }] of floors.entries()) {
+  const cornersOf = (flat: number[]) => { const out: THREE.Vector2[] = []; for (let i = 0; i < flat.length; i += 2) out.push(new THREE.Vector2(flat[i], flat[i + 1])); return out; };
+  for (const [i, { kind, turn, ring, holes = [] }] of floors.entries()) {
     if (i && i % STEP === 0) await rest?.();
-    const all: THREE.Vector2[] = [];
-    for (let i = 0; i < ring.length; i += 2) all.push(new THREE.Vector2(ring[i], ring[i + 1]));
-    const own = [FLOORS.indexOf(kind), (turn * Math.PI) / 180];
-    for (const t of THREE.ShapeUtils.triangulateShape(all, [])) {
+    const outline = cornersOf(ring), inner = holes.map(cornersOf), all = [outline, ...inner].flat(), own = [FLOORS.indexOf(kind), (turn * Math.PI) / 180, (i * 0.618034) % 1];
+    for (const t of THREE.ShapeUtils.triangulateShape(outline, inner)) {
       for (const piece of squared(t.map((k): [number, number] => [all[k].x, all[k].y]), PIECE)) {
         const first = position.length / 3;
         for (const [east, north] of piece) { const [x, z] = [x0 + east, z0 - north]; position.push(x, ground(x, z) + 0.05, z); floor.push(...own); }
@@ -60,7 +59,7 @@ export async function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly 
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute("aFloor", new THREE.Float32BufferAttribute(floor, 2));
+  g.setAttribute("aFloor", new THREE.Float32BufferAttribute(floor, 3));
   g.setIndex(index);
   return g;
 }

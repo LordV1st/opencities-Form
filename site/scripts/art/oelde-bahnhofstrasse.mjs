@@ -188,7 +188,7 @@ export function bahnhofstrasse_9() {
     floors(s, us, { shut: us.slice(0, 4) }); ground(s, 0, 9.05); s.box(9.05, s.long, 0, 4.8, 0.05, OCHRE);
     for (const [u0, u1] of [[1.5, 3.1], [3.45, 5.15], [5.5, 7.35]]) { s.box(u0, u1, 0.75, 3.75, 0.135, "#eef0ee"); s.box(u0 + 0.12, u1 - 0.12, 0.88, 2.75, 0.155, "#46515b", { windows: "glass" }); s.box(u0 + 0.35, u1 - 0.35, 3.05, 3.4, 0.15, "#5d8f7a"); }
     s.box(9.15, 12.8, 0, 3.4, 0.055, "#8f7a57"); s.box(9.15, 12.8, 0, 0.55, 0.07, "#6b5b49"); s.win(11.0, 1.1, 1.35, 3.05, { cols: 1, d: 0.07, frame: "#2f3335" }); s.door(9.75, 1.0, 0.5, 2.9, "#4c4038", { pane: "#46515b", d: 0.07 }); s.box(9.15, 10.4, 0, 0.45, 0.5, "#8d8880"); s.shop(13.1, 14.35, 0.25, 3.2, { frame: "#2c2f31", d: 0.07 });
-    sign(s, 9.2); s.box(3.35, 4.3, 3.85, 4.75, 0.5, "#e9ecea", { back: 0.3 });
+    sign(s, 9.2); s.box(3.35, 4.3, 3.85, 4.75, 0.5, "#e9ecea", { back: 0.3 }); for (const z of [4, 4.55]) s.box(3.8, 3.85, z, z + 0.05, 0.32, "#8d9396");
     const n = wall([14.75, 5.4], [10.6, 5.4]); n.box(0, n.long, 11.45, 11.6, 0.05, "#8d8f90");
     out.push({ id: "w346630599", name: "Meyers Apotheke", shapeSources: sources(346630599, "Bahnhofstraße 9, 1, Oelde, Landkreis Warendorf.jpg"), notes: `${HEIGHTS} The walls follow a photo. They stand up to two meters farther out than the outline in OpenStreetMap, because the mesh shows them there.`, sections: b.out });
   }

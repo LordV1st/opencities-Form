@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** What to check, and how many minutes it takes on a computer of GitHub, so that the parts take equally long. Some of those are half as fast, and one that takes even longer hangs. */
-export const KINDS = { computer: 130, handy: 105, figur: 48, tageszeit: 20, anhalten: 20, rundum: 20, tv: 16, laden: 15, standort: 13, orte: 11, quer: 10, wetter: 9, mitfahren: 9, tiere: 8, himmel: 7, strassen: 6, muell: 6, tastatur: 6, klima: 5, flug: 5, zeit: 5, einwohner: 4, strom: 3, tiefe: 3, post: 3, hitze: 3, laerm: 5, warnung: 5, bauland: 3, schulen: 2, regen: 2, titel: 2, pendler: 4, eingang: 1, gehen: 5, foto: 10 };
+export const KINDS = { computer: 130, handy: 105, figur: 48, tageszeit: 20, anhalten: 20, rundum: 20, tv: 16, laden: 15, standort: 13, orte: 11, quer: 10, wetter: 9, mitfahren: 9, tiere: 8, himmel: 7, nachthimmel: 7, strassen: 6, muell: 6, tastatur: 6, klima: 5, flug: 5, zeit: 5, einwohner: 4, strom: 3, tiefe: 3, post: 3, hitze: 3, laerm: 5, warnung: 5, bauland: 3, schulen: 2, regen: 2, titel: 2, ziehen: 2, pendler: 4, eingang: 1, gehen: 5, foto: 10 };
 /** So many computers of GitHub share the work. More of them wouldn't be done sooner, because the longest check takes as long as each of these parts. */
 const COMPUTERS = 4;
 /** GitHub leaves these out. Its free computers have no graphics card and need several seconds for each picture of the fields up close, and many minutes for a large photo. */

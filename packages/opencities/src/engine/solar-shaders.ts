@@ -43,7 +43,7 @@ export const panelFragment = /* glsl */ `
     #ifdef PHOTO
     if (sun > 0.0 && !back) sun *= reached(vPos, face);
     #endif
-    vec3 light = skylit(uShade * mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * face.y), face) + uBeam * sun * 0.62;
+    vec3 light = skylit(uShade * overcast(mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * face.y), uStorm), face) + uBeam * sun * 0.62;
     // From here on, x runs along the short side of a module and y along its long one. 1 is a whole module.
     float kind = vLook.x; bool upright = vSize.y >= vSize.x, half2 = kind > 1.5;
     vec2 m = upright ? vCell : vCell.yx, meters = upright ? vSize.xy : vSize.yx, px = fwidth(m), here = fract(m);
@@ -156,7 +156,7 @@ export const lawnFragment = /* glsl */ `
     c *= 0.72 + 0.56 * tuft;
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8);
     #ifdef PHOTO
-    c = onGround(c, vPos, vDist < 1600.0 ? mix(unblocked(vPos, normalize(vOut)), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0, uStorm);
+    c = onGround(c, vPos, vDist < 1600.0 ? mix(unblocked(vPos, normalize(vOut)), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0, uStorm, vec3(0.0));
     #else
     c *= uGround;
     #endif

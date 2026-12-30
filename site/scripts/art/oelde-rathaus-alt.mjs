@@ -94,7 +94,7 @@ function street(P, view, n) {
     line(f, L.pale, a, b, 102.1, CORNICE, { ends: false });
     if (!P.light) line(f, L.red, a, b, 101.74, [[0, 0], [0, 0.03], [0.07, 0.03], [0.07, 0.06], [0.14, 0.06], [0.16, 0]], { ends: false });
   }
-  for (const r of cellar) { const [u0, z0, u1, z1] = [r[0][0], r[0][1], r[1][0], r[2][1]]; f.pane(L.dark, u0, u1, z0, z1, -0.12); if (P.plain) continue; f.reveal(L.stone, u0, u1, z0, z1, 0.06, 0.2); for (let i = 1; i < 7; i++) { const u = u0 + ((u1 - u0) * i) / 7; f.box(L.iron, u - 0.012, u + 0.012, z0, z1, 0, 0.025, { skip: "tb" }); } for (const z of [z0 + 0.2, z1 - 0.2]) f.box(L.iron, u0, u1, z - 0.012, z + 0.012, 0.02, 0.035, { skip: "lr" }); }
+  for (const r of cellar) { const [u0, z0, u1, z1] = [r[0][0], r[0][1], r[1][0], r[2][1]]; f.pane(L.dark, u0, u1, z0, z1, -0.12); if (P.light) continue; f.reveal(L.stone, u0, u1, z0, z1, 0.06, 0.2); if (P.phone) continue; for (let i = 1; i < 7; i++) { const u = u0 + ((u1 - u0) * i) / 7; f.box(L.iron, u - 0.012, u + 0.012, z0, z1, 0, 0.025, { skip: "tb" }); } for (const z of [z0 + 0.2, z1 - 0.2]) f.box(L.iron, u0, u1, z - 0.012, z + 0.012, 0.02, 0.035, { skip: "lr" }); }
   for (const c of AXES) {
     const [z0, zs, zt, cross] = GROUND, [y0, ys, yt, high] = FIRST, stone = STONES.includes(c);
     sash(P, f, c, WIDE, z0, zs, zt, { cross, view: view() }); sash(P, f, c, WIDE, y0, ys, yt, { cross: high, view: view() });

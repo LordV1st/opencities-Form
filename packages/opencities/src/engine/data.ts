@@ -32,6 +32,13 @@ export const isBare = (look: number) => look === WINDOWS.none || look === WINDOW
 export const CONTRIBUTED = 1_000_000;
 const numberOf = (id: string) => CONTRIBUTED + Number(id.slice(1)) + (id[0] === "r" ? 0.5 : 0);
 
+/** A scene without the plain blocks of some buildings. It remembers where the blocks were, so every other building keeps its look. */
+export function without(scene: SceneData, ids: Set<string | 0>): SceneData {
+  const gone = [...(scene.gone ?? [])], old = new Set(gone);
+  let at = -1;
+  for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
+  return { ...scene, buildings: scene.buildings.filter(([id]) => !ids.has(id)), ...(scene.parts && { parts: scene.parts.filter((p) => !ids.has(p[9])) }), ...(gone.length && { gone: gone.sort((a, b) => a - b) }) };
+}
 /** Puts contributors' building shapes in place of the ones from the open map. */
 export function applyEdits(scene: SceneData, edits: Edits, center: [number, number]): SceneData {
   const shaped = Object.values(edits.buildings).filter((b) => b.sections?.length), ids = new Set<string | 0>(shaped.map((b) => b.id));
@@ -43,11 +50,8 @@ export function applyEdits(scene: SceneData, edits: Edits, center: [number, numb
     if (THREE.ShapeUtils.area(ring.map(([x, y]) => new THREE.Vector2(x, y))) < 0) ring = ring.reverse();
     return [s.top * 2, (s.base ?? 0) * 2, ROOF[s.roof ?? "flat"], (s.roofHeight ?? 0) * 2, s.roof === "gable" ? Number(s.ridge === "short") : Math.round(s.slopeToward ?? 0), WINDOWS[s.windows ?? "auto"], s.wall ?? "", s.roofColor ?? "", numberOf(b.id), b.id, ...ring.flat().map(short)];
   }));
-  // Remember where the replaced blocks were, so every other building keeps its look.
-  const gone = [...(scene.gone ?? [])], old = new Set(gone);
-  let at = -1;
-  for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
-  return { ...scene, gone: gone.sort((a, b) => a - b), buildings: scene.buildings.filter(([id]) => !ids.has(id)), parts: [...(scene.parts ?? []).filter((p) => !ids.has(p[9])), ...parts], models: scene.models?.filter((m) => !ids.has(m.id ?? 0)) };
+  const rest = without(scene, ids);
+  return { ...rest, parts: [...(rest.parts ?? []), ...parts], models: scene.models?.filter((m) => !ids.has(m.id ?? 0)) };
 }
 
 /** 3 a contributor checked it, 2 several facts on the map, 1 a name or one fact, 0 nothing yet. */

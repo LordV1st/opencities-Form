@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { SceneData } from "./build.ts";
 import { cornersOf } from "./corners.ts";
-import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
+import { areaOf, BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import { modelGeometry } from "./models.ts";
 import { type Part, partGeometry } from "./parts.ts";
@@ -59,7 +59,7 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
     foot = under.foot;
     const k = known(id);
     const s = (index * 7.31) % 97;
-    const facade = facadeOf(height / 2, rollOf(index, 1), glass), about = [s, k, facade, h] as const;
+    const area = areaOf(ring), facade = facadeOf(height / 2, area, rollOf(index, 1), glass), about = [s, k, facade, h] as const;
     // Each long wall holds a whole number of windows. Short pieces of a curve share them.
     let bays = 0;
     ring.forEach((a, i) => {
@@ -75,7 +75,6 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
     all.cover(THREE.ShapeUtils.triangulateShape(ring, []), (i) => put(ring[i].x, deck, -ring[i].y, UP, 0, -1, about, ring.length));
 
     // Lift housings and air handlers, sized to the roof and kept inside its edge.
-    const area = Math.abs(THREE.ShapeUtils.area(ring));
     if (h <= 7 || area < 260 || index >= (data.joinedFrom ?? Infinity)) return;
     let along = new THREE.Vector2(1, 0), longest = 0;
     ring.forEach((a, i) => { const d = ring[(i + 1) % ring.length].clone().sub(a); if (d.length() > longest) { longest = d.length(); along = d.normalize(); } });
@@ -132,11 +131,11 @@ const knownIn = ({ k = {} }: Rows): Known => (id) => k[id] ?? 0;
 
 /** Everything on a square but its raised roads, in shapes that take a moment each. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
 export function housesOn(rows: Rows, { ground, glass, joinedFrom, stream }: Town): House[] {
-  const { b, p, t, m = [], x = [] } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
+  const { b, p, t, m = [], x = [], f } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
   const blocks = { stadiums: [], joinedFrom, buildings: b.map(([, ...rest]) => rest as SceneData["buildings"][number]) }, numbers = b.map(([n]) => n), PAINT = 1;
   return [
     ...(b.length ? [{ make: () => buildingGeometry(blocks, ground, known, glass, numbers, stream), defines: {} }] : []),
-    ...inTurn(sections).map((some) => ({ make: () => partGeometry(some, known, ground, glass), defines: { PAINT } })),
+    ...inTurn(sections).map((some) => ({ make: () => partGeometry(some, known, ground, glass, [], f), defines: { PAINT } })),
     // These stand alone, so their detailed version can take their place.
     ...Array.from(heavy, (model) => { const simple = p.filter((r) => r[8] === model); return { make: () => partGeometry(simple, known, ground, glass), defines: { PAINT }, model }; }),
     ...m.map(([index, model]) => ({ make: () => modelGeometry([model], known, [index]), defines: { PAINT, MODEL: 1 }, model: index })),

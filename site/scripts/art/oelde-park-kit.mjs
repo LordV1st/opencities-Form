@@ -164,7 +164,8 @@ export async function putOnMap(id, o, pictures) {
     // On a phone, a picture on more triangles than this turns into a plain color, and then a tuft of grass would be a solid board.
     if (small) for (const n of used) { const many = all.filter((q) => q === n).length; if (pictures[n].cutout && many > 2400) throw new Error(`Picture ${n} of ${id} is on ${many} triangles. A cutout can be on 2400.`); }
     const { sheet, spots } = await sheetOfRepeats(await Promise.all(used.map((n) => pictures[n]())));
-    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots: spots.map((r, i) => (pictures[used[i]].shine ? [...r, pictures[used[i]].shine] : r)), fine, room });
+    // Phones keep every chain and rope too, as long as they can take the whole model.
+    return packNear({ ...s, picture: s.picture.map((n, t) => (s.kind[t] === ROOM ? n : max(0, used.indexOf(n)))) }, { sheet: wide && sheet ? await sharp(sheet).resize({ width: wide, withoutEnlargement: true }).png().toBuffer() : sheet, spots: spots.map((r, i) => (pictures[used[i]].shine ? [...r, pictures[used[i]].shine] : r)), fine, room, thin: true });
   };
   const near = await packed(full, { fine: o.fine, room: o.room, small: !o.phone });
   if (o.phone) {

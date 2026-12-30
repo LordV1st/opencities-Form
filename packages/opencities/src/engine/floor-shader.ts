@@ -2,7 +2,8 @@ import { FLOORS } from "./floors/kinds.mjs";
 import { FLOOR_FAR, FLOOR_PIXEL, LEAFY } from "./floors.ts";
 import { LAID, PATTERN } from "./paving.ts";
 
-const KINDS = Object.keys(FLOORS), kind = (name: keyof typeof FLOORS) => `vec2(${KINDS.indexOf(name)}.0, ${FLOORS[name].toFixed(2)})`;
+/** The number of a scan and how many meters wide it is, as `scanAt` wants them. */
+export const scanOf = (name: keyof typeof FLOORS) => `vec2(${Object.keys(FLOORS).indexOf(name)}.0, ${FLOORS[name].toFixed(2)})`;
 
 /** Numbers that look like chance for every spot, and soft clouds made of them. */
 export const clouds = /* glsl */ `
@@ -14,7 +15,12 @@ export const scans = /* glsl */ `
   uniform float uFloorOn; uniform mediump sampler2DArray uFloorDetail;
   vec3 scanAt(vec3 spot, vec2 dx, vec2 dy) { return 2.0 * textureGrad(uFloorDetail, spot, dx, dy).rgb; }
   /** Wet gravel, in a bed or at a shore. Water brings out its pattern. */
-  vec3 pebbles(vec2 at, vec2 dx, vec2 dy) { const vec2 scan = ${kind("gravel")}; vec3 light = scanAt(vec3(at / scan.y, scan.x), dx / scan.y, dy / scan.y); return light * light; }`;
+  vec3 pebbles(vec2 at, vec2 dx, vec2 dy) { const vec2 scan = ${scanOf("gravel")}; vec3 light = scanAt(vec3(at / scan.y, scan.x), dx / scan.y, dy / scan.y); return light * light; }`;
+
+/** Ground without a pattern changes in patches to the same scan, turned and smaller, or people would see how it repeats. Goes after `clouds`. */
+export const patches = /* glsl */ `
+  const vec2 TURNED = vec2(0.545, 0.839); const float SMALLER = 0.83;
+  float patchAt(vec2 at, vec2 scan, float ragged) { return smoothstep(0.38, 0.62, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged); }`;
 
 /** `underfoot` draws the ground right around someone from scans of real ground. `at` is the spot, `c` the photo with its streets so far, and `n` which way the ground faces. */
 export const floorShader = /* glsl */ `
@@ -22,6 +28,7 @@ export const floorShader = /* glsl */ `
   ${scans}
   uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor; uniform mediump sampler2DArray uFloorShape;
   ${clouds}
+  ${patches}
   /** One scan at this spot, turned as way says: its light and dark, and which way its little bumps face. How fast the spot changes from pixel to pixel comes along, so no line shows where one scan ends and the next begins. */
   void scanned(vec2 at, vec2 dx, vec2 dy, vec2 way, vec2 scan, float close, out vec3 light, out vec2 slope) {
     mat2 turned = mat2(way.x, -way.y, way.y, way.x) / scan.y; vec3 spot = vec3(turned * at, scan.x); dx = turned * dx; dy = turned * dy;
@@ -54,16 +61,16 @@ export const floorShader = /* glsl */ `
     float laid = floor(texelFetch(uFloor, ivec2(mod(at, uFloorWide) / ${FLOOR_PIXEL.toFixed(3)}), 0).a * 255.0 + 0.5), turn = mod(laid, ${PATTERN}.0) * ${(Math.PI / LAID).toFixed(6)}, setts = step(${PATTERN - 0.5}, laid);
     vec2 way = vec2(cos(turn), sin(turn)), slope = vec2(0.0);
     // Every spot shows one scan, the one there is most of. Its number, and how wide it is.
-    vec2 scan = stones > 0.5 ? (setts > 0.5 ? ${kind("setts")} : ${kind("stones")}) : grass > max(gravel, asphalt + bare) ? ${kind("grass")} : gravel > asphalt + bare ? ${kind("gravel")} : ${kind("asphalt")};
+    vec2 scan = stones > 0.5 ? (setts > 0.5 ? ${scanOf("setts")} : ${scanOf("stones")}) : grass > max(gravel, asphalt + bare) ? ${scanOf("grass")} : gravel > asphalt + bare ? ${scanOf("gravel")} : ${scanOf("asphalt")};
     // Farther away, a pixel is as wide as many stones. Light and dark alone show the shape there.
     float close = 1.0 - smoothstep(0.03, 0.06, across);
-    // Ground without a pattern changes in patches to the same scan, turned and smaller, or people would see how it repeats. One goes over softly into the other, grain by grain, because each catches the sun a little differently.
-    float other = stones > 0.5 ? 0.0 : smoothstep(0.38, 0.62, cloud(at * 0.55 + scan.x * 17.0) + 0.2 * ragged);
+    // One patch goes over softly into the other, grain by grain, because each catches the sun a little differently.
+    float other = stones > 0.5 ? 0.0 : patchAt(at, scan, ragged);
     if (stones <= 0.5) way = vec2(1.0, 0.0);
     vec3 light = vec3(1.0);
     if (other < 1.0) scanned(at, dx, dy, way, scan, close, light, slope);
     if (other > 0.0) {
-      vec3 second; vec2 leaning; scanned(at, dx, dy, vec2(0.545, 0.839), scan * vec2(1.0, 0.83), close, second, leaning);
+      vec3 second; vec2 leaning; scanned(at, dx, dy, TURNED, scan * vec2(1.0, SMALLER), close, second, leaning);
       if (other < 1.0) other = clamp(other + 3.0 * (second.g - light.g) * other * (1.0 - other), 0.0, 1.0);
       light = mix(light, second, other); slope = mix(slope, leaning, other);
     }

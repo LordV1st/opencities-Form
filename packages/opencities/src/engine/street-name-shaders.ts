@@ -42,7 +42,7 @@ export const nameFragment = /* glsl */ `
     vec3 paint = mix(vec3(0.97, 0.96, 0.93), vec3(0.25, 0.27, 0.31), white), bed = mix(vec3(0.20, 0.21, 0.23), vec3(0.93, 0.95, 0.98), white), c = mix(bed, paint, ink / all);
     #ifdef PHOTO
     // From far away, the shadow of a bridge or a row of houses would only take letters out of a name.
-    c = onGround(c, vPos, mix(unblocked(vPos, vec3(0.0, 1.0, 0.0)), 1.0, 0.7 * ${beyond}), uStorm);
+    c = onGround(c, vPos, mix(unblocked(vPos, vec3(0.0, 1.0, 0.0)), 1.0, 0.7 * ${beyond}), uStorm, vec3(0.0));
     #else
     c *= uGround;
     #endif

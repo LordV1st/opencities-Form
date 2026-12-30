@@ -7,8 +7,8 @@ import { putOnMap } from "./oelde-park-kit.mjs";
 import { bricks, copper, frameOn, pen, sandstone, slats } from "./oelde-rathaus-kit.mjs";
 
 const { abs, cos, max, min, PI, sin } = Math;
-/** The church's grid: x runs along the nave to the choir, y to the north. */
-const S = frameOn(441272.8, 5735554.9, 16);
+/** The church's grid: x runs along the nave to the choir, y to the north. The mesh that gave the heights below shows the ground at 137.25 m, and the map's laser scan at 135.9 m. In photos both doors stand on the paving, so the church stands on the map's ground. */
+const MESH = frameOn(441272.8, 5735554.9, 16), S = ([x, y, z]) => MESH([x, y, z - 1.35]);
 const GROUND = 137.25, LOW = 136.5, MID = 2.95;
 const PICTURES = [
   bricks({ w: 640, h: 624, across: 10, rows: 32, tones: ["#6b4637", "#5f3f34", "#774e3e", "#4f3a34", "#845a47", "#3d3330", "#6b4c3f"], joint: "#a3957f", k: 41 }),
@@ -133,7 +133,7 @@ function choir(P) {
   if (!P.light) for (const [a, b] of [[[x0, y1], [x0, y0]], [[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]]]) { const f = P.wall(S, a, b), c = f.long / 2; f.box(L.moss, -0.05, f.long + 0.05, top - 0.02, top + 0.12, -0.35, 0.08, { skip: "" }); foot(P, f, 0, f.long, 0); const w = pointed(c, 0.35, 138.7, 139.6, 140.1); lancet(P, f, LANCET, w, { lights: 1, foils: 0, deep: 0.02, d: 0.06, sill: 0.15 }); }
 }
 await putOnMap("st-vitus-suenninghausen", {
-  name: "St. Vitus", building: "w360022642", source: "https://commons.wikimedia.org/wiki/Category:St._Vitus_(Sünninghausen)", spot: S.park([0, 2]), phone: true, open: false,
+  name: "St. Vitus", building: "w360022642", source: "https://commons.wikimedia.org/wiki/Category:St._Vitus_(Sünninghausen)", spot: MESH.park([0, 2]), phone: true, open: false,
   draw: (m, light, phone) => { const P = pen(m, { light, phone }); tower(P); nave(P); choir(P); },
   notes: "Drawn by code after photos on Wikimedia Commons by smial (Free Art License 1.3) and Kateer (CC BY-SA 3.0) and a public 3D mesh of 2019 that were only looked at and measured. No picture of a real wall is used. Estimated: the cross on the spire, the tracery, the windows of the choir and the walls of the sacristy, which trees hide, and the single bricks.",
 }, PICTURES);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { aside } from "./aside.ts";
+import { into } from "./aside.ts";
 import type { Ask } from "./helper.ts";
 import { type Pit, pitWalls, sunk } from "./pit.ts";
 import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
@@ -107,13 +107,7 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
     only.add(o);
     return m;
   });
-  const before = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-  renderer.setRenderTarget(target);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  aside(renderer, () => renderer.render(only, eye));
-  renderer.setRenderTarget(before);
-  renderer.setClearColor(color, alpha);
+  into(renderer, target, () => renderer.render(only, eye));
   used.forEach((m) => m.dispose());
   paint.forEach((p) => p.geometry.dispose());
   return target;
@@ -123,7 +117,7 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, small = false, wide = false, laid?: Laid | null, ask?: Ask | null) {
   const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && !hills.relief ? finerFor(hills) : undefined);
   const map = { value: null as THREE.Texture | null };
-  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(uniforms.uAround && { SKYLIGHT: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(uniforms.uAround && { SKYLIGHT: 1 }), ...(uniforms.uLamps && { LAMPS: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
   const patches = hills.relief ? reliefPatches(hills.relief, material, small, grid, hills.relief.ground, laid, ask) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;

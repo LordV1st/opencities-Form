@@ -131,7 +131,7 @@ export const pillarFragment = /* glsl */ `
     #ifdef PHOTO
     if (sun > 0.0) { lookAround(vWorld, n, vWorld); sun *= reached(vWorld, n); }
     #endif
-    vec3 light = uShade * mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y) + uBeam * sun * 0.6;
+    vec3 light = uShade * overcast(mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y), uStorm) + uBeam * sun * 0.6;
     // Close to the ground less of the sky gets there.
     light *= mix(0.62, 1.0, smoothstep(0.0, 0.5, vAt.y + ${f(PLINTH)}));
     vec3 r = reflect(-eye, n); float graze = pow(1.0 - max(dot(n, eye), 0.0), 5.0), spark = pow(max(dot(r, normalize(uDisc)), 0.0), mix(260.0, 40.0, rough)) * step(0.001, sun), much = coat + (coat > 0.0 ? 0.55 : 0.0) * graze;

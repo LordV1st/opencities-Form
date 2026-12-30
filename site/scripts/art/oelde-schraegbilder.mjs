@@ -1,9 +1,9 @@
-// Three buildings of Oelde whose roofs were plainly wrong on the map: an office beside the town hall, a row of shops and flats on Ruggestraße, and the hall beside the church in Stromberg.
+// Four buildings of Oelde whose roofs were plainly wrong on the map: an office beside the town hall, a row of shops and flats on Ruggestraße, the hall beside the church in Stromberg, and a home on Zur Axt.
 // Nobody published a free photo of them. Their walls are measured in the oblique aerial photos that the district of Warendorf shows on its map portal, straightened into meters. Roofs and their heights come from the district's 3D mesh of 2019, and their colors from the state's aerial photo of March 2026.
 import { house, line, PANE, shade, ZINC } from "./oelde-strassen.mjs";
 import { rect } from "./oelde-tools.mjs";
 
-/** The district's map portal, whose oblique photos and 3D mesh show all three, and the state's aerial photos. */
+/** The district's map portal, whose oblique photos and 3D mesh show all of them, and the state's aerial photos. */
 const sources = (way) => ["https://geoportal.kreis-warendorf.de/", "https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/dop/", `https://www.openstreetmap.org/way/${way}`];
 const HEIGHTS = "No published height was found, so none is given as a fact. Heights and the roof are measured in the district's 3D mesh of 2019, and the walls in its oblique aerial photos of 2019 (Kreis Warendorf). An aerial photo of March 2026 (Geobasis NRW) shows the same roofs.";
 
@@ -154,7 +154,7 @@ export function kreuzkirche_anbau() {
   const inner = [[4.6, 14], [7.2, 11.5], [9.8, 9.3], [13.6, 7.5]], outer = arc.map(([x, y]) => [x - 0.25, y - 0.45]);
   for (const [line, z] of [[inner, 4.98], [outer, 4.66]]) for (let i = 0; i + 1 < line.length; i++) beam([...line[i], z], [...line[i + 1], z], 0.14);
   for (const [[x, y], z] of [...[1, 2].map((i) => [inner[i], 4.8]), ...[0, 2, 4, 7].map((i) => [outer[i], 4.5])]) block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, 0, z, BEAM);
-  for (const [x, y, z] of [[7.9, 12.8, 5.1], [7.4, 11.2, 5.2], [9.5, 8.5, 5.4], [13.9, 9, 5.1], [17.3, 8.6, 5]]) block(x - 0.18, x + 0.18, y - 0.18, y + 0.18, z, z + 0.18, WHITE);
+  for (const [x, y, z] of [[7.9, 12.8, 4.96], [7.4, 11.2, 5.06], [9.5, 8.5, 5.24], [13.9, 9, 5.03], [17.3, 8.6, 5]]) block(x - 0.18, x + 0.18, y - 0.18, y + 0.18, z, z + 0.18, WHITE);
 
   // The roofed way toward the church
   const way = [[20.35, 5.6], [30.63, 4.02], [30.39, 2.03], [35.2, 1.4], [35.75, 6.85], [31.09, 7.5], [20.54, 8.89]]; add(way, 5.2, 5.72, WHITE, { roofColor: FLAT });
@@ -165,4 +165,33 @@ export function kreuzkirche_anbau() {
     { id: "w931362193", ...about, shapeSources: sources(931362193), notes: `${notes} The beams of the pergola are measured one by one only near its middle, and its posts, the posts of the roofed way and how gates and windows are divided are estimated.`, sections: b.out },
     { id: "w931362194", ...about, shapeSources: sources(931362194), notes: `${notes} Its walls can't be seen well in the photos, so they are left plain.`, sections: small.out },
   ];
+}
+
+/** A home on Zur Axt, only called "Haus" because people live there: red brick under a gray gabled roof. Behind the house, the roof goes on over a balcony two meters deep. The state's 3D model cuts every roof off at the walls in the land register, so the map had only a narrow strip of that side, and the roof seemed to have a single slope. */
+export function zur_axt_30() {
+  const b = house(441893.456, 5742081.317, 138.18), { add, block, chimney, gutter, plane, wall } = b, W = 11.22, D = 7.86, BACK = 9.75, WING = W - 0.3;
+  const BRICK = "#743825", TILE = "#55585c", MOSS = "#6c6a68", SLATE = "#4a4d52", EDGE = "#c9c8c4", WHITE = "#e6e6e2", FRAME = "#eceae4";
+  const foot = [0, 2.75], ridge = [6.76, 6.83], end = [BACK, 4.96], front = line(foot, ridge), back = line(ridge, end), thick = 0.2, below = (y) => back(y) - thick / 2;
+  // The left part of the front stands farther back, and the roof ends there with it
+  const LEFT = 4.55, NOTCH = 1.21, plan = (y) => [[LEFT, 0], [W, 0], [W, y], [0, y], [0, NOTCH], [LEFT, NOTCH]];
+  add(plan(D), 0, 2.6, BRICK); plane(plan(ridge[0]), 2.5, ([, y]) => front(y), BRICK, TILE); add(rect(0, W, ridge[0], D), 2.5, below(ridge[0]), BRICK, { roof: "slope", rise: below(ridge[0]) - below(D), toward: [0, 1] });
+  // Behind, the roof is only as thick as its boards. The gable toward the side street goes on under it, and the other side is open
+  add(rect(0, W, ridge[0], BACK), end[1] - thick, ridge[1], EDGE, { roof: "board", rise: ridge[1] - end[1], toward: [0, 1], roofColor: MOSS });
+  plane(rect(WING, W, D - 0.05, BACK - 0.05), 0, ([, y]) => below(y), BRICK);
+  wall([W, 0], [W, 1]).verge([foot, ridge, end], 0.12, EDGE, TILE, { thick }); wall([0, 0], [0, -1]).verge([[-BACK, end[1]], [-ridge[0], ridge[1]], [-NOTCH, front(NOTCH)]], 0.12, EDGE, TILE, { thick });
+  gutter(LEFT, W + 0.1, -0.05, foot[1]); gutter(-0.1, LEFT, NOTCH - 0.05, front(NOTCH)); gutter(-0.1, W + 0.1, BACK + 0.1, end[1]);
+  chimney(6.75, 4.3, 1.35, 0.8, 5, 7.5, SLATE, "#c9c6be");
+
+  // The balcony runs along the whole back, with white panels between its posts
+  const RAIL = BACK - 0.1; block(0, WING, D - 0.05, RAIL, 2.42, 2.75, WHITE);
+  for (const [f, n] of [[wall([WING, RAIL], [0, RAIL]), 3], [wall([0, RAIL], [0, D]), 1]]) {
+    f.box(0, f.long, 3.02, 3.75, -0.01, WHITE, { back: -0.05 }); for (let i = 0; i < n; i++) { const u = (i * f.long) / n; f.box(u, u + 0.08, 2.7, 3.8, 0, FRAME, { back: -0.08 }); }
+  }
+  const window = (f, u, w, z0, z1, more) => f.win(u, w, z0, z1, { frame: FRAME, sill: true, sillColor: EDGE, ...more }), rear = wall([WING, D], [0, D]);
+  window(rear, 1.6, 1.6, 3.6, 4.95); window(rear, 4.2, 0.95, 2.8, 4.95, { sill: false }); window(rear, 6.2, 2, 3.6, 4.95); window(rear, 9.3, 1.4, 3.6, 4.95);
+  window(rear, 1.7, 1.6, 0.9, 2.25); window(rear, 5.4, 2.6, 0.08, 2.25, { cols: 3, sill: false }); window(rear, 9.2, 1.6, 0.9, 2.25);
+  // The way in, under a flat canopy
+  const f = wall([LEFT, 0], [W, 0]); block(4.75, 7.75, -1.05, 0.02, 2.08, 2.22, WHITE); f.box(0.7, 2.6, 0, 0.12, 0.9, "#b4ada0", { back: 0 });
+  f.door(1.5, 1, 0.12, 2.06, FRAME, { pane: PANE }); window(f, 4.8, 1.6, 0.95, 2.25); window(wall([0, NOTCH], [LEFT, NOTCH]), 2.2, 1.9, 0.95, 2.4);
+  return { id: "w348389901", zero: 86.43, brick: BRICK, name: "Haus", shapeSources: sources(348389901), notes: `${HEIGHTS} The ridge has the height of the state's 3D model LoD2. The roof, the balcony, the chimney and the canopy are measured. Windows and doors lie in the shade in every photo, so they are estimated, and so are the posts of the balcony. The low roofs that join the house in the garden and at its side are left out.`, sections: b.out };
 }
