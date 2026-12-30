@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { aside } from "./aside.ts";
+import { into } from "./aside.ts";
 import type { Ask } from "./helper.ts";
 import { type Pit, pitWalls, sunk } from "./pit.ts";
 import { CLEARANCE, openings, WALL_HALF, type Tunnel } from "./tunnel.ts";
@@ -107,13 +107,7 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
     only.add(o);
     return m;
   });
-  const before = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-  renderer.setRenderTarget(target);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  aside(renderer, () => renderer.render(only, eye));
-  renderer.setRenderTarget(before);
-  renderer.setClearColor(color, alpha);
+  into(renderer, target, () => renderer.render(only, eye));
   used.forEach((m) => m.dispose());
   paint.forEach((p) => p.geometry.dispose());
   return target;

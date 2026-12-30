@@ -6,6 +6,7 @@ export const LINKS = {
   town: "https://www.oelde.de/de/bauen-wohnen-umwelt/bauen-mieten-wohnen/wohnbaugrundstuecke/weitkamp-ii/",
   /** Every plot with its size and the lines of the building fields, drawn by surveyors in September 2024. */ survey: "https://www.oelde.de/medien/bauen-wohnen-umwelt/bauen-mieten-wohnen/wohnbaugrundstuecke/12192-240911-bauplatzgroessengrenzmasse.pdf",
   /** What the town tells builders about soil and water, from July 2024. */ soil: "https://www.oelde.de/medien/bauen-wohnen-umwelt/bauen-mieten-wohnen/wohnbaugrundstuecke/weitkampweg-merkblatt-fuer-bauherren-ergaenzt-2024.pdf",
+  /** How the streets will look once they are finished, drawn by engineers in September 2025. */ streets: "https://www.oelde.de/medien/bauen-wohnen-umwelt/bauen-mieten-wohnen/wohnbaugrundstuecke/strassenausbau-weitkamp-ii-update-sep-2025.pdf",
 };
 const TWINS = ["Doppelhäuser", "Beide Hälften gleich in Traufhöhe, Dachneigung und Material"], ROW = ["Gestaltung", "Alle Häuser einer Reihe gleich in Traufhöhe, Dachneigung und Material"], GREEN = ["Flachdach", "Muss begrünt sein, bis 5 Grad Neigung"];
 const HIPPED = ["Walmdach", "Nur als Ausnahme. Der First ist dann höchstens ein Drittel so lang wie die Traufe"], THIRD = ["Drittes Geschoss", "Muss zurückspringen, auf drei Seiten 1 m und auf einer 2 m"];
@@ -66,11 +67,10 @@ export function plotsOf({ at, plots }) {
   const ring = ringAt(at);
   return plots.map((p) => { const outline = ring(p.ring); return { ...p, id: p.nr, ring: outline, room: ring(p.room), walk: ring(p.walk)[0], ...spanOf(outline) }; });
 }
-/** The plan for the 3D map, with its houses in one color of `WALLS`, or in the mix of the file without `wall`. */
-export const draftOf = ({ at, kinds, houses, floors, hedges, trees }, wall) => ({
-  at, kinds, floors, hedges, trees,
-  houses: houses.map(({ nr, wall: own, tile, door, ...house }) => { const w = WALLS[wall ?? own]; return { ...house, paint: { [PAINT.wall]: w.color, [PAINT.accent]: w.accent, [PAINT.tile]: TILES[tile].color, [PAINT.door]: DOORS[door] }, ...(w.brick && { brick: [PAINT.wall] }) }; }),
-});
+/** The houses in one color of `WALLS`, or in the mix of the file without `wall`. */
+export const paintedOf = (houses, wall) => houses.map(({ nr, wall: own, tile, door, ...house }) => { const w = WALLS[wall ?? own]; return { ...house, paint: { [PAINT.wall]: w.color, [PAINT.accent]: w.accent, [PAINT.tile]: TILES[tile].color, [PAINT.door]: DOORS[door] }, ...(w.brick && { brick: [PAINT.wall] }) }; });
+/** The plan for the 3D map: the streets of bauland-strassen.json, and with `built`, which is bauland-haeuser.json, the houses and gardens beside them. */
+export const draftOf = ({ at, streets }, built, wall) => ({ at, kinds: {}, hedges: [], trees: [], ...built, floors: [...streets, ...(built?.floors ?? [])], houses: paintedOf(built?.houses ?? [], wall) });
 
 const NOISE = { III: "III", IV: "IV, der lautere", "III und IV": "teils III, teils IV" };
 /** The card of a plot: what may be built there, and whether the town still sells it. On a phone it opens low, so that the plot stays in view, and the rules of the zone say the rest. `shown` is whether the model house stands there. */

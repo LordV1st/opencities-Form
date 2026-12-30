@@ -52,13 +52,15 @@ const angleOf = ({ u }) => (atan2(u[1], u[0]) * 180) / PI;
 
 // ---- The plots, and what lies beyond each of their edges.
 const FLUR = "055292111", USES = { Wohnbaufläche: "plot", Straßenverkehr: "street", Grünanlage: "green" };
+/** The outline as the register has it, with the same corners as those of the neighbors, and one without the corners that lie on a straight line. */
+const outlines = (outline) => ({ outline, ring: straight(outline) });
 async function parcels() {
   const { features } = await getJson("https://ogc-api.nrw.de/lika/v1/collections/flurstueck/items?f=json&limit=1000&bbox=8.1635,51.8265,8.1742,51.8312", { maxAge: RECENT });
   return features.flatMap(({ properties: p, geometry: { type, coordinates } }) => {
     // Some parcels are only a few square centimeters large.
     if (p.flurschl !== FLUR || p.flaeche < 1) return [];
     const [outer] = type === "MultiPolygon" ? coordinates[0] : coordinates;
-    return [{ nr: Number(p.flstnrzae), use: USES[p.tntxt?.split(";")[0]] ?? "open", area: round(p.flaeche), street: p.lagebeztxt?.split(";")[0], ring: straight(outer.slice(0, -1).map(([lon, lat]) => meters([lat, lon]))) }];
+    return [{ nr: Number(p.flstnrzae), use: USES[p.tntxt?.split(";")[0]] ?? "open", area: round(p.flaeche), street: p.lagebeztxt?.split(";")[0], ...outlines(outer.slice(0, -1).map(([lon, lat]) => meters([lat, lon]))) }];
   });
 }
 /** An edge in stretches, by what lies beyond them: `[{ to, nr, from, till }]` in meters along it. */
@@ -114,12 +116,16 @@ function wayIn(front, run, ring, x0, x1, y, house) {
   const way = [at(from, 0.05), at(from + wide, 0.05), at(x1, bend), ...(y > bend + 0.01 ? [at(x1, y), at(x0, y)] : []), at(x0, bend)];
   return way.every((p) => away(p, ring) < 0.12) ? { way, bent: abs(from - x0) } : null;
 }
+/** What the town paves, as outlines and their holes, and whether a spot lies on it. */
+const PAVED = json("bauland-strassen.json").streets.filter((f) => f.kind !== "verge").map(({ ring, holes = [] }) => [ring, ...holes].map(pairsOf));
+export const isPaved = (p) => PAVED.some(([ring, ...holes]) => inside(p, ring) && !holes.some((h) => inside(p, h)));
+
 /** The best spot for one of these kinds on a plot of its own. `twin` is the plot of the other half of the house, and `back` how far that one stands from the street. */
 function placed(plot, kinds, twin, back) {
   const { ring, field, edges, zone, area } = plot, { flats } = ZONES[zone], apart = apartOf(zone), shared = twin && edges.find((e) => e.runs.some((r) => r.nr === twin && r.till - r.from > 5));
-  const ways = edges.flatMap((front) => { const run = front.runs.filter((r) => r.to === "street" && r.till - r.from > 1.5).sort((a, b) => b.till - b.from - a.till + a.from)[0]; return run ? [{ front, run }] : []; }), long = ways.filter(({ front }) => front.long > 8);
+  const ways = edges.flatMap((front) => { const run = front.runs.filter((r) => r.to === "street" && r.till - r.from > 1.5).sort((a, b) => b.till - b.from - a.till + a.from)[0]; return run ? [{ front, run }] : []; }), paved = ways.filter(({ front, run }) => isPaved(spotOn(front)((run.from + run.till) / 2, -1.2))), long = (paved.length ? paved : ways).filter(({ front }) => front.long > 8);
   let best = null;
-  // Short edges are the cut corners at a crossing, or the narrow way to a plot in the second row.
+  // Nobody drives in across the green strip beside the road in the east, except to a plot that has no other way. Short edges are the cut corners at a crossing, or the narrow way to a plot in the second row.
   for (const { front, run } of long.length ? long : ways) {
     const [from, to] = spanOn(front, ring), deep = spanOn({ a: front.a, u: front.v }, ring)[1], flip = Boolean(shared) && dot(sub(go(shared.a, shared.u, shared.long / 2), front.a), front.u) < (from + to) / 2, others = edges.filter((e) => e !== front && e !== shared);
     for (const [rank, kind] of kinds.entries()) {
@@ -184,10 +190,11 @@ function roomOf({ nr, zone, ring, field, edges }) {
 /** Everything on one plot: the house, where cars and people come in, the terrace and a tree. Later floors cover earlier ones. */
 function settled({ plot, front, kind, flip = false, x, y, car }, random) {
   const { wide, deep, door, garage } = KINDS[kind], turn = angleOf(front), at = spotOn(front), { ring, zone, edges } = plot, { flats } = ZONES[zone], sunny = sunniest(kind, front, flip), side = (v) => (flip ? x + wide - v : x + v);
-  const floors = [], trees = [], built = [boxOn(front, x, x + (garage?.x0 ?? wide), y, y + deep)], gaps = [], houses = [], lay = (what, outline) => floors.push({ kind: what, turn: tenth(turn), ring: flat(outline) });
+  const floors = [], trees = [], built = [], gaps = [], houses = [], lay = (what, outline) => floors.push({ kind: what, turn: tenth(turn), ring: roundTo(outline.flat()) });
   const house = (name, x0, y0) => houses.push({ kinds: name, at: roundTo(at(x0, y0)), turn: round(turn * 100) / 100, ...(flip && { flip: true }) });
   house([kind, ...(sunny ? [`${kind}:${sunny.extra}`] : [])], flip ? x + wide : x, y);
-  lay("lawn", ring);
+  lay("lawn", plot.outline);
+  built.push(boxOn(front, x, x + (garage?.x0 ?? wide), y, y + deep));
   /** Something flat on the grid of the front, if all of it lies on the plot. */
   const patch = (what, x0, x1, y0, y1) => { const box = boxOn(front, min(x0, x1), max(x0, x1), y0, y1), ok = within(box, ring); if (ok) lay(what, box); return ok; };
   /** The way from the street to a spot. */
@@ -195,11 +202,12 @@ function settled({ plot, front, kind, flip = false, x, y, car }, random) {
   /** How many square meters may still be built on or paved. */
   const left = () => coverOf(plot)[1] - built.reduce((sum, b) => sum + areaOf(b), 0) - floors.reduce((sum, f) => sum + (f.kind === "stones" || f.kind === "slabs" ? areaOf(pairsOf(f.ring)) : 0), 0);
   const step = side(door), low = y - 0.9;
+  let /** The ground below a carport, which is open. */ under = null;
   if (flats) {
     if (car) {
       way("stones", car.way);
       // Eight spaces beside the lane, and a tree in the bed at each end.
-      const right = car.x0 > x, [lane, park] = right ? [[car.x0, car.x0 + 5.5], [car.x0 + 5.6, car.x1]] : [[car.x1 - 5.5, car.x1], [car.x0, car.x1 - 5.6]];
+      const right = car.x0 > x, [lane, park] = right ? [[car.x0, car.x0 + 5.5], [car.x0 + 5.5, car.x1]] : [[car.x1 - 5.5, car.x1], [car.x0, car.x1 - 5.5]];
       patch("stones", ...lane, 0.6, car.y + car.long); patch("stones", ...park, car.y, car.y + car.long);
       for (let i = 1; i < 8; i++) patch("slabs", ...park, car.y + (car.long * i) / 8 - 0.06, car.y + (car.long * i) / 8 + 0.06);
       const m = (park[0] + park[1]) / 2; for (const [a, b] of [[car.y + car.long, car.y + car.long + 2.4], [car.y - 0.1, car.y + 0.1]]) if (b - a > 1 && patch("bed", ...park, a, b)) for (const t of [m - 1.3, m + 1.3]) trees.push(at(t, (a + b) / 2));
@@ -211,7 +219,7 @@ function settled({ plot, front, kind, flip = false, x, y, car }, random) {
       way("stones", car.way);
       const open = random() < 0.35 ? "carport" : "garage";
       // On the smallest plots the car stands in the open, or nothing would be left for a terrace.
-      if (left() > GARAGE.wide * GARAGE.deep + 14) { house([open], flip ? car.x1 : car.x0, car.y); built.push(boxOn(front, car.x0, car.x1, car.y, car.y + car.long)); }
+      if (left() > GARAGE.wide * GARAGE.deep + 14) { house([open], flip ? car.x1 : car.x0, car.y); built.push(boxOn(front, car.x0, car.x1, car.y, car.y + car.long)); if (open === "carport") under = built.at(-1); }
     }
     // The middle houses of a terrace have their parking space in front of them.
     else { const [a, b] = flip ? [x + 0.1, x + 2.6] : [x + wide - 2.6, x + wide - 0.1]; way("stones", boxOn(front, a, b, 0.05, LIMITS.garage)); }
@@ -232,6 +240,8 @@ function settled({ plot, front, kind, flip = false, x, y, car }, random) {
   if (zone !== 3 && !plan.strip.includes(plot.nr) && corners.length) trees.push(corners[floor(random() * corners.length)]);
   // Whoever wants to walk here starts in the street, on the way to the door.
   const walk = at(gaps.at(-1) === straightOn ? step : (drive.way ? dot(sub(drive.way[0], front.a), front.u) + 1.5 : (drive.x0 + drive.x1) / 2), -2.5);
+  // It counts as built on already, so it isn't laid before the terrace has its size.
+  if (under) lay("stones", under);
   return { houses, floors, trees, built, gaps, walk };
 }
 
