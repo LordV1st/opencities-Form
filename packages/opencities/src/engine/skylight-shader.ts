@@ -56,7 +56,7 @@ export const skylight = /* glsl */ `
     // A wall can see no more than half of the sky, so that is all of it here.
     float sky = min(mix(min(1.0, rising(0.5) * 2.0), overhead(), up), own);
     vec3 back = mix(hereBelow * (1.0 - smoothstep(6.0, 30.0, hereOver)) + hereBeside.rgb * 1.4, hereBeside.rgb * (1.0 - smoothstep(1.0, 2.6, hereOver)), up);
-    return mix(before, ambient * mix(0.2, 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, hereKnown);
+    return mix(before, ambient * mix(mix(0.2, 0.36, up), 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, hereKnown);
   }
   vec3 skylit(vec3 ambient, vec3 n) { return skylit(ambient, ambient, 1.0, n); }
   /** The same for ground, whose light is one number: the sun is most of it where it shines, and the sky is all of it in the shade. */
@@ -68,10 +68,10 @@ export const skylight = /* glsl */ `
   float footed(float guess) { return mix(guess, 1.0, 0.8 * uAroundOn.x); }
   /** How much of the sky the leaves of a tree see. */
   float crowned() { return mix(1.0, mix(0.45, 1.08, rising(1.0)), hereKnown); }
-  /** How much of the sun gets past the trees. Right above the ground it is 1, because trees lay their shadows there themselves. */
+  /** How much of the sun gets past the trees. A fifth of it does, or a roof beside a lit one would look black. Right above the ground it is 1, because trees lay their shadows there themselves. */
   float leafy() {
     float top = hereBeside.a * ${num(SHADE)};
-    return mix(1.0, smoothstep(top - 1.0, top + 0.6, hereToSun), smoothstep(0.3, 1.3, hereToSun) * smoothstep(0.2, 1.2, top) * 0.95 * hereKnown);
+    return mix(1.0, smoothstep(top - 1.0, top + 0.6, hereToSun), smoothstep(0.3, 1.3, hereToSun) * smoothstep(0.2, 1.2, top) * 0.8 * hereKnown);
   }
   #else
   void lookAround(vec3 p, vec3 n, vec3 q) {}
