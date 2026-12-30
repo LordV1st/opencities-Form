@@ -168,7 +168,32 @@ const windPlan = async () => {
   await step(await page.evaluate(() => Number(document.querySelector("#sheet input[type=range]").max))); const all = await planned();
   expect(all.length > allowed.length && all.includes("asked") && /ist offen/.test(await words()), "The last step of the wind turbines doesn't show what somebody applied for");
   await wait(3000); await shot("windplan");
+  // Close to one of those its ring gets pale. As long as people see it, a tap on it means the turbine and not the field behind.
+  await page.evaluate(() => { const { oelde } = window, t = oelde.turbines().all.find((t) => !t.since && !t.permit); oelde.setCamera({ at: t.at, facing: 38, distance: 460, rise: 0.2, lift: oelde.knoll(t.at) + t.tip + 12 }); });
+  await wait(1500); await arrived();
+  await page.evaluate(() => { const { oelde } = window, { all, status } = oelde.turbines(), t = all.find((t) => !t.since && !t.permit), { x, z } = status().find((s) => s.id === t.id), spot = oelde.inFront(x, z, t.tip + 12); oelde.tap(spot.x, spot.y); });
+  await page.waitForFunction(() => /^Windrad /.test(document.querySelector("#title").textContent), null, { timeout: 15_000 }).catch(async () => wrong.push(`A tap on the ring of a turbine that somebody applied for opens "${await page.textContent("#title")}"`));
+  await shot("windring"); await press("#back");
+  await page.waitForFunction(() => document.querySelector("#title").textContent === "Windräder" && document.querySelector("#sheet input[type=range]"), null, { timeout: 30_000 });
   await step(0); expect(!(await planned()).length, "Planned wind turbines stay after the slider went back to today");
+  // From so high over the city nobody sees a bus, so a tap where one drives doesn't open its card.
+  const { buses, lines } = await page.evaluate(async () => {
+    const { oelde } = window, [lat, lon] = oelde.place.center, card = document.querySelector("#city [role=dialog]"), { angle, ...was } = oelde.gaze().goal, lines = [];
+    oelde.buses(9 * 3600, 0); for (let i = 0; i < 3 || (!oelde.buses().buses.length && i < 60); i++) await new Promise(requestAnimationFrame);
+    const { buses } = oelde.buses();
+    for (const { x, z } of buses.slice(0, 5)) {
+      oelde.setCamera({ at: [lat - z / 111320, lon + x / (111320 * Math.cos((lat * Math.PI) / 180))], facing: 0, distance: 14_000, rise: 1.2, lift: 0 });
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+      const spot = oelde.inFront(x, z, 1.6); oelde.tap(spot.x, spot.y);
+      if (card.childElementCount) lines.push(card.innerText.slice(0, 40));
+    }
+    oelde.setCamera({ ...was, facing: (-angle * 180) / Math.PI });
+    return { buses: buses.length, lines };
+  });
+  expect(buses && !lines.length, `From high over the city a tap opens ${buses ? `buses that nobody sees: ${lines}` : "nothing, because no bus drives"}`);
+  // Another tap may have opened the card of a field or a street.
+  await wait(1000); await page.evaluate(() => document.querySelector("#sheet.card:not([hidden]) #back:not([hidden])")?.click());
+  await page.waitForFunction(() => document.querySelector("#title").textContent === "Windräder" && document.querySelector("#sheet input[type=range]"), null, { timeout: 30_000 }).catch(() => wrong.push("The theme of the wind turbines doesn't come back from the card of something else"));
 };
 /** Waits until everything that the view needs is there. */
 const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(), trees = JSON.stringify(window.oelde.treeStatus()); window.calm = s && !s.waiting && s.ready[2] && trees === window.trees ? window.calm + 1 : 0; window.trees = trees; return window.calm > 4; }, null, { timeout: 240_000, polling: 500 }));
