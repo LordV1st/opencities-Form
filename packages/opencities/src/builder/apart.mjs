@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundFrom } from "./bridges.mjs";
+import { without } from "../engine/data.ts";
 import { groundOf } from "../engine/hills.ts";
 import { zeroOf } from "../engine/sea.mjs";
 import { fieldsWith, groundWith, LINES, NOTHING, THINGS, thingsWith, treesWith, waterWith } from "./extras.mjs";
@@ -21,15 +22,12 @@ export const extrasIn = (folder) => all(folder, "extras");
 
 /** Puts a model into a finished scene, in place of its plain blocks. Everything else stays as it is, so this works for every place. `hills` is the ground it stands on, from `hillsIn`, where the place has finer heights. A new model of a building takes the place of its old one, unless `beside` says that both have files of their own. */
 export function addToScene(scene, model, center, hills = scene.hills, beside = false) {
-  const ids = replacedBy([model]), gone = [...(scene.gone ?? [])], old = new Set(gone), placed = placeModel(model, center, groundFrom(hills));
-  // Remember where the blocks were, so every other building keeps its look.
-  let at = -1;
-  for (const [id] of scene.buildings) { do at++; while (old.has(at)); if (ids.has(id)) gone.push(at); }
+  const placed = placeModel(model, center, groundFrom(hills)), rest = without(scene, replacedBy([model]));
   // An open stadium is drawn as a plain bowl without a map id, so it is found by where the model stands.
   const [east, north] = [(model.at[1] - center[1]) * 222640 * Math.cos((center[0] * Math.PI) / 180), (model.at[0] - center[0]) * 222640], under = ([, ...r]) => inside([east, north], Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2], r[i * 2 + 1]]));
   const models = [...(scene.models ?? [])], same = models.findIndex((m) => m.name === model.id || (!beside && model.building && m.id === model.building && !model.partly));
   if (same < 0) models.push(placed); else models[same] = placed;
-  return { ...scene, buildings: scene.buildings.filter(([id]) => !ids.has(id)), ...(scene.parts && { parts: scene.parts.filter((p) => !ids.has(p[9])) }), ...(scene.stadiums && !model.partly && !model.road && { stadiums: scene.stadiums.filter((b) => !under(b)) }), ...(gone.length && { gone: gone.sort((a, b) => a - b) }), models };
+  return { ...rest, ...(scene.stadiums && !model.partly && !model.road && { stadiums: scene.stadiums.filter((b) => !under(b)) }), models };
 }
 
 /** Whether a place is kept in parts. Then "apart" lists the models that were on its map before, in their old order. */
@@ -44,14 +42,16 @@ export function groundIn(folder, { hills } = read(folder, "scene.json"), extras 
   return changed === hills ? { hills, drawn } : { hills: changed, drawn: hillsIn(folder, { hills: changed }, hills) };
 }
 /** The whole map of a place, with all its models and the ground that its extras change. For a place that isn't kept in parts it is what `scene.json` says. Whoever has the `ground` from `groundIn` already can save working it out again. */
-export const sceneIn = (folder, extras, ground) => putTogether(folder, (scene) => ground ?? groundIn(folder, scene, extras));
+export const sceneIn = (folder, extras, ground) => putTogether(folder, (scene, own) => ground ?? groundIn(folder, scene, own), extras);
 /** The map with its models where they stand, on the plain ground of `scene.json`. It is for commands that only ask what is where, and it also works while relief.json waits to be made again. */
 export const plainSceneIn = (folder) => putTogether(folder, ({ hills }) => ({ hills, drawn: hills }));
-function putTogether(folder, groundFor) {
+function putTogether(folder, groundFor, extras) {
   const scene = read(folder, "scene.json");
   if (!isApart(folder)) return scene;
-  const { center, apart } = read(folder, "place.json"), { hills, drawn } = groundFor(scene), known = (name) => (apart.includes(name) ? apart.indexOf(name) : numberOf(name));
-  const models = all(folder, "models").sort((a, b) => known(a.id) - known(b.id)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn, true), { ...bareOf(scene), ...(hills && { hills }) });
+  // Buildings that were torn down, while the map still has them.
+  const own = extras ?? extrasIn(folder), torn = new Set(own.flatMap((x) => x.clear?.buildings ?? []));
+  const { center, apart } = read(folder, "place.json"), { hills, drawn } = groundFor(scene, own), known = (name) => (apart.includes(name) ? apart.indexOf(name) : numberOf(name));
+  const models = all(folder, "models").sort((a, b) => known(a.id) - known(b.id)), whole = models.reduce((made, model) => addToScene(made, model, center, drawn, true), { ...without(bareOf(scene), torn), ...(hills && { hills }) });
   return { ...whole, ...(models.length && { models: whole.models.map((m, i) => (known(m.name) === i ? m : { ...m, number: known(m.name) })) }) };
 }
 /** The trees of a place without those that were pylons, wires or the towers of wind turbines, and with what the extras change. Null if that leaves `trees.bin` as it is. */

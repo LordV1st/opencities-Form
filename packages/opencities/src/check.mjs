@@ -11,6 +11,7 @@ import { stampFor } from "./builder/flood.mjs";
 import { packedLandmarks } from "./builder/ktx2.mjs";
 import { MAPS } from "./builder/past.mjs";
 import { MIN_PEOPLE } from "./builder/places.mjs";
+import { standing } from "./builder/wikidata.mjs";
 import { BUSY } from "./builder/roads.mjs";
 import { LANGUAGES } from "./builder/languages.mjs";
 import { NORTHMOST } from "./engine/grid.ts";
@@ -176,7 +177,7 @@ export function checkExtras(x, file, { center, reach }) {
   each("ground", x.ground, (t) => (!ring(t.outline) ? 'needs an "outline" of three or more spots on the map' : !t.level && t.level !== 0 && !t.by ? 'needs "by", how many meters it goes up, or "level" to make it flat' : t.level !== undefined && t.level !== true && !between(t.level, -500, 9000) ? 'can have "level": true, or how many meters above the map\'s zero it is' : (t.by !== undefined && !between(t.by, -10, 10)) || (t.over !== undefined && !between(t.over, 0.5, 30)) ? 'can go up or down 10 meters "by", "over" 0.5 to 30 meters' : ""));
   const pair = (v, a, b) => Array.isArray(v) && v.length === 2 && v.every((n) => between(n, a, b));
   each("mouths", x.mouths, (t) => (!Array.isArray(t.cuts) || t.cuts.length < 2 || !t.cuts.every((c) => on(c?.at)) ? 'needs two or more "cuts" down to the pipe, each "at" a latitude and longitude on the map' : !t.cuts.every((c) => between(c.level, -500, 9000) && pair(c.feet, -500, 9000)) ? 'needs the "level" of the water in each cut, and its "feet", how high the ground at the foot of the left and the right wall is, in meters above the map\'s zero' : !t.cuts.every((c) => pair(c.water, 0.1, 100) && pair(c.banks, 0.1, 100) && c.banks.every((b, i) => b >= c.water[i])) ? 'needs in each cut how far the "water" and the "banks" reach to the left and right, and the banks can\'t be narrower than the water' : ""));
-  for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things", "crops"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else bad.push(`"clear" can only hold "trees", "things" and "crops"`);
+  for (const [k, list] of Object.entries(x.clear ?? {})) if (["trees", "things", "crops"].includes(k)) each(`clear.${k}`, list, (r) => (ring(r) ? "" : "needs an outline of three or more spots on the map")); else if (k === "buildings") each("clear.buildings", list, (id) => (/^[wr]\d+$/.test(id) ? "" : 'needs the map id of a building that was torn down, such as "w123456"')); else bad.push(`"clear" can only hold "trees", "things", "crops" and "buildings"`);
   each("credit", x.credit, (s) => (text(s.name, 200) && !link(s.url, "its url") && text(s.license, 100) && text(s.used, 400) && (s.german === undefined || (Array.isArray(s.german) && s.german.length === 2 && s.german.every((v) => text(v, 400)))) ? "" : 'needs "name", "url", "license" and "used", as in "sources" of place.json. "german" can add the name and the use in German'));
   if (x.find && !(text(x.find.kind, 40) && on(x.find.at) && (x.find.far === undefined || between(x.find.far, 50, 2000)))) bad.push('"find" needs the "kind" of place, such as "Spielplatz", and "at". "far" can say from how many meters people look at it, 50 to 2000');
   return bad;
@@ -964,6 +965,7 @@ export function checkPlace(folder) {
   }
   const bridges = models.filter((m) => m.deck);
   if (place.apart && (bridges.length || extras.some((x) => x.mouths))) try { waterWith(read("water.json"), extras, place.center, bridges); } catch (e) { say("water.json", e.message); }
+  if (extras.some((x) => x.clear?.buildings)) { const known = standing(read("scene.json")); for (const x of extras) for (const id of x.clear?.buildings ?? []) if (!known.has(id)) look.push(`extras/${x.id}.json takes away ${id}, which the map doesn't have. Correct the id, or take it out`); }
   if (extras.some((x) => x.clear?.crops)) try { fieldsWith(read("fields.json"), extras, place.center); } catch (e) { say("fields.json", e.message); }
   return { bad, look, edits };
 }
