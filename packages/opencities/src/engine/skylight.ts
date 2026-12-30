@@ -28,10 +28,17 @@ const turned = /* glsl */ `
   float turned(ivec2 at) { int x = at.x & 3, y = at.y & 3, v = x ^ y; return (float(((v & 1) << 3) | ((y & 1) << 2) | (v & 2) | ((y & 2) >> 1)) + 0.5) / 16.0; }
 `;
 
-/** Whether the sun reaches a spot, with one look at the picture of its shadows. `reached` in shaders.ts takes 16 for a smooth edge, which nobody would see here. */
+/** Whether the sun reaches a spot, with one look at the finer picture of its shadows, or at the wide one where that ends. `reached` in shaders.ts takes 16 for a smooth edge, which nobody would see here. */
 const reached = /* glsl */ `
-  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded;
-  float reached(vec3 p) { vec3 s = (uSunView * vec4(p, 1.0)).xyz * 0.5 + 0.5; return uShaded < 0.5 || max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495 ? 1.0 : step(s.z - 0.0004, textureLod(uSunMap, s.xy, 0.0).r); }
+  uniform sampler2D uSunMap, uWideMap; uniform mat4 uSunView, uWideView; uniform float uShaded, uSlack;
+  bool within(vec3 s) { return max(abs(s.x - 0.5), abs(s.y - 0.5)) < 0.495; }
+  float reached(vec3 p) {
+    if (uShaded < 0.5) return 1.0;
+    vec3 s = (uSunView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+    if (within(s)) return step(min(s.z, 1.0) - 2.0 * uSlack, textureLod(uSunMap, s.xy, 0.0).r);
+    s = (uWideView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+    return within(s) ? step(min(s.z, 1.0) - 0.0002, textureLod(uWideMap, s.xy, 0.0).r) : 1.0;
+  }
 `;
 /** The square that is worked out: its middle, half its width and how much of it one pixel is. */
 const area = /* glsl */ `uniform vec4 uBox; uniform float uLow; float cell() { return 2.0 * uBox.z * uBox.w; }`;
@@ -171,7 +178,7 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
 
   const triangle = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), screen = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(triangle), page = new THREE.Scene(), eye = new THREE.Camera();
   screen.frustumCulled = false; page.add(screen);
-  const box = { value: new THREE.Vector4() }, part = { value: 0 }, shared = { uTops: { value: tops.texture }, uBox: box, uLow: { value: 0 }, uSpan: { value: 1 }, uPart: part, uRaw: { value: raw.texture }, uSunny: { value: sunny.texture }, uSun: sun, uSunMap: city.uSunMap, uSunView: city.uSunView, uShaded: city.uShaded, uPhotoFar: city.uPhotoFar, uWidth: city.uWidth };
+  const box = { value: new THREE.Vector4() }, part = { value: 0 }, shared = { uTops: { value: tops.texture }, uBox: box, uLow: { value: 0 }, uSpan: { value: 1 }, uPart: part, uRaw: { value: raw.texture }, uSunny: { value: sunny.texture }, uSun: sun, uSunMap: city.uSunMap, uSunView: city.uSunView, uSlack: city.uSlack, uWideMap: city.uWideMap, uWideView: city.uWideView, uShaded: city.uShaded, uPhotoFar: city.uPhotoFar, uWidth: city.uWidth };
   const pass = (fragmentShader: string) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: whole, fragmentShader, uniforms: shared, depthTest: false, depthWrite: false });
   const passes = { open: pass(openFragment), sunny: pass(sunnyFragment), back: pass(backFragment), smooth: pass(smoothFragment) };
 

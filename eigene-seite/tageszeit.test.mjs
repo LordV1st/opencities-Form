@@ -89,3 +89,11 @@ test("a theme shows the light of another day, and the time comes back when someo
   daytime.lend(day); daytime.lend(null);
   assert.equal(daytime.minutes, 22 * 60);
 });
+
+test("a theme that comes while another day shows brings the day along for later, and only if the map lies in the dark", async () => {
+  for (const [now, lent, after] of [["2026-12-28T22:00:00+01:00", "2026-06-21T17:00:00+02:00", "Tag"], ["2026-12-28T12:15:00+01:00", "2026-06-21T23:00:00+02:00", null]]) {
+    const { daytime } = await opened(now);
+    daytime.lend({ when: Date.parse(lent), taken() {} }); daytime.brighten(); daytime.lend(null);
+    assert.deepEqual([daytime.live, daytime.word], [!after, "Tag"]);
+  }
+});

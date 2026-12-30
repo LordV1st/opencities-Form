@@ -236,6 +236,18 @@ $("sheet").addEventListener("wheel", (e) => { if (e.deltaY > 0) pull(true); }, {
 
 /** What a card says, one under the other: a label and its value. */
 export const rows = (list) => { const dl = make("dl", "", { className: "rows" }); for (const [label, value] of list) dl.append(make("dt", label), make("dd", value)); return dl; };
+/** What the colors on the map mean, each with a `mark` instead of its dot, a value or something to press where there is one. */
+export const legend = (list) => {
+  const box = make("ul", "", { className: "legend" });
+  for (const { color, mark: sign, name, value, press, pressed } of list) {
+    const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
+    dot.style.background = color;
+    row.append(dot, make("span", name), ...(value ? [make("small", value)] : []));
+    if (press) { row.setAttribute("aria-pressed", pressed); li.append(row); }
+    box.append(li);
+  }
+  return box;
+};
 /** What several things say about themselves: a sign, the thing with a note below it, and one word. */
 export const states = (list) => { const box = make("ul", "", { className: "states" }); for (const { mark, text, note, word } of list) { const li = make("li"), what = make("span", text); if (note) what.append(make("small", note)); li.append(mark, what, make("b", word)); box.append(li); } return box; };
 /** Messages with a color, a title and a line below it, some of them to open. A `slice` gives a part of the dot, from 0 to 1, another color. `head` stands above those that follow it. */

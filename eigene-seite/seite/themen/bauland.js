@@ -61,7 +61,7 @@ export const bauland = {
   onPhoto: () => { if (!code) return { theme: bauland.name }; const { name, nr } = code.QUARTERS[now]; return { theme: `Neubaugebiet ${name}, ${houses ? "Musterhäuser" : "Baufelder"}`, credit: `Musterhäuser nach Bebauungsplan Nr. ${nr} der Stadt Oelde, nicht gebaut` }; },
   panel(city, helpers) {
     page = helpers;
-    const { refresh, open, look, fails } = helpers;
+    const { refresh, open, look, fails, sunlight } = helpers;
     const change = () => { city.select(null); lay(city).catch(fails); refresh(); };
     const paint = (to) => {
       if (wall !== to) { wall = to; const id = now; void PLACES[id].houses().then((all) => (id === now ? city.draft({ houses: code.paintedOf(all.houses, wall) }) : null)); refresh(); }
@@ -72,7 +72,7 @@ export const bauland = {
     const rules = (id, title, items, note) => () => open({ id: `bauland-${id}`, title, note, items: () => items }), show = (to) => ({ pressed: houses === to, press: () => { if (houses !== to) { houses = to; change(); } } });
     return {
       pick: { label: "Neubaugebiet", names: IDS.map((id) => QUARTERS[id].short), at: IDS.indexOf(now), whole: true, change: (i) => { now = IDS[i]; change(); look(); } },
-      choices: [{ name: "Musterhäuser", icon: "i-house", ...show(true) }, { name: "Baufelder", icon: "i-border", ...show(false) }],
+      choices: [{ name: "Musterhäuser", icon: "i-house", ...show(true) }, { name: "Baufelder", icon: "i-border", ...show(false) }, { name: "Sonne", icon: "i-light", press: sunlight }],
       ...(houses && { swatches: [{ name: "Mix", title: "Alle erlaubten Farben gemischt", color: "linear-gradient(135deg, #efece4 45%, #95523f 45%)", pressed: wall === null, press: () => paint(null) }, ...WALLS.map(({ short, name, color }, i) => ({ name: short, title: name, color, pressed: wall === i, press: () => paint(i) }))] }),
       text: houses ? `So könnte das neue Viertel aussehen, wenn sich alle an den Bebauungsplan halten. ${quarter.built} Für Größe, Dach und Höhen ein Grundstück ${TAP}.` : `Jeder Kasten zeigt, wo auf dem Grundstück ein Haus stehen darf und wie hoch es höchstens wird. Für die Regeln ein Grundstück ${TAP}.`,
       legend: [...(count ? [{ color: FREE, name: `Frei am ${inWords(files[now].free)}`, value: String(count) }] : []), { color: FRAME.color, name: "Rand des Baugebiets" }],
@@ -84,7 +84,7 @@ export const bauland = {
     };
   },
   find: ownerOf,
-  card: (p) => code.cardOf(p, code.QUARTERS[now], files[now].free, houses),
+  card: (p, city, { sunlight }) => ({ ...code.cardOf(p, code.QUARTERS[now], files[now].free, houses), more: [{ name: "Sonnenstand", icon: "i-light", press: sunlight }] }),
   get more() { return free().length ? "Nächstes freies Grundstück" : "Nächstes Grundstück"; },
   entries: async () => {
     await wanted();
