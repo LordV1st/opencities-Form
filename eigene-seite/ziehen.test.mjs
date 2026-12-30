@@ -23,6 +23,10 @@ test("a long pull takes the sheet past a stop", () => {
   assert.equal(rest(THEME, 482, 100), 0);
   assert.equal(rest(THEME, 482, 0), 0);
 });
+test("a long throw doesn't skip the first lines unless it goes far beyond them", () => {
+  assert.equal(rest(THEME, 482, 240, -0.6), 248);
+  assert.equal(rest(THEME, 482, 100, -0.6), 0);
+});
 test("a throw takes the sheet to the next stop, however short it is", () => {
   assert.equal(rest(THEME, 248, 260, 0.6), 482);
   assert.equal(rest(THEME, 482, 470, -0.6), 248);

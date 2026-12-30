@@ -1,8 +1,8 @@
 // How the sheet of a phone moves under a finger: how high it stands meanwhile, where it comes to rest after that, and how
 // long it takes to get there. Heights and ways are in pixels, times in milliseconds, and speeds are above 0 on the way up.
 
-/** So far a finger moves before the sheet goes along. Less is a tap. */
-export const SLOP = 6;
+/** So far a finger moves before the sheet goes along. In its top row there is nothing to tap, but on the page an unsteady finger should still press a button, and browsers allow about as much. */
+export const SLOPS = { top: 6, page: 14 };
 /** A finger that is at least this fast throws the sheet. */
 const THROW = 0.25;
 /** Only the end of the way says how fast the finger was. Whoever holds still before letting go doesn't throw. */
@@ -26,13 +26,14 @@ export const speedOf = (spots, now) => {
   return last?.at > first?.at ? (first.y - last.y) / (last.at - first.at) : 0;
 };
 
-/** The stop where the sheet comes to rest, out of `stops` from low to high. A throw takes it to the next one on its way. Otherwise a third of the way from where it stood, `from`, is enough, and never more than 90 pixels. */
+/** The stop where the sheet comes to rest, out of `stops` from low to high. A third of the way from one to the next is enough, and never more than 90 pixels. A throw takes it to the next one from where it stood, `from`, however short it is. */
 export const restOf = ({ stops, from, high, speed }) => {
   const above = stops.find((stop) => stop > high), below = stops.findLast((stop) => stop <= high);
   if (above === undefined) return below;
-  if (Math.abs(speed) >= THROW) return speed > 0 ? above : below;
-  const [here, there] = from <= below ? [below, above] : [above, below];
-  return Math.abs(high - here) > Math.min((above - below) / 3, 90) ? there : here;
+  const [here, there] = from <= below ? [below, above] : [above, below], far = Math.abs(high - here) > Math.min((above - below) / 3, 90);
+  if (Math.abs(speed) < THROW) return far ? there : here;
+  // Whoever changes their mind throws it back.
+  return speed > 0 === there > here && (far || here === from) ? there : here;
 };
 
 /** How long the glide over a way takes. After a throw it starts about as fast as the finger was. */

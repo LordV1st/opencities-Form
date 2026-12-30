@@ -8,7 +8,7 @@
 // takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
 import { $, badge, calm, focusOn, icon, link, make, number, refill } from "./bau.js";
-import { EASING, heightFor, restOf, SLOP, speedOf, timeFor } from "./ziehen.js";
+import { EASING, heightFor, restOf, SLOPS, speedOf, timeFor } from "./ziehen.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -29,10 +29,10 @@ const loosen = () => { glides?.motion.cancel(); glides = null; for (const name i
 /** Lets the sheet glide from a height to the one that its page needs, or `away`. */
 const glide = (from, speed, away = false) => {
   loosen();
-  const to = away ? 0 : $("sheet").offsetHeight, done = () => { loosen(); if (away) sheet.close(); };
-  if (from === to || calm()) return done();
+  const to = away ? 0 : $("sheet").offsetHeight;
+  if (from === to || calm()) return;
   const motion = $("sheet").animate([held(from), held(to)], { duration: timeFor(to - from, speed), easing: EASING, fill: "forwards" });
-  motion.onfinish = done;
+  motion.onfinish = () => { loosen(); if (away) draw(); };
   glides = { motion, to };
 };
 /** Shows all of a page or only its first lines, and the arrow that changes that. */
@@ -85,8 +85,10 @@ const goBack = () => {
 };
 const draw = (focus) => {
   const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at);
+  // A finger has put the sheet away. It counts as closed, and only its picture still glides out. Then this comes again.
+  if (!seen && glides?.to === 0) return tell(null);
   // Another page has a height of its own. New data on the same one leaves the finger and the glide alone.
-  if (!seen || page !== drawn || wide.matches) { finger = null; loosen(); }
+  if (!seen || page !== drawn || wide.matches || glides?.to === 0) { finger = null; loosen(); }
   if (seen && !inside && (focus || $("sheet").hidden)) came = at === document.body ? null : at;
   $("sheet").hidden = !seen;
   $("sheet").classList.toggle("card", Boolean(page?.card));
@@ -127,8 +129,7 @@ const keep = () => { const page = stack.at(-1); if (page && page === drawn) page
 export const sheet = {
   /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
   start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; if (wide.matches) stack = [home]; draw(); },
-  /** The page on the screen, or null once the sheet is on its way out. */
-  get page() { return (out && glides?.to !== 0) || wide.matches ? stack.at(-1) ?? null : null; },
+  get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
   /** How much of a phone the sheet takes once it has come to rest. */
   get high() { return glides?.to ?? finger?.from ?? $("sheet").offsetHeight; },
   /** The open pages that people can close one after the other, the one on the screen last. Beside the map the first list always stays, and on a phone it is gone once something covers it. */
@@ -136,7 +137,7 @@ export const sheet = {
   /** Closes the last of them, as the way back of the browser does. */
   leave() { if (sheet.steps.length > 1 || wide.matches) sheet.back(); else sheet.close(); },
   /** Opens a page of the menu, or one below it with its way back. */
-  open(...pages) { keep(); loosen(); const free = swap(pages); out = true; draw(true); free(); },
+  open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
   /** Opens a page on top of the others. A card takes the place of the card before. */
   push(page, focus = false) {
     keep();
@@ -193,37 +194,38 @@ const stopsOf = (page, now) => {
 };
 const follow = (e) => {
   if (e.pointerId !== finger?.id) return;
-  const { x, spots } = finger, { y } = spots[0], down = e.clientY - y, aside = Math.abs(e.clientX - x);
+  const { x, slop, spots } = finger, { y } = spots[0], down = e.clientY - y, aside = Math.abs(e.clientX - x);
   spots.push({ y: e.clientY, at: e.timeStamp });
   if (!finger.stops) {
-    if (Math.max(aside, Math.abs(down)) < SLOP) return;
+    if (Math.max(aside, Math.abs(down)) < slop) return;
     if (aside > Math.abs(down)) { finger = null; return; }
     const high = $("sheet").offsetHeight;
     loosen();
     const from = $("sheet").offsetHeight;
-    Object.assign(finger, { from, stops: stopsOf(sheet.page, from), base: high + y + Math.sign(down) * SLOP });
+    Object.assign(finger, { from, stops: stopsOf(sheet.page, from), base: high + y + Math.sign(down) * slop });
     // The map gets nothing of it, even if a mouse leaves the sheet.
     $("sheet").setPointerCapture(e.pointerId);
   }
   finger.high = heightFor(finger.base - e.clientY, finger.stops.at(-1));
   Object.assign($("sheet").style, held(finger.high));
 };
-/** A finger lets go. If the phone takes it away, the sheet goes back to where it was. */
+/** A finger lets go. To do so is never what starts a pull. If the phone takes it away, the sheet goes back to where it was. */
 const release = (e) => {
   if (e.pointerId !== finger?.id) return;
-  if (e.type === "pointerup") follow(e);
-  const { stops, from, high, spots } = finger ?? {};
+  if (finger.stops && e.type === "pointerup") follow(e);
+  const { stops, from, high, spots } = finger;
   finger = null;
   if (!stops) return;
   dragged = true;
   const speed = speedOf(spots, e.timeStamp), to = e.type === "pointerup" ? restOf({ stops, from, high, speed }) : from;
-  if (to === from || !to || !pull(to > from, speed)) glide(high, speed, !to);
+  if (!to) { glide(high, speed, true); sheet.close(); } else if (to === from || !pull(to > from, speed)) glide(high, speed);
 };
 $("sheet").addEventListener("pointerdown", (e) => {
   dragged = false;
-  if (!e.isPrimary || e.button || wide.matches || e.target.closest("input, select")) return;
+  const top = $("top").contains(e.target);
+  if (!e.isPrimary || e.button || wide.matches || !sheet.page || e.target.closest("input, select")) return;
   // Where the sheet covers the whole page, people scroll in the low one too.
-  if ($("top").contains(e.target) ? !e.target.closest("button") : $("sheet").classList.contains("low") && !tight.matches) finger = { id: e.pointerId, x: e.clientX, spots: [{ y: e.clientY, at: e.timeStamp }] };
+  if (top ? !e.target.closest("button") : $("sheet").classList.contains("low") && !tight.matches) finger = { id: e.pointerId, x: e.clientX, slop: top ? SLOPS.top : SLOPS.page, spots: [{ y: e.clientY, at: e.timeStamp }] };
 });
 addEventListener("pointermove", follow);
 addEventListener("pointerup", release);

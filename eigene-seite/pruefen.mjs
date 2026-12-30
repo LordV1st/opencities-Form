@@ -1600,7 +1600,7 @@ if (what === "ziehen") {
     return still();
   };
   /** Whether the sheet has followed the finger, apart from the few pixels that tell a pull from a tap. */
-  const follows = (by) => (before, then) => { const moved = then.top - before.top; expect(Math.abs(moved - by) <= 8 && Math.abs(then.bottom - before.bottom) < 1, `A finger pulls the sheet by ${by} px, and its top moves by ${moved.toFixed(0)} px and its end by ${(then.bottom - before.bottom).toFixed(0)} px`); };
+  const follows = (by, less = 8) => (before, then) => { const moved = then.top - before.top; expect(Math.abs(moved - by) <= less && Math.abs(then.bottom - before.bottom) < 1, `A finger pulls the sheet by ${by} px, and its top moves by ${moved.toFixed(0)} px and its end by ${(then.bottom - before.bottom).toFixed(0)} px`); };
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await theme("Neubaugebiet");
@@ -1629,15 +1629,27 @@ if (what === "ziehen") {
   // A pull that starts on a button isn't a tap on it, and new things on the page don't take the sheet away from the finger.
   const chosen = () => page.evaluate(() => [...document.querySelectorAll("#page [aria-pressed=true]")].map((b) => b.textContent).join());
   const was = await chosen(), other = await middleOf('#page button:text-is("Baufelder")');
-  await drag(-140, { spot: other, during: async (before, then) => { follows(-140)(before, then); expect(await chosen() === was, "A pull on a button presses it"); await named("Baufelder"); expect((await now()).height === then.height, "A page that changes takes the sheet away from the finger"); await named("Musterhäuser"); } });
+  await drag(-140, { spot: other, during: async (before, then) => { follows(-140, 16)(before, then); expect(await chosen() === was, "A pull on a button presses it"); await named("Baufelder"); expect((await now()).height === then.height, "A page that changes takes the sheet away from the finger"); await named("Musterhäuser"); } });
   expect((await now()).tall && await chosen() === was, "A pull that starts on a button doesn't open the sheet, or presses the button");
+  await press("#pull"); await still();
+  // An unsteady finger still presses a button.
+  const pressed = await middleOf('#page button:text-is("Baufelder")');
+  await touch("touchStart", ...pressed); await touch("touchMove", pressed[0], pressed[1] - 9); await touch("touchEnd");
+  await page.waitForFunction((before) => ![...document.querySelectorAll("#page [aria-pressed=true]")].map((b) => b.textContent).join().startsWith(before), was, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("A tap that slips by 9 px doesn't press the button"));
+  expect((await now()).height === low.height, "A tap that slips by 9 px moves the sheet"); await named("Musterhäuser");
   // Someone catches the sheet on its way.
+  await press("#pull"); await still();
   await press("#pull");
   const [x, y] = [195, (await now()).top + 20]; await touch("touchStart", x, y); await touch("touchMove", x, y - 20); await page.waitForTimeout(500);
   expect(!(await now()).glides, "The sheet glides on although a finger holds it"); await touch("touchCancel");
   expect((await still()).height === low.height, "The sheet doesn't come to rest after the phone has taken the finger away");
   expect(!(await drag(110, { during: follows(110) })).open, "Pulled down, the low sheet doesn't go away");
   expect(await page.evaluate(() => Boolean(document.querySelector("#chips .on"))), "The theme ends when someone pulls its sheet away");
+  // Whoever ends the theme while its sheet still glides away doesn't get another page instead.
+  await theme("Neubaugebiet"); await still();
+  const top = (await now()).top + 8; await touch("touchStart", 195, top); await touch("touchMove", 195, top + 60); await touch("touchMove", 195, top + 120); await touch("touchEnd"); await press("#chips .on button + button");
+  expect(!(await still()).open, "The end of a theme brings back a sheet that someone has just pulled away");
+  await theme("Neubaugebiet"); await press("#close");
   // A list has no low stop.
   await press("#t-orte"); const list = await still();
   expect((await drag(50, { during: follows(50) })).height === list.height, "A list that someone pulls down a little doesn't go back up");
