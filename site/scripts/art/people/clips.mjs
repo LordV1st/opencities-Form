@@ -1,11 +1,11 @@
 // Packs how whoever roams the map stands, walks, runs and jumps, for the bones of the figure that `figure.mjs` has packed. That one runs this by itself. After a change to a movement alone, this is enough, and it needs neither Blender nor MakeHuman.
 //   node site/scripts/art/people/clips.mjs
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { open } from "../../../../eigene-seite/rundum.mjs";
 import { bodyOf, BONES, CARRIES } from "../../../../packages/opencities/src/engine/people-pose.ts";
-import { FLOAT, glb, OUT, SHORT } from "./glb.mjs";
+import { FLOAT, glb, OUT, SHORT, write } from "./glb.mjs";
 import { doing, idle, jump, recorded } from "./moves.mjs";
 
 /** How tall `people.py` grows the figure, in meters. */
@@ -32,8 +32,4 @@ function clip(name, keys) {
   });
 }
 
-mkdirSync(join(OUT, "clips"), { recursive: true });
-for (const [name, keys] of Object.entries({ idle: idle(body), walk: recorded(body, "walk", 0.35), run: recorded(body, "run", 0.9), sprint: recorded(body, "sprint", 0.9), jump: jump(body) })) {
-  const data = clip(name, keys);
-  writeFileSync(join(OUT, "clips", `${name}.glb`), data); console.log(`clips/${name}.glb: ${(data.length / 1024).toFixed(0)} KB`);
-}
+for (const [name, keys] of Object.entries({ idle: idle(body), walk: recorded(body, "walk", 0.35), run: recorded(body, "run", 0.9), sprint: recorded(body, "sprint", 0.9), jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));

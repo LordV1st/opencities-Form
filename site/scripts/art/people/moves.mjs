@@ -30,31 +30,36 @@ export function idle(body) {
   return Array.from({ length: count + 1 }, (_, i) => { const time = (i / count) * long, { spots, turns } = doing(body, { time, look: [glance(time) - glance(0), 0.03 * sin((4 * PI * time) / long)] }); return { time, hips: spots[0], turns }; });
 }
 
-/** Gives the joints their turns, from how the figure stands with its arms down, and says how far each foot's lowest spot is below the hips. */
+/** Gives the joints their turns, from how the figure stands with its arms down, and says how far the lowest spot of both feet is below the hips. */
 function placed({ joints, rest, sides }, turns) {
   turns.forEach((q, j) => q.multiply(new Quaternion(...rest[j])));
   // Where every joint and sole ends up, seen from the hips.
   const spots = CARRIES.map(() => new Vector3()), at = (j) => new Vector3(...joints[j]);
   CARRIES.forEach((c, j) => { if (c >= 0) spots[j].copy(at(j)).sub(at(c)).applyQuaternion(turns[c]).add(spots[c]); });
-  return sides.map((s) => {
+  return max(...sides.map((s) => {
     const ahead = at(s.ball).sub(at(s.foot)).setY(0).normalize(), under = (j, far, y) => at(s.foot).setY(y).addScaledVector(ahead, far).sub(at(j)).applyQuaternion(turns[j]).add(spots[j]).y;
     return -min(under(s.foot, -s.heel, 0), under(s.foot, s.front, 0), under(s.ball, s.front + 0.07, 0.004));
-  });
+  }));
 }
 
-/** The turns of a figure whose joints are bent like this, in degrees: how far the thighs reach ahead, the knees and elbows bend, the toes point up, and the arms reach ahead and out. `fist` is how far the fingers are bent, in radians, and `low` how far each foot is below the hips. */
-function bent(body, { lean, legs, arms: { ahead, out, elbow, inward, fist } }) {
-  const { sides } = body, turns = CARRIES.map(() => new Quaternion()), chest = pitch(lean * RAD), gaze = pitch(lean * 0.25 * RAD);
-  turns[PELVIS] = pitch(lean * 0.45 * RAD);
-  for (let j = SPINE; j <= CHEST; j++) turns[j] = turns[PELVIS].clone().slerp(chest, (j - SPINE + 1) / 3);
-  turns[NECK] = chest.clone().slerp(gaze, 0.5); turns[HEAD] = gaze;
-  sides.forEach((s, i) => {
+/** Bends the trunk: the joints between the pelvis, the chest and the head each take a part of the way. */
+function trunk(turns, pelvis, chest, head) {
+  turns[PELVIS] = pelvis;
+  for (let j = SPINE; j <= CHEST; j++) turns[j] = pelvis.clone().slerp(chest, (j - SPINE + 1) / 3);
+  turns[NECK] = chest.clone().slerp(head, 0.5); turns[HEAD] = head;
+}
+
+/** The turns of a figure whose joints are bent like this, in degrees: how far the thighs reach ahead, the knees and elbows bend, the toes point up, and the arms reach ahead and out. `low` is how far their feet are below the hips. */
+function bent(body, { lean, legs, ahead, out, elbow }) {
+  const turns = CARRIES.map(() => new Quaternion()), chest = pitch(lean * RAD);
+  trunk(turns, pitch(lean * 0.45 * RAD), chest, pitch(lean * 0.25 * RAD));
+  body.sides.forEach((s, i) => {
     const e = s.out, leg = legs[i];
     turns[s.collar] = after(chest, pitch(-ahead * 0.08 * RAD));
     // The forearms cross a little in front of the body.
-    turns[s.arm] = after(chest, roll(e * out * RAD), pitch(-ahead * RAD), yaw(-e * inward * RAD));
-    turns[s.fore] = after(turns[s.arm], pitch(-elbow * RAD)); turns[s.hand] = after(turns[s.fore], yaw(e * 8 * RAD)); turns[s.fingers] = after(turns[s.hand], roll(-e * fist));
-    turns[s.thigh] = after(roll(e * leg.out * RAD), pitch(-leg.hip * RAD));
+    turns[s.arm] = after(chest, roll(e * out * RAD), pitch(-ahead * RAD), yaw(-e * 14 * RAD));
+    turns[s.fore] = after(turns[s.arm], pitch(-elbow * RAD)); turns[s.hand] = after(turns[s.fore], yaw(e * 8 * RAD)); turns[s.fingers] = after(turns[s.hand], roll(-e * 0.4));
+    turns[s.thigh] = after(roll(e * 2 * RAD), pitch(-leg.hip * RAD));
     turns[s.calf] = after(turns[s.thigh], pitch(leg.knee * RAD)); turns[s.foot] = after(turns[s.calf], pitch(-leg.toes * RAD)); turns[s.ball] = after(turns[s.foot], pitch(-leg.push * RAD));
   });
   return { turns, low: placed(body, turns) };
@@ -65,10 +70,8 @@ const RECORDED = JSON.parse(readFileSync(new URL("recorded.json", import.meta.ur
 export function recorded(body, name, fist) {
   const { seconds, sway, height, turns: { pelvis, chest, head, ...limbs } } = RECORDED[name], count = sway.length, [{ femur, shin }] = body.sides, legs = femur + shin;
   const poses = sway.map((_, i) => {
-    const turns = CARRIES.map(() => new Quaternion()), of = (rows) => new Quaternion(...rows[i]), trunk = of(chest), limb = (s, part) => limbs[(s.out > 0 ? "L" : "R") + part];
-    turns[PELVIS] = of(pelvis);
-    for (let j = SPINE; j <= CHEST; j++) turns[j] = turns[PELVIS].clone().slerp(trunk, (j - SPINE + 1) / 3);
-    turns[HEAD] = of(head); turns[NECK] = trunk.clone().slerp(turns[HEAD], 0.5);
+    const turns = CARRIES.map(() => new Quaternion()), of = (rows) => new Quaternion(...rows[i]), limb = (s, part) => limbs[(s.out > 0 ? "L" : "R") + part];
+    trunk(turns, of(pelvis), of(chest), of(head));
     for (const s of body.sides) {
       for (const part of ["collar", "arm", "hand", "thigh", "calf", "foot"]) turns[s[part]] = of(limb(s, part));
       // The skin of a forearm turns bit by bit from the elbow to the wrist.
@@ -76,7 +79,7 @@ export function recorded(body, name, fist) {
       turns[s.fingers] = after(turns[s.hand], roll(-s.out * fist)); turns[s.ball] = after(turns[s.foot], pitch(-limb(s, "toes")[i]));
     }
     const rise = height[i] * legs;
-    return { turns, rise, gap: max(...placed(body, turns)) - rise };
+    return { turns, rise, gap: placed(body, turns) - rise };
   });
   // As high as the person was, and with the foot that stands on the ground. Between two steps of a run no foot does, so only the keys close to that count.
   const most = max(...poses.map(({ gap }) => gap)), stands = poses.flatMap(({ gap }, i) => (gap > most - 0.035 ? [i] : []));
@@ -95,11 +98,11 @@ const JUMP = {
 export function jump(body) {
   const lines = Object.fromEntries(Object.entries(JUMP).map(([k, keys]) => [k, through(keys)]));
   const now = (t) => bent(body, {
-    lean: lines.lean(t), legs: [0, 1].map((i) => ({ hip: lines.hip(t) + i * lines.second(t), knee: lines.knee(t) + i * lines.second(t) * 0.4, toes: lines.toes(t), push: lines.push(t), out: 2 })),
-    arms: { ahead: lines.ahead(t), out: lines.out(t), elbow: lines.elbow(t), inward: 14, fist: 0.4 },
+    lean: lines.lean(t), legs: [0, 1].map((i) => ({ hip: lines.hip(t) + i * lines.second(t), knee: lines.knee(t) + i * lines.second(t) * 0.4, toes: lines.toes(t), push: lines.push(t) })),
+    ahead: lines.ahead(t), out: lines.out(t), elbow: lines.elbow(t),
   });
   // The hips are above the feet, but in the air the feet come up to them.
-  const height = (t) => { if (t <= LEAP.off || t >= LEAP.down) return max(...now(t).low); const k = (t - LEAP.off) / (LEAP.down - LEAP.off); return max(...now(LEAP.off).low) * (1 - k) + max(...now(LEAP.down).low) * k; };
+  const height = (t) => { if (t <= LEAP.off || t >= LEAP.down) return now(t).low; const k = (t - LEAP.off) / (LEAP.down - LEAP.off); return now(LEAP.off).low * (1 - k) + now(LEAP.down).low * k; };
   const times = [...new Set([...Array.from({ length: 32 }, (_, i) => (i / 31) * LEAP.up), LEAP.off, LEAP.top, LEAP.down])].sort((a, b) => a - b);
   return times.map((time) => { const { turns } = now(time), lean = lines.lean(time) * RAD; return { time, hips: [0, height(time), -0.16 * sin(lean)], turns }; });
 }

@@ -1,10 +1,8 @@
 // Packs whoever roams the map, from what people.py made, as the files that `loadAvatar` in engine/explore/avatar.ts reads: the figure in two sizes, and with `clips.mjs` how it moves.
 //   python people.py you && node site/scripts/art/people/figure.mjs
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { Matrix4, Vector3 } from "three";
 import { bodyOf, BONES, CARRIES } from "../../../../packages/opencities/src/engine/people-pose.ts";
-import { BYTE, FLOAT, glb, OUT, SHORT, SIGNED, WORD } from "./glb.mjs";
+import { BYTE, FLOAT, glb, SHORT, SIGNED, WORD, write } from "./glb.mjs";
 import { read, sheet } from "./made.mjs";
 import { doing } from "./moves.mjs";
 
@@ -43,6 +41,5 @@ const person = (picture) => glb(({ view, list }) => {
   };
 });
 
-mkdirSync(OUT, { recursive: true });
-for (const [name, side] of Object.entries(SIZES)) { const data = person(await sheet("you", side, 78)); writeFileSync(join(OUT, `${name}.glb`), data); console.log(`${name}.glb: ${(data.length / 1024).toFixed(0)} KB`); }
+for (const [name, side] of Object.entries(SIZES)) write(`${name}.glb`, person(await sheet("you", side, 78)));
 await import("./clips.mjs");

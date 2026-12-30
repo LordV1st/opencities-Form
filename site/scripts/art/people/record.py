@@ -79,6 +79,7 @@ across = lambda v, d: unit(v - (v * d).sum(-1, keepdims=True) * d)
 # A turn, from where its up and another of its sides point.
 up_ahead = lambda up, ahead: (lambda u: (lambda a: np.stack([np.cross(u, a), u, a], -1))(across(ahead, u)))(unit(up))
 up_left = lambda up, left: (lambda u: (lambda l: np.stack([l, u, np.cross(l, u)], -1))(across(left, u)))(unit(up))
+ahead_left = lambda ahead, left: (lambda a: (lambda l: np.stack([l, np.cross(a, l), a], -1))(across(left, a)))(unit(ahead))
 back = lambda m: np.swapaxes(m, -1, -2)
 
 
@@ -110,9 +111,7 @@ def even(p):
 
 def frames(p):
     """The turn of the trunk, the head, and what of the feet is compared with how the person stands."""
-    foot = {s: (lambda a: np.stack([(l := across(p[s + "foot left"], a)), np.cross(a, l), a], -1))(unit(p[s + "foot"])) for s in "LR"}
-    head = unit(p["head ahead"]); left = across(p["head left"], head)
-    return {"pelvis": up_ahead(p["pelvis up"], p["pelvis ahead"]), "chest": up_ahead(p["chest up"], p["chest ahead"]), "head": np.stack([left, np.cross(head, left), head], -1), **{s + "foot": m for s, m in foot.items()}}
+    return {"pelvis": up_ahead(p["pelvis up"], p["pelvis ahead"]), "chest": up_ahead(p["chest up"], p["chest ahead"]), "head": ahead_left(p["head ahead"], p["head left"]), **{s + "foot": ahead_left(p[s + "foot"], p[s + "foot left"]) for s in "LR"}}
 
 
 def quaternion(m):

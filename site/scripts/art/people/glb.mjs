@@ -1,4 +1,5 @@
 // Writes glTF Binary files, for the figure and its movements. `figure.mjs` and `clips.mjs` use it.
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,4 +16,10 @@ export function glb(what) {
   const text = JSON.stringify({ asset: { version: "2.0", generator: "site/scripts/art/people/figure.mjs" }, scene: 0, ...what({ view, list }), buffers: [{ byteLength: at }], bufferViews: views, accessors }), head = Buffer.from(text + " ".repeat((4 - (Buffer.byteLength(text) % 4)) % 4));
   const u = (...n) => Buffer.from(new Uint32Array(n).buffer);
   return Buffer.concat([u(0x46546c67, 2, 28 + head.length + at, head.length, 0x4e4f534a), head, u(at, 0x004e4942), ...chunks]);
+}
+/** Writes one of those files, and says how large it is. */
+export function write(name, data) {
+  const file = join(OUT, name);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, data); console.log(`${name}: ${(data.length / 1024).toFixed(0)} KB`);
 }

@@ -533,15 +533,14 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         const way = Math.atan2(-Math.sin(yaw) * ahead + Math.cos(yaw) * side, -Math.cos(yaw) * ahead - Math.sin(yaw) * side), walks = careful && !hovering && !air;
         // Everybody starts from a standstill, and stops after a step or two.
         if (walks) ({ pace, turn, spin } = footOf({ pace, turn, spin }, going ? { pace: fast * gear, way } : null, dt));
-        else if (careful && !hovering) {
-          // In the air they stop right away. Jumping higher in the middle of a flight doesn't slow it down, but all of that speed only goes ahead, never to the side or back.
+        else {
           spin = 0;
-          if (!going) pace = 0;
-          else if (rising <= 0 || ahead < Math.abs(side) || pace < fast * gear) pace = Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5));
+          if (going) turn += swing(turn, way) * Math.min(1, dt * 12);
+          // In the air they stop right away. Jumping higher in the middle of a flight doesn't slow it down, but all of that speed only goes ahead, never to the side or back.
+          if (careful && !hovering) pace = !going ? 0 : rising <= 0 || ahead < Math.abs(side) || pace < fast * gear ? Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5)) : pace;
         }
         const run = careful ? pace : fast * (1 + (ON_FOOT - 1) * rush) * gear;
         if (going || (walks && pace)) {
-          if (!walks) turn += swing(turn, way) * Math.min(1, dt * 12);
           // On foot they go where their body points.
           const to = walks ? turn : way;
           // Small steps, so nobody runs through a wall when the computer is slow.
