@@ -21,6 +21,8 @@ const SHADED = 1750;
 const EXACT = [1.1, 180] as const;
 /** The same for the wider map that hilly cities use. */
 const WIDE = 6300;
+/** How much deeper than the wider map a spot has to lie to be in a shadow, as a share of its depth. Finer maps take less, by how fine they are. */
+const SLACK = 0.0002;
 const CELL = 800;
 /** How many trees are sorted into those squares in one step. */
 const SORTED = 5000;
@@ -171,7 +173,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   blank.needsUpdate = true;
   const small = onPhone();
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
-  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uLift: { value: 1.6 }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
+  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uLift: { value: 1.6 }, /** How much deeper than the picture of the shadows a spot has to lie to be in one, as a share of its depth. */ uSlack: { value: SLACK }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
@@ -183,7 +185,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   owned.push(dark);
   /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes, or for exact shadows when people look elsewhere. Gives the size of one dot of the picture on the ground, in meters. */
   const castShadows = (renderer: THREE.WebGLRenderer, { middle, reach }: Shade, mapName: string, viewName: string) => {
-    const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
+    // The sun stands far enough back for all the ground that a low one reaches in the picture, however little that is from side to side.
+    const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = WIDE * 2;
     const target = maps.get(mapName) ?? new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 10, back * 2), only = new THREE.Scene();
     camera.position.copy(light.uSun.value).multiplyScalar(back).add(middle);
@@ -199,7 +202,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms[viewName].value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     shaded.value = 1;
     if (!maps.has(mapName)) { maps.set(mapName, target); owned.push(target); }
-    return back / size;
+    return (2 * reach) / size;
   };
 
   /** Which photos are the sharp ones by now, so a small one that comes late never takes their place. */
@@ -218,7 +221,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   let besides: THREE.BufferGeometry[] = [], /** Whether the finer shadows go along with what people look at. */ exact = false, /** Where they are now. */ crisp: Shade | null = null;
   /** The ground whose shadows are fine otherwise, in the middle of the city, and the ground that people look at right now. */
   const usual: Shade = { middle: new THREE.Vector3(), reach: hilly ? 1100 : SHADED }, seen: Shade = { middle: new THREE.Vector3(), reach: usual.reach };
-  const shadeNear = () => { crisp = exact ? { middle: seen.middle.clone(), reach: seen.reach } : usual; uniforms.uLift.value = Math.min(1.6, 3 * castShadows(drawer!, crisp, "uSunMap", "uSunView")); };
+  const shadeNear = () => { crisp = exact ? { middle: seen.middle.clone(), reach: seen.reach } : usual; uniforms.uSlack.value = SLACK * (crisp.reach / WIDE); uniforms.uLift.value = Math.min(1.6, 3 * castShadows(drawer!, crisp, "uSunMap", "uSunView")); };
   /** Draws the shadows again. `more` is what casts one besides the buildings, such as the roofs over a platform, and `truly` whether they are exact from now on. */
   const shade = (more?: THREE.BufferGeometry[], truly = exact) => {
     if (more) besides = more;

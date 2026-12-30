@@ -527,10 +527,7 @@ if (what === "sonne") {
   /** Whether the ring of the winds shows as a whole, beside the panel or above the sheet. */
   const whole = async (after) => {
     await rests(); await wait(1500); await arrived(); await wait(500);
-    const cut = await cutOff(await page.evaluate(() => {
-      const { at: [x, y, z], far } = window.oelde.sunpathStatus(), [lat, lon] = window.oelde.place.center, ground = window.oelde.knoll([lat - z / 111320, lon + x / (111320 * Math.cos((lat * Math.PI) / 180))]);
-      return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([a, b]) => [x + a * far, z + b * far, y - ground]);
-    }));
+    const cut = await cutOff(await page.evaluate(() => window.oelde.sunpathStatus().winds));
     expect(!cut, `${after}, the ring of the winds is cut off in ${cut} of its four directions`);
   };
   const find = async (text) => { await page.fill("#q", text); await page.waitForSelector("#hits li[id]"); await page.press("#q", "Enter"); }, parts = process.argv[3]?.split(",") ?? ["tag", "viertel", "themen"];
@@ -555,6 +552,11 @@ if (what === "sonne") {
     // It comes back as people left it, from the page of the weather too, and the button on the map leads to it then.
     await press("#weather"); await named("Sonnenstand zeigen"); await stands([6, 21], "23:00", "From the page of the weather");
     await pull((18 * 60) / STEP); await press("#close"); await stands([6, 21], "18:00", "After closing the page");
+    // Whoever takes a photo chooses the same days and times there.
+    await press("#photos"); await page.waitForFunction(() => document.body.classList.contains("shoots"), null, { timeout: 60_000 });
+    if (await page.evaluate(() => !matchMedia("(min-width:900px)").matches)) await press("#adjust");
+    await named("Dez."); await stands([12, 21], "15:15", "In the photo mode"); await wait(3000); await shot(`${device}-foto`); await named("Juni"); await stands([6, 21], "18:00", "Back in June in the photo mode");
+    await press("#ready"); await stands([6, 21], "18:00", "After the photo mode");
     await press("#weather"); await says("Am 21. Juni um 18:00 Uhr", "After the button on the map");
     await press("#light"); await stands(null, null, "After the button for the light"); expect(!/^Sonnenstand/.test(await title()) || await page.evaluate(() => document.querySelector("#sheet").hidden), "After the button for the light, the page of the sun stays");
   }

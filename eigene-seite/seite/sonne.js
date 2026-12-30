@@ -25,15 +25,19 @@ const draw = async (fits = false) => {
 };
 const show = (fits) => {
   const { id, title } = PAGE;
-  page.lend({ when, exact: true, air: { clouds: 0 }, name: `${dateOf(when, when)} · ${timeOf(minutes)} Uhr`, icon: "i-light", page: { id, title, open: sun.open }, taken: sun.stop });
+  page.lend({ when, exact: true, air: { clouds: 0 }, name: `${dateOf(when, when)} · ${timeOf(minutes)} Uhr`, icon: "i-light", page: { id, title, open: sun.open }, light, taken: sun.stop });
   void draw(fits);
   sheet.fresh(id);
 };
+/** The days and the slider, for the photo mode too. */
+const light = () => [
+  buttons(DAYS.map((day) => ({ name: day.name, pressed: day === chosen, press: () => { goTo(day); show(); } }))),
+  ...hours({ day: seen.day, minutes, change: (to) => { wished = to; turn(to); show(); } }),
+];
 const PAGE = {
   id: "sonne", low: true, title: "Sonnenstand",
   body: () => [
-    buttons(DAYS.map((day) => ({ name: day.name, pressed: day === chosen, press: () => { goTo(day); show(); } }))),
-    ...hours({ day: seen.day, minutes, change: (to) => { wished = to; turn(to); show(); } }), make("p", wordsOn(CENTER, when, seen.day)),
+    ...light(), make("p", wordsOn(CENTER, when, seen.day)),
     legend([{ color: "#ffc22e", name: "Weg der Sonne an diesem Tag, mit Uhrzeiten" }, { color: "#f3dc9c", name: "Dazwischen steht sie übers Jahr, vom 21. Juni bis zum 21. Dezember" }]),
     make("p", "Mit „Loslaufen“ steht die Bahn am Himmel, so wie man sie von dort aus sieht. Wo sie blass ist, verdeckt ein Haus oder ein Baum die Sonne."),
     buttons([{ name: "Sonnenstand ausschalten", press: sun.stop }]), details($("about-sonne")),

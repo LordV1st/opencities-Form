@@ -37,7 +37,7 @@ export const daytime = {
   turn() { this.choose(this.day[this.next]); },
   /** A theme brings the day along, unless someone chose the time. What is lent says nothing about that, because it ends one day. */
   brighten() { if (!chosen && wordOf(sunAt(CENTER, own())) !== "Tag") go(this.day.Tag); },
-  /** Shows another day until it is called with null: `when` is the moment, `air` its weather for `city.weather`, `exact` asks for shadows as long as they really are, `name` and `icon` stand on the button of the weather, `page` is what it opens instead of its own, with `id`, `title` and `open`, and `taken` hears that someone chose something else instead. */
+  /** Shows another day until it is called with null: `when` is the moment, `air` its weather for `city.weather`, `exact` asks for shadows as long as they really are, `name` and `icon` stand on the button of the weather, `page` is what it opens instead of its own, with `id`, `title` and `open`, `light` makes what the photo mode shows to choose the light with, and `taken` hears that someone chose something else instead. */
   lend(day) { lent = day; if (city) { shine(); tell(); } },
   get lent() { return lent; },
   /** The clock went on. */

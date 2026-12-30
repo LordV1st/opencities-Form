@@ -17,8 +17,8 @@ const STEPS = Array.from({ length: 1440 / STEP }, (_, i) => ({ name: `${timeOf(i
 const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", bright = "#8cc3ea"; return [[dark, rise - 60], [low, rise], [bright, rise + 75], [bright, set - 75], [low, set], [dark, set + 60]].map(([color, minutes]) => ({ color, at: minutes / STEP })); };
 /** A slider over a day, whose sun rises and sets at `day`. */
 export const hours = ({ day, minutes, change }) => slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => change(to * STEP), marks: [{ at: (day.rise + day.set) / 2 / STEP, name: `Sonne von ${timeOf(day.rise)} bis ${timeOf(day.set)} Uhr` }], track: skyOf(day) });
-/** The slider, and the choices for the light below it. */
-const light = () => [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
+/** The slider, and the choices for the light below it. Another day can bring its own. */
+const light = () => daytime.lent?.light?.() ?? [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");

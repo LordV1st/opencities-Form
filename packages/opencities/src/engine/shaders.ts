@@ -74,7 +74,8 @@ export const photo = /* glsl */ `
 /** Whether the sun reaches a spot, or another building is in the way. */
 export const sunlight = /* glsl */ `
   #ifdef PHOTO
-  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded, uLift;
+  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded, uLift, uSlack;
+  // Ground behind all that the picture holds is in the sun, unless something in the picture stands in front of it.
   #ifdef HILLS
   // On slopes, shadows can't be flattened onto the ground, so a second, wider map carries them to the edge of the city.
   uniform sampler2D uWideMap; uniform mat4 uWideView;
@@ -83,7 +84,7 @@ export const sunlight = /* glsl */ `
     if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495) return 1.0;
     vec2 size = vec2(textureSize(uWideMap, 0)), at = s.xy * size - 0.5, f = fract(at);
     float open = 0.0;
-    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) open += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(s.z - 0.0002, texture2D(uWideMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
+    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) open += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(min(s.z, 1.0) - 0.0002, texture2D(uWideMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
     return open;
   }
   #endif
@@ -101,7 +102,7 @@ export const sunlight = /* glsl */ `
     float open = 0.0;
     // The outer samples count by how far the spot sits into its cell, so an edge is a smooth line instead of steps.
     vec2 size = vec2(textureSize(uSunMap, 0)), at = s.xy * size - 0.5, f = fract(at);
-    for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) open += (i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0) * (j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0) * step(s.z - 0.0002, texture2D(uSunMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
+    for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) open += (i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0) * (j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0) * step(min(s.z, 1.0) - uSlack, texture2D(uSunMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
     return mix(open / 9.0, past, smoothstep(0.42, 0.495, edge));
   }
   #endif

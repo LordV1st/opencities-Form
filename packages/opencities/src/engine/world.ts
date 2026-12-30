@@ -102,7 +102,7 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   const shared: Record<string, THREE.IUniform> = {
     ...light.uniforms, uFar, uSnow: still, uStorm: still, uHelp: still, uTime: time, uShaded: shaded,
     uTone: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) },
-    uSunMap: { value: blank }, uWideMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uWideView: { value: new THREE.Matrix4() }, uLift: { value: 1.6 },
+    uSunMap: { value: blank }, uWideMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uWideView: { value: new THREE.Matrix4() }, uLift: { value: 1.6 }, uSlack: { value: 0.0002 },
   };
   const defines = { PHOTO: 1, HILLS: 1, TILED: 1 }, colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) }), lookOf = (style: string): Look => STYLES[style] ?? STYLES.city;
 

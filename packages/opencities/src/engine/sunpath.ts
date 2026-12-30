@@ -194,8 +194,8 @@ export function sunPathOf({ scene, ground, still, wake, scale, dense }: Host) {
       else { const wide = FILLS * Math.min(width, now.room * height); aim(camera, look, wide, height); shared.uFar.value = (wide * dense() * camera.position.distanceTo(at)) / scale.value; }
     },
     again() { picture?.again(); },
-    /** For tests: where its middle is and how large it is, both in meters, and the direction of the sun. */
-    status: () => ({ at: at.toArray(), far: shared.uFar.value, sun: shared.uSunAt.value.toArray() }),
+    /** For tests: where its middle is and how large it is, both in meters, the direction of the sun, and where the ring shows the four winds, each with how high above the ground. */
+    status: () => ({ at: at.toArray(), far: shared.uFar.value, sun: shared.uSunAt.value.toArray(), winds: [0, 90, 180, 270].map((toward) => { const [x, , z] = directionOf(0, toward), east = at.x + x * shared.uFar.value, south = at.z + z * shared.uFar.value; return [east, south, at.y - ground(east, south)] as const; }) }),
     dispose() { clear(); group.removeFromParent(); for (const material of looks.flat()) material.dispose(); wake(); },
   };
 }
