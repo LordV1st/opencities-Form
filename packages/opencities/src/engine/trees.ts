@@ -181,7 +181,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       g.setAttribute("aTree", new THREE.InstancedBufferAttribute(spots, 4)); g.setAttribute("aGround", new THREE.InstancedBufferAttribute(under, 4));
       g.instanceCount = order.length;
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, middle, cz), radius);
-      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown, uDay: day, uLeafing: own.uLeafing });
+      const cards = new THREE.Mesh(g, cardPaint), shadow = shadowOf(cardShadowVertex, g, cardShadowFragment, { uTrees: own.uTrees, uSheet: own.uSheet, uWide: own.uWide, uPicture: own.uPicture, uGrown: own.uGrown, uGale: own.uGale, uTime: own.uTime, uDay: day, uLeafing: own.uLeafing });
       cards.renderOrder = 11;
       cards.matrixAutoUpdate = false;
       scene.add(cards);

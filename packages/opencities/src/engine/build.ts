@@ -158,7 +158,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   scene.matrixAutoUpdate = false;
   const time = { value: 0 }, scale = { value: 1 }, /** How much finer than the page's picture this one is: 1, or more on a photo. */ fine = { value: 1 }, ballpark = { value: 0.04 };
   const light = buildLight();
-  const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, merry = { value: 0 };
+  const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, /** How far gusts bend the trees to the east and south, and how far the wind has carried the gusts there, in meters. */ gale = { value: new THREE.Vector4() }, merry = { value: 0 };
   /** What stands on each square, kept so that Christmas lights can be hung on it. */
   const homes: Rows[] = [];
   const tones = { value: ["#ff7a3d", "#ffc93c", "#5aa9ff", "#2fbf71"].map((c) => new THREE.Color(c)) }, helping = { value: 0 };
@@ -175,7 +175,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   sky.userData.stays = true;
   scene.add(sky);
 
-  const sun = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uSway: sway, uBreeze: breeze, ...(extras.christmas && { uFestive: merry, uTime: time, uMiddle: { value: new THREE.Vector3(0, 0, 0) } }) };
+  const sun = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uSway: sway, uBreeze: breeze, uGale: gale, uTime: time, ...(extras.christmas && { uFestive: merry, uMiddle: { value: new THREE.Vector3(0, 0, 0) } }) };
   // The stencil lets each patch of ground darken only once, however many shadows cross it.
   const makeShadow = (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader = shadowFragment, more: Record<string, THREE.IUniform> = {}) => {
     const shadow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...light.uniforms, uStorm: storm, uFar, uGrown: { value: 1 }, ...more }, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
@@ -675,6 +675,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       toward(snow, weather.snow);
       toward(rainy, weather.wet);
       toward(sway, weather.sway);
+      gale.value.x += (weather.bow[0] - gale.value.x) * step; gale.value.y += (weather.bow[1] - gale.value.y) * step;
       toward(rain.level, weather.streaks);
       toward(flakes.level, weather.flakes);
       sight += (weather.clear - sight) * step;
@@ -708,6 +709,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     finish(renderer: THREE.WebGLRenderer) { if (merry.value > 0.02) garlands?.finish(renderer); },
     update(dt: number) {
       time.value += dt;
+      if (weather.wind) { gale.value.z += weather.wind[0] * dt; gale.value.w += weather.wind[1] * dt; }
       rails?.update(dt);
       // A shape that was made just now shows in the next picture.
       return traffic.drive(dt);

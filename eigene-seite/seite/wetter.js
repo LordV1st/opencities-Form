@@ -17,12 +17,18 @@ function falls({ fall, kind, temperature }) {
 
 /** For `city.weather`. */
 export function airOf(data) {
-  const { clouds, sight, wind, direction, temperature, kind } = data, f = falls(data);
+  const { clouds, sight, wind, gusts, direction, temperature, kind } = data, f = falls(data);
   return {
     ...(clouds !== null && { clouds: clouds / 100 }), ...(sight !== null ? { sight } : kind === "fog" && { sight: 800 }),
     ...(f && { rain: f.what === "snow" ? 0 : f.what === "sleet" ? f.much / 2 : f.much, snow: f.what === "rain" ? 0 : f.what === "sleet" ? f.much / 2 : f.much, white: f.what === "snow" && temperature <= COLD }),
-    ...(wind !== null && direction !== null && { wind: { from: direction, speed: wind / 3.6 } }),
+    ...(wind !== null && direction !== null && { wind: { from: direction, speed: wind / 3.6, gusts: (gusts ?? 0) / 3.6 } }),
   };
+}
+/** The same weather, or none, with the gusts in kilometers an hour that an official warning expects. The station stands some kilometers away and may not have had them yet, so the stronger ones count. If nobody measured a wind, it comes from the southwest, as most storms do, and blows half as fast as its gusts. */
+export function gusty(air, warned) {
+  if (!warned) return air;
+  const gusts = warned / 3.6, wind = air?.wind ?? { from: 225, speed: gusts / 2, gusts };
+  return { ...air, wind: { ...wind, gusts: Math.max(wind.gusts, gusts) } };
 }
 
 const skyOf = ({ clouds, sight, kind }) => kind === "fog" || (sight !== null && sight < 1000) ? "neblig" : clouds === null ? null : clouds < 13 ? "wolkenlos" : clouds < 38 ? "leicht bewölkt" : clouds < 63 ? "wolkig" : clouds < 88 ? "stark bewölkt" : "bedeckt";

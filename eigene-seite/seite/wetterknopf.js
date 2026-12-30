@@ -5,7 +5,8 @@ import { buttons, details, rows, sheet, slider } from "./blatt.js";
 import { STEP, timeOf } from "./licht.js";
 import { follow } from "./live.js";
 import { daytime } from "./tageszeit.js";
-import { airOf, symbolOf, wordsOf } from "./wetter.js";
+import { warning } from "./warnstreifen.js";
+import { airOf, gusty, symbolOf, wordsOf } from "./wetter.js";
 
 let city = null, walks = false, /** Whether someone would rather see the sun. */ fair = false;
 /** A page can be built without the weather. The time of day stays. */
@@ -19,17 +20,17 @@ const time = () => {
   return slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => daytime.choose(to * STEP), marks: [{ at: (rise + set) / 2 / STEP, name: `Sonne von ${timeOf(rise)} bis ${timeOf(set)} Uhr` }], track: skyOf(day) });
 };
 /** The slider, and the choices for the light below it. */
-const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
+const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
   return [make("h3", title), rows(list), note];
 };
 const page = {
-  id: "weather", low: true, title: MEASURED ? "Tageszeit und Wetter" : "Tageszeit",
+  id: "weather", shows: ["warnung"], low: true, title: MEASURED ? "Tageszeit und Wetter" : "Tageszeit",
   body() {
-    const data = now(), told = data ? measured(data) : live.state.failed ? [make("p", "Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter.")] : [];
-    return [...light(), ...told, details(...SOURCES)];
+    const data = now(), told = data ? measured(data) : live.state.failed ? [make("p", `Zurzeit gibt es keine aktuellen Wetterdaten. Die Karte zeigt so lange schönes Wetter${warning.gusts && !fair ? ", nur der Wind weht so wie in der Warnung" : ""}.`)] : [];
+    return [...light(), ...warning.lines(), ...told, details(...SOURCES)];
   },
 };
 /** Fills the button and the page anew. */
@@ -45,11 +46,11 @@ const show = () => {
   sheet.fresh("weather");
 };
 /** Brings the weather to the map. The answer may come before the map. */
-const blow = () => { if (!city) return; const data = now(), { lent } = daytime; city.weather(lent ? lent.air : data && !fair ? airOf(data) : null); show(); };
+const blow = () => { if (!city) return; const data = now(), { lent } = daytime; city.weather(lent ? lent.air : fair ? null : gusty(data && airOf(data), warning.gusts)); show(); };
 
 export const weather = {
-  /** Asks while the map still loads, so that it opens in the right weather. */
-  start() { if (MEASURED) live.start(); },
+  /** Asks while the map still loads, so that it opens in the right weather, and for warnings too. */
+  start() { if (MEASURED) live.start(); warning.start(blow); },
   /** The map is there. */
   mount(map) { city = map; blow(); },
   /** Another day has come, or the one that was lent is over. */

@@ -26,7 +26,7 @@ const around = (old, fresh, stays) => {
   for (const part of [...fresh.childNodes]) { const kept = stays.find(([, it]) => it === part)?.[0]; if (kept) next = kept.nextSibling; else old.insertBefore(part, next); }
 };
 /** Puts new content in place of the old, if it is different. A slider and a list to choose from stay the same ones, so that they aren't lost under the finger that pulls them, and don't close while people choose. What they call when someone changes them stays the first one too, so it has to look up what holds by then. */
-const put = (el, ...parts) => {
+export const put = (el, ...parts) => {
   const next = el.cloneNode();
   next.append(...parts);
   if (next.innerHTML === el.innerHTML) return;

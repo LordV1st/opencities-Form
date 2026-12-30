@@ -17,6 +17,8 @@
 //   node eigene-seite/pruefen.mjs wetter    the map in made-up weather: gray, half cloudy, clear, rain, snow, fog and without an answer.
 //                                           Names behind it take only those, such as regen,nebel, and jetzt as the last one takes the real weather. GERAET=handy does it on a phone, and
 //                                           BLICK=51.8,8.1,0,900,0.2,20 looks from there
+//   node eigene-seite/pruefen.mjs warnung   made-up warnings of the weather service: none, one, two, one that runs out and no answer. With the strip below the
+//                                           map, the page with the words, the way back, the photo mode, the keyboard and the trees. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs tageszeit the slider for the time of day, at a quarter past twelve on a day in December, and GERAET=handy on a phone
 //   node eigene-seite/pruefen.mjs foto      takes photos of the map and in the street, on a computer, and with GERAET=handy or quer on a phone. The finished
 //                                           ones land beside the pictures of the page, and are compared with what the page showed
@@ -103,9 +105,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -113,7 +115,7 @@ const channel = process.env.CHANNEL ?? (what === "eingang" ? "chromium" : null);
 const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", "tiere", "schulen", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "warnung", "schulen", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -291,6 +293,9 @@ const closing = async (names) => {
 const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
 let air = ["baeume", "zoom", "messen", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
 await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
+/** The warnings of the weather service. No other run has any, and none asks for real ones. */
+let warns = { data: [] };
+await page.route("**/live/warnung", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "warnung" ? 1 : 300, keep: 7200, failed: false, ...warns } }));
 
 /** The power lines: their colors, a card for each pylon, and what a tap finds with their theme and without it. */
 const lines = async () => {
@@ -366,6 +371,109 @@ if (what === "wetter") {
     await shot("schoen");
     await press("#page .pair button:last-child");
   }
+  await finish();
+}
+
+if (what === "warnung") {
+  const HOUR = 3_600_000, from = Date.now() - HOUR, until = Date.now() + 8 * HOUR;
+  const WIND = { head: "Amtliche WARNUNG vor WINDBÖEN", text: "Es treten Windböen mit Geschwindigkeiten um 55 km/h (15 m/s, 30 kn, Bft 7) aus südwestlicher Richtung auf.", advice: "Hinweis auf: umherfliegende leichte Gegenstände. \nHandlungsempfehlungen: \nlose Gegenstände sichern; z.B. Zelte und Abdeckungen befestigen", from, until, sent: from - HOUR, level: 1, color: "#ffeb3b", gusts: 55 };
+  const STORM = { ...WIND, head: "Amtliche UNWETTERWARNUNG vor ORKANARTIGEN BÖEN", text: "Es treten orkanartige Böen mit Geschwindigkeiten zwischen 100 km/h (28 m/s, 55 kn, Bft 10) und 115 km/h (31 m/s, 62 kn, Bft 11) aus südwestlicher Richtung auf.", level: 3, color: "#e53935", gusts: 115 };
+  const strip = () => page.evaluate(() => document.querySelector("#warn").innerText), onStrip = (text, when) => page.waitForFunction((t) => (t ? document.querySelector("#warn").textContent.includes(t) : !document.querySelector("#warn").firstChild), text, { timeout: 75_000 }).catch(async () => wrong.push(`${when}, the strip says "${await strip()}" instead of "${text}"`));
+  const closed = () => page.waitForFunction(() => document.querySelector("#sheet").hidden || document.querySelector("#title").textContent !== "Wetterwarnung", null, { timeout: 15_000 }).then(() => true, () => false), focused = () => page.evaluate(() => document.activeElement?.closest("[id]")?.id);
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde && !document.querySelector("#weather").hidden, null, { timeout: 240_000 });
+  await page.evaluate(() => { const { weather } = window.oelde; window.oelde.weather = (w) => { window.told = w; weather(w); }; });
+  /** How fast the gusts are that the trees feel, in kilometers an hour. */
+  const gusts = () => page.evaluate(() => Math.round((window.told?.wind?.gusts ?? 0) * 3.6));
+  await press("#weather");
+  await says("Keine amtliche Wetterwarnung für Oelde, Stand", "Without a warning");
+  await onStrip("", "Without a warning");
+  await press("#close");
+
+  warns = { data: [WIND] };
+  await onStrip(WIND.head, "With one warning");
+  expect(/bis (heute|morgen), \d\d:\d\d Uhr/.test(await strip()), `The strip doesn't say until when: ${await strip()}`);
+  expect(await gusts() === WIND.gusts, `The trees feel gusts of ${await gusts()} km/h with one warning`);
+  await shot("streifen");
+  // A real tap where the strip is, so nothing may lie over it.
+  const spot = await page.evaluate(() => { const { left, top, width, height } = document.querySelector("#warn button").getBoundingClientRect(); return { at: [left + width / 2, top + height / 2], small: Math.min(width, height) }; });
+  expect(spot.small >= 44, `The strip is only ${spot.small} pixels high`);
+  await tap(spot.at);
+  await says("lose Gegenstände sichern", "After a tap on the strip");
+  expect((await words()).includes(WIND.text), "The words of the warning aren't all there");
+  await shot("wortlaut");
+  await page.goBack();
+  expect(await closed(), "The way back of the browser doesn't close the warning");
+
+  warns = { data: [STORM, WIND] };
+  await onStrip("eine weitere Warnung", "With two warnings");
+  expect((await strip()).startsWith(STORM.head) && await gusts() === STORM.gusts, `Of two warnings, the strip shows ${await strip()}, and the trees feel ${await gusts()} km/h`);
+  await shot("zwei");
+  await press("#weather");
+  await says(WIND.head, "With two warnings, the page about the weather");
+  await page.evaluate((n) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.startsWith(n)).click(), STORM.head);
+  await says(WIND.text, "From the weather to the warnings");
+  await press("#close");
+  await page.fill("#q", "Sturmwarnung");
+  await page.waitForSelector("#hits li");
+  await page.press("#q", "Enter");
+  await says(STORM.text, "After a search");
+  await press("#close");
+
+  // With the keyboard alone. New words in the strip take nobody's place away.
+  await page.focus("#warn button");
+  warns = { data: [WIND] };
+  await onStrip(WIND.head, "After the storm was called off");
+  expect(!(await strip()).includes(STORM.head) && await focused() === "warn", `With another warning, the keyboard is on ${await focused()}`);
+  await page.keyboard.press("Enter");
+  await says(WIND.text, "With the Enter key");
+  expect(await focused() === "title", `After Enter, the keyboard is on ${await focused()}`);
+  await page.keyboard.press("Escape");
+  expect(await closed(), "Escape doesn't close the warning");
+  await wait(300);
+  // On a computer the sheet stays open with the themes, and so does the keyboard.
+  const back = process.env.GERAET === "computer" ? "title" : "warn";
+  expect(await focused() === back, `After Escape, the keyboard is on ${await focused()}`);
+
+  await press("#photos");
+  await page.waitForFunction(() => document.body.classList.contains("shoots"), null, { timeout: 60_000 });
+  expect(!(await page.isVisible("#warn button")), "The strip stands below a photo");
+  await press("#ready");
+  await page.waitForFunction(() => !document.body.classList.contains("shoots"), null, { timeout: 60_000 });
+
+  // Nobody has an answer, but what was known still holds.
+  warns = { data: [WIND], failed: true, at: Date.now() - HOUR };
+  await wait(8000);
+  await onStrip(WIND.head, "Without a new answer");
+  warns = { data: [], failed: true, at: Date.now() - HOUR };
+  await onStrip("", "With an old answer");
+  await press("#weather");
+  await says("lassen sich gerade nicht abrufen", "With an old answer");
+  warns = { data: null, failed: true, at: 0 };
+  await wait(8000);
+  await says("lassen sich gerade nicht abrufen", "Without any answer");
+  expect(!/Keine amtliche/.test(await words()), "Without an answer, the page says that there is no warning");
+  await press("#close");
+  // This one runs out while nobody asks again.
+  warns = { data: [{ ...WIND, until: Date.now() + 15_000 }], next: 600 };
+  await onStrip(WIND.head, "With a warning that is about to end");
+  await onStrip("", "After a warning ended");
+  expect(await gusts() === AIR.gusts, `After the warning, the trees still feel ${await gusts()} km/h`);
+
+  // Without a station, the trees still follow the warning, and people can still choose fair weather.
+  warns = { data: [STORM] };
+  await page.route("**/live/wetter", (r) => r.fulfill({ json: { at: 0, now: Date.now(), next: 600, keep: 2700, failed: true, data: null } }));
+  await page.reload();
+  await page.waitForFunction(() => window.oelde && !document.querySelector("#weather").hidden, null, { timeout: 240_000 });
+  await page.evaluate(() => { const { weather } = window.oelde; window.oelde.weather = (w) => { window.told = w; weather(w); }; });
+  await onStrip(STORM.head, "Without a station");
+  await press("#weather");
+  await says("nur der Wind weht so wie in der Warnung", "Without a station");
+  const fair = () => page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Schönes Wetter").click());
+  await fair();
+  expect(await gusts() === 0, `In fair weather the trees feel gusts of ${await gusts()} km/h`);
+  await fair();
+  expect(await gusts() === STORM.gusts, `Without a station, the trees feel ${await gusts()} km/h`);
   await finish();
 }
 
