@@ -28,9 +28,9 @@ export const footPace = (push: number) => STROLL + (BRISK - STROLL) * part(push,
 const STARTS = 5, STOPS = 12, TURNS = 11;
 /** Someone on foot: how fast they go, which way, and how fast they are turning, in radians. */
 type Foot = { pace: number; turn: number; spin: number };
-/** Where a moment takes someone who goes on foot, or who has just come down from a flight and leaves its speed behind. They go where their body points, so they walk around a corner in a curve, and slower the sharper it is. Without `asks` they stop: a walk within a hand's width, a run within half a meter. */
+/** Where a moment takes someone who goes on foot, or who has just come down from a flight and leaves its speed behind, also one that went backward. They go where their body points, so they walk around a corner in a curve, and slower the sharper it is. Without `asks` they stop: a walk within a hand's width, a run within half a meter. */
 export function footOf({ pace, turn, spin }: Foot, asks: { pace: number; way: number } | null, dt: number): Foot {
-  const off = asks ? swing(turn, asks.way) : 0, to = asks ? asks.pace * (0.3 + 0.7 * Math.max(0, Math.cos(off))) : 0, left = (to - Math.min(pace, RUN * 2)) * Math.exp(-dt * (to < pace ? STOPS : STARTS));
+  const off = asks ? swing(turn, asks.way) : 0, to = asks ? asks.pace * (0.3 + 0.7 * Math.max(0, Math.cos(off))) : 0, from = Math.max(0, Math.min(pace, RUN * 2)), left = (to - from) * Math.exp(-dt * (to < from ? STOPS : STARTS));
   // A spring that never swings past. It starts and ends softly, and it doesn't matter how long the moment is.
   const push = spin - TURNS * off, fades = Math.exp(-TURNS * dt);
   return { pace: !asks && to - left < 0.05 ? 0 : to - left, turn: turn + off + (push * dt - off) * fades, spin: (spin - TURNS * push * dt) * fades };

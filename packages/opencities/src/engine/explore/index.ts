@@ -586,8 +586,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
           alone = Math.max(0, alone - dt);
           if (!phone && !hovering && !alone && drive.along(turn) > 3) yaw += swing(yaw, turn - Math.PI) * Math.min(1, dt * 3.5);
         } else if (air) avatar.fly(rising / speed, at.y - floor);
-        // A wall that holds them up slows their steps down too.
-        else if (careful) avatar.go(Math.min(pace, Math.hypot(at.x - wasX, at.z - wasZ) / dt), going ? fast : 0, spin);
+        // A wall that holds them up slows their steps down too, and someone who lands while flying backward takes none.
+        else if (careful) avatar.go(Math.min(Math.max(0, pace), Math.hypot(at.x - wasX, at.z - wasZ) / dt), going ? fast : 0, spin);
         else if (going) avatar.play("run", (fast === RUN ? 1.8 : 1.1) + 0.7 * rush, (fast === RUN ? 0.16 : -0.1) + 0.12 * rush);
         else avatar.play("idle");
         poseAvatar(dt);

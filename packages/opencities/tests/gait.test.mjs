@@ -32,6 +32,9 @@ test("whoever lets go stops after a step, and right away from a flight too", () 
     assert.ok(z > 0 && z < most, `from ${pace} m/s they go on for ${z.toFixed(2)} m`);
     assert.equal(left, 0);
   }
+  // Someone who lands while flying backward starts from a standstill.
+  assert.deepEqual(footOf({ pace: -15, turn: 0, spin: 0 }, null, 1 / 60), { pace: 0, turn: 0, spin: 0 });
+  assert.ok(footOf({ pace: -15, turn: 0, spin: 0 }, { pace: 7, way: 0 }, 1 / 60).pace > 0);
 });
 test("a turn starts and ends softly, never swings past, and is as quick on a slow computer", () => {
   let foot = { pace: 1.5, turn: 3, spin: 0 }, last = 3, most = 0;
