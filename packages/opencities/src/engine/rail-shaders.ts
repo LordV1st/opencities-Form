@@ -1,3 +1,4 @@
+import { lamplight } from "./lamplight.ts";
 import { fog, sunlight } from "./shaders.ts";
 
 /** Tracks, their beds and slopes, platforms, bridges and posts. aAbout: meters across, meters along, and what it is, as in rails.ts. */
@@ -18,6 +19,7 @@ export const railVertex = /* glsl */ `
 `;
 export const railFragment = /* glsl */ `
   ${fog}
+  ${lamplight}
   ${sunlight}
   uniform float uStorm;
   varying vec3 vPos; varying vec3 vN; varying vec3 vAbout; varying float vDist;
@@ -56,7 +58,7 @@ export const railFragment = /* glsl */ `
     #endif
     // Lit like the ground around it.
     c *= mix(1.0, clamp(dot(n, uSun) / uSun.y, 0.35, 1.4), 0.7 * (1.0 - uStorm * 0.6));
-    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - sun)) * uGround;
+    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - sun)) * (uGround + lamplight(vPos));
     #ifndef OVER
     if (vAbout.z > 3.5 && vAbout.z < 4.5) c += uNight * vec3(0.34, 0.27, 0.17);
     #endif

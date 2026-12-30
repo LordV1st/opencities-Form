@@ -1,5 +1,6 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
 import { clouds, floorShader } from "./floor-shader.ts";
+import { lamplight } from "./lamplight.ts";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
 
@@ -401,6 +402,7 @@ const sand = /* glsl */ `
 
 export const flatFragment = /* glsl */ `
   ${fog}
+  ${lamplight}
   ${water}
   ${photo}
   #ifdef LEVEL
@@ -451,7 +453,7 @@ export const flatFragment = /* glsl */ `
       // The same shade as on the slopes beside it.
       c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))));
       #endif
-      c *= uGround;
+      c *= uGround + lamplight(vPos);
       c += uLamp * uNight * vec3(0.30, 0.17, 0.07);
     } else {
       // Broad, faint variation, so open ground doesn't look like one sheet of paper.
@@ -503,6 +505,7 @@ export const opened = /* glsl */ `
 
 export const terrainFragment = /* glsl */ `
   ${fog}
+  ${lamplight}
   ${water}
   ${photo}
   ${sunlight}
@@ -666,9 +669,10 @@ export const terrainFragment = /* glsl */ `
     // Slopes that face the sun are brighter, which is what makes a hill look like one.
     float facing = dot(lit, uSun) / uSun.y;
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
-    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, n))) * uGround;
-    c = mix(mirrored(c, vPos, vDist), c, dry);
-    #ifndef COUNTRY
+    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, n)));
+    c = mix(mirrored(c * uGround, vPos, vDist), c * (uGround + lamplight(vPos)), dry);
+    #if !defined(COUNTRY) && !defined(LAMPS)
+    // Nobody knows where the lamps stand, so every street glows.
     vec3 lamps = (1.0 - smoothstep(0.015, 0.05, distance(plain.rgb, uRoadColor))) * vec3(0.30, 0.17, 0.07);
     #ifdef SHARP_GROUND
     // Up close, the light ends where the street does.
@@ -953,6 +957,7 @@ export const streetVertex = /* glsl */ `
 `;
 export const streetFragment = /* glsl */ `
   ${fog}
+  ${lamplight}
   ${photo}
   ${sunlight}
   uniform float uWalk; uniform float uStorm;
@@ -1019,7 +1024,11 @@ export const streetFragment = /* glsl */ `
     c = mix(c, c * vec3(0.62, 0.64, 0.69), (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))) * smoothstep(0.0, 0.3, uDark));
     #endif
     // Lamplight pools on the street after dark.
+    #ifdef LAMPS
+    c *= uGround + lamplight(vPos);
+    #else
     c = c * uGround + c * uNight * vec3(0.62, 0.42, 0.22) * (0.6 + 0.4 * cos(along * 0.2417));
+    #endif
     gl_FragColor = vec4(haze(c, vDist), 1.0 - smoothstep(210.0, 270.0, vDist));
   }
 `;
