@@ -166,10 +166,10 @@ def move(files, most, sways):
 
 
 def gait(name):
-    """The same for steps from collected.py, whose last moment is the first one again."""
-    turns, hips, balls, long = collected.clip(KEPT, name); count = len(hips) - 1; flip = np.diag([-1, 1, 1]); low = balls["L"][:-1, 1] < balls["L"][:, 1].min() + 0.02
+    """The same for steps from collected.py, whose first moment follows the last one again."""
+    turns, hips, balls, long = collected.clip(KEPT, name); count = len(hips); flip = np.diag([-1, 1, 1]); low = balls["L"][:, 1] < balls["L"][:, 1].min() + 0.02
     lands = np.flatnonzero(low & ~np.roll(low, 1))[0] / count
-    now = lambda v: np.stack([np.interp((np.arange(KEYS) / KEYS + lands) % 1 * count, np.arange(count + 1), x) for x in v.reshape(count + 1, -1).T], -1).reshape(KEYS, *v.shape[1:])
+    now = lambda v: np.stack([np.interp((np.arange(KEYS) / KEYS + lands) * count, np.arange(count), x, period=count) for x in v.reshape(count, -1).T], -1).reshape(KEYS, *v.shape[1:])
     half = lambda v: np.roll(now(v), KEYS // 2, 0); mirrored = lambda v: v if v.ndim == 1 else flip @ v @ flip
     return packed(count / 60, *((now(hips) + half(hips) * [-1, 1, 1]) / 2 / long)[:, :2].T, {k: (now(v) + mirrored(half(turns[side(k)]))) / 2 for k, v in turns.items()}) | collected.SOURCE
 

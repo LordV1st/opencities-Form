@@ -52,7 +52,7 @@ test("nobody runs around a sharp corner at full speed", () => {
   assert.ok(slowest(0.2) > 6.7 && slowest(1.6) < 5.5 && slowest(3) < 4.5, `${[0.2, 1.6, 3].map(slowest)}`);
 });
 /** How many seconds each clip of the figure takes. */
-const LONG = { walk: 0.973, run: 0.742, sprint: 0.687, dash: 0.45 };
+const LONG = { walk: 0.973, run: 0.742, sprint: 0.687, dash: 0.467 };
 test("feet keep up with the ground at every speed, and a run grows out of a walk", () => {
   /** How far someone goes in one round of steps, once they have kept to a speed for a while, and what shows. */
   const steady = (speed, asks = speed) => { const next = stridesOf(LONG); let now, rounds = 0, last = 0; for (let i = 0; i < 1200; i++) { now = next(1 / 60, speed, asks); if (i >= 600) rounds += (now.round - last + 1) % 1; last = now.round; } return { ...now, stride: (speed * 10) / rounds }; };
