@@ -441,7 +441,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside, windows: (key: string) => get(`${within}/${key}-windows.json`, undefined, undefined, files, (r) => r.text()), wake: () => wake() };
   const city = await buildCity(data, style, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
@@ -500,7 +500,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const next = place.beside?.length ? besides({
     sky: city.pictures.uniforms,
     place: { ...place, beside: place.beside }, low: zeroOf(data.hills, place), renderer, base, rest: breath, gone, wake: () => wake(), eye: () => eyeOf(goal, width, height),
-    get: async <T>(url: string) => { const r = await fetch(url, { signal: life.signal, ...(url.endsWith("place.json") && { cache: "no-cache" }) }); if (!r.ok) throw new Error(`${url} could not be loaded (${r.status}).`); return r.json() as Promise<T>; },
+    get: async <T>(url: string, read = (r: Response): Promise<T> => r.json()) => { const r = await fetch(url, { signal: life.signal, ...(url.endsWith("place.json") && { cache: "no-cache" }) }); if (!r.ok) throw new Error(`${url} could not be loaded (${r.status}).`); return read(r); },
     credit: (sources) => credits(sources),
   }) : null;
   next?.teach(city.scene);
@@ -1983,7 +1983,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return Boolean(hit ?? below);
     },
     /** While someone frames a photo, no names stand over the city, taps choose nothing, and what was chosen is let go. */
-    framing(on: boolean) { framing = on; if (on) letGo(); wake(); },
+    framing(on: boolean) { framing = on; city.framing(on); if (on) letGo(); wake(); },
     /**
      * Takes a photo of a part of the view, in pixels of the page, as the city stands right now. It has about `pixels` pixels, however small the screen is, and comes as a canvas, so a page can write on it. The city's data needs its credit there too, see ATTRIBUTION.md.
      * Names, pins and cards aren't on it. Nor is the glow of Christmas lights, which works on the finished picture of the screen.

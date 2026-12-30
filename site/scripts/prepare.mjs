@@ -123,6 +123,8 @@ for (const [id, folder] of source) {
   // The smallest pieces of detailed houses wait until the first view is up.
   const later = [];
   if (!stream) for (const [key, own] of rows) {
+    // Real windows wait until someone comes close.
+    if (own.f) { later.push([`${key}-windows`, JSON.stringify(own.f)]); own.w = true; own.f = undefined; }
     const { big, small } = smallOnes(own.p, new Set((own.x ?? []).map(([group]) => group)));
     if (small.length) { Object.assign(own, { p: big, s: true }); later.push([`${key}-small`, JSON.stringify({ b: [], p: small, t: [] })]); }
   }

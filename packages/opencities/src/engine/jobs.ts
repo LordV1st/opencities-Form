@@ -1,7 +1,7 @@
 import { type Deck, type Ground, groundOf, type Hills } from "./hills.ts";
 import type { SmallHeights } from "./heights.ts";
 import { compactOf } from "./corners.ts";
-import { type House, housesOn, piecesOn, type Town } from "./houses.ts";
+import { type House, housesOn, piecesOn, type Plain, plainOn, type Real, type Town } from "./houses.ts";
 import { type PackedRows, unpackRows, withHeights } from "./pack.ts";
 import { type Box, groundShapes } from "./relief-patches.ts";
 import { gridOf, type ReliefFile, reliefNow, settle } from "./relief.ts";
@@ -51,8 +51,10 @@ export function workshop() {
     square(key: string, text: string) { const rows = read(text); if (rows.s) open.set(key, rows); return shapesOf(housesOn(rows, town)); },
     /** The small pieces of a square, once `square` has read the rest of it. */
     small(key: string, text: string) { const rows = open.get(key)!; open.delete(key); return shapesOf(piecesOn(rows, read(text), town)); },
+    /** The ordinary houses of a square with the real windows of this file, or with the guessed ones. */
+    windows(rows: Plain, text?: string) { const real = text === undefined ? undefined : JSON.parse(text) as Real; return shapesOf(plainOn(rows, town, () => real)); },
   };
 }
 export type Jobs = ReturnType<typeof workshop>;
 /** Jobs that wait for all others. What people look at right now comes before the rest of the city. */
-export const LATER = new Set<keyof Jobs>(["square", "small"]);
+export const LATER = new Set<keyof Jobs>(["square", "small", "windows"]);

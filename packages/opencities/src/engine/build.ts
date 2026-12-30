@@ -6,7 +6,7 @@ import { skyPictures } from "./sky.ts";
 import { pairs } from "./facades.ts";
 import { compactOf, letGo } from "./corners.ts";
 import { CONTRIBUTED, flatten } from "./data.ts";
-import { buildingGeometry, type Defines, fieldOf, type House, housesOn, isBowl, piecesOn } from "./houses.ts";
+import { buildingGeometry, type Defines, fieldOf, type House, housesOn, isBowl, piecesOn, plainIn, plainOn, type Real } from "./houses.ts";
 import { type Front, type Part, partGeometry } from "./parts.ts";
 import { buildDetail, type Extras } from "./detail.ts";
 import type { Piece } from "./explore/roofs.ts";
@@ -21,6 +21,7 @@ import type { Beside } from "./helper.ts";
 import { sandOnIslands } from "./islets.ts";
 import { gridOf, type ReliefFile, reliefFrom, reliefOf, settle } from "./relief.ts";
 import type { WaterFile } from "./water.ts";
+import { realWindows } from "./windows.ts";
 import { buildingFragment, buildingVertex, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
 /** The wind of a usual day, in meters a second to the east and the south. */
@@ -145,7 +146,7 @@ async function layersOf(data: SceneData, look: Look, beds: boolean, rest: () => 
 }
 
 /** The ground, the sky, the streets and the traffic. Buildings, landmarks and raised roads come after, a square at a time. `rest` lets the page answer between the longer steps. */
-export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null; /** Finer heights for the ground, from relief.json. */ relief?: ReliefFile | null; /** What the page's helper made of the ground. */ beside?: Promise<Beside | null> | null }, rest: () => Promise<void>) {
+export async function buildCity(data: SceneData, look: Look, extras: Extras & { stream?: boolean; /** The beds of streams and the shores of lakes, from water.json, with the code that draws them. */ water?: { file: WaterFile; code: typeof import("./water.ts") } | null; /** Finer heights for the ground, from relief.json. */ relief?: ReliefFile | null; /** What the page's helper made of the ground. */ beside?: Promise<Beside | null> | null; /** Fetches the real windows of a square, where they are in a file of their own. */ windows?: (key: string) => Promise<string>; /** Asks for a new picture, once houses got other windows. */ wake?: () => void }, rest: () => Promise<void>) {
   // These don't need to know how high the ground is, so the page makes them while the helper works that out.
   const paint = data.hills && (await layersOf(data, look, Boolean(extras.water && !extras.stream), rest)), beside = await extras.beside;
   if (beside && data.hills) data = { ...data, hills: { ...data.hills, relief: reliefFrom(beside.land.relief) } };
@@ -196,6 +197,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   /** Everything built: its shape, how to make it again, and what shows it. */
   type Standing = {
     make: () => THREE.BufferGeometry;
+    /** The same with its real windows, while it has them. */
+    glazed?: () => THREE.BufferGeometry;
     solid: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
     shadow?: ReturnType<typeof makeShadow>;
     box: THREE.Box3;
@@ -356,12 +359,30 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     if (extras.christmas && !homes.includes(rows)) homes.push(rows);
     return [...housesOn(rows, town), ...(deckShapes && (spot.d || spot.o) ? [{ make: () => deckShapes(spot.d ?? [], spot.o ?? []), defines: { PAINT: 1 } }] : [])];
   };
-  /** Steps that put up these houses, a shape in each. The helper's shapes come in the same order, and can stand only once. */
-  const putting = (houses: House[], rows: Rows, fresh: boolean) => {
+  /** Steps that put up these houses, a shape in each, and list them in `own`. The helper's shapes come in the same order, and can stand only once. */
+  const putting = (houses: House[], rows: Rows, fresh: boolean, own: Standing[] = []) => {
     const { made } = rows;
     rows.made = undefined;
-    return houses.map((house, nth) => (made ? async () => { const shapes = await made; if (!closed) stand(house, fresh, shapes?.[nth]); } : () => void stand(house, fresh)));
+    return houses.map((house, nth) => (made ? async () => { const shapes = await made; if (!closed) own.push(stand(house, fresh, shapes?.[nth])); } : () => void own.push(stand(house, fresh))));
   };
+  /** Gives something that stands another shape in the same place. */
+  const reshape = ({ solid, shadow }: Standing, geometry: THREE.BufferGeometry) => {
+    solid.geometry.dispose();
+    solid.geometry = letGo(geometry);
+    if (shadow) shadow.geometry = geometry;
+  };
+  /** Gives the ordinary houses of a square the real windows from this file, or the guessed ones again, all in the same picture. `own` is what stands there, in the order of `housesOn`. */
+  const glaze = async (rows: Rows, own: Standing[], text?: string) => {
+    let read: Real | undefined;
+    const plain = plainIn(rows), ask = (await extras.beside)?.ask, made = ask && await ask("windows", plain, text), houses = plainOn(plain, town, () => (text === undefined ? undefined : read ??= JSON.parse(text) as Real)), shapes: THREE.BufferGeometry[] = [];
+    for (const [nth, { make }] of houses.entries()) {
+      if (closed) return;
+      shapes.push(made?.[nth] ?? compactOf(make()));
+      if (!made) await rest();
+    }
+    if (!closed) houses.forEach(({ make }, nth) => { reshape(own[nth], shapes[nth]); own[nth].glazed = text === undefined ? undefined : make; });
+  };
+  const windows = extras.windows ? realWindows(extras.windows, ground, extras.wake) : null;
 
   // Stadiums: an open bowl, a field and floodlights.
   if (data.stadiums.length) {
@@ -465,7 +486,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     return { o, level, share, lean };
   };
   const rain = fall(5000, true), flakes = fall(6000, false);
-  let weather = effectsOf(null), sight = 1;
+  let weather = effectsOf(null), sight = 1, /** How much sharper than the screen a picture may soon be. */ finer = 1;
 
   return {
     scene,
@@ -503,6 +524,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hills?.follow?.(eye, target, distance);
       garlands?.follow(eye, target);
       water?.follow(eye);
+      windows?.follow(eye, scale.value * finer);
       const size = Math.max(1, distance / 430);
       for (const w of [rain.o, flakes.o]) {
         w.position.set(target.x, ground(target.x, target.z), target.z);
@@ -516,6 +538,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         if (past) past.mesh.visible = near;
       }
     },
+    /** While someone frames a photo, which can be twice as sharp as the screen, real windows load from farther away. */
+    framing(on: boolean) { finer = on ? 2 : 1; },
     terrainStatus: () => hills?.status() ?? null,
     /** Adds the tracks and trains of a place that has them. They come after the first view, in a file of their own. */
     async addRails(data: Rails, rest: () => Promise<void>) {
@@ -618,7 +642,10 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       ];
     },
     /** Steps that build one square. Each is short, so the page can answer in between. */
-    square: (spot: Spot, rows: Rows, fresh: boolean) => putting(planOf(spot, rows), rows, fresh),
+    square(spot: Spot, rows: Rows, fresh: boolean) {
+      const own: Standing[] = [];
+      return [...putting(planOf(spot, rows), rows, fresh, own), ...(rows.w && windows ? [() => windows.add(spot, (text) => glaze(rows, own, text))] : [])];
+    },
     /** Steps that add a square's small pieces to what `square` built. */
     small: (rows: Rows, small: Rows, fresh: boolean) => putting(piecesOn(rows, small, town), small, fresh),
     /** Mounts all of one square together and lets the caller release it again. */
@@ -644,12 +671,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     shade: detail.shade,
     /** Makes everything again that the graphics chip lost, as when a phone took its memory back. */
     restore(renderer: THREE.WebGLRenderer, done: () => void) {
-      for (const s of standing) {
-        const geometry = letGo(compactOf(s.make()));
-        s.solid.geometry.dispose();
-        s.solid.geometry = geometry;
-        if (s.shadow) s.shadow.geometry = geometry;
-      }
+      for (const s of standing) reshape(s, compactOf((s.glazed ?? s.make)()));
       hills?.draw(renderer, detail.small);
       detail.shade();
       detail.again(renderer, done);

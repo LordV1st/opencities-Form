@@ -109,7 +109,7 @@ export const sunlight = /* glsl */ `
 
 export const buildingVertex = /* glsl */ `
   attribute vec2 aWall; // window bays along the wall, meters up (up is -1 on roofs)
-  attribute vec4 aTurn; attribute vec2 aLow; // which way it faces, with what is known (0 to 3) and the facade in one number, then seed and height in meters. Fours in what is known say more: what a wall without windows is made of, 1 for brick, 2 for plaster and 3 for unknown, or how high a window on its own is in decimeters, with 100 more for a door and 200 for a shop window
+  attribute vec4 aTurn; attribute vec2 aLow; // which way it faces, with what is known (0 to 3) and the facade in one number, then seed and height in meters. Fours in what is known say more: what a wall without windows is made of, 1 for brick, 2 for plaster and 3 for unknown, or how high a window on its own is in decimeters, with 100 more for a door, 200 for a shop window and 300 for a garage gate
   #ifdef PAINT
   attribute vec4 aPaint; flat varying vec3 vPaint; // its real color, or below 0 when nobody recorded one, which the fourth number of aPaint says
   #endif
@@ -228,7 +228,7 @@ export const buildingFragment = /* glsl */ `
       float base = tall > 12.0 ? 4.6 : 0.0, top = tall > 7.0 ? 1.2 : 0.3;
       float span = max(2.6, tall - base - top), floors = max(1.0, floor(span / 3.5 + 0.5));
       // A window or door that stands on a wall on its own, and a wall that is drawn without any, because they do. The upper edge of one on its own lies under the parapet of its own height.
-      bool single = code > 0.5 && facade > 0.5, shop = code > 199.5, door = code > 99.5 && !shop, blank = code > 0.5 && facade < 0.5;
+      bool single = code > 0.5 && facade > 0.5, gate = code > 299.5, shop = code > 199.5 && !gate, door = code > 99.5 && !shop, blank = code > 0.5 && facade < 0.5;
       float high = single ? mod(code, 100.0) / 10.0 : span / floors;
       vec2 at = vec2(vWall.x, single ? 1.0 - (tall - top - vWall.y) / high : (vWall.y - base) / high);
       vec2 px = fwidth(at);
@@ -320,9 +320,11 @@ export const buildingFragment = /* glsl */ `
             if (size.x > 2.6) { float sashes = floor(size.x / 1.05 + 0.5); post = abs(fract(on.x / size.x * sashes + 0.5) - 0.5) * size.x / sashes; }
             wood = max(wood, 1.0 - smoothstep(0.06 - blur.x, 0.06 + blur.x, post));
           }
-          // A door is a leaf in the color of the frames, with a narrow pane.
-          if (door) wood = max(wood, 1.0 - inside(on - vec2(size.x * 0.34, 0.8), vec2(size.x * 0.32, max(size.y - 1.1, 0.3)), blur));
-          seen = mix(seen, frame * (0.9 + 0.1 * smoothstep(0.03, 0.05, min(rim.x, rim.y))), wood);
+          // A door is a leaf in the color of the frames, with a narrow pane. A garage gate is made of boards that lie on top of each other.
+          float leaf = smoothstep(0.03, 0.05, min(rim.x, rim.y));
+          if (gate) { wood = 1.0; leaf = min(leaf, 0.4 + 0.6 * smoothstep(0.0, 0.03 + blur.y, abs(fract(on.y / 0.5) - 0.5) * 0.5)); }
+          else if (door) wood = max(wood, 1.0 - inside(on - vec2(size.x * 0.34, 0.8), vec2(size.x * 0.32, max(size.y - 1.1, 0.3)), blur));
+          seen = mix(seen, frame * (0.9 + 0.1 * leaf), wood);
           // Shutters, let down over the same part as the blinds that show from afar, or a little.
           float down = door || shop ? 0.0 : blind ? (hole.w - 0.5) / (hole.w - hole.z) : own < 0.18 ? 0.16 : 0.0;
           float shut = step(0.001, down) * smoothstep(-blur.y, blur.y, on.y - size.y * (1.0 - down));

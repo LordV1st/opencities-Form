@@ -7,10 +7,26 @@ import { FACADE } from "./shaders.ts";
 
 /** One real section of a building, as OpenStreetMap or a contributor describes it. Heights are half meters. */
 export type Part = [top: number, base: number, roof: number, rise: number, turn: number, look: number, wall: string, roofColor: string, group: number, id: string | 0, ...ring: number[]];
-/** A wall whose windows are known: its two corners in half meters as its section has them, and what it is made of, where 1 is brick, 2 plaster and 3 unknown. Then its color, where that isn't the one of its building. Then five numbers for each window or door: how far it is from the first corner, how high its lower edge is above the foot of the building, how wide and how high it is, all in decimeters, and 1 for a door or 2 for a shop window. */
+/** A wall whose windows are known: its two corners in half meters as its section has them, and what it is made of, where 1 is brick, 2 plaster and 3 unknown. Then its color, where that isn't the one of its building. Then five numbers for each window or door: how far it is from the first corner, how high its lower edge is above the foot of the building, how wide and how high it is, all in decimeters, and 1 for a door, 2 for a shop window or 3 for a garage gate. */
 export type Front = [ax: number, ay: number, bx: number, by: number, made: number, color: string, ...holes: number[]];
 /** Which side of an outline a known wall is, by its first corner, or -1. Outline and wall are both in half meters. */
 export const sideOf = (ring: number[], [ax, ay, bx, by]: Front) => { for (let i = 0; i < ring.length; i += 2) if (ring[i] === ax && ring[i + 1] === ay && ring[(i + 2) % ring.length] === bx && ring[(i + 3) % ring.length] === by) return i / 2; return -1; };
+/** Every window and door of a known wall from `a` to `b`: where it starts and ends, how high its lower edge is over the foot of the building, how tall it is, its number and its kind. `lift` is how much higher the building starts where the ground slopes, and `upTo` how high the wall goes. */
+export function* holesOn([, , , , , , ...holes]: Front, a: THREE.Vector2, b: THREE.Vector2, { foot, rise: lift }: { foot: number; rise: number }, ground: Ground, upTo: (p: THREE.Vector2) => number) {
+  const len = a.distanceTo(b), at = (m: number) => a.clone().lerp(b, m / len);
+  for (let i = 0; i < holes.length; i += 5) {
+    const [left, low, wide, high] = holes.slice(i, i + 4).map((v) => v / 10), p = at(Math.max(0.05, left)), q = at(Math.min(len - 0.05, left + wide));
+    // What starts at the foot of the building, such as a door, goes down to the ground in front of it, where that falls away.
+    const start = low + (low < 0.3 ? Math.min(lift, ...[p, q].map((s) => ground(s.x, -s.y) - foot)) : lift), room = Math.min(lift + low + high, upTo(p) - 0.1, upTo(q) - 0.1) - start;
+    if (p.distanceTo(q) > 0.3 && room > 0.3) yield [p, q, start, room, i / 5, holes[i + 4]] as const;
+  }
+}
+/** The six corners of one window or door on a wall from `p` to `q`, on its own, and what the shader hears about it. `nz` and `nx` say which way the wall faces. Its height in decimeters goes with what is known about the building, and 100 more makes it a door, 200 a shop window, 300 a garage gate. The others have a sill under them. */
+export function holeOf([nx, nz]: number[], [seed, kind]: readonly number[], p: THREE.Vector2, q: THREE.Vector2, low: number, tall: number, nth: number, door: number) {
+  const tenths = Math.min(99, Math.floor(tall * 10 + 1e-6)), edge = low + tenths / 10, foot = door % 2 ? low : low - 0.06, about: [number, number, number, number] = [seed, kind + 4 * (tenths + 100 * door), FACADE.glass, withParapet(edge)];
+  const out = (s: THREE.Vector2) => [s.x + nx * 0.04, s.y - nz * 0.04], [a, b] = [out(p), out(q)];
+  return { about, corners: [[...a, foot, nth], [...b, foot, nth + 1], [...b, edge, nth + 1], [...a, foot, nth], [...b, edge, nth + 1], [...a, edge, nth]] };
+}
 /** How tall the shader takes a pane to be that stands alone and ends at `edge`, because it takes the parapet off again. */
 const withParapet = (edge: number) => edge + (edge > 5.8 ? 1.2 : 0.3);
 /** Moves the chosen sides of an outline inward, or outward when `by` is below 0. Null when it is too narrow for that. */
@@ -182,25 +198,18 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     if (roof === ROOF.arcade || roof === ROOF.board) for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) for (const i of [t[0], t[2], t[1]]) put([ring[i].x, ring[i].y, from(ring[i])], [0, -1, 0], 0, -1, roof === ROOF.board ? wallPaint : [0.62, 0.6, 0.56]);
 
     const attic = pitch && group < CONTRIBUTED && !base2 && eaves > 2 && (facade === FACADE.punched || facade === FACADE.ribbon || facade === FACADE.piers);
-    /** One window or door on a wall from `p` to `q`, on its own. Its height in decimeters goes with what is known about the building, and 100 more makes it a door, 200 a shop window. A window has a sill under it. */
     const hole = (p: THREE.Vector2, q: THREE.Vector2, [nx, nz]: number[], low: number, tall2: number, nth: number, door = 0, paint = wallPaint) => {
-      const tenths = Math.min(99, Math.floor(tall2 * 10 + 1e-6)), edge = low + tenths / 10, foot2 = door === 1 ? low : low - 0.06, about = [seed, kind + 4 * (tenths + 100 * door), FACADE.glass, withParapet(edge)];
-      const out = (s: THREE.Vector2) => [s.x + nx * 0.04, s.y - nz * 0.04], [a, b] = [out(p), out(q)];
-      for (const [[x, y], z, u] of [[a, foot2, nth], [b, foot2, nth + 1], [b, edge, nth + 1], [a, foot2, nth], [b, edge, nth + 1], [a, edge, nth]] as const) put([x, y, z], [nx, 0, nz], u, z, paint, undefined, about);
+      const { about, corners } = holeOf([nx, nz], [seed, kind], p, q, low, tall2, nth, door);
+      for (const [x, y, z, u] of corners) put([x, y, z], [nx, 0, nz], u, z, paint, undefined, about);
     };
     // Where the windows of a wall are known, each stands on it on its own, and the wall itself is drawn without any.
     const usual = { about: drawn, paint: wallPaint, real: false }, own = new Map<THREE.Vector2, typeof usual>();
     for (const wall of (!base2 && fronts[id]) || []) {
-      const [, , , , made, color, ...holes] = wall, i = sideOf(flat, wall);
+      const [, , , , made, color] = wall, i = sideOf(flat, wall);
       if (i < 0) continue;
-      const a = ring[i], b = ring[(i + 1) % ring.length], len = a.distanceTo(b), at = (m: number) => a.clone().lerp(b, m / len), paint = color ? rgb(color) : wallPaint;
+      const a = ring[i], b = ring[(i + 1) % ring.length], len = a.distanceTo(b), paint = color ? rgb(color) : wallPaint;
       own.set(a, { about: [seed, kind + 4 * made, FACADE.punched, drawn[3]], paint, real: true });
-      for (let i = 0; i < holes.length; i += 5) {
-        const [left, low, wide, high] = holes.slice(i, i + 4).map((v) => v / 10), p = at(Math.max(0.05, left)), q = at(Math.min(len - 0.05, left + wide));
-        // What starts at the foot of the building, such as a door, goes down to the ground in front of it, where that falls away.
-        const start = low + (low < 0.3 ? Math.min(lift, ...[p, q].map((s) => ground(s.x, -s.y) - foot)) : lift), room = Math.min(lift + low + high, upTo(p) - 0.1, upTo(q) - 0.1) - start;
-        if (p.distanceTo(q) > 0.3 && room > 0.3) hole(p, q, [(b.y - a.y) / len, (b.x - a.x) / len], start, room, i / 5, holes[i + 4], paint);
-      }
+      for (const [p, q, start, room, nth, door] of holesOn(wall, a, b, { foot, rise: lift }, ground, upTo)) hole(p, q, [(b.y - a.y) / len, (b.x - a.x) / len], start, room, nth, door, paint);
     }
     // A ridge cuts a wall in two, and both halves are the same front.
     let front = usual;
