@@ -9,7 +9,7 @@ export const HALF = 0.56;
 export const KINDS = 8;
 
 /** Where a tree stands: east, height above the ground's zero, south. Then how tall it is, a number that varies it, the slope of its ground and its kind. */
-const place = /* glsl */ `
+export const place = /* glsl */ `
   attribute vec4 aTree; attribute vec4 aGround;
   uniform float uGrown;
   uniform float uPicture[${KINDS}]; // which pictures show each kind of tree
@@ -22,27 +22,32 @@ const place = /* glsl */ `
   vec3 stand(vec3 p, mat2 turn, vec3 size) { p *= size; p.xz = turn * p.xz; return p + footOf(); }
   vec3 inside(vec3 d, mat2 turn, vec3 size) { d.xz = d.xz * turn; return d / size; }
   uniform vec4 uGale; uniform float uTime; // how far gusts bend the trees to the east and south, and how far the wind has carried the gusts there
-  /** Where a spot of a tree on the map is while gusts bend it. The foot stays. The gusts run over the town with the wind, about 200 m from one to the next, and small trees swing faster than tall ones. Nothing here may depend on the direction alone, or every tree would jump when the wind turns. */
+  /** How strong the gusts are at a spot, from 0 to 1, about 200 m from one to the next. */
+  float gusts(vec2 at) { return 0.5 + 0.25 * (sin(at.x * 0.031 + 1.3 * sin(at.y * 0.017)) + sin(at.y * 0.027 + 1.3 * sin(at.x * 0.019))); }
+  /** Where a spot of a tree on the map is while gusts bend it. The foot stays. The gusts run over the town with the wind, and small trees swing faster than tall ones. Nothing here may depend on the direction alone, or every tree would jump when the wind turns. */
   vec3 bent(vec3 p) {
     if (dot(uGale.xy, uGale.xy) < 0.000001) return p;
     float tall = max(aTree.z, 1.0), up = clamp((p.y - aGround.x) / tall, 0.0, 1.1), own = aTree.w * 40.0, swing = uTime * 9.0 / sqrt(tall) + own;
-    vec2 at = aTree.xy - uGale.zw;
-    float gust = 0.5 + 0.25 * (sin(at.x * 0.031 + 1.3 * sin(at.y * 0.017)) + sin(at.y * 0.027 + 1.3 * sin(at.x * 0.019)));
+    float gust = gusts(aTree.xy - uGale.zw);
     p.xz += tall * up * up * (uGale.xy * (0.06 + 0.12 * gust + 0.04 * (0.4 + gust) * sin(swing)) + vec2(-uGale.y, uGale.x) * 0.025 * (0.4 + gust) * sin(swing * 0.73 + own));
     return p;
   }
 `;
 
+/** How many days earlier or later than others of its kind a tree may be. */
+export const SPREAD = 7;
 /**
  * What a day of the year does to a tree, only while a page shows one (`YEAR`). Every tree has its own week. The pictures are of trees in summer, so before its leaves come and after they
  * fell, a tree shows its trunk and a fan of branches where its crown is.
  */
-const yearOf = /* glsl */ `
+export const yearOf = /* glsl */ `
   #ifdef YEAR
   uniform float uDay; uniform vec3 uLeafing[${KINDS}]; uniform vec3 uAutumn[${KINDS}];
   flat varying vec4 vYear; flat varying vec3 vAutumn; // how many of its leaves are there, how fresh they are, how many have turned, and a number of its own
+  /** The day that a tree has. */
+  float ownDay() { return uDay + ${2 * SPREAD}.0 * (fract(aTree.w * 57.3) - 0.5); }
   void season() {
-    vec3 on = uLeafing[int(aGround.w)]; float own = uDay + 14.0 * (fract(aTree.w * 57.3) - 0.5);
+    vec3 on = uLeafing[int(aGround.w)]; float own = ownDay();
     vYear = vec4(smoothstep(on.x - 3.0, on.x + 24.0, own) * (1.0 - smoothstep(on.z - 18.0, on.z + 20.0, own)), 1.0 - smoothstep(on.x + 14.0, on.x + 52.0, own), smoothstep(on.y - 20.0, on.y + 16.0, own), fract(aTree.w * 31.7));
   }
   #endif
@@ -151,17 +156,29 @@ const closeness = /* glsl */ `
   float nearness(float away) { return away / max(aTree.z * uClose, 0.01); }
 `;
 /** How much sun and sky a spot of a tree gets past the houses and the other trees. Its own crown is left out, because the pictures and the grid of light inside it already know that. */
-const sunny = /* glsl */ `
+export const sunny = /* glsl */ `
   vec2 sunnyAt(vec3 p, vec3 middle) {
     vec3 q = mix(p, middle, 0.4);
     lookAround(p, q + uSun * aTree.z * 0.6, p.y - aGround.x);
     return vec2(reached(q, vec3(0.0)), crowned());
   }
 `;
+/**
+ * How far a bough up close swings in an ordinary wind. `much` is how far its tip goes in a usual breeze. It moves with gusts of the same kind as those that bend whole trees, only smaller ones, about 60 m from one to the next.
+ * The directions belong to the bough and not to the wind, or all of them would jump when it turns.
+ */
+const swing = /* glsl */ `
+  uniform float uSway;
+  vec3 swung(vec3 p, float much, float own) {
+    float gust = gusts((p.xz - uGale.zw) * 3.5), a = uTime * (1.5 + 1.1 * own) + 40.0 * (own + aTree.w), b = uTime * (6.0 + 3.0 * own) + 70.0 * own;
+    vec3 way = vec3(sin(a), 0.55 * sin(a * 1.37 + 1.0), cos(a * 0.83)) + 0.4 * gust * sin(b) * vec3(0.8, 0.9, -0.6);
+    return p + way * much * uSway * (0.3 + 1.2 * gust);
+  }
+`;
 const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
 
 /** How leaves and bark look in the light: their own color, from where light reaches a spot, how open that spot is, a number that varies the tree, and how much sun and sky the houses and trees around leave it. */
-const look = /* glsl */ `
+export const look = /* glsl */ `
   uniform float uStorm;
   vec3 lit(vec3 paint, vec3 from, float open, float seed, vec2 sunny, vec3 eye) {
     paint *= mix(vec3(0.90, 0.94, 0.96), vec3(1.10, 1.05, 0.98), seed);
@@ -190,12 +207,16 @@ export const edge = /* glsl */ `
   float covered(float a, float cut) { return clamp((a - cut) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0); }
 `;
 
+/** How far the tip of a bough swings in a usual breeze, in heights of its tree. A bough is about an eighth of that long. */
+const SWING = "0.005";
+
 /** Trees up close. With `GROWN` for those that have all of their own leaves, which leaves out the pictures. Those are drawn as wood and as leaves, because the graphics chip skips wood that something hides, but nothing behind a cutout: `LEAF` says which one it is. */
 export const closeTreeVertex = /* glsl */ `
   ${fog}
   ${sunlight}
   ${place}
   ${sunny}
+  ${swing}
   #ifndef GROWN
   ${closeness}
   ${pictures}
@@ -210,17 +231,21 @@ export const closeTreeVertex = /* glsl */ `
   ${yearOf}
   varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying vec2 vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
-    mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), p = position; float fades = 1.0;
+    mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), p = position; float fades = 1.0, sways = 1.0;
     #ifndef GROWN
     vec3 cam = inside(cameraPosition - middle, turn, size), d = normalize(cam); float away = distance(cameraPosition, middle), at = nearness(away), first = max(aLeaf.z - 1.0, 0.0) * 0.65;
     float here = 1.0 - smoothstep(0.76, 1.0, at), own = 1.0 - smoothstep(${GROWN}, 0.8, at);
     // A bough that hasn't grown yet has no size, so nothing is worked out for its corners, above all no shadow.
     if (here <= first) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     p = mix(aFoot, position, smoothstep(first, first + 0.35, here));
-    vOwn = smoothstep(first, first + 0.35, own); if (aLeaf.z < 0.5) fades = smoothstep(0.6, 1.0, here);
+    // A picture stands still, so a bough begins to move as its own leaves come.
+    vOwn = sways = smoothstep(first, first + 0.35, own); if (aLeaf.z < 0.5) fades = smoothstep(0.6, 1.0, here);
     picture(cam, p - MIDDLE - cam, normalize(vec3(d.x, max(d.y, 0.02), d.z)), uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
     #endif
-    vPos = bent(stand(p, turn, size)); vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
+    vPos = bent(stand(p, turn, size));
+    // The foot of a bough stays, and so does wood. The sheet knows the upper edge of a card.
+    if (sways > 0.0 && aLeaf.z > 0.5 && fract(aLeaf.y * 2.0) > 0.5) vPos = swung(vPos, ${SWING} * size.y * sways, aLeaf.z - 1.0);
+    vIn = vec4(position, pictureOf()); vTint = uTint[int(aGround.w)];
     vNormal2 = normal; vNormal2.xz = turn * normal.xz;
     #ifdef YEAR
     season(); vAutumn = uAutumn[int(aGround.w)];

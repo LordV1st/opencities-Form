@@ -5,16 +5,17 @@ const AGAIN = 15_000;
 
 /** Something that is made once it is called for the first time. Until then, and while its files don't arrive, the city goes on without it. */
 export function later<T extends { dispose(): void }>(make: () => Promise<T>, wake: () => void) {
-  let made: T | null = null, /** Counts how often it was let go, since what was let go meanwhile must not turn up. */ turn = 0, called = false, soonest = 0;
+  let made: T | null = null, coming = Promise.resolve(), /** Counts how often it was let go, since what was let go meanwhile must not turn up. */ turn = 0, called = false, soonest = 0;
   const letGo = () => { turn++; called = false; made?.dispose(); made = null; };
   return {
     /** Null until everything is here. */
     get here() { return made; },
+    /** The promise is kept once it is here, or once it didn't arrive. */
     call() {
-      if (called || performance.now() < soonest) return;
+      if (called || performance.now() < soonest) return coming;
       called = true;
       const mine = turn;
-      make().then((what) => { if (mine !== turn) return what.dispose(); made = what; wake(); }, () => { soonest = performance.now() + AGAIN; if (mine === turn) called = false; });
+      return (coming = make().then((what) => { if (mine !== turn) return what.dispose(); made = what; wake(); }, () => { soonest = performance.now() + AGAIN; if (mine === turn) called = false; }));
     },
     /** After the graphics chip lost everything. Whoever needs it calls it again. */
     again: letGo,

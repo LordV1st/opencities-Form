@@ -951,13 +951,15 @@ export const treeFragment = /* glsl */ `
 /**
  * Lays a tree's shadow on the ground. It hides behind bumps only as if it lay half a meter higher, because the ground isn't quite as even as the shadow.
  * Really raised, it would hang in the air for someone who stands beside it. Flat land needs none of this, and its height is 0.
+ * Whatever else lies there like that can say how many meters it counts as higher.
  */
 export const shadowOnGround = /* glsl */ `
-  void toGround(vec4 mv, float ground) {
+  void toGround(vec4 mv, float ground, float by) {
     gl_Position = projectionMatrix * mv;
     float eye = -dot(mv.xyz, viewMatrix[1].xyz);
-    if (ground != 0.0 && eye > 0.0) gl_Position.z += projectionMatrix[3][2] * 0.5 / max(0.5, eye - 0.5);
+    if (ground != 0.0 && eye > 0.0) gl_Position.z += projectionMatrix[3][2] * by / max(0.5, eye - by);
   }
+  void toGround(vec4 mv, float ground) { toGround(mv, ground, 0.5); }
 `;
 
 export const treeShadowVertex = /* glsl */ `
