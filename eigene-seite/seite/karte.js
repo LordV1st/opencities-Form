@@ -314,7 +314,7 @@ const showChips = () => {
   // Only as many as fit in one row.
   refill($("chips"), () => {
     $("chips").replaceChildren(...chips.slice(0, 3));
-    while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+    while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("chips").clientWidth) $("chips").lastElementChild.remove();
   }, canvas());
 };
 /** Looks what fits once the map has come to rest, not while it moves, rides along or shows no buttons for it. */
@@ -574,13 +574,19 @@ $("city").addEventListener("keydown", (e) => {
 });
 
 // Fingers zoom by themselves, so on a phone the two buttons wait among those of the view and leave the map more room. Whoever can't do that still finds them there.
-if (fingers) $("looks").prepend($("in"), $("out"));
+if (fingers) $("turn").before($("in"), $("out"));
 $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
 $("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
-const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); };
+/** The buttons and pages are dark while the map is, or they would dazzle. The bars of the browser take the color of the sky. */
+const darken = () => {
+  document.documentElement.classList.toggle("night", daytime.word === "Nacht");
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--sky");
+  $("light").querySelector("use").setAttribute("href", daytime.word === "Nacht" ? "#i-moon" : "#i-light");
+};
+const shine = () => { darken(); $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); };
 $("light").onclick = () => daytime.turn();
 shine();
 // Whoever held the map still doesn't want its shadows to move either.

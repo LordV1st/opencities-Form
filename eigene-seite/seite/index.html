@@ -5,7 +5,7 @@
 <title>Oelde erkunden: die Stadt als 3D-Karte</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Oelde als 3D-Karte: Straßen suchen, Sehenswürdigkeiten anfliegen, durch die Stadt laufen und Busse und Züge nach Fahrplan fahren sehen. Kostenlos, ohne Anmeldung und ohne Cookies.">
-<meta name="theme-color" content="#8f2f23">
+<meta name="theme-color" content="#a9cbe2">
 {{TEILEN}}
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./symbol.png">
@@ -109,24 +109,32 @@
   <div id="plan" data-covers hidden><canvas id="small" role="img" aria-label="Kleine Karte der Umgebung"></canvas><button id="grow" aria-label="Karte vergrößern"></button><button id="shrink" class="float">Karte schließen</button><p class="tip"></p></div>
 
   <div id="tools" data-covers role="group" aria-label="Karte bedienen">
-    <button id="in" aria-label="Näher heran"><svg><use href="#i-plus"/></svg></button>
-    <button id="out" aria-label="Weiter weg"><svg><use href="#i-minus"/></svg></button>
-    <button id="here" hidden><svg><use href="#i-here"/></svg>Standort</button>
-    <button id="peek" aria-label="Mit dem Handy umsehen" hidden><svg><use href="#i-raise"/></svg>Umsehen</button>
-    <button id="look" aria-expanded="false" aria-controls="looks"><svg><use href="#i-view"/></svg>Ansicht</button>
-    <div id="looks">
-      <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
-      <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
-      <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
-      <button id="names" aria-label="Straßennamen" aria-pressed="false"><svg><use href="#i-sign"/></svg>Straßen</button>
-      <button id="photos" aria-label="Foto machen"><svg><use href="#i-photo"/></svg>Foto</button>
+    <div class="group float">
+      <button id="in" aria-label="Näher heran"><svg><use href="#i-plus"/></svg></button>
+      <button id="out" aria-label="Weiter weg"><svg><use href="#i-minus"/></svg></button>
+    </div>
+    <div id="own" class="group float">
+      <button id="here" hidden><svg><use href="#i-here"/></svg>Standort</button>
+      <button id="peek" aria-label="Mit dem Handy umsehen" hidden><svg><use href="#i-raise"/></svg>Umsehen</button>
+      <button id="look" aria-expanded="false" aria-controls="looks"><svg><use href="#i-view"/></svg>Ansicht</button>
+    </div>
+    <div id="looks" class="group float">
+      <div>
+        <button id="turn"><svg><use href="#i-turn"/></svg>Drehen</button>
+        <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
+      </div>
+      <div>
+        <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
+        <button id="names" aria-label="Straßennamen" aria-pressed="false"><svg><use href="#i-sign"/></svg>Straßen</button>
+        <button id="photos" aria-label="Foto machen"><svg><use href="#i-photo"/></svg>Foto</button>
+      </div>
     </div>
   </div>
 
   <section id="ride" data-covers aria-label="Mitfahrt" hidden><p role="status"></p><div class="pair"></div></section>
   <button id="weather" data-covers class="float" aria-controls="sheet" hidden><svg><use/></svg><span></span></button>
   <p id="hint" role="status"></p>
-  <div id="pad" data-covers role="group" aria-label="Gehen und umsehen" hidden><i></i>
+  <div id="pad" class="float" data-covers role="group" aria-label="Gehen und umsehen" hidden><i></i>
     <button data-way="up" aria-label="Vorwärts"><svg><use href="#i-back"/></svg></button>
     <button data-way="left" aria-label="Nach links"><svg><use href="#i-back"/></svg></button>
     <button data-way="right" aria-label="Nach rechts"><svg><use href="#i-back"/></svg></button>
