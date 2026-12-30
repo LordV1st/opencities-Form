@@ -152,7 +152,7 @@ const closeness = /* glsl */ `
 const sunny = /* glsl */ `
   vec2 sunnyAt(vec3 p, vec3 middle) {
     vec3 q = mix(p, middle, 0.4); float sun = unblocked(q, vec3(0.0));
-    return vec2(sun > 0.0 ? sun * leafy(q + uSun * aTree.z * 0.45) : 0.0, crowned(p));
+    return vec2(sun > 0.0 ? sun * leafy(q + uSun * aTree.z * 0.6) : 0.0, crowned(p));
   }
 `;
 const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;

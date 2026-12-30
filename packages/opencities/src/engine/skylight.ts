@@ -139,8 +139,8 @@ const smoothFragment = /* glsl */ `
       sum += counts * texelFetch(uRaw, q / coarse, 0); all += counts;
     }
     found = sum / all;
-    // Walls that rise from a roof, such as a dormer, see what the roof sees. In the porch of a church it stays dark.
-    if (uPart < 0.5) found.gb = mix(found.gb, vec2(found.a), bvec2(all.g < 0.5 && here.r - here.b < levels.z, all.b < 0.5));
+    // Walls that rise from a roof, such as a dormer, see what the roof sees. Farther below one, as in a carport or the porch of a church, some light comes in from the side.
+    if (uPart < 0.5) found.rgb = mix(found.rgb, found.a * vec3(0.3, here.r - here.b < levels.z ? 1.0 : 0.3, 1.0), lessThan(all.rgb, vec3(0.5)));
     if (uPart > 1.5) found.a = textureLod(uSunny, gl_FragCoord.xy / vec2(last + 1), 0.0).a;
     else if (uPart > 0.5) found.a = clamp(here.b / uSpan, 0.0, 1.0);
   }

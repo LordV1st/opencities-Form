@@ -71,7 +71,7 @@ export const skylight = /* glsl */ `
     if (uAroundOn.x <= 0.0) return 1.0;
     float seen = 0.0;
     ${each("p.xz", "seen += here * rising(skyIn(i, at), overGround(i, p, lowIn(i, at)), 1.0);")}
-    return mix(1.0, mix(0.3, 1.08, seen + rest * 0.8), uAroundOn.x);
+    return mix(1.0, mix(0.45, 1.08, seen + rest * 0.8), uAroundOn.x);
   }
   /** How much of the sun gets past the trees. Right above the ground it is 1, because trees lay their shadows there themselves. */
   float leafy(vec3 p) {
