@@ -76,6 +76,8 @@ export const stepsOf = (ring, [lat, lon]) => {
   for (const [y, x] of ring.slice(0, -1)) { const n = Math.round((y - lat) * 1e6), e = Math.round((x - lon) * 1e6); if (out.length && n === a && e === b) continue; out.push(n - a, e - b); [a, b] = [n, e]; }
   return out;
 };
+/** A large number in words, as rough as such numbers are, such as "etwa 2.400". */
+export const about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
 /** The middle of some spots, and how many meters they are apart from side to side. */
 export const spanOf = (spots) => { const [s, n, w, e] = [[0, Math.min], [0, Math.max], [1, Math.min], [1, Math.max]].map(([k, pick]) => spots.reduce((m, p) => pick(m, p[k]), spots[0][k])); return { at: [(s + n) / 2, (w + e) / 2], across: Math.max((n - s) * 111320, (e - w) * 111320 * Math.cos((s * Math.PI) / 180)) }; };
 /** Where a link leads, such as "potts.de". */

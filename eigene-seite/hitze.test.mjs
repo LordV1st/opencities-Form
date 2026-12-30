@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { classOf, colorAt, COOL, DATE, DAYS, heatOf, MARKET, pack, SCALES, TIMES, unpack } from "./seite/hitze.js";
+import { classOf, colorAt, COOL, DATE, DAYS, heatOf, MARKET, SCALES, TIMES } from "./seite/hitze.js";
+import { pack, unpack } from "./seite/raster.js";
 import { sunAt } from "./seite/licht.js";
 import { clock } from "./seite/laden.js";
 import { hitze } from "./seite/themen/hitze.js";

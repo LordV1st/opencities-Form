@@ -69,6 +69,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #leave{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:3;display:flex;gap:8px}
 #snap{padding:0 10px}
 #snap svg{display:block}
+#hear{display:flex;align-items:center;justify-content:center;gap:6px;width:118px;padding:0}
 /* Whoever walks: the street they are on, and a small map in the corner that grows over the view. */
 #street{position:absolute;left:10px;top:calc(62px + env(safe-area-inset-top));z-index:2;max-width:calc(100% - 150px);margin:0;padding:5px 12px;border-radius:8px;background:#2a1310d9;font-size:15px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;pointer-events:none}
 #plan{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:3;width:118px;height:118px;border-radius:12px;box-shadow:0 0 0 3px var(--cream),var(--shade);overflow:hidden;background:#efece5}
@@ -186,6 +187,9 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #height button[aria-disabled=true]{color:#2a131080}
 #above{min-width:58px;padding:3px 6px;border-radius:14px;background:#2a1310d9;font-size:15px;line-height:1.2;text-align:center;font-variant-numeric:tabular-nums}
 #above:empty{visibility:hidden}
+/* The spot in the middle of the map that a theme tells about. */
+#ear{position:absolute;z-index:1;left:50%;width:44px;height:44px;margin:-22px;border:4px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1c0c0980,inset 0 0 0 2px #1c0c0980;pointer-events:none}
+:is(.shoots,.skies,.places) #ear{display:none}
 #ring{position:absolute;z-index:1;left:50%;top:50%;width:96px;height:96px;margin:-48px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1c0c0980,inset 0 0 0 2px #1c0c0980;pointer-events:none}
 /* Open above, where the name of the aircraft hangs. */
 #ring.hit{border-color:var(--gold);-webkit-mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0);mask-image:conic-gradient(from 62deg,#000 236deg,transparent 0)}
@@ -566,7 +570,7 @@ dd{margin:0}
 @media not all and (min-width:900px),(orientation:landscape) and (max-height:520px){#head{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 /* There is room for the words of the warning too, or for as many of them as fit into one line. */
 @media (min-width:900px){#warn small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#warn em{display:inline}}
-@media (min-width:900px){#looks{display:grid}#look,#msg .hello{display:none!important}#plan:not(.large){width:200px;height:200px}#street{left:224px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 450px)}}
+@media (min-width:900px){#looks{display:grid}#look,#msg .hello{display:none!important}#plan:not(.large){width:200px;height:200px}#street{left:224px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 450px)}#leave:has(#hear:not([hidden]))+#street{left:350px;max-width:calc(100% - 576px)}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{--side:calc(258px + env(safe-area-inset-left))}
   #menu{padding:8px 6px 6px calc(6px + env(safe-area-inset-left))}
@@ -625,7 +629,7 @@ dd{margin:0}
   .low #page{overflow:hidden auto;touch-action:auto;-webkit-mask-image:none;mask-image:none}
   #pull{display:none}
   #over{right:10px}
-  #chips,#weather{display:none}
+  #chips:not(:has(.plays)),#chips>:not(.plays),#weather{display:none}
   body:not(.roams) #hint{opacity:0}
   #tools{top:64px;display:flex;flex-wrap:wrap;justify-content:end;gap:4px}
   #tools button{width:46px;height:44px!important;font-size:11.5px}
@@ -638,6 +642,8 @@ dd{margin:0}
 @media not all and (any-hover:hover){.mouse{display:none}}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}#page button:hover,#page .list>a:hover,#page .pair>a:hover{background:#ffe3a1}}
+/* Beside the small map there is no room for a third button, so it goes below. */
+@media (max-width:519px){#hear{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(140px + env(safe-area-inset-top))}}
 /* The small map leaves no room there for both buttons in a row. */
 @media (max-width:359px){#warn b{font-size:14px}#warn button>svg{display:none}#leave{flex-direction:column;align-items:flex-start}#street{top:calc(114px + env(safe-area-inset-top))}}
 @media (max-width:360px){#sheet:has(.picks~.swatches){--least:208px}.step b{font-size:20px}#menu button{font-size:13px}.tiles button{font-size:14px;gap:7px}.tiles .badge{width:28px;height:28px}}

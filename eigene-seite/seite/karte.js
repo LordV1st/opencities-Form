@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
+import { $, about, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, details, gauge, items, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS, OFFERED } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
@@ -107,6 +107,17 @@ const frame = (ahead) => {
 };
 /** Where the middle of what nothing covers is, from the top of the map, as a share of its height. */
 const middle = () => { if (wide.matches) return 0.5; const { height: h, top } = $("city").getBoundingClientRect(); return (($("over").getBoundingClientRect().bottom - top) / h + 1 - ($("sheet").offsetHeight + 8) / h) / 2; };
+const standsAt = () => [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE];
+/** The spot that a theme tells about while people move on, and whether they are on foot: where they walk, or what lies in a ring in the middle of what nothing covers. Without `on`, the ring goes. `covered` says that something else fills the screen right now. */
+const ear = (on) => {
+  const covered = Boolean(busy());
+  $("ear").hidden = !on || Boolean(me);
+  if (me) return { at: standsAt(), afoot: true, covered };
+  if (!on) return { at: null, afoot: false, covered };
+  const middling = middle();
+  $("ear").style.top = `${middling * 100}%`;
+  return { at: city.aimsAt(middling, true)?.at ?? null, afoot: false, covered };
+};
 /** From so high that all of the city is in sight, nobody looks at one spot, so it is the middle of the town. */
 const inTown = (goal) => (goal.distance > 15_000 ? { ...goal, at: CENTER } : goal);
 /** Where people look. After the view rose for a theme that is still where they looked before, so that it doesn't wander off when they go straight on to the next one. Once the view has moved on from where it landed, such as to a house opened with the keyboard, that counts. */
@@ -123,7 +134,7 @@ const wear = (theme) => {
   // Its colors are hard to tell apart in the dark.
   daytime.brighten();
   // Some themes fetch their numbers only now.
-  return (laying = Promise.resolve(theme.on(city)).then(() => { sheet.fresh(theme.id); if (theme.now) showChips(); }).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); }));
+  return (laying = Promise.resolve(theme.on(city)).then(() => { sheet.fresh(theme.id); listens(); if (theme.now) showChips(); }).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); }));
 };
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
@@ -205,7 +216,7 @@ const visitIn = async (theme, id) => { showTheme(theme, true); await laying; con
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what changes the map, what its colors mean, what there is to know, and where the data comes from. A phone shows only the first lines, and whoever sees colors on the map needs those first. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
-  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
+  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, ear, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
   const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...raises(theme), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -290,7 +301,7 @@ THEMEN.body = () => [...(active && !active.list ? [buttons([{ name: `${active.na
 }), small("Es ist immer nur ein Thema eingeschaltet.")];
 
 // The streets whose traffic was counted. Cars drive all the time, so a tap opens the numbers without a theme.
-const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" }, about = (n) => `etwa ${number(n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n / 10) * 10)}`;
+const ROADS = { A: "Autobahn", B: "Bundesstraße", L: "Landesstraße", K: "Kreisstraße" };
 const onStreet = (s) => {
   if (!s) return quiet();
   inform({ name: s.name ? `${s.name}${s.road ? ` (${s.road})` : ""}` : `${ROADS[s.road?.[0]] ?? "Straße"} ${s.road ?? ""}`.trim(), link: s.url, rows: [["Am Tag", `${about(s.day)} Fahrzeuge`], ...(s.heavy ? [["Darunter", `${about(s.heavy)} Lkw und Busse`]] : []), ...(s.week ? [["Werktags", about(s.week)]] : []), ...(s.sunday ? [["Sonntags", about(s.sunday)]] : []), ["Gezählt", String(s.year)]] });
@@ -310,12 +321,15 @@ const showChips = () => {
     off.setAttribute("aria-label", `${active.name} ${active.list ? "ausblenden" : "ausschalten"}`);
     both.append(name, off);
     chips.push(both);
+    // Whatever plays can be turned off while the page of its theme is closed, too.
+    const plays = active.sound?.(city);
+    if (plays?.on) { const b = make("button", "", { className: "plays", onclick: plays.press }); b.append(icon(plays.icon), plays.name); chips.push(b); }
   }
   for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), shortOf(theme)); chips.push(b); }
   // Only as many as fit in one row.
   refill($("chips"), () => {
     $("chips").replaceChildren(...chips.slice(0, 3));
-    while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+    while ($("chips").lastElementChild?.matches(":not(:first-child,.plays)") && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
   }, canvas());
 };
 /** Looks what fits once the map has come to rest, not while it moves, rides along or shows no buttons for it. */
@@ -776,19 +790,22 @@ weather.start();
 $("weather").onclick = () => { hint(); weather.toggle(); };
 
 // Walking.
+/** The button for a theme that people can listen to. Its page is out of sight while they walk. */
+const listens = () => { const b = me && active?.sound?.(city); $("hear").hidden = !b; if (b) { $("hear").lastChild.data = b.name; $("hear").onclick = b.press; } };
 const roaming = (on) => {
   for (const id of ["walk", "leave", "pad", "moves", "ways"]) $(id).hidden = !on;
   for (const id of ["menu", "over", "tools"]) $(id).hidden = on;
   document.body.classList.toggle("roams", on);
   weather.walking(on);
   if (!active?.stays) leaveTheme();
+  listens();
   sheet.close();
 };
 /** Whether someone walks with nothing to ride and near the ground, and whether they stand right before something of the theme. Then they see it through their own eyes, because their figure would stand in front of it. */
 let afoot = true, reads = false, reader = 0;
 const read = () => {
   if (fotos?.on) return;
-  const seen = { at: [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE], facing: (-me.facing() * 180) / Math.PI };
+  const seen = { at: standsAt(), facing: (-me.facing() * 180) / Math.PI };
   // Whoever walks past keeps seeing themselves. The slowest step is 1.2 meters a second.
   const now = Boolean(afoot && (reads || me.speed() < 0.6) && active?.reads?.(city, seen));
   // Whoever looks through their phone does so anyway, and this catches up afterwards.
@@ -940,7 +957,7 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); }, () => relook(t)); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); listens(); if (t.sound) showChips(); }, () => relook(t)); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo or watches the TV mode. The view stays where it is if people have gone elsewhere meanwhile. */
 const expected = () => { if (!awaited || !ready.has(awaited.theme.id) || busy()) return; const { theme, from } = awaited; awaited = null; showTheme(theme, from !== heading()); };
 /** The parts of the city that have a name of their own on a view from far away. */

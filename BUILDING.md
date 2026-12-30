@@ -533,6 +533,7 @@ What we learned:
 - **Pixels are rounded off in the shader.** One can be as large as a house. For a tap, read the pixel itself and don't mix it with its neighbors.
 - **Colors go over whatever is there,** so ripe fields and flowers turn plain meanwhile. If they kept their colors, nobody could tell them from the picture's.
 - **`drift` draws air that moves,** as wisps of noise along its way. How fast they go means nothing, so say that to people. Check which way a direction is meant: in some data it is where the wind comes from, and in other where it goes to. Cold air at night runs downhill, and the heights of the map show whether it does.
+- **`rise` lifts the colors over the ground like a blanket,** the higher the more there is of something, with waves that run down its slopes. `eigene-seite/seite/themen/laerm.js` shows noise that way. From far away the height says more than the colors, and close by it would hide the houses, so it lies flat within 300 m. A mark that is drawn on the blanket can hide behind its ridge, so a ring for the middle of the view belongs on the page. `city.aimsAt()` says what lies there.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
 ## Numbers as pillars

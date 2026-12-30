@@ -17,7 +17,7 @@ const total = (list) => list.reduce((a, b) => a + b, 0);
 const mixed = (list) => { const n = total(list); return n && n - list.reduce((sum, v) => sum + v * v, 0) / n; };
 
 /** Marks the cells of a grid that have their middle inside the outlines, row by row. */
-function fill(on, mark, rings, x0, y0, cell, wide, high) {
+export function fill(on, mark, rings, x0, y0, cell, wide, high) {
   const cuts = Array.from({ length: high }, () => []);
   // Every line crosses some rows, and the cells between each pair of crossings in a row are inside.
   for (const r of rings) r.forEach(([ax, ay], i) => {
