@@ -91,7 +91,7 @@ import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
-import { shownOf } from "./seite/pendler.js";
+import { roadsOf, shownOf } from "./seite/pendler.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { PASSWORD, serve } from "./zeigen.mjs";
@@ -1969,11 +1969,12 @@ if (what === "pendler") {
     await wait(1200);
     if (!turn) await shot(`${device}-gedreht`);
   }
-  // Halfway to a place its stream is high up in the air, a little above the middle of the picture.
-  await page.evaluate((at) => window.oelde.setCamera({ at, facing: 312, distance: 6000, rise: 1.2, lift: 0 }), center.map((v, k) => (v + beckum.at[k]) / 2));
+  // Close to the middle of a place, its own people are most of those on the road.
+  const net = JSON.parse(readFileSync(join(root, "eigene-seite/pendlerwege.json"), "utf8")), last = roadsOf(net).find((r) => [r.from, r.to].includes(net.places[file.places.indexOf(beckum)]));
+  await page.evaluate((at) => window.oelde.setCamera({ at, facing: 312, distance: 5000, rise: 1.2, lift: 0 }), last.line[last.line.length >> 1]);
   await wait(2000);
-  const card = await tapDown(-0.06, -0.3);
-  expect(/Beckum[^]*1\.433/.test(card), `A tap on the stream to Beckum says ${card}`);
+  const card = await tapDown(0.1, -0.4);
+  expect(/Beckum[^]*1\.433/.test(card), `A tap on the road to Beckum says ${card}`);
   await until((now) => now.chosen === "Beckum" && now.all.every((s) => (s.id === "Beckum" ? s.seen === 1 : s.seen < 0.2)), "The stream to Beckum doesn't stand out");
   await shot(`${device}-tipp`);
   await named("Nächster Ort");
@@ -1993,10 +1994,11 @@ if (what === "pendler") {
   await wait(2500);
   expect(!/Novembertag/.test(await sky()) && all(await status()), "Another light doesn't take the November day off the map");
   await shot(`${device}-tag`);
-  // All streams meet in the town. Whoever comes close to it still chooses houses there.
+  // Whoever comes close to the town still chooses houses there, also beside a busy road, and no sign is in the way.
   await page.evaluate((at) => window.oelde.setCamera({ at, facing: 0, distance: 700, rise: 1, lift: 0 }), center);
   await wait(3500);
   for (const [x, y] of [[0, 0], [0.3, 0.2], [-0.3, 0.3], [0.2, -0.2]]) { await page.evaluate((spot) => window.oelde.tap(...spot), [x, y]); await wait(300); expect((await status()).chosen === null, `A tap on the town at ${x}, ${y} chooses the stream to ${(await status()).chosen}`); }
+  expect((await signs()).many === 0, "Signs of places stand over the houses");
   await shot(`${device}-stadt`);
   await press("#chips [aria-label='Morgens um 7 ausschalten'], #chips [aria-label='Abends um 5 ausschalten']");
   await until((now) => !now, "The lights stay after the theme is off");

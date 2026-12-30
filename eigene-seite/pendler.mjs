@@ -1,6 +1,6 @@
 // Reads how many people commute between Oelde and the places around it, from the atlas of the statistical offices, and writes pendler.json.
 //   NODE_USE_ENV_PROXY=1 node eigene-seite/pendler.mjs <map of the area, .osm.pbf> [year]
-// The map comes from https://download.geofabrik.de/europe/germany/nordrhein-westfalen/muenster-regbez.html. It says where the halls and offices are, because the atlas only names the towns.
+// The map comes from https://download.geofabrik.de/europe/germany/nordrhein-westfalen/muenster-regbez.html. It says where the halls and offices are, because the atlas only names the towns. Run pendlerwege.mjs afterwards, with the same map.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
