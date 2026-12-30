@@ -79,7 +79,7 @@ export const photo = /* glsl */ `
 export const sunlight = /* glsl */ `
   ${skylight}
   #ifdef PHOTO
-  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded, uLift, uSlack;
+  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded, uSunLift, uSlack;
   // Ground behind all that the picture holds is in the sun, unless something in the picture stands in front of it.
   #ifdef HILLS
   // On slopes, shadows can't be flattened onto the ground, so a second, wider map carries them to the edge of the city.
@@ -94,7 +94,7 @@ export const sunlight = /* glsl */ `
   }
   #endif
   float unblocked(vec3 p, vec3 n) {
-    vec3 s = (uSunView * vec4(p + n * uLift, 1.0)).xyz * 0.5 + 0.5;
+    vec3 s = (uSunView * vec4(p + n * uSunLift, 1.0)).xyz * 0.5 + 0.5;
     float edge = max(abs(s.x - 0.5), abs(s.y - 0.5));
     #ifdef HILLS
     if (uShaded < 0.5) return 1.0;

@@ -1061,6 +1061,8 @@ if (what === "foto") {
   await onFoot();
   // The paving stones come only now. If they came after the page's picture and before the photo, the two would differ.
   for (let i = 0; i < 600 && !paved; i++) await wait(200);
+  // The paving arrives a while after the first step. On its way between the page and the photo, it would count as a difference.
+  await page.waitForFunction(() => { const { floor } = window.oelde.groundStatus(); return floor?.on && floor.whole; }, null, { timeout: 90_000 }).catch(() => console.log("The paving is still on its way"));
   await wait(5000);
   await shot(name("fuss-vorher"));
   await press("#snap");
@@ -3239,6 +3241,12 @@ if (what === "nachthimmel") {
   await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
   await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
   await shot("ueberflug");
+  // From there it goes straight on to the moon, and without it back to now.
+  await find("Mond");
+  await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
+  expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
+  await find("Mond");
+  await page.waitForFunction(() => document.querySelector("#later").textContent === "Zurück zu jetzt", null, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
   await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
   await press("#land");

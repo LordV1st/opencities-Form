@@ -13,7 +13,7 @@ import type { Skin } from "./streets.ts";
 /** What someone does. "steps" is standing, walking and running at the speed of people, on pages that let them. */
 type Doing = "idle" | "run" | "jump" | "steps";
 /** The clips that every avatar has, and those that "steps" needs too. */
-const CLIPS = ["idle", "run", "jump"] as const, STEPS = ["walk", "sprint"] as const;
+const CLIPS = ["idle", "run", "jump"] as const, STEPS = ["walk", "sprint", "dash"] as const;
 type Clip = (typeof CLIPS | typeof STEPS)[number];
 /** What turns toward where someone is heading before the rest of the body does, and how much of the way. */
 const LOOKS: [bone: string, share: number][] = [["Spine", 0.2], ["neck", 0.35], ["Head", 0.45]];
@@ -72,7 +72,7 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
   const shade = shadeOf(body, skin);
   group.add(feet, dot, shade.mesh);
   const mixer = new THREE.AnimationMixer(body), actions = Object.fromEntries(moves.map((c, i) => [c, mixer.clipAction(clips[i].animations[0])])) as Record<Clip, THREE.AnimationAction>;
-  /** The three clips of someone on foot, which their steps move along, with how many seconds each takes. */
+  /** The clips of someone on foot, which their steps move along, with how many seconds each takes. */
   const paces = walks ? (Object.keys(GROUND) as (keyof typeof GROUND)[]).map((c) => ({ c, action: actions[c], long: actions[c].getClip().duration })) : [], strides = walks ? stridesOf(Object.fromEntries(paces.map(({ c, long }) => [c, long])) as typeof GROUND) : null;
   const looks = (walks ? LOOKS : []).map(([name, share]) => ({ bone: body.getObjectByName(name), share }));
   /** How much each of the things someone does shows. The newest one comes in while the others fade. */

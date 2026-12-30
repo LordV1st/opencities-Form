@@ -19,14 +19,17 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 | `mesh.py` | The joints, and how a mesh of Blender is read, for both. Also what keeps a coat whole below an arm that someone lifts |
 | `made.mjs` | Reads what `people.py` made, for the two scripts that pack it |
 | `figure.mjs` | Packs `you` as the glTF files that `explore/avatar.ts` reads: the figure for computers and for phones. Then it runs `clips.mjs`. Its bones have the names that every avatar has, so gear and rides fit it |
-| `clips.mjs` | Packs how it stands, walks, runs, sprints and jumps, for the bones of the figure that is there |
+| `clips.mjs` | Packs how it stands, walks, runs at three speeds and jumps, for the bones of the figure that is there |
 | `moves.mjs` | What each of these movements is. Steps come from `recorded.json`, standing from `people-pose.ts`, as for the others, and the jump from angles set by eye |
 | `record.py`, `recorded.json` | Reads how real people walk and run from open recordings, and what came out of it: the turn of every joint in one round of two steps |
+| `collected.py` | Reads movements of Booca All Sports, an open collection for 414 sports, for `record.py` |
 | `glb.mjs` | Writes glTF files, for both |
 | `write.mjs` | Packs shapes and pictures into files the viewer can import, with the most detailed shapes in a file of their own, and the pictures in a size for computers and one for phones |
 
 **What may go in.** MakeHuman's program is under the AGPL and MPFB under the GPL, but neither is part of this repository. Everything that ends up in the files comes from their shapes, skins, hair and clothes, which are [CC0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md), and MakeHuman claims nothing on what its programs put out. We checked that on December 28, 2026, in the list of licenses inside each pack, and for hair01 on December 29. Some of its files still name the AGPL at the top, such as `culturalibre_hair_02`, which MakeHuman's own team made. The list says CC0, and [the project says](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html) that all its assets have been CC0 since 2020 and that such lines are left over. Other packs on that site have other licenses, so read the list first. `people.py` leaves out logos: MakeHuman's own on a sweater, and shoes that look like a brand's.
 
 **The steps** are from [recordings of 30 people](https://doi.org/10.6084/m9.figshare.25592865) that Riglet and others made for research in 2024. They are CC0, which we checked on December 30, 2026, on that page. We keep only the turns of the joints, and nothing in them says who it was.
+
+**The fastest run** (`dash`) is `sprint` from [Booca All Sports](https://github.com/marcohildebrandmh-ops/booca-all-sports), because nobody in those recordings ran as fast as someone who roams. Its movements are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which we checked on December 30, 2026, in its `LICENSE-DATA`. This one is partly a recording from the [CMU motion capture database](http://mocap.cs.cmu.edu), which is free for any project but not to be sold as data, and partly rebuilt. So keep both credits, which are in `eigene-seite/seite/quellen.html`. Of its 1,928 movements 1,743 are only rebuilt, and its own `FLAGGED.md` doubts 838, so look at another one before you take it.
 
 **Nobody here is a real person.** Don't model one after a photo.

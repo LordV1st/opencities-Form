@@ -15,6 +15,17 @@ test("the shader files declare the uniforms that they read", () => {
   for (const { name, code } of whole) for (const uniform of new Set(code.match(/\bu[A-Z]\w*/g))) assert.match(code, new RegExp(`\\buniform [^;]*\\b${uniform}\\b`), `${name} lacks ${uniform}`);
 });
 
+test("a uniform has one type in both halves of a shader", () => {
+  // Both halves are usually in one file. With two types the shader doesn't link, and what it draws is missing, as the water of a heavy rain once was.
+  const types = new Map();
+  for (const { name, code } of shaders) for (const [, type, names] of code.matchAll(/\buniform\s+(?:(?:low|medium|high)p\s+)?(\w+)\s+([^;]+);/g)) for (const uniform of names.match(/\bu[A-Z]\w*/g) ?? []) {
+    const key = `${uniform} in ${name.split(" in ")[1]}`;
+    assert.equal(types.get(key) ?? type, type, key);
+    types.set(key, type);
+  }
+  assert.ok(types.size > 100);
+});
+
 test("blue light from the sky turns gray with the clouds", () => {
   for (const { name, code } of shaders) assert.doesNotMatch(code, /uShade \* mix\(vec3\(/, `${name} needs overcast() around its two colors`);
 });

@@ -72,7 +72,8 @@ export function starFinder(stars, { glance, live, now: goLive, behind }) {
     aim(id) { aimed = id; if (id && id === wanted) seek(null); else mark(); },
     say(hit, goal, pose) {
       const time = !live() && `Der Himmel um ${clock(stars.when)} Uhr${other?.pass ? `, ${stars.fast}-mal so schnell` : ""}.`, missing = wanted && !stars.things().some((t) => t.id === wanted) ? stars.later(wanted) : null;
-      if (missing?.when && !other) act(missing.pass ? "Überflug ansehen" : `${clock(missing.when)} Uhr zeigen`, () => show({ ...missing, id: wanted })); else if (!live()) act("Zurück zu jetzt", () => { show(null); goLive(); offer(true); }); else act();
+      // Whoever watches the station and then looks for the moon gets to the moon from there.
+      if (missing?.when && other?.id !== wanted) act(missing.pass ? "Überflug ansehen" : `${clock(missing.when)} Uhr zeigen`, () => show({ ...missing, id: wanted })); else if (!live()) act("Zurück zu jetzt", () => { show(null); goLive(); offer(true); }); else act();
       if (missing) return [missing.title, [missing.text]];
       if (hit) return stars.tell(hit.id);
       if (goal) return [wayTo(goal), [`Dort: ${stars.tell(goal.id)[0]}`, time].filter(Boolean)];
