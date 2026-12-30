@@ -8,7 +8,7 @@
 // takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
 import { $, badge, calm, focusOn, icon, link, make, number, refill } from "./bau.js";
-import { EASING, heightFor, restOf, SLOPS, speedOf, timeFor } from "./ziehen.js";
+import { EASING, heightFor, REACH, restOf, ROLLS, SLOPS, speedOf, stepAt, timeFor } from "./ziehen.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -19,9 +19,13 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
+/** So many milliseconds a phone has for the click after a tap, until the page presses the button by itself. */
+const OWED = 350;
+/** What scrolls sideways on a page. */
+const ASIDE = "#finds";
 
-/** On a phone: the glide of the sheet to the height `to`, the finger that is on it, and whether one has just moved it. Once the finger has `stops`, the sheet follows it. */
-let glides = null, finger = null, dragged = false;
+/** On a phone: the glide of the sheet to the height `to`, the finger that is on it, and whether the click that comes next isn't one, because the finger has moved the sheet. Once the finger has `stops`, the sheet follows it. */
+let glides = null, finger = null, dragged = false, /** Until a tap counts even without its click. */ owed = 0;
 /** What holds the sheet at a height, whatever its page needs. */
 const held = (high) => ({ height: `${high}px`, maxHeight: "none", alignSelf: "end" });
 /** Leaves the height of the sheet to its page again. */
@@ -174,7 +178,7 @@ $("close").onclick = () => sheet.close();
 const pull = (tall, speed) => { const { page } = sheet; if (!page?.low || wide.matches || Boolean(page.tall) === tall) return false; settle(page, { tall }, speed); return true; };
 $("pull").onclick = () => pull(!sheet.page?.tall);
 $("sheet").addEventListener("click", (e) => {
-  // The click after a pull isn't one.
+  if (e.detail) clearTimeout(owed);
   if (dragged && e.detail) { e.stopPropagation(); e.preventDefault(); return; }
   const meant = was && e.timeStamp < was.until && was.row.find(([, r]) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)?.[0];
   if (!meant) return;
@@ -183,7 +187,7 @@ $("sheet").addEventListener("click", (e) => {
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
 tight.addEventListener("change", () => draw());
 wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
-// The sheet follows a finger on its top or, while it is low, on any part of it. Then it glides to the next stop: all of it, its first lines, or away.
+// The sheet follows a finger from any spot on it, and from just above it. Only a page that people read scrolls instead, until they are back at its start. Then the sheet glides to the next stop: all of it, its first lines, or away.
 /** The heights at which a page can rest that is `now` so high, and 0 for away. */
 const stopsOf = (page, now) => {
   if (!page.low) return [0, now];
@@ -196,38 +200,80 @@ const follow = (e) => {
   if (e.pointerId !== finger?.id) return;
   const { x, slop, spots } = finger, { y } = spots[0], down = e.clientY - y, aside = Math.abs(e.clientX - x);
   spots.push({ y: e.clientY, at: e.timeStamp });
+  if (finger.reads) return;
   if (!finger.stops) {
     if (Math.max(aside, Math.abs(down)) < slop) return;
-    if (aside > Math.abs(down)) { finger = null; return; }
-    const high = $("sheet").offsetHeight;
+    // A thumb often starts sideways, so its way counts anew from here. On the map that is a pull of its own.
+    if (aside > Math.abs(down)) { if (finger.map) finger = null; else Object.assign(finger, { x: e.clientX, spots: [spots.at(-1)], on: null }); return; }
+    if (finger.map) { const mine = finger; finger = null; mine.map.dispatchEvent(new PointerEvent("pointercancel", { pointerId: e.pointerId, bubbles: true })); finger = mine; }
+    const high = $("sheet").offsetHeight, read = finger.inside ? $("page").scrollTop : 0;
     loosen();
     const from = $("sheet").offsetHeight;
-    Object.assign(finger, { from, stops: stopsOf(sheet.page, from), base: high + y + Math.sign(down) * slop });
+    Object.assign(finger, { from, read, stops: stopsOf(sheet.page, from), base: high + read + y + Math.sign(down) * slop });
     // The map gets nothing of it, even if a mouse leaves the sheet.
     $("sheet").setPointerCapture(e.pointerId);
   }
-  finger.high = heightFor(finger.base - e.clientY, finger.stops.at(-1));
+  const asked = finger.base - e.clientY, top = finger.stops.at(-1);
+  finger.high = heightFor(finger.inside ? Math.min(asked, top) : asked, top);
+  // The way of the sheet goes on in its page, so whoever turns around there reads on.
+  if (finger.inside && (finger.read || asked > top)) $("page").scrollTop = finger.read = Math.max(0, asked - top);
   Object.assign($("sheet").style, held(finger.high));
 };
 /** A finger lets go. To do so is never what starts a pull. If the phone takes it away, the sheet goes back to where it was. */
 const release = (e) => {
   if (e.pointerId !== finger?.id) return;
   if (finger.stops && e.type === "pointerup") follow(e);
-  const { stops, from, high, spots } = finger;
+  const { stops, from, high, spots, inside, reads, read, on } = finger;
   finger = null;
-  if (!stops) return;
+  if (!stops) {
+    // Safari may keep the click of a finger that slipped back, once `hold` has told it not to scroll. A long press has none.
+    const button = inside && !reads && e.type === "pointerup" && e.timeStamp - spots[0].at < 500 && on?.closest("button, a, summary");
+    if (button) owed = setTimeout(() => { dragged = true; button.click(); }, OWED);
+    return;
+  }
   dragged = true;
   const speed = speedOf(spots, e.timeStamp), to = e.type === "pointerup" ? restOf({ stops, from, high, speed }) : from;
+  if (read && speed > 0 && !calm()) $("page").scrollBy({ top: speed * ROLLS, behavior: "smooth" });
   if (!to) { glide(high, speed, true); sheet.close(); } else if (to === from || !pull(to > from, speed)) glide(high, speed);
 };
+/** Whether a finger that comes down may pull the sheet. The first one there keeps it, while another may rest on the map, as that of the hand that holds the phone. */
+const may = (e) => { if (finger && !e.isPrimary) return false; dragged = false; clearTimeout(owed); return !e.button && !wide.matches && Boolean(sheet.page); };
+/** It has come down, maybe `inside` a page that scrolls. There it `reads` until it is clear that it means the sheet, except on a slider, where the browser does nothing, see `grab`. */
+const take = (e, slop, inside = false) => { finger = { id: e.pointerId, on: e.target, x: e.clientX, slop, inside, reads: inside && !e.target.closest("input"), spots: [{ y: e.clientY, at: e.timeStamp }] }; };
 $("sheet").addEventListener("pointerdown", (e) => {
-  dragged = false;
-  const top = $("top").contains(e.target);
-  if (!e.isPrimary || e.button || wide.matches || !sheet.page || e.target.closest("input, select")) return;
+  if (!may(e)) return;
   // Where the sheet covers the whole page, people scroll in the low one too.
-  if (top ? !e.target.closest("button") : $("sheet").classList.contains("low") && !tight.matches) finger = { id: e.pointerId, x: e.clientX, slop: top ? SLOPS.top : SLOPS.page, spots: [{ y: e.clientY, at: e.timeStamp }] };
+  const top = $("top").contains(e.target), inside = !top && (tight.matches || !$("sheet").classList.contains("low"));
+  // A mouse pulls a slider, opens a list to choose from and marks words by itself.
+  if (e.pointerType === "mouse" && (inside || e.target.closest("input, select"))) return;
+  take(e, (top && !e.target.closest("button")) || e.target.closest("input") ? SLOPS.top : SLOPS.page, inside);
 });
-addEventListener("pointermove", follow);
+// Just above the sheet a finger may mean the map as well, so that keeps it until the sheet follows. Two fingers there always mean the map.
+$("city").addEventListener("pointerdown", (e) => {
+  if (finger?.map && !finger.stops) finger = null;
+  if (e.pointerType === "mouse" || !e.isPrimary || e.target.tagName !== "CANVAS" || !may(e)) return;
+  const { left, right, top } = $("sheet").getBoundingClientRect();
+  if (e.clientY < top - REACH || e.clientX < left || e.clientX > right) return;
+  take(e, SLOPS.top); finger.map = e.target;
+});
+/** On its way down from the start of a page the finger takes the sheet along. Safari wants to know that with the first move, or it scrolls. */
+const hold = (e) => {
+  if (!finger?.inside) return;
+  // Two fingers on the sheet make the page larger.
+  if (!finger.stops && [...e.touches].filter((t) => $("sheet").contains(t.target)).length > 1) { finger = null; return; }
+  if (finger.reads) {
+    const down = e.targetTouches[0].clientY - finger.spots[0].y;
+    if ($("page").scrollTop > 0 || down < -2) { finger = null; return; }
+    if (down < 0 || (e.target.closest(ASIDE) && Math.abs(e.targetTouches[0].clientX - finger.x) > down)) return;
+    finger.reads = false;
+  }
+  if (e.cancelable) e.preventDefault();
+};
+// Each scroll waits for that answer, so only a sheet that a finger can pull asks for it.
+const asks = () => $("sheet")[wide.matches ? "removeEventListener" : "addEventListener"]("touchmove", hold, { passive: false });
+asks(); wide.addEventListener("change", asks);
+// Before the map hears of it, which has nothing to do any more once the sheet follows.
+addEventListener("pointermove", follow, true);
 addEventListener("pointerup", release);
 addEventListener("pointercancel", release);
 /** Whoever comes by keyboard to something that the low sheet hides or fades out needs all of it. */
@@ -319,6 +365,35 @@ export const pour = (now, to, note) => {
   const foot = box && note && $("page").querySelector(":scope > .note");
   if (foot && foot.textContent !== note) foot.textContent = note;
 };
+/** How wide the thumb of a slider is, as in karte.css, and how close to its middle a finger still means the thumb itself. */
+const THUMB = 30, ON_THUMB = 22;
+/** Safari on a phone moves a slider only by its thumb, and a finger often misses that. Other browsers move it as soon as a finger comes down, even if that means the sheet. So here a finger pulls it from any spot once it goes sideways, and a tap brings the thumb there. */
+const grab = (input) => {
+  const last = Number(input.max);
+  /** The finger, how far `off` the middle of the thumb it holds that, and the step where it was last. The page may move the thumb meanwhile, as in `pour`. */
+  let hand = null;
+  const go = (x) => { const to = stepAt(x - hand.left - hand.off, { width: hand.width, thumb: THUMB, last }); if (to === hand.at) return; input.value = hand.at = to; input.dispatchEvent(new Event("input")); };
+  input.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") return;
+    const { left, width } = input.getBoundingClientRect(), at = Number(input.value), off = e.clientX - left - THUMB / 2 - (at / last) * (width - THUMB);
+    hand = { id: e.pointerId, x: e.clientX, y: e.clientY, pulls: false, left, width, at, off: Math.abs(off) < ON_THUMB ? off : 0 };
+  });
+  input.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== hand?.id) return;
+    if (!hand.pulls) {
+      const aside = Math.abs(e.clientX - hand.x), down = Math.abs(e.clientY - hand.y);
+      if (Math.max(aside, down) < SLOPS.top) return;
+      // A steep way is that of the sheet, if a finger can pull it here.
+      if (aside <= down) { if (finger?.id === hand.id) hand = null; return; }
+      hand.pulls = true; finger = null;
+    }
+    go(e.clientX);
+  });
+  input.addEventListener("pointerup", (e) => { if (e.pointerId !== hand?.id) return; if (hand.pulls || Math.abs(e.clientY - hand.y) < SLOPS.top) go(e.clientX); hand = null; });
+  input.addEventListener("pointercancel", () => { hand = null; });
+  // Keeps the browser from moving the thumb too.
+  input.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+};
 /** A slider over steps such as years, with a button on each side for the next one. Each step has a `name`, and `marks` name some of them below it, each with `at` and `name`. `at` can lie between two of them, as a time does that isn't on the quarter hour. `shown` stands above it instead of the name of its step, and `track` colors what it runs on, with `at` and `color` like `marks`. Two `sides`, like those of `buttons`, take the place of the buttons for the next step where a single step says little, such as a day. Answers the row with the name, and the slider itself. */
 export const slider = ({ label, steps, at, shown = steps[at].name, change, marks, track, ways = ["Früher", "Später"], sides }) => {
   const last = steps.length - 1, row = make("div", "", { className: "step" }), one = (to, name, sign) => { const b = make("button", sign, { onclick: () => change(to), disabled: to < 0 || to > last }); b.setAttribute("aria-label", name); return b; };
@@ -328,7 +403,8 @@ export const slider = ({ label, steps, at, shown = steps[at].name, change, marks
   input.setAttribute("aria-label", label);
   input.value = Math.min(last, Math.round(at)); input.setAttribute("aria-valuetext", shown);
   // The middle of the thumb never reaches the ends of the track, so its colors keep the same distance from them.
-  if (track) input.style.setProperty("--track", `linear-gradient(90deg,${track.map(({ at: i, color }) => `${color} calc(15px + (100% - 30px)*${(i / last).toFixed(3)})`)})`);
+  if (track) input.style.setProperty("--track", `linear-gradient(90deg,${track.map(({ at: i, color }) => `${color} calc(${THUMB / 2}px + (100% - ${THUMB}px)*${(i / last).toFixed(3)})`)})`);
+  grab(input);
   input.oninput = () => { input.setAttribute("aria-valuetext", steps[input.value].name); change(Number(input.value)); };
   names.setAttribute("aria-hidden", "true");
   for (const { at: i, name } of marks) { const mark = make("span", name); mark.style.left = `${(i / last) * 100}%`; mark.className = i === 0 ? "first" : i === last ? "last" : ""; names.append(mark); }
