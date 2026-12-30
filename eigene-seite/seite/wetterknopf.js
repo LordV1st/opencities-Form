@@ -20,7 +20,7 @@ const time = () => {
   return slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => daytime.choose(to * STEP), marks: [{ at: (rise + set) / 2 / STEP, name: `Sonne von ${timeOf(rise)} bis ${timeOf(set)} Uhr` }], track: skyOf(day) });
 };
 /** The slider, and the choices for the light below it. */
-const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
+const light = () => [...time(), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken?.(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
@@ -61,6 +61,8 @@ export const weather = {
   light,
   /** The button makes room while someone walks. */
   walking(on) { walks = on; show(); },
+  /** How much of the sky is full of clouds right now, from 0 to 1, or nothing while nobody knows. */
+  get clouds() { return now()?.clouds / 100; },
   /** Opens the page, on a phone always as low as at first, because people look at the map while they pull the slider. */
   open() { if (sheet.page?.id !== page.id) sheet.push({ ...page }, true); },
   toggle() { if (sheet.page?.id === page.id) sheet.close(); else this.open(); },

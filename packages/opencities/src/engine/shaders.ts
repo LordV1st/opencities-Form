@@ -739,7 +739,7 @@ export const skyFragment = /* glsl */ `
     // The moon, and stars that thin out toward the city's glow.
     float dusk = smoothstep(0.6, 1.0, uNight) * (1.0 - uStorm);
     vec3 stars = vec3(0.0);
-    if (dusk > 0.0) {
+    if (dusk > 0.0 && uReal < 0.5) {
       vec3 at = vDir * 170.0, cell = floor(at);
       float star = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
       stars = vec3(0.85, 0.9, 1.0) * step(0.9965, star) * (star - 0.9965) * 285.0 * (1.0 - smoothstep(0.1, 0.45, length(fract(at) - 0.5))) * smoothstep(0.05, 0.4, up) * dusk;

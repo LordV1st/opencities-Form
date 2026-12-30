@@ -29,6 +29,8 @@
 //                                           BLICK=51.8,8.1,0,900,1,20 looks from there
 //   node eigene-seite/pruefen.mjs regen     the water of heavy rain, the evening of 2015 and a walk through the water. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs himmel    a phone, with the events of an iPhone, that someone holds up to look for made-up aircraft
+//   node eigene-seite/pruefen.mjs nachthimmel  a phone that someone holds up on a night in December 2026: a constellation, a planet, the moon that isn't up yet, the
+//                                           space station and the way back
 //   node eigene-seite/pruefen.mjs tiefe     the lift into the ground, from stop to stop, and every way out of it. GERAET=computer does it on a computer, and
 //                                           FAHRT=1 lets it move instead of jump, which takes longer
 //   node eigene-seite/pruefen.mjs laerm     the noise of the roads and the railway by day and at night, a tap, the sound on the map and on foot. GERAET=computer does it on a computer
@@ -117,9 +119,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -139,7 +141,7 @@ page.setDefaultTimeout(120_000);
 // Waiting longer costs nothing when all is well, and some computers of GitHub are half as fast as the others. So here the patience counts twice.
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
-await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, what === "tageszeit");
+await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, ["tageszeit", "nachthimmel"].includes(what));
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
 await page.addInitScript(() => {
   const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), held = new Map(), later = new Map();
@@ -3060,6 +3062,112 @@ if (what === "himmel") {
   await press("#here");
   await hold();
   await page.waitForFunction(() => /meldet nicht, wohin/.test(document.querySelector("#toast").textContent) && !document.body.classList.contains("skies"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that the device doesn't say where it points"));
+  const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
+  expect(!stored, "keeps something on the device");
+  await finish();
+}
+
+if (what === "nachthimmel") {
+  // On the market square in a night of December 2026, while the station is on its way over Oelde. The clock stands still.
+  const SQUARE = { latitude: 51.8259, longitude: 8.1437, accuracy: 14 }, NOW = Date.parse("2026-12-30T22:27:00Z"), { from, spots } = JSON.parse(readFileSync(join(root, "eigene-seite/iss-probe.json"), "utf8"));
+  const { skyOf } = await import("./seite/sternkunde.js"), { spotOf } = await import("./seite/gestirne.js"), real = skyOf(JSON.parse(readFileSync(join(root, "eigene-seite/sterne.json"), "utf8")), [51.8256, 8.1443]);
+  const asked = [];
+  await page.route("**/live/iss", (r) => { asked.push(r.request().url()); return r.fulfill({ json: { at: NOW, now: NOW, next: 600, keep: 86_400, failed: false, data: { from, spots } } }); });
+  await page.clock.setFixedTime(new Date(NOW));
+  /** Turns the phone to a spot in the sky, and stays there until the view has come along. */
+  const point = async (toward, rise) => { await page.evaluate(([alpha, beta]) => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { alpha, beta, gamma: 0, absolute: true })), [(((3.7 - toward) % 360) + 360) % 360, 90 + rise]); await wait(1200); };
+  /** Where something really stands over Oelde at a moment, in degrees. */
+  const where = (id, when = NOW) => { const { up, toward } = spotOf(real.things(real.at(when, { from, spots })).find((t) => t.id === id).to); return [toward, up]; };
+  const finds = () => page.evaluate(() => [...document.querySelectorAll("#finds button")].map((b) => `${b.querySelector("span").textContent} ${b.querySelector("small").textContent}`)), find = (name) => page.evaluate((n) => [...document.querySelectorAll("#finds button")].find((b) => b.firstChild.textContent === n).click(), name);
+  const ring = () => page.evaluate(() => { const r = document.querySelector("#ring"); return r.hidden ? "" : r.className || "empty"; });
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde?.outlook, null, { timeout: 240_000 });
+  await page.waitForFunction(() => document.querySelector("#light span").textContent === "Nacht", null, { timeout: 30_000 });
+  await context.grantPermissions(["geolocation", "accelerometer", "gyroscope", "magnetometer"], { origin: home });
+  await context.setGeolocation(SQUARE);
+  await press("#here");
+  await page.waitForFunction(() => !document.querySelector("#peek").hidden, null, { timeout: 30_000 });
+  expect(!asked.length, "The page asks for the way of the station before anyone looks around");
+  await point(175, -45);
+  const before = await sky();
+  await press("#peek");
+  await point(...where("Ori"));
+  await saysThere("^Orion \\| Sternbild \\| 4\\d Grad hoch im Süden", "Pointing at Orion");
+  await page.waitForFunction(() => [...document.querySelectorAll("#finds button")].some((b) => b.textContent.startsWith("ISS")), null, { timeout: 30_000 }).catch(() => wrong.push("The station never gets a button"));
+  const first = await finds();
+  expect(/^Mond ab 02:50 Uhr,ISS jetzt,/.test(first.join()) && ["Jupiter jetzt", "Großer Wagen jetzt", "Orion jetzt", "Venus ab 06:10 Uhr"].every((f) => first.includes(f)), `The sky offers ${first.join(", ")}`);
+  expect((await ring()) === "", "A ring lies over a whole constellation");
+  await wait(1500); await shot("orion");
+  // The arrow leads to a planet.
+  await find("Jupiter");
+  await saysThere("Nach links drehen.* \\| Dort: Jupiter", "On the way to Jupiter");
+  expect((await ring()) === "lost", `On the way to Jupiter the ring is "${await ring()}"`);
+  await shot("pfeil");
+  await point(...where("jupiter"));
+  await saysThere("^Jupiter \\| Planet, 691 Millionen km entfernt", "Pointing at Jupiter");
+  expect((await ring()) === "hit" && await page.evaluate(() => !document.querySelector("#finds [aria-pressed=true]")), "Jupiter is found, but the ring or its button doesn't know");
+  await shot("jupiter");
+  // The station flies through the shadow of the earth, so it is honest about that.
+  await point(...where("iss"));
+  await saysThere("^Internationale Raumstation \\| .* km entfernt, 420 km über der Erde \\| Im Erdschatten", "Pointing at the station");
+  await shot("iss");
+  // The moon isn't up yet, so the page shows it later in the night.
+  await find("Mond");
+  await saysThere("^Der Mond zeigt sich ab 02:50 Uhr \\| Er geht um 01:17 Uhr im Osten auf, als abnehmender Halbmond", "Asking for the moon");
+  await shot("mond-spaeter");
+  await press("#later");
+  await saysThere("\\| Dort: Mond \\| Der Himmel um 02:50 Uhr", "In the light of the moon");
+  await point(...where("mond", Date.parse("2026-12-31T01:50:00Z")));
+  await saysThere("^Mond \\| Abnehmender Halbmond \\| Zu 47 Prozent hell, 385.000 km entfernt", "Pointing at the moon");
+  await wait(2500); await shot("mond");
+  await press("#later");
+  await saysThere("^(?!Mond)", "Back to the time that it is");
+  // An hour later the station is gone, and its next pass runs ten times as fast.
+  const LATER = NOW + 50 * 60_000;
+  await page.clock.setFixedTime(new Date(LATER));
+  await find("ISS");
+  await saysThere("^ISS über Oelde um 01:00 Uhr \\| Von .* nach .*, bis 48 Grad hoch. Im Erdschatten", "Asking for the next pass");
+  await press("#later");
+  await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
+  await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
+  await shot("ueberflug");
+  await press("#later");
+  await saysThere("^(?!.*Dort: )", "After the pass was stopped");
+  await press("#land");
+  await turnsTo("follows", "After looking at the sky");
+  expect((await sky()) === before && !(await outside()) && await page.evaluate(() => ["#sky", "#ring", "#finds", "#later"].every((id) => document.querySelector(id).hidden)), `Something of the look at the sky stays: ${await sky()} instead of ${before}`);
+  await wait(2500); await shot("danach");
+  // In the morning the moon still stands there, pale beside the sun, and no star does.
+  const MORNING = Date.parse("2026-12-31T09:00:00Z");
+  await page.clock.setFixedTime(new Date(MORNING));
+  await press("#weather"); await named("Jetzt"); await press("#close");
+  await press("#peek");
+  await point(...where("mond", MORNING));
+  await saysThere("^Mond", "Pointing at the moon by day");
+  expect(!(await finds()).some((f) => /^(Orion|Jupiter) jetzt/.test(f)), `By day the sky offers ${(await finds()).join(", ")}`);
+  await wait(2500); await shot("tag");
+  await press("#land");
+  // Whoever chose the night by day looks at the sky of that evening. The buttons say which time that is, and one leads back to now.
+  await page.evaluate(() => { const light = document.querySelector("#light"); for (let i = 0; i < 3 && light.textContent.trim() !== "Nacht"; i++) light.click(); });
+  await press("#peek");
+  await point(200, -40);
+  await saysThere("^Blick nach .*\\| Der Himmel um \\d\\d:\\d\\d Uhr\\.", "In a night that someone chose");
+  expect(!/jetzt/.test((await finds()).join()) && (await finds()).some((f) => /^Orion um \d\d:\d\d Uhr$/.test(f)), `In a night that someone chose the sky offers ${(await finds()).join(", ")}`);
+  await press("#later");
+  await page.waitForFunction(() => document.querySelector("#light span").textContent === "Tag" && document.querySelector("#later").hidden, null, { timeout: 30_000 }).catch(() => wrong.push("„Zurück zu jetzt“ doesn't bring the day back"));
+  await press("#land");
+  // Whoever walks through the town at night has the same sky over them, with its names only while they look through the phone.
+  await page.clock.setFixedTime(new Date(NOW));
+  await press("#weather"); await named("Jetzt"); await press("#close");
+  await press("#go");
+  await onFoot();
+  await press("#gaze"); await page.waitForFunction(() => document.querySelector("#gaze").getAttribute("aria-pressed") === "true", null, { timeout: 30_000 });
+  // Toward the bull, because no house and no tree of the square stands there.
+  await point(...where("Tau"));
+  await wait(4000); await shot("gehen");
+  await press("#gaze");
+  await press("#away");
+  expect(asked.length <= 4, `The page asks ${asked.length} times where the station is`);
   const stored = await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length);
   expect(!stored, "keeps something on the device");
   await finish();

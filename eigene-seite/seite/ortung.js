@@ -10,6 +10,8 @@ export const swing = (from, to) => turn(to - from + 180) - 180;
 /** Which way an arrow over the ground points, in degrees, and how much of it lies flat. */
 export const bearing = ([east, north]) => (Math.atan2(east, north) * 180) / Math.PI;
 export const level = ([east, north]) => Math.hypot(east, north);
+/** How many degrees an arrow points up. */
+export const riseOf = ([, , up]) => (Math.asin(Math.min(1, Math.max(-1, up))) * 180) / Math.PI;
 
 /**
  * Where a phone points, as arrows of length 1 to the east, to the north and up: `ahead` out of its back, as its camera looks,
