@@ -178,10 +178,14 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
 
+  /** A phone draws no trees far from every spot that people come for. */
+  const tooFar = (x: number, z: number) => !scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500);
+  /** Where the ground is open, once its trees have sunk away. */
+  const opened = () => (gap && gap.by > 0.5 ? gap : null);
   let besides: THREE.BufferGeometry[] = [];
   /** Everything that throws a shadow. */
   const solids = () => [...blocks(), ...besides];
-  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, year: () => year, conifers, ground, small, uniforms, sun: light.uSun as THREE.IUniform<THREE.Vector3> }) : null;
+  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, skips: tooFar, gap: opened, year: () => year, conifers, ground, small, uniforms, sun: light.uSun as THREE.IUniform<THREE.Vector3>, used: light.uUsed as THREE.IUniform<number> }) : null;
   if (around) { defines.SKYLIGHT = 1; Object.assign(uniforms, around.uniforms); owned.push(around); }
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
@@ -258,7 +262,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
       if (!list[i + 2]) continue;
       const x = list[i] / 2, z = -list[i + 1] / 2;
-      if (!scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500)) continue;
+      if (tooFar(x, z)) continue;
       const shape = shapeIn(list[i + 2]), variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
       if (part && kit!.inWoods(shape, tallOf(list[i + 2]) / 10, variation) !== (part === "woods")) continue;
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, known = (part === "town" && shape >= OAK) || kit?.shapes.has(shape), like = known ? shape : plain(shape), photo = known || kit?.shapes.has(like), into = photo ? real : groups;
@@ -413,7 +417,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     /** Shows the trees on a day of the year, or with null as they always are. */
     year(next: Year | null) { year = next; kit?.year(next); around?.changed(); },
     /** Lets the trees sink where the ground opens. */
-    sink(next: Gap) { gap = next; kit?.sink(next); },
+    sink(next: Gap) { const was = Boolean(opened()); gap = next; kit?.sink(next); if (Boolean(opened()) !== was) around?.changed(); },
     /** Builds the shaders for that ahead. Trees that come later build their own. */
     warmYear: async (renderer: THREE.WebGLRenderer) => { await kit?.warm(renderer); },
     /** How many trees are drawn with all their leaves. */

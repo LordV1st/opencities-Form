@@ -473,9 +473,10 @@ export const flatFragment = /* glsl */ `
       c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8);
       #ifdef LEVEL
       // The same shade as on the slopes beside it.
-      c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - unblocked(vPos, vec3(0.0, 1.0, 0.0))));
-      #endif
+      c = onGround(c, vPos, unblocked(vPos, vec3(0.0, 1.0, 0.0)), uStorm, lamplight(vPos));
+      #else
       c *= uGround + lamplight(vPos);
+      #endif
       c += uLamp * uNight * vec3(0.30, 0.17, 0.07);
     } else {
       // Broad, faint variation, so open ground doesn't look like one sheet of paper.

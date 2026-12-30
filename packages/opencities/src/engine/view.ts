@@ -2434,6 +2434,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (put && !gone()) {
           olden.cover(paint, camera.position);
           put();
+          // The light between the houses knows only today's trees.
+          city.deepen(wish.year === null);
           // What was chosen may not stand there any more.
           letGo();
         }

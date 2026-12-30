@@ -202,8 +202,10 @@ export const surfaceFragment = /* glsl */ `
       }
       bed *= mix(vec3(1.0), stones, close);
     }
-    vec3 c = mix(vTint.rgb * (0.72 + 0.56 * still), bed, seen);
-    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - lit)) * uGround;
+    // Between houses and under trees it is as dark as its banks.
+    lookAround(vPos, vPos, 0.0);
+    vec3 light = uGround * grounded(sunny), c = mix(vTint.rgb * (0.72 + 0.56 * still), bed, seen);
+    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - lit)) * light;
 
     c = mix(c, mirror, glance * mix(1.0, 0.85, uStorm));
     // The sun on the waves. How many of the little faces mirror it says how bright it is: single sparks close by, and a broad path where they are too small to see.
@@ -219,11 +221,11 @@ export const surfaceFragment = /* glsl */ `
     if (runs > 0.5 && vDist < 620.0) {
       float line = soft2(vec2(vFlow.x * 0.55 - gone * 0.9, vFlow.y * 5.5));
       foam = (smoothstep(0.9, 2.2, vFlow.z) * smoothstep(0.58, 0.86, line * 0.75 + 0.35 * (0.5 + waves.x)) + 0.10 * smoothstep(0.78, 0.92, line) * smoothstep(0.35, 0.9, vFlow.z)) * (1.0 - smoothstep(90.0, 620.0, vDist));
-      c = mix(c, vec3(0.86, 0.88, 0.86) * uGround * mix(0.7, 1.0, lit), foam * 0.75);
+      c = mix(c, vec3(0.86, 0.88, 0.86) * light * mix(0.7, 1.0, lit), foam * 0.75);
     }
     // Ice along the shore when it snows.
     float ice = uSnow * smoothstep(5.0, 1.0, shore + 3.0 * still) * (1.0 - runs);
-    c = mix(c, vec3(0.80, 0.86, 0.90) * uGround, 0.75 * ice);
+    c = mix(c, vec3(0.80, 0.86, 0.90) * light, 0.75 * ice);
 
     // It ends softly on the wet bank, and laps at it. From far away a narrow stream should still read as water.
     float solid = mix(smoothstep(0.0, 0.3, shore + 0.05 * (waves.x + waves.y) * close), 1.0, smoothstep(60.0, 300.0, vDist));

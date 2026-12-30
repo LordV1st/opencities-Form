@@ -5,10 +5,15 @@ export const LEVELS = 2, WIDER = 4;
 /** The heights above the ground, in meters, where walls look up the sky. */
 export const HEIGHTS = [1.2, 5, 12] as const;
 
+/** With darker corners, a stronger sun keeps the whole picture as bright as before. The shade and the light on the ground make up for it only where it is known how dark they are. */
+export const DEEP = { sun: 1.1, shade: 0.95, ground: 1.04, dark: 1.25 };
+/** The same under a low sun with exact shadows, where nearly all ground lies in the shade and walls get the sun straight on. It comes on top of `USED` and `CLEAR` in light.ts. */
+export const LOW_SUN: typeof DEEP = { sun: 0.92, shade: 1.05, ground: 1.22, dark: 0.85 };
+
 /** The highest a shadow of a tree can lie over the ground, in meters. */
 export const SHADE = 40;
 
-const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
+const num = (n: number) => n.toFixed(1), num2 = (n: number) => n.toFixed(2), [LOW, MIDDLE, HIGH] = HEIGHTS;
 
 /**
  * Light that doesn't come straight from the sun, and the shadows of trees. `lookAround` finds out what is known about a spot, once for each pixel or corner, and the others only work with that. Without
@@ -21,9 +26,10 @@ const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
  */
 export const skylight = /* glsl */ `
   #ifdef SKYLIGHT
-  uniform mediump sampler2DArray uAround; uniform vec4 uAroundBox[${LEVELS}]; uniform vec2 uAroundSlot[${LEVELS}]; uniform vec2 uAroundLow[${LEVELS}]; uniform vec2 uAroundOn;
+  uniform mediump sampler2DArray uAround; uniform vec4 uAroundBox[${LEVELS}]; uniform vec2 uAroundSlot[${LEVELS}]; uniform vec2 uAroundLow[${LEVELS}]; uniform vec2 uAroundOn; uniform float uUsed;
   // What the last look found: these three, how far the spot is over the ground, how high the spot is where shadows of trees are read, and how much of all this counts, from 0 to 1.
   vec4 hereSky, hereBeside; vec3 hereBelow; float hereOver, hereToSun, hereKnown;
+  float inShade() { return mix(${num2(DEEP.shade)}, ${num2(LOW_SUN.shade)}, uUsed); }
   /** How much a square counts for a spot. It ends softly. */
   float covers(vec4 box, vec2 p) { vec2 at = abs(p - box.xy); return box.w > 0.0 ? 1.0 - smoothstep(0.84, 0.98, max(at.x, at.y) / box.z) : 0.0; }
   /** Reads one square. The sky is read a little way out from a wall, or its own house would shade it. Whatever knows how high it is over the ground saves one of three pictures. */
@@ -60,15 +66,15 @@ export const skylight = /* glsl */ `
     // A wall can see no more than half of the sky, so that is all of it here.
     float sky = min(mix(min(1.0, rising(0.5) * 2.0), overhead(), up), own);
     vec3 back = mix(hereBelow * (1.0 - smoothstep(6.0, 30.0, hereOver)) + hereBeside.rgb * 1.4, hereBeside.rgb * (1.0 - smoothstep(1.0, 2.6, hereOver)), up);
-    return mix(before, ambient * mix(mix(0.2, 0.36, up), 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, hereKnown);
+    return mix(before, ambient * inShade() * mix(mix(0.2, 0.36, up), 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, hereKnown);
   }
   vec3 skylit(vec3 ambient, vec3 n) { return skylit(ambient, ambient, 1.0, n); }
   /** The same for ground, as a share of \`uGround\`: the sun is most of it where it shines, and the sky is all of it in the shade. */
-  vec3 grounded(float sunny) { return mix(vec3(1.0), mix(mix(0.32, 0.66, sunny), 1.04, overhead()) + uBeam * hereBeside.rgb * uAroundOn.y * 0.8, hereKnown); }
+  vec3 grounded(float sunny) { return mix(vec3(1.0), mix(${num2(DEEP.ground)}, ${num2(LOW_SUN.ground)}, uUsed) * (mix(mix(0.32, 0.66, sunny), 1.04, overhead()) + uBeam * hereBeside.rgb * uAroundOn.y * 0.8), hereKnown); }
   /** How dark something is close to the street, where nothing better is known than how high it is. */
   float footed(float guess) { return mix(guess, 1.0, 0.8 * hereKnown); }
   /** How much of the sky the leaves of a tree see. */
-  float crowned() { return mix(1.0, mix(0.45, 1.08, rising(1.0)), hereKnown); }
+  float crowned() { return mix(1.0, inShade() * mix(0.45, 1.08, rising(1.0)), hereKnown); }
   /** How much of the sun gets past the trees. A fifth of it does, or a roof beside a lit one would look black. Right above the ground it is 1, because trees lay their shadows there themselves. */
   float leafy() {
     float top = hereBeside.a * ${num(SHADE)};

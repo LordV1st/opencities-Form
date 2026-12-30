@@ -96,9 +96,8 @@ export const JUMP = 15;
 /** Drawing all shadows again is a lot of work, so while the sun moves on, it waits for this much of a full step in between, which is about 0.15 seconds. */
 const APART = 0.4;
 
-/** How many times as strong the sun, the shade, the light on the ground and its shadows are. */
-export type Deep = { sun: number; shade: number; ground: number; dark: number };
-const PLAIN: Deep = { sun: 1, shade: 1, ground: 1, dark: 1 };
+/** How many times as strong the sun and the shadows on the ground are. */
+export type Deep = { sun: number; dark: number };
 /** One city's light. Every material shares these uniforms, so a new time of day reaches all of them at once. */
 export function buildLight() {
   const start = HOURS.afternoon;
@@ -106,17 +105,16 @@ export function buildLight() {
     uSky: { value: color(start.sky) }, uMid: { value: color(start.mid) }, uHorizon: { value: color(start.horizon) },
     uSun: { value: at(start.sun).normalize() }, uDisc: { value: at(start.disc).normalize() },
     uBeam: { value: at(start.beam) }, uShade: { value: at(start.shade) }, uGround: { value: at(start.ground) }, uGlare: { value: at(start.glare) },
-    uDark: { value: start.dark }, uNight: { value: start.night },
+    uDark: { value: start.dark }, uNight: { value: start.night }, uUsed: { value: start.used },
   };
   const clear = color(start.horizon), stormy = color(start.storm), beam = at(start.beam), glare = at(start.glare);
-  let hour = start, /** The hour whose sun shines. */ shines = start, up = 1, dark = start.dark, used = start.used, waited = APART;
+  let hour = start, /** The hour whose sun shines. */ shines = start, up = 1, dark = start.dark, waited = APART;
   return {
     uniforms,
     set: (time: Daylight) => (hour = hourOf(time)),
-    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `deeper` hears how much eyes have got used to a low sun, and says how many times as strong the sun, the shade, the light on the ground and its shadows should be. `turn` runs once, when the light has moved to its new place, and hears whether its shadows should be exact. */
-    settle(step: number, storm: number, turn: (exact: boolean) => void, lift = 0, soft = 0, deeper?: (used: number) => Deep) {
-      used += (hour.used - used) * step;
-      const u = uniforms, deep = deeper?.(used) ?? PLAIN;
+    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `deep` makes the sun and the shadows on the ground this many times as strong. `turn` runs once, when the light has moved to its new place, and hears whether its shadows should be exact. */
+    settle(step: number, storm: number, turn: (exact: boolean) => void, lift = 0, soft = 0, deep: Deep = { sun: 1, dark: 1 }) {
+      const u = uniforms;
       const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
       waited += step;
       // After a long way the sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.
@@ -136,8 +134,8 @@ export function buildLight() {
       u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
       clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);
       u.uHorizon.value.copy(clear).lerp(stormy, storm);
-      u.uShade.value.lerp(at(hour.shade).multiplyScalar((1 + 0.16 * lift) * deep.shade), step); u.uGround.value.lerp(at(hour.ground).multiplyScalar(deep.ground), step);
-      u.uNight.value += (hour.night - u.uNight.value) * step;
+      u.uShade.value.lerp(at(hour.shade).multiplyScalar(1 + 0.16 * lift), step); u.uGround.value.lerp(at(hour.ground), step);
+      u.uNight.value += (hour.night - u.uNight.value) * step; u.uUsed.value += (hour.used - u.uUsed.value) * step;
     },
   };
 }
