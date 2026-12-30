@@ -6,8 +6,8 @@ import { CHOSEN, haze, LIGHT, nearby } from "./trail-shaders.ts";
 const RISE = 1.6, LATER = 0.7;
 /** How much of it shows through houses and trees, and where nothing is in front of it. Each spot is drawn only once. */
 const SEE = [[THREE.GreaterDepth, 0.5], [THREE.LessEqualDepth, 1.05]] as const;
-/** How steeply people have to look down at one that gives way before it shows through what is in front of it: not at all, and in full. From close to the ground half a town would lie between, and all that shows is a yellow patch in a tree. */
-const STEEP = [0.04, 0.14] as const;
+/** When one that gives way shows through what is in front of it, not at all and in full: how steeply people look down at it, and from how many meters away. From close to the ground half a town would lie between, and close by it is a yellow patch in a tree or on a roof. */
+const STEEP = [0.04, 0.14] as const, FAR = [250, 600] as const;
 
 const vertexShader = /* glsl */ `
   attribute vec3 aPlace; // how many meters along the outline, 1 at its upper edge and -1 at the lower one, and how tall, below zero where it gives way up close
@@ -16,7 +16,7 @@ const vertexShader = /* glsl */ `
   void main() {
     float top = aPlace.y * 0.5 + 0.5, t = clamp(uRisen * ${(1 + LATER / RISE).toFixed(3)} - fract(aRoute * 0.618) * ${(LATER / RISE).toFixed(3)}, 0.0, 1.0), one = uChosen < -0.5 ? 0.0 : abs(aRoute - uChosen) < 0.5 ? 1.0 : -1.0;
     vec4 mv = viewMatrix * vec4(position + vec3(0.0, top * abs(aPlace.z) * t * t * (3.0 - 2.0 * t) * (1.0 + 0.25 * max(0.0, one)), 0.0), 1.0);
-    vColor = aColor; vPlace = vec2(aPlace.x, top); vShow = uSee * (one < -0.5 ? 0.5 : 1.0 + 0.4 * max(0.0, one)) * clear(length(mv.xyz)) * (aPlace.z < 0.0 ? ${nearby(`length(mv.xyz) / (one > 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)} * (uSee < 1.0 ? smoothstep(${STEEP[0]}, ${STEEP[1]}, (cameraPosition.y - position.y) / length(mv.xyz)) : 1.0) : 1.0);
+    vColor = aColor; vPlace = vec2(aPlace.x, top); vShow = uSee * (one < -0.5 ? 0.5 : 1.0 + 0.4 * max(0.0, one)) * clear(length(mv.xyz)) * (aPlace.z < 0.0 ? ${nearby(`length(mv.xyz) / (one > 0.5 ? ${CHOSEN.toFixed(1)} : 1.0)`, LIGHT)} * (uSee < 1.0 ? smoothstep(${STEEP[0]}, ${STEEP[1]}, (cameraPosition.y - position.y) / length(mv.xyz)) * ${nearby("length(mv.xyz)", FAR)} : 1.0) : 1.0);
     gl_Position = projectionMatrix * mv;
   }`;
 const fragmentShader = /* glsl */ `
