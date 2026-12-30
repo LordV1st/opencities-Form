@@ -1,7 +1,7 @@
 {
   "plan": 143,
   "read": "2026-12-30",
-  "about": "What only a person can read off: rules of the plan (Bebauungsplan Nr. 143, in force since 14 December 2023) and the list of free plots of the town. The building fields (windows) are the dashed lines of the town's survey of the plots from 11 September 2024, a drawing of lines at 1:500, laid onto the land register by the borders of the plots. They lie on it within a few centimeters: every field ends 3.00 m behind its street, as the plan says. The noise lines (loud) are read by hand from the scan of the plan, and right within about half a meter. Corners are in meters east and north on the grid of the state, EPSG:25832.",
+  "about": "What only a person can read off: rules of the plan (Bebauungsplan Nr. 143, in force since 14 December 2023) and the list of free plots of the town. The building fields (windows) are the dashed lines of the town's survey of the plots from 11 September 2024, a drawing of lines at 1:500, laid onto the land register by the borders of the plots. They lie on it within a few centimeters: every field ends 3.00 m behind its street, as the plan says. The noise lines (loud) are read by hand from the scan of the plan, and right within about half a meter. The border of the plan also holds a rain basin in the east and a roundabout in the north, which nobody takes for a part of the quarter, so it ends at two lines (ends), with the houses to the left of each. Corners are in meters east and north on the grid of the state, EPSG:25832.",
   "windows": [
     {"zone":1,"ring":[[442436.91,5742257.6],[442463.36,5742180.56],[442481.33,5742186.73],[442455.28,5742262.6],[442453.71,5742263.38]]},
     {"zone":1,"ring":[[442404.11,5742353.18],[442432.21,5742271.32],[442449,5742277.09],[442449.77,5742278.67],[442422.08,5742359.35]]},
@@ -38,6 +38,7 @@
     {"by":[0.7,1.2],"plots":[758]},
     {"by":[0.7,1],"plots":[592,593,594,595,615,616,630,631,632,633,634,635,636,637,638,639,640,641,642,645,647,657,658,661,662,664,665,666,667,668,677,681,682,683,686,687,688,689,690,691,692,693,694,695,698,702,703,704,707,708,736,737,738,739,740,741,742,746,747,763,764]}
   ],
+  "ends": [[[442887.5,5742257.3],[442872.2,5742317.1]], [[442850.9,5742386.7],[442828.8,5742408]]],
   "strip": [691,692,693,694,695,698,736,746,747],
   "funded": [687,708],
   "twins": [[586, 587], [588, 589], [763, 764]],

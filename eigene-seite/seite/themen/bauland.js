@@ -3,12 +3,16 @@ import { nearest } from "./naechste.js";
 
 /** What the town still sells stands out from everything else on the map. */
 const FREE = "#12a06e", seen = nearest();
+/** Light around the whole quarter, so that people see from anywhere where it starts and ends. */
+const FRAME = { color: "#ffb52e", much: 0, line: "#ffd980", outlined: true, glow: 10, through: true, yields: true };
+/** The frame reaches from one of these to the other. The view needs them before the file with the frame is here. */
+const CORNERS = [[51.82685, 8.16407], [51.82957, 8.17141]];
 /** The middle of the quarter, and a view down some of its streets, where people see walls and not only roofs. */
-const MIDDLE = [51.82862, 8.16858], wallsView = () => ({ at: [51.8285, 8.1665], facing: 300, distance: upright() ? 230 : 190, rise: 0.35, lift: 3 });
+const MIDDLE = [0, 1].map((k) => (CORNERS[0][k] + CORNERS[1][k]) / 2), wallsView = () => ({ at: [51.8285, 8.1665], facing: 300, distance: upright() ? 230 : 190, rise: 0.35, lift: 3 });
 /** Whether someone who looks from there can tell the color of the walls: close enough, not from straight above, and in the quarter. */
 const seesWalls = ({ at: [lat, lon], distance, rise }) => distance < 400 && rise < 0.9 && Math.hypot((lat - MIDDLE[0]) * 111_320, (lon - MIDDLE[1]) * 68_800) < 400;
-let /** The file with the plots, once it is here, and `../bauland.js`, which knows the rules. */ data = null, code = null, plots = [], on = false, /** Whether the model houses stand, or only the room for them. */ houses = true, /** The wall that all houses have, or null for a mix. */ wall = null;
-const wanted = lazy(() => Promise.all([import("../../bauland.json", { with: { type: "json" } }), import("../bauland.js")]).then(([{ default: all }, made]) => { data = all; code = made; plots = made.plotsOf(all); }));
+let /** The file with the plots, once it is here, and `../bauland.js`, which knows the rules. */ data = null, code = null, plots = [], /** The outline of the whole quarter. */ frame = [], on = false, /** Whether the model houses stand, or only the room for them. */ houses = true, /** The wall that all houses have, or null for a mix. */ wall = null;
+const wanted = lazy(() => Promise.all([import("../../bauland.json", { with: { type: "json" } }), import("../bauland.js")]).then(([{ default: all }, made]) => { data = all; code = made; plots = made.plotsOf(all); frame = made.frameOf(all); }));
 /** The houses with their gardens, which are seven times as large and which the search doesn't need. */
 const drawn = lazy(() => import("../../bauland-haeuser.json", { with: { type: "json" } }).then(({ default: all }) => all));
 const free = () => plots.filter((p) => p.euro);
@@ -16,7 +20,7 @@ const free = () => plots.filter((p) => p.euro);
 const areasOf = () => plots.flatMap((p) => [
   { ring: p.ring, of: p.nr, ...(p.euro ? { color: FREE, much: houses ? 0.14 : 0.3, line: FREE, dot: 12, yields: true } : { color: "#ffffff", much: 0, line: "#ffffff", outlined: !houses }) },
   ...(houses ? [] : [{ ring: p.room, of: p.nr, color: code.ZONES[p.zone].color, much: 0, tall: code.ZONES[p.zone].top, free: 0 }]),
-]);
+]).concat({ ring: frame, ...FRAME });
 /** Which plot each area belongs to. */
 const ownerOf = (i) => plots[houses ? i : i >> 1], placeOf = (p) => plots.indexOf(p) * (houses ? 1 : 2);
 /** Stands the model houses on the map, or takes them away. */
@@ -35,7 +39,8 @@ export const bauland = {
   // The map knows no streets here yet, so a walk would start in the next quarter.
   front: (from) => { const [p] = [...plots].sort((a, b) => from(a.at) - from(b.at)); return p && { walk: p.walk, at: p.at }; },
   // The whole quarter, a little from the side, so that roofs and heights can be told apart.
-  over: () => ({ at: MIDDLE, facing: 340, distance: upright() ? 780 : 620, rise: 0.72, lift: 5 }),
+  // On a phone held upright its near edge hardly looks wider than the far one, so the view can be closer.
+  over: ({ all }) => { const view = all(CORNERS, 0, 0.72); return { ...view, facing: 340, distance: view.distance * (upright() ? 0.8 : 1) }; },
   onPhoto: () => ({ theme: houses ? "Neubaugebiet Weitkamp II, Musterhäuser" : "Neubaugebiet Weitkamp II, Baufelder", credit: "Musterhäuser nach Bebauungsplan Nr. 143 der Stadt Oelde, nicht gebaut" }),
   panel(city, { refresh, open, look }) {
     const show = (to) => { if (houses === to) return; houses = to; city.select(null); void lay(city); refresh(); };
@@ -51,7 +56,7 @@ export const bauland = {
       choices: [{ name: "Musterhäuser", pressed: houses, press: () => show(true) }, { name: "Baufelder", pressed: !houses, press: () => show(false) }],
       ...(houses && { swatches: [{ name: "Mix", title: "Alle erlaubten Farben gemischt", color: "linear-gradient(135deg, #efece4 45%, #95523f 45%)", pressed: wall === null, press: () => paint(null) }, ...WALLS.map(({ short, name, color }, i) => ({ name: short, title: name, color, pressed: wall === i, press: () => paint(i) }))] }),
       text: houses ? `So könnte das neue Viertel aussehen, wenn sich alle an den Bebauungsplan halten. Die Häuser sind Beispiele, gebaut wird dort anderes. Für Größe, Dach und Höhen ein Grundstück ${TAP}.` : `Jeder Kasten zeigt, wo auf dem Grundstück ein Haus stehen darf und wie hoch es höchstens wird. Für die Regeln ein Grundstück ${TAP}.`,
-      legend: [{ color: FREE, name: `Frei am ${inWords(data.free)}`, value: String(count) }],
+      legend: [{ color: FREE, name: `Frei am ${inWords(data.free)}`, value: String(count) }, { color: FRAME.color, name: "Rand des Baugebiets" }],
       items: [
         { head: "Regeln im Bebauungsplan" }, { color: "#1f4f9e", name: "Für alle Grundstücke", line: "Farben, Garage, Garten, Boden und Keller", press: page("alle", "Regeln für alle", RULES, ["Kurz gefasst und nicht verbindlich. Es gilt der ", link("Bebauungsplan Nr. 143", LINKS.plan), ". Boden und Wasser stehen im ", link("Merkblatt der Stadt für Bauherren", LINKS.soil), " vom Juli 2024."]) },
         ...groups().map(({ name, color, many }) => ({ color, name, line: `${many} Grundstücke`, press: page(name, name, zoneRules(name), `Gilt für ${many} Grundstücke. Kurz gefasst und nicht verbindlich.`) })),

@@ -7,7 +7,7 @@ import { HEDGES } from "../packages/opencities/src/engine/hedge-kinds.ts";
 import { KINDS, FLOOR, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
 import { edgesOf, HIGH, LOW, within } from "./bauland.mjs";
 import { bauland } from "./seite/themen/bauland.js";
-import { cardOf, coverOf, draftOf, EXTRA, HOUSES, LIMITS, PAINT, PLANTS, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
+import { cardOf, coverOf, draftOf, EXTRA, frameOf, HOUSES, LIMITS, PAINT, PLANTS, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
 
 const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = { ...json("bauland.json"), ...json("bauland-haeuser.json") }, plan = json("bauland-plan.json");
 const pairs = (flat) => flat.flatMap((x, i) => (i % 2 ? [] : [[x, flat[i + 1]]])), area = (ring) => Math.abs(squareMeters(ring)), homes = Object.entries(KINDS).filter(([, k]) => k.storeys);
@@ -153,6 +153,16 @@ test("bauland.json and bauland-haeuser.json were made after the last change to t
   assert.deepEqual(data.kinds, JSON.parse(JSON.stringify(partsOf())), "run node eigene-seite/bauland.mjs");
   assert.equal(data.free, plan.free.day); assert.deepEqual(Object.fromEntries(data.plots.filter((p) => p.euro).map((p) => [p.nr, p.euro])), plan.free.plots);
   for (const h of data.houses) for (const kind of h.kinds) assert.ok(data.kinds[kind], kind);
+});
+
+test("the frame holds every plot, and neither the roundabout nor the rain basin", () => {
+  const frame = pairs(data.frame), ring = frameOf(data);
+  for (const p of data.plots) for (const [i, at] of pairs(p.ring).entries()) assert.ok(away(at, frame) < 0.5, `corner ${i} of plot ${p.nr} is outside`);
+  const own = data.plots.reduce((sum, p) => sum + area(pairs(p.ring)), 0); assert.ok(own / area(frame) > 0.6 && own < area(frame), `${own} of ${area(frame)} m²`);
+  assert.equal(ring.length, frame.length); for (const spot of [[51.83053, 8.16995], [51.8290, 8.1725]]) assert.ok(!inside(spot, ring));
+  // The opening view knows it by its corners, before the file is here.
+  let shown; bauland.over({ all: (spots) => { shown = spots; return { distance: 1 }; } });
+  for (const k of [0, 1]) { const own = ring.map((at) => at[k]); for (const [i, end] of [Math.min(...own), Math.max(...own)].entries()) assert.ok(Math.abs(shown[i][k] - end) < 1e-5, `the view ends at ${shown[i][k]} instead of ${end}`); }
 });
 
 test("nobody is led to a free plot before the list is here", () => {

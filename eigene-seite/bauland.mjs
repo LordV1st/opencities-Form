@@ -8,9 +8,10 @@ import { away, dice, inside, metersFrom, simplify, squareMeters, tidy } from "..
 import { getJson, RECENT } from "../packages/opencities/src/builder/net.mjs";
 import { fromGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { KINDS, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
+import { ringOf } from "./seite/bau.js";
 import { coverOf, DOORS, LIMITS, PLANTS, TILES, WALLS, ZONES } from "./seite/bauland.js";
 
-const here = dirname(fileURLToPath(import.meta.url)), plan = JSON.parse(readFileSync(join(here, "bauland-plan.json"), "utf8"));
+const here = dirname(fileURLToPath(import.meta.url)), json = (name) => JSON.parse(readFileSync(join(here, name), "utf8")), plan = json("bauland-plan.json");
 /** The spot that every meter in the file is counted from. */
 const AT = [51.8286, 8.1682], meters = metersFrom(AT), onGrid = ([east, north]) => { const [lon, lat] = fromGrid(east, north); return meters([lat, lon]); };
 const { abs, atan2, cos, floor, hypot, max, min, PI, round, sin } = Math, tenth = (v) => round(v * 10) / 10, flat = (ring) => ring.flat().map(tenth), pairsOf = (flat) => flat.flatMap((v, i) => (i % 2 ? [] : [[v, flat[i + 1]]]));
@@ -87,6 +88,11 @@ function plotsOf(list) {
     e.runs = [{ ...e.runs[0], to: "street", nr: undefined, from: atEnd ? e.long - 3.5 : 0, till: atEnd ? e.long : 3.5 }, { ...e.runs[0], from: atEnd ? 0 : 3.5, till: atEnd ? e.long - 3.5 : e.long }];
   }
   return plots;
+}
+/** The outline of the whole quarter: the border of the plan from the open data of the town, up to the lines where the houses end. */
+function frameOf() {
+  const { center } = json("../places/de/oelde/place.json"), { rings: [ring] } = json("plaene.json").plans.find((p) => p.kind === "b" && p.nr === String(plan.plan) && !p.change);
+  return straight(plan.ends.map((line) => edgesOf(line.map(onGrid))[0]).reduce(leftOf, ringOf(ring, center).map(meters)));
 }
 
 // ---- A house on each plot.
@@ -267,7 +273,7 @@ function quarter(list) {
   }
   const free = plan.free.plots, fill = new Map(plan.fill.flatMap(({ by, plots }) => plots.map((nr) => [nr, by])));
   return {
-    plots: { read: plan.read, free: plan.free.day, at: AT, plots: plots.map(({ nr, street, zone, area, noise, sixty, kind, facing, walk, ring, field, edges }) => ({ nr, street, zone, area, noise, ...(sixty && { sixty }), ...(free[nr] && { euro: free[nr] }), ...(fill.has(nr) && { fill: fill.get(nr) }), ...(plan.strip.includes(nr) && { strip: true }), ...(plan.funded.includes(nr) && { funded: true }), kind, facing, walk: walk.map(tenth), ring: flat(ring), room: flat(roomOf({ nr, zone, ring, field, edges })) })) },
+    plots: { read: plan.read, free: plan.free.day, at: AT, frame: flat(frameOf()), plots: plots.map(({ nr, street, zone, area, noise, sixty, kind, facing, walk, ring, field, edges }) => ({ nr, street, zone, area, noise, ...(sixty && { sixty }), ...(free[nr] && { euro: free[nr] }), ...(fill.has(nr) && { fill: fill.get(nr) }), ...(plan.strip.includes(nr) && { strip: true }), ...(plan.funded.includes(nr) && { funded: true }), kind, facing, walk: walk.map(tenth), ring: flat(ring), room: flat(roomOf({ nr, zone, ring, field, edges })) })) },
     built: { at: AT, kinds: partsOf(), houses, floors, hedges: hedgesOf(plots, random), trees },
   };
 }

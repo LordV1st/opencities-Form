@@ -57,9 +57,13 @@ const roofOf = ({ roofs, pitch }) => `${anyOf(roofs)}, ${span(pitch)}`, floorsOf
 export const coverOf = ({ area, zone }) => { const own = area * ZONES[zone].share; return [Math.floor(own), Math.floor(own * EXTRA)]; };
 export const priceOf = ({ area, euro }) => area * euro;
 
+/** An outline of the file, in meters from its spot, in latitude and longitude. */
+const ringAt = ([lat, lon]) => { const wide = 111320 * Math.cos((lat * Math.PI) / 180); return (flat) => { const out = []; for (let i = 0; i < flat.length; i += 2) out.push([lat + flat[i + 1] / 111320, lon + flat[i] / wide]); return out; }; };
+/** The outline of the whole quarter in bauland.json. */
+export const frameOf = ({ at, frame }) => ringAt(at)(frame);
 /** Reads bauland.json for the map: every plot with its outline, the part of it where a house may stand, and the spot in the street before it where a walk starts, in latitude and longitude. */
-export function plotsOf({ at: [lat, lon], plots }) {
-  const wide = 111320 * Math.cos((lat * Math.PI) / 180), ring = (flat) => { const out = []; for (let i = 0; i < flat.length; i += 2) out.push([lat + flat[i + 1] / 111320, lon + flat[i] / wide]); return out; };
+export function plotsOf({ at, plots }) {
+  const ring = ringAt(at);
   return plots.map((p) => { const outline = ring(p.ring); return { ...p, id: p.nr, ring: outline, room: ring(p.room), walk: ring(p.walk)[0], ...spanOf(outline) }; });
 }
 /** The plan for the 3D map, with its houses in one color of `WALLS`, or in the mix of the file without `wall`. */

@@ -20,6 +20,7 @@ export type Area = {
   /** How many meters stay free around the column inside the area, so that neighbors don't look like one wall. Without this, it is 4. */ free?: number;
   /** Its marks give way to whoever comes close to it or chooses it, so that they don't hide what is there. The color of a large one is gone everywhere in it then, and not only near its middle. */ yields?: boolean;
   /** Something small stands in the middle of it, such as a wayside cross. A tap on that or on its light counts for the area. */ holds?: boolean;
+  /** A tap never means it, only what lies in it, for a frame around other areas. */ through?: boolean;
   /** A dot over it while it is too small to see from there, with so many pixels across. It has the color of the line. */ dot?: number;
 };
 export type Overlay = ReturnType<typeof overlayOf>;
@@ -162,7 +163,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     wake();
   };
   /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
-  const at = (x: number, z: number) => { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? [...new Set(far.flatMap((d, i) => (d === near ? [meant(i)] : [])))] : []; };
+  const at = (x: number, z: number) => { const far = areas.map((a) => a.through ? Infinity : apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? [...new Set(far.flatMap((d, i) => (d === near ? [meant(i)] : [])))] : []; };
   /** The area whose dot is at a spot on the screen, in pixels from the top left, and where on the ground its middle is. */
   const under = (px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number) => { const hit = on ? dots?.under(camera, [px, py, width, height]) : null; return hit ? { area: dotted[hit.i], dot: new THREE.Vector3(...areas[dotted[hit.i]].middle) } : null; };
   return {

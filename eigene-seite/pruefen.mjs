@@ -93,7 +93,7 @@ import { schoolsOf } from "./schulen.mjs";
 import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
-import { draftOf, plotsOf, ZONES } from "./seite/bauland.js";
+import { draftOf, frameOf, plotsOf, ZONES } from "./seite/bauland.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
@@ -2119,9 +2119,11 @@ if (what === "bauland") {
   const device = process.env.GERAET ?? "handy", asked = [], read = (name) => JSON.parse(readFileSync(join(root, "eigene-seite", `${name}.json`), "utf8")), { at, free: day, ...rest } = read("bauland"), plots = plotsOf({ at, ...rest }), built = read("bauland-haeuser"), { houses } = built, free = plots.filter((p) => p.euro), { KINDS } = await import("../site/scripts/art/oelde-musterhaeuser.mjs"), flat = 111320 * Math.cos((at[0] * Math.PI) / 180);
   /** A spot on the grid of a model house, in latitude and longitude. */
   const onHouse = (nr, spot) => { const { kinds: [kind], at: [east, north], turn, flip } = houses.find((h) => h.nr === nr), [x, y] = spot(KINDS[kind]), a = (turn * Math.PI) / 180, side = flip ? -x : x; return [at[0] + (north + side * Math.sin(a) + y * Math.cos(a)) / 111320, at[1] + (east + side * Math.cos(a) - y * Math.sin(a)) / flat]; };
-  /** Taps a spot so many meters above the ground, and gives the title of what opens. */
+  /** Taps a spot so many meters above the ground. */
+  const tapOn = (spot, high) => page.evaluate(([[lat, lon], high]) => { const [a, b] = window.oelde.place.center, s = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, high); window.oelde.tap(s.x, s.y); }, [spot, high]);
+  /** The same for a plot, and gives the title of what opens. */
   const tapAt = async (spot, high) => {
-    await page.evaluate(([[lat, lon], high]) => { const [a, b] = window.oelde.place.center, s = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, high); window.oelde.tap(s.x, s.y); }, [spot, high]);
+    await tapOn(spot, high);
     await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 20_000 }).catch(() => {});
     return page.textContent("#title");
   };
@@ -2135,13 +2137,25 @@ if (what === "bauland") {
   expect(!asked.length, `The new quarter loads before anybody asks for it: ${asked}`);
   await page.fill("#q", "Grundstück 6"); await page.waitForSelector("#hits li[id]");
   expect(!asked.includes("bauland-haeuser"), "The search already loads all model houses");
+  // Beside the panel of a small computer the map is higher than wide in a window that is wider than high.
+  const size = page.viewportSize(); if (device === "computer") await page.setViewportSize({ width: 1024, height: 768 });
   await find("Bauplatz");
   await says("So könnte das neue Viertel aussehen", "After a search for a plot to build on");
-  await stand(houses.length); await areas(plots.length, 0);
+  await stand(houses.length); await areas(plots.length + 1, 0);
   expect(new Set(asked).size === 3, `The files of the new quarter have other names now (${asked}), so nothing says any more that they load too early`);
   await says(`${free.length}`, "In the legend");
   expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors don't fit beside each other");
   await wait(1500); await arrived(); await shot(`${device}-viertel`);
+  // The frame around the quarter shows as a whole, beside the panel or above the sheet.
+  const cut = await page.evaluate((ring) => {
+    const [a, b] = window.oelde.place.center, map = document.querySelector("#city").getBoundingClientRect(), low = innerWidth < 900 ? document.querySelector("#sheet").getBoundingClientRect().top : innerHeight;
+    return ring.filter(([lat, lon]) => { const { x, y } = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 1); return Math.abs(x) > 1 || y > 1 || map.top + (0.5 - y / 2) * map.height > low; }).length;
+  }, frameOf({ at, ...rest }));
+  expect(!cut, `${cut} corners of the frame around the quarter are out of view`);
+  await page.setViewportSize(size); await wait(600);
+  // The green strip in the south lies in the frame and belongs to no plot, and the frame is no answer to a tap.
+  await tapOn([at[0] - 98 / 111320, at[1] - 100 / flat], 0.1); await wait(600);
+  expect((await page.textContent("#title")) === "Neubaugebiet", `A tap on the green strip of the new quarter opens ${await page.textContent("#title")}`);
   // Other walls stand in the same places. From far above only roofs show, so the view goes down to them.
   const goal = () => page.evaluate(() => window.oelde.gaze().goal), overview = await goal();
   await press("#page .swatches > :nth-child(4)"); await wait(300); await stand(houses.length); await arrived(); const low = await goal(); await wait(1500); await shot(`${device}-rot`);
@@ -2162,7 +2176,7 @@ if (what === "bauland") {
   await press("#back");
   const near = await goal(); await press("#page .swatches > :nth-child(2)"); await wait(300); expect((await goal()).distance === near.distance, "Another color moves the view of someone who sees the walls already");
   await page.evaluate((to) => window.oelde.setCamera(to), { at: steep.at, facing: 0, distance: 200, rise: 1.4, lift: 2 }); await press("#page .swatches > :nth-child(3)"); await wait(300); expect((await goal()).rise < 0.9, "Someone who looks at roofs from straight above picks a color and still sees only roofs");
-  await named("Baufelder"); await says("Jeder Kasten zeigt", "With the room for houses"); await stand(0); await areas(plots.length * 2, plots.length);
+  await named("Baufelder"); await says("Jeder Kasten zeigt", "With the room for houses"); await stand(0); await areas(plots.length * 2 + 1, plots.length);
   await wait(1500); await shot(`${device}-baufelder`);
   await begins("Häuser mit Satteldach");
   await says("35 bis 40 Grad", "On the page with the rules of a zone"); await shot(`${device}-regeln`); await press("#back");
