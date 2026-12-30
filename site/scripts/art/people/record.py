@@ -4,11 +4,11 @@
     pip install numpy && python record.py dash     only this one
 
 The recordings are Riglet and others, "3D motion analysis dataset of healthy young adult volunteers walking and running on
-overground and treadmill", Scientific Data 2024, https://doi.org/10.6084/m9.figshare.25592865 (CC0). All of it is one archive of 30 GB, so this
+overground and treadmill", Scientific Data 2024, https://doi.org/10.6084/m9.figshare.25592865 (CC0). All of them are one archive of 30 GB, so this
 takes only the few files it needs, and only their beginning. They stay in the folder that RECORDED names, or in /tmp/people-recorded.
 Nobody there runs as fast as someone who roams, so the fastest steps are those of a sprinter from another collection. See collected.py.
 
-Each movement is one round of two steps, from one touch of the left foot to the next, as the mean of several rounds. It holds the turn of every
+Each movement is one round of two steps, from one touch of the left foot to the next, as the mean of several rounds if there are some. It holds the turn of every
 joint of people-pose.ts from how someone stands with the arms down, and nothing else about the person."""
 import io, json, os, re, struct, sys, time, urllib.error, urllib.request, zipfile, zlib
 from pathlib import Path
@@ -17,12 +17,7 @@ import collected
 
 URL, SIZE = "https://ndownloader.figshare.com/files/45621447", 30376071035
 KEPT = Path(os.environ.get("RECORDED", "/tmp/people-recorded"))
-# Which person, which of their recordings, how much of each file is enough, in bytes, and how much of the swaying from side to side stays. A run at full
-# speed is a single round of steps in each file, and whoever ran it swayed far more than people usually do.
-WALK, FAST = "PQ006/Session1/Treadmill_{0}/Treadmill_{0}_Fast/Post_Process/Treadmill_{0}_Fast.csv", "LF003/Session1/Overground_Run/Run_Fast/Post_Process/Run_Fast{}.csv"
-MOVES = {"walk": ([WALK.format("Walk")], 1_900_000, 1), "run": ([WALK.format("Run")], 1_900_000, 1), "sprint": ([FAST.format(n) for n in (1, 2, 3)], 0, 0.4)}
-# The same for what comes from collected.py: only its name there.
-DASH = {"dash": "sprint"}
+SOURCE = {"source": "https://doi.org/10.6084/m9.figshare.25592865", "license": "CC0"}
 KEYS = 32
 # How far down they look, in degrees.
 GAZE = 4
@@ -86,6 +81,8 @@ up_ahead = lambda up, ahead: (lambda u: (lambda a: np.stack([np.cross(u, a), u, 
 up_left = lambda up, left: (lambda u: (lambda l: np.stack([l, u, np.cross(l, u)], -1))(across(left, u)))(unit(up))
 ahead_left = lambda ahead, left: (lambda a: (lambda l: np.stack([l, np.cross(a, l), a], -1))(across(left, a)))(unit(ahead))
 back = lambda m: np.swapaxes(m, -1, -2)
+# The same part on the other side.
+side = lambda k: {"L": "R", "R": "L"}.get(k[0], k[0]) + k[1:]
 
 
 def around(axis, by):
@@ -110,7 +107,6 @@ def parts(at):
 
 def even(p):
     """The same on both sides, half a round apart. Everybody swings one arm more than the other, and in a loop that looks like a limp."""
-    side = lambda k: {"L": "R", "R": "L"}.get(k[0], k[0]) + k[1:]
     return {k: (v + np.roll(p[side(k)], len(v) // 2, 0) * ([1, -1, -1] if k.endswith("left") else [-1, 1, 1])) / 2 for k, v in p.items()}
 
 
@@ -166,22 +162,26 @@ def move(files, most, sways):
         off = up_ahead(-still[s + "thigh"], still[s + "knee ahead"]); a = np.arctan2(off[0, 0, 2], off[0, 2, 2]); thigh = up_ahead(-p[s + "thigh"], p[s + "knee ahead"]) @ around(1, -a)
         turns[s + "thigh"] = thigh; turns[s + "calf"] = up_left(-p[s + "calf"], thigh[..., 0]); turns[s + "foot"] = trunk[s + "foot"]
         bow = lambda v, m: np.arctan2((v * m[..., 1]).sum(-1), (v * m[..., 2]).sum(-1)); rise = bow(p[s + "toes"], now[s + "foot"]) - bow(still[s + "toes"], was[s + "foot"]); turns[s + "toes"] = np.clip(rise, 0, 0.9)
-    return packed(float(np.mean(seconds)), p["hips"][:, 0] / long, p["hips"][:, 1] / long, turns)
+    return packed(float(np.mean(seconds)), p["hips"][:, 0] / long, p["hips"][:, 1] / long, turns) | SOURCE
 
 
-def dash(name):
-    """The same for a run from collected.py that repeats, whose last moment is the first one again."""
-    turns, hips, long, _ = collected.clip(KEPT, name); count = len(hips) - 1; flip = np.diag([-1, 1, 1]); other = lambda k: {"L": "R", "R": "L"}.get(k[0], k[0]) + k[1:]
-    every = lambda v, by=0: np.stack([np.interp((np.arange(KEYS) / KEYS + by) % 1 * count, np.arange(count + 1), x) for x in v.reshape(count + 1, -1).T], -1).reshape(KEYS, *v.shape[1:])
-    # The left foot lands where it is furthest ahead of the hips.
-    way = [-turns["L" + k][:-1, 2, 1] for k in ("thigh", "calf")]; start = np.argmax(sum(way)) / count
-    both = lambda k: (every(turns[k], start) + (every(turns[other(k)], start + 0.5) if turns[k].ndim == 1 else flip @ every(turns[other(k)], start + 0.5) @ flip)) / 2
-    sway, height = [(every(hips[:, i], start) + e * every(hips[:, i], start + 0.5)) / 2 / long for i, e in ((0, -1), (1, 1))]
-    return packed(count / 60, sway, height, {k: both(k) for k in turns})
+def gait(name):
+    """The same for steps from collected.py, whose last moment is the first one again."""
+    turns, hips, balls, long = collected.clip(KEPT, name); count = len(hips) - 1; flip = np.diag([-1, 1, 1]); low = balls["L"][:-1, 1] < balls["L"][:, 1].min() + 0.02
+    lands = np.flatnonzero(low & ~np.roll(low, 1))[0] / count
+    now = lambda v: np.stack([np.interp((np.arange(KEYS) / KEYS + lands) % 1 * count, np.arange(count + 1), x) for x in v.reshape(count + 1, -1).T], -1).reshape(KEYS, *v.shape[1:])
+    half = lambda v: np.roll(now(v), KEYS // 2, 0); mirrored = lambda v: v if v.ndim == 1 else flip @ v @ flip
+    return packed(count / 60, *((now(hips) + half(hips) * [-1, 1, 1]) / 2 / long)[:, :2].T, {k: (now(v) + mirrored(half(turns[side(k)]))) / 2 for k, v in turns.items()}) | collected.SOURCE
+
+
+# What reads each movement, and which one. For `move` that is which person, which of their recordings, how much of each file is enough, in bytes, and how much
+# of the swaying from side to side stays. A run at full speed is a single round of steps in each file, and whoever ran it swayed far more than people usually do.
+WALK, FAST = "PQ006/Session1/Treadmill_{0}/Treadmill_{0}_Fast/Post_Process/Treadmill_{0}_Fast.csv", "LF003/Session1/Overground_Run/Run_Fast/Post_Process/Run_Fast{}.csv"
+MOVES = {"walk": (move, [WALK.format("Walk")], 1_900_000, 1), "run": (move, [WALK.format("Run")], 1_900_000, 1), "sprint": (move, [FAST.format(n) for n in (1, 2, 3)], 0, 0.4), "dash": (gait, "sprint")}
 
 
 if __name__ == "__main__":
-    to = Path(__file__).with_name("recorded.json"); out = json.loads(to.read_text()); wanted = sys.argv[1:] or [*MOVES, *DASH]
-    for name in wanted:
-        print(name); out[name] = move(*MOVES[name]) if name in MOVES else dash(DASH[name])
+    to = Path(__file__).with_name("recorded.json"); out = json.loads(to.read_text()) if to.exists() else {}
+    for name in sys.argv[1:] or MOVES:
+        print(name); read, *what = MOVES[name]; out[name] = read(*what)
     to.write_text(json.dumps(out, separators=(",", ":")) + "\n"); print(f"{to.name}: {to.stat().st_size // 1024} KB")

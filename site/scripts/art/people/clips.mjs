@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { open } from "../../../../eigene-seite/rundum.mjs";
+import { GROUND } from "../../../../packages/opencities/src/engine/explore/gait.ts";
 import { bodyOf, BONES, CARRIES } from "../../../../packages/opencities/src/engine/people-pose.ts";
 import { FLOAT, glb, OUT, SHORT, write } from "./glb.mjs";
 import { doing, idle, jump, recorded } from "./moves.mjs";
@@ -32,4 +33,6 @@ function clip(name, keys) {
   });
 }
 
-for (const [name, keys] of Object.entries({ idle: idle(body), walk: recorded(body, "walk", 0.35), run: recorded(body, "run", 0.9), sprint: recorded(body, "sprint", 0.9), dash: recorded(body, "dash", 0.9), jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));
+/** Whoever runs closes the hands more. */
+const steps = Object.fromEntries(Object.keys(GROUND).map((c) => [c, recorded(body, c, c === "walk" ? 0.35 : 0.9)]));
+for (const [name, keys] of Object.entries({ idle: idle(body), ...steps, jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));

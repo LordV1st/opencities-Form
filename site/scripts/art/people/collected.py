@@ -8,6 +8,7 @@ import json, struct, urllib.request
 import numpy as np
 
 VERSION = "bb0e407e7b1bcc782885791b4ced85e6746dad5c"
+SOURCE = {"source": "https://github.com/marcohildebrandmh-ops/booca-all-sports", "license": "CC BY 4.0"}
 URL = f"https://raw.githubusercontent.com/marcohildebrandmh-ops/booca-all-sports/{VERSION}/app/a/"
 
 
@@ -38,20 +39,25 @@ def bones(folder):
 
 
 def clip(folder, name):
-    """One movement at 60 moments a second: the turn of every joint from how someone stands with the arms down, where the hips are, how long the legs are, and how fast it goes ahead if it repeats, in meters and seconds."""
+    """One movement at 60 moments a second: the turn of every joint from how someone stands with the arms down, where the hips and the ball of each foot are, and how long the legs are, in meters."""
     b = kept(folder, f"clips/{name}.bin"); start = 4 + struct.unpack("<I", b[:4])[0]; head = json.loads(b[4:start]); n, moves, rests = head["n"], head["frei"], head["fest"]
     at, carries, spots = bones(folder); q = np.zeros((n, len(carries), 4)); q[..., 3] = 1; cut = start + n * len(moves) * 8; end = cut + len(rests) * 8
     q[:, moves] = np.frombuffer(b[start:cut], "<i2").reshape(n, -1, 4); q[:, rests] = np.frombuffer(b[cut:end], "<i2").reshape(-1, 4)
-    end += -(end - start) % 4; hips = np.frombuffer(b[end:end + n * 12], "<f4").reshape(n, 3).astype(float); turn = matrices(q)
+    hips = np.frombuffer(b[end:end + n * 12], "<f4").reshape(n, 3).astype(float); turn = matrices(q)
     def of(bone):
-        i = at[bone] if isinstance(bone, str) else bone; all_ = turn[:, i]
+        i = at[bone]; all_ = turn[:, i]
         while (i := carries[i]) >= 0:
             all_ = turn[:, i] @ all_
         return all_
+    def spot(bone):
+        i = at[bone]; all_ = np.zeros((n, 3, 1))
+        while (c := carries[i]) >= 0:
+            all_ = turn[:, c] @ (all_ + np.reshape(spots[i], (3, 1))); i = c
+        return all_[..., 0] + hips
     out = {"pelvis": of("Hips"), "chest": of("Spine2"), "head": of("Head")}
     for s, side, e in (("L", "Left", 1), ("R", "Right", -1)):
         # Its figure stands with the arms out, and ours with the arms down.
         down = np.array([[0, -e, 0], [e, 0, 0], [0, 0, 1]])
         out |= {s + k: of(side + v) @ down for k, v in {"arm": "Arm", "fore": "ForeArm", "wrist": "ForeTw2", "hand": "Hand"}.items()} | {s + k: of(side + v) for k, v in {"collar": "Shoulder", "thigh": "UpLeg", "calf": "Leg", "foot": "Foot"}.items()}
         bow = np.swapaxes(out[s + "foot"], -1, -2) @ of(side + "ToeBase"); out[s + "toes"] = np.clip(np.arctan2(-bow[:, 2, 1], bow[:, 1, 1]), 0, 0.9)
-    return out, hips, sum(np.linalg.norm(spots[at["Left" + k]]) for k in ("Leg", "Foot")), head.get("kreis", [0, 0, 0])[2]
+    return out, hips, {s: spot(side + "ToeBase") for s, side in (("L", "Left"), ("R", "Right"))}, sum(np.linalg.norm(spots[at["Left" + k]]) for k in ("Leg", "Foot"))

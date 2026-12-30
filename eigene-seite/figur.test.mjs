@@ -10,7 +10,7 @@ import { GROUND } from "../packages/opencities/src/engine/explore/gait.ts";
 import { BONES, LEAP } from "../packages/opencities/src/engine/people-pose.ts";
 import { open } from "./rundum.mjs";
 
-const file = (name) => readFileSync(join(import.meta.dirname, "figur", name)), FIGURES = ["figur.glb", "figur-klein.glb"], [IDLE, WALK, RUN, SPRINT, DASH, JUMP] = ["idle", "walk", "run", "sprint", "dash", "jump"].map((c) => `clips/${c}.glb`);
+const file = (name) => readFileSync(join(import.meta.dirname, "figur", name)), FIGURES = ["figur.glb", "figur-klein.glb"], [IDLE, JUMP, ...STEPS] = ["idle", "jump", ...Object.keys(GROUND)].map((c) => `clips/${c}.glb`);
 /** A figure or a clip as the viewer loads it, without its picture, which Node can't read. */
 const load = (name) => new GLTFLoader().register(() => ({ name: "EXT_texture_webp", loadTexture: async () => null })).parseAsync(new Uint8Array(file(name)).buffer, "");
 /** The bones of a clip as the viewer loads them, and a way to put them where they are at the n-th moment. */
@@ -26,13 +26,13 @@ test("the figure and its movements have the bones that gear, rides and shadows l
   const bones = (name) => open(file(name)).json.nodes.slice(0, BONES.length).map(({ name, translation, children }) => ({ name, translation, children }));
   assert.deepEqual(bones(FIGURES[0]).map((b) => b.name), BONES);
   // A clip that was made for another figure would pull it out of shape.
-  for (const name of [FIGURES[1], IDLE, WALK, RUN, SPRINT, DASH, JUMP]) assert.deepEqual(bones(name), bones(FIGURES[0]), `${name} was made for another figure`);
+  for (const name of [FIGURES[1], IDLE, ...STEPS, JUMP]) assert.deepEqual(bones(name), bones(FIGURES[0]), `${name} was made for another figure`);
   // A bone that a clip leaves out keeps the pose of the last ride.
-  for (const name of [IDLE, WALK, RUN, SPRINT, DASH, JUMP]) { const { nodes, animations: [{ channels }] } = open(file(name)).json; assert.deepEqual(channels.filter((c) => c.target.path === "rotation").map((c) => nodes[c.target.node].name), BONES, `${name} doesn't turn every bone`); }
+  for (const name of [IDLE, ...STEPS, JUMP]) { const { nodes, animations: [{ channels }] } = open(file(name)).json; assert.deepEqual(channels.filter((c) => c.target.path === "rotation").map((c) => nodes[c.target.node].name), BONES, `${name} doesn't turn every bone`); }
 });
 
 test("standing, walking and running go on where they began", async () => {
-  for (const name of [IDLE, WALK, RUN, SPRINT, DASH]) {
+  for (const name of [IDLE, ...STEPS]) {
     const { bones, times, pose } = await moving(name), all = (n) => { pose(n); return bones.map((b) => ({ at: b.getWorldPosition(new Vector3()), turn: b.getWorldQuaternion(new Quaternion()) })); }, first = all(0), last = all(times.length - 1);
     first.forEach(({ at, turn }, i) => assert(at.distanceTo(last[i].at) < 0.002 && turn.angleTo(last[i].turn) < 0.01, `${name}: ${BONES[i]} jumps when it starts over`));
   }
@@ -51,7 +51,7 @@ test("feet stay where they stand, and both legs do the same", async () => {
 });
 
 test("nobody sinks into the ground, and whoever stands has both feet on it", async () => {
-  for (const name of [IDLE, WALK, RUN, SPRINT, DASH, JUMP]) {
+  for (const name of [IDLE, ...STEPS, JUMP]) {
     const { times, pose, heights } = await moving(name);
     times.forEach((t, n) => {
       pose(n);
