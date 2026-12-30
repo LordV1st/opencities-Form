@@ -3239,6 +3239,12 @@ if (what === "nachthimmel") {
   await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
   await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
   await shot("ueberflug");
+  // From there it goes straight on to the moon, and without it back to now.
+  await find("Mond");
+  await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
+  expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
+  await find("Mond");
+  await page.waitForFunction(() => document.querySelector("#later").textContent === "Zurück zu jetzt", null, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
   await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
   await press("#land");
