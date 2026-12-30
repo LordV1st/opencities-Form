@@ -11,6 +11,8 @@ import { bareOn, nameOf, type Year } from "./trees.ts";
 const SLOTS = LEVELS + 1;
 /** Half the width of the finest square, in meters, from the street and from far above. */
 const LEAST = 160, MOST = 1280;
+/** From this many meters away on, the light between the houses fades, and at the second number it is gone. A yard is a few pixels wide then, and the chip saves reading all of it. */
+const FADES = [1100, 1900] as const;
 /** The graphics chip works on this many rows of a square in one picture, so nobody sees it stop. */
 const ROWS = 128;
 
@@ -243,7 +245,7 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
 
   /** What each level shows: the square, and which houses, trees and sun it was made with. */
   const shown: { square: Square; shape: string; lit: string }[] = [], dirty = new Set<number>();
-  let job: { steps: Generator<unknown>; done: () => void } | null = null, gone = false, wanted = true, hurry = false, turn = 0, warm = 0;
+  let job: { steps: Generator<unknown>; done: () => void } | null = null, gone = false, wanted = true, hurry = false, turn = 0, warm = 0, /** How much of the light has come in, and from how far away people look. */ grown = 0, away = 0;
   /** Whether the graphics chip knows the passes. The first call asks for that, and nobody waits. */
   const warmed = (renderer: THREE.WebGLRenderer) => {
     if (!warm) {
@@ -280,18 +282,21 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
     changed,
     /** Turns it on or off, to compare. With `now` it doesn't take its time. */
     set(next: boolean, now = false) { wanted = next; hurry = now; if (!next) { job = null; changed(); } },
-    growing: () => (wanted ? ready() && (Boolean(job) || dirty.size > 0 || on.x < 1) : on.x > 0),
+    growing: () => (wanted ? ready() && away < FADES[1] && (Boolean(job) || dirty.size > 0 || grown < 1) : grown > 0),
     settle(step: number, storm: number) {
-      const goal = wanted ? 1 : 0;
-      on.x += ((wanted && !boxes.every((b) => b.w) ? 0 : goal) - on.x) * (hurry ? 1 : step); on.y = 1 - 0.8 * storm;
-      if (Math.abs(on.x - goal) < 0.004) on.x = goal;
+      const goal = wanted && boxes.every((b) => b.w) ? 1 : 0;
+      grown += (goal - grown) * (hurry ? 1 : step);
+      if (Math.abs(grown - goal) < 0.004) grown = goal;
+      on.x = grown * (1 - THREE.MathUtils.smoothstep(away, ...FADES)); on.y = 1 - 0.8 * storm;
     },
     /** Does the next step of the work. `x` and `z` is the spot people look at, from `distance` away. */
     follow(renderer: THREE.WebGLRenderer, x: number, z: number, distance: number) {
-      if (gone || !wanted || !ready() || !warmed(renderer)) return;
+      away = distance;
+      if (away >= FADES[1]) hurry = false;
+      if (gone || !wanted || away >= FADES[1] || !ready() || !warmed(renderer)) return;
       do {
         job ??= next(renderer, x, z, distance);
-        if (!job) { if (on.x === 1) hurry = false; return; }
+        if (!job) { if (grown === 1) hurry = false; return; }
         // The other square may be waiting, and without a job nobody would ask for another picture.
         if (job.steps.next().done) { job.done(); job = next(renderer, x, z, distance); }
       } while (hurry);
@@ -299,9 +304,9 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
     /** What `settle` in light.ts makes of the light meanwhile. */
     deep: (): Deep => { const part = (most: number) => 1 + (most - 1) * on.x; return { sun: part(DEEP.sun), shade: part(DEEP.shade), ground: part(DEEP.ground), dark: part(DEEP.dark) }; },
     /** How far it is, for tests. */
-    status: () => ({ on: on.x, busy: Boolean(job) || (wanted && hurry), squares: shown.map(({ square }) => square) }),
+    status: () => ({ on: grown, busy: Boolean(job) || (wanted && hurry), squares: shown.map(({ square }) => square) }),
     /** Makes all of it again, because the graphics chip has lost it. */
-    again() { job = null; shown.length = 0; on.x = 0; for (const b of boxes) b.w = 0; },
+    again() { job = null; shown.length = 0; grown = on.x = 0; for (const b of boxes) b.w = 0; },
     dispose() { gone = true; for (const one of [around, tops, raw, sunny, ...Object.values(passes), solid, earth, crowns, triangle, field, forest?.geometry]) one?.dispose(); },
   };
 }

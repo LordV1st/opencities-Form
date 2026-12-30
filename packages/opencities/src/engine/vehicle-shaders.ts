@@ -83,11 +83,12 @@ export const vehicleFragment = /* glsl */ `
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = vColor, glow = vec3(0.0);
     if (dot(n, eye) < 0.0) n = -n;
     float awake = step(-0.5, vBrake);
+    lookAround(vWorld, n);
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0 && vDist < 1600.0) sun *= reached(vWorld, n);
     #endif
-    vec3 light = skylit(uShade * mix(vec3(0.42, 0.43, 0.46), vec3(0.66, 0.70, 0.77), 0.5 + 0.5 * n.y), vWorld, n) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
+    vec3 light = skylit(uShade * mix(vec3(0.42, 0.43, 0.46), vec3(0.66, 0.70, 0.77), 0.5 + 0.5 * n.y), n) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
     // Close to the street it is darker, and the wheels stand in the shadow of the body.
     light *= mix(0.62, 1.0, smoothstep(0.0, 0.75, vAt.y));
     vec3 r = reflect(-eye, n); float facing = max(dot(n, eye), 0.0), edge = pow(1.0 - facing, 5.0), spark = pow(max(dot(r, uDisc), 0.0), 220.0) * step(0.001, sun);

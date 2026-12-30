@@ -25,7 +25,7 @@ export const hedgeVertex = /* glsl */ `
   ${fog} ${sunlight} ${sunny}
   attribute float aFoot; varying vec3 vWorld, vOut; varying vec2 vOn; varying vec2 vSunny; varying float vDist, vOver;
   void main() {
-    vWorld = position; vOut = normal; vOn = uv; vOver = position.y - aFoot; vSunny = vec2(SUNNY(position, normal), crowned(position));
+    vWorld = position; vOut = normal; vOn = uv; vOver = position.y - aFoot; lookAround(position, normal); vSunny = vec2(SUNNY(position, normal), crowned(0.0));
     vec4 mv = viewMatrix * vec4(position, 1.0);
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;
@@ -54,7 +54,7 @@ export const shootVertex = /* glsl */ `
     float away = distance(cameraPosition, aSpot.xyz), size = aSpot.w * (1.0 - smoothstep(uReach * 0.55, uReach, away));
     if (size <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vec3 up = aUp.xyz, side = normalize(aSide.xyz - up * dot(aSide.xyz, up)), out1 = cross(up, side), p = aSpot.xyz + size * (side * position.x + up * position.y + out1 * 0.18 * position.y * position.y);
-    vOn = (vec2(mod(aUp.w, ${SHOOTS}.0), floor(aUp.w / ${SHOOTS}.0)) + clamp(uv, 0.01, 0.99)) / ${SHOOTS}.0; vAlong = position.y; vTint = aSide.w; vOut = normalize(out1 + 0.35 * up); vSunny = vec2(SUNNY(aSpot.xyz, vOut), crowned(aSpot.xyz));
+    vOn = (vec2(mod(aUp.w, ${SHOOTS}.0), floor(aUp.w / ${SHOOTS}.0)) + clamp(uv, 0.01, 0.99)) / ${SHOOTS}.0; vAlong = position.y; vTint = aSide.w; vOut = normalize(out1 + 0.35 * up); lookAround(aSpot.xyz, vOut); vSunny = vec2(SUNNY(aSpot.xyz, vOut), crowned(0.0));
     vec4 mv = viewMatrix * vec4(p, 1.0);
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;

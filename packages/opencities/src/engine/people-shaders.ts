@@ -57,11 +57,12 @@ export const personFragment = /* glsl */ `
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = seen.rgb * vTint;
     if (dot(n, eye) < 0.0 && !gl_FrontFacing) n = -n;
     // Light creeps a little around skin and cloth.
+    lookAround(vWorld, n);
     float sun = max((dot(n, uSun) + 0.12) / 1.12, 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vWorld, n);
     #endif
-    vec3 light = skylit(uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y), vWorld, n) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
+    vec3 light = skylit(uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y), n) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
     float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
     c = c * light * mix(0.74, 1.0, smoothstep(0.0, 0.5, vUp)) + uShade * edge * 0.05;
     #ifdef BANDS

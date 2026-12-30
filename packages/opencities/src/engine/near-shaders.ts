@@ -193,6 +193,7 @@ export const nearFragment = /* glsl */ `
     vec3 tone = uTone[3];
     paint = mix(paint, tone, uHelp * 0.6);
 
+    lookAround(vPos, n);
     float facing = max(dot(n, uSun), 0.0), sun = facing * (1.0 - uStorm * 0.75);
     if (sun > 0.0) {
       sun *= own(vPos, flat2);
@@ -203,7 +204,7 @@ export const nearFragment = /* glsl */ `
     }
     float bare = sqrt(open);
     vec3 ambient = uShade * mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y);
-    ambient = skylit(ambient * 1.24, ambient * mix(0.5, 1.24, bare), bare, vPos, n);
+    ambient = skylit(ambient * 1.24, ambient * mix(0.5, 1.24, bare), bare, n);
     // Light the ground sends back up warms the underside of ledges.
     ambient += uBeam * vec3(0.10, 0.085, 0.06) * (0.5 - 0.5 * n.y) * open;
     vec3 lit = paint * (ambient + uBeam * sun * 0.68);
