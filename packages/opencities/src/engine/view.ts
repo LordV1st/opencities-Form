@@ -265,7 +265,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The colors that the page wants over the land, also while their code still loads. */
   let dyed: import("./wash.ts").Wash | null = null;
   /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
-  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null;
+  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null, /** Whether its bricks and tiles come from a picture. */ pictured = false;
   const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
@@ -2293,17 +2293,27 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     washStatus: () => wash?.status() ?? null,
     /** Stands houses with their gardens on the map although nobody has built them, such as what a plan would allow, or takes them away again with null. The real map stays as it is under them. `houses` alone changes only the houses on the plan that is there, such as their colors. It resolves once all of them stand. */
     async draft({ plan, houses }: { plan?: import("./draft-shapes.ts").Draft | null; houses?: import("./draft-shapes.ts").DraftHouse[] }) {
+      const stones = !pictured && (houses ?? plan?.houses)?.length ? city.closeUp.stones(renderer) : null;
       if (plan !== undefined) {
         drafting = plan; drafts = plan?.houses ?? [];
         const { draftOf } = plan ? await import("./draft.ts") : {};
         if (gone() || drafting !== plan) return;
         clearDraft(); outgoing = drafted;
-        drafted = plan && draftOf!({ draft: plan, ground: city.surface, wet: city.ground.wet, terrain: city.terrain, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
+        drafted = plan && draftOf!({ draft: plan, ground: city.surface, wet: city.ground.wet, terrain: city.terrain, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh, pictured }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
         if (!plan) clearDraft();
       }
       // They may come while the plan is still on its way.
       if (houses) drafts = houses;
-      const mine = drafted, up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
+      const mine = drafted;
+      if (stones) {
+        // Houses wait no longer than a moment for the picture. If it comes later, they stand up again, as with other colors.
+        let late = false;
+        const dressed = stones.then((here) => { pictured = here; if (here && late && !gone() && drafted === mine) void mine?.build(drafts); });
+        await Promise.race([dressed, new Promise((done) => setTimeout(done, 1500))]);
+        late = true;
+        if (gone() || drafted !== mine) return;
+      }
+      const up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
       // Their walls stop walks and taps, as those of the map do.
       if (parts !== looseParts) { looseParts = parts; loose = parts ? solidsOf({ ...data, buildings: [], parts, models: [] }, city.ground, true) : []; wallsChanged(); }
       await Promise.all(up);

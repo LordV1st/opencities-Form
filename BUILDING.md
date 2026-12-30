@@ -745,6 +745,19 @@ What we learned:
 - **Draw such ground among the solid things,** right after the real ground and before everything that stands on it, as `draft.ts` does. As something see-through it came last and covered the shoes of whoever walked there.
 - **Compile a changed shader before you look for it on the map.** The site turns off the check of three.js, so a word that GLSL reserves, such as `long`, only makes the ground disappear.
 
+## Bricks and tiles from a picture
+
+The model houses of a draft show real bricks and roof tiles up close. `engine/laid/pictures.ts` holds 32 single stones of each kind, `engine/laid-shader.ts` lays them, and `closeUp` in `engine/build.ts` brings the picture with `stones()` and uses it in `raise(parts, { pictured: true })`. All other houses keep the pattern that is only calculated. `site/scripts/art/laid.py` cuts the stones out of a picture of a wall or a roof and packs them.
+
+What we learned:
+
+- **Lay single stones, not a picture that repeats.** Each place in the pattern gets one of the stones by chance. So no edge has to fit another, nothing repeats across a large roof, and a picture may be uneven. That matters for pictures made by AI: the wall we used has rows with half bricks in the wrong place, although we asked for whole ones.
+- **Keep only the detail, not the color.** Half means as bright as all stones together, as with the scans in `floors/`. So a wall keeps the color that a plan allows, and one picture serves every color.
+- **A picture made by AI has its light in it, a scan doesn't.** A scan of roof tiles was flat without its second picture of heights. The AI's tiles show their curve and their shadow, and look right without any of that. The light always comes from above, which suits a roof but would not suit a floor.
+- **Try it before you keep it.** Paving stones from a picture looked like the calculated ones from every height, so we left them out.
+- **It costs little:** 27 KB that load with the first houses of a draft, and 3 MB on the graphics chip. With it, the paint of these houses reads 9 pictures, and phones allow 16.
+- **Say that a picture was made by AI,** in `SOURCES.md` of the place and on the page about sources. Google's terms ask for it too.
+
 ## Cars on parking lots
 
 `parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 4,297 cars on a day in March 2026.
