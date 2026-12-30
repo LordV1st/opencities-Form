@@ -7,7 +7,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { toGrid } from "../packages/opencities/src/builder/nrw.mjs";
-import { classOf, COOL, DAYS, heatOf, MARKET, pack, TIMES } from "./seite/hitze.js";
+import { classOf, COOL, DAYS, heatOf, MARKET, TIMES } from "./seite/hitze.js";
+import { pack } from "./seite/raster.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), [from, read] = process.argv.slice(2);
 if (!from || !/^\d{4}-\d\d-\d\d$/.test(read ?? "")) { console.error("Name the file that hitze-lesen.js gave, and the day on which it read the state's files, such as 2026-12-28."); process.exit(1); }

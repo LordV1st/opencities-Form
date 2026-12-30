@@ -29,6 +29,7 @@
 //   node eigene-seite/pruefen.mjs himmel    a phone, with the events of an iPhone, that someone holds up to look for made-up aircraft
 //   node eigene-seite/pruefen.mjs tiefe     the lift into the ground, from stop to stop, and every way out of it. GERAET=computer does it on a computer, and
 //                                           FAHRT=1 lets it move instead of jump, which takes longer
+//   node eigene-seite/pruefen.mjs laerm     the noise of the roads and the railway by day and at night, a tap, the sound on the map and on foot. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs tiere     the animals: the search, the list of pictures, a tap on a square, the way to one that lives on the map, a tap on a deer without the theme, and one of them in the window that turns it.
@@ -95,9 +96,9 @@ import { PASSWORD, serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
-const PORTS = { eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
+const PORTS = { eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), laerm: 6800 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -105,7 +106,7 @@ const channel = process.env.CHANNEL ?? (what === "eingang" ? "chromium" : null);
 const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -119,6 +120,9 @@ const start = performance.now(), wait = (ms) => page.waitForTimeout(ms), expect 
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
+/** Whether a list and the two buttons beside it fit in one row, and whether six colors do. */
+const picksFit = () => page.evaluate(() => { const page = document.querySelector("#page"), right = page.getBoundingClientRect().right, all = [...page.querySelectorAll(".picks :is(select, button)")]; return all.length === 3 && all.every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= right); });
+const swatchesFit = () => page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); });
 /** What the sheet says, and the button of the weather. */
 const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
 /** Waits until everything that the view needs is there. */
@@ -1772,7 +1776,7 @@ if (what === "hitze") {
   await settled(true, 0);
   expect(asked.includes("hitze") && asked.includes("wash"), `The files of the heat have other names now (${asked}), so nothing says any more that they load too early`);
   expect((await sky()) === "21. Juni · 15:00 Uhr", `In the afternoon the button of the weather says ${await sky()}`);
-  expect(await page.evaluate(() => { const page = document.querySelector("#page"), right = page.getBoundingClientRect().right, all = [...page.querySelectorAll(".picks :is(select, button)")]; return all.length === 3 && all.every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= right); }), "The day and its two times don't fit beside each other");
+  expect(await picksFit(), "The day and its two times don't fit beside each other");
   await wait(1500);
   await shot(`${device}-tag`);
   await tapAt([51.825687, 8.143786]);
@@ -1785,7 +1789,7 @@ if (what === "hitze") {
   await says("am Marktplatz noch 18 Grad", "At night");
   await settled(true, 1);
   expect((await sky()) === "21. Juni · 05:00 Uhr", `At night the button of the weather says ${await sky()}`);
-  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors of the night don't fit beside each other");
+  expect(await swatchesFit(), "The six colors of the night don't fit beside each other");
   await page.selectOption("#page select", "Extrem");
   await says("noch 22 Grad", "In an extreme night");
   await wait(1500);
@@ -1810,6 +1814,90 @@ if (what === "hitze") {
   await page.evaluate(() => window.oelde.tap(0, 0));
   await wait(1000);
   expect(!/Sommertag/.test(await words()), "A tap still tells the heat after the theme is off");
+  await finish();
+}
+
+if (what === "laerm") {
+  const device = process.env.GERAET ?? "handy", asked = [];
+  page.on("request", (r) => { if (/\/(laerm|wash)-[^/]*\.js(on)?$/.test(r.url())) asked.push(r.url().match(/(laerm|wash)-/)[1]); });
+  const settled = async (on) => { let now; for (let i = 0; i < 150; i++) { now = await page.evaluate(() => window.oelde.washStatus()); if (on ? now?.on && now.turned === 1 : !now) return; await wait(200); } wrong.push(`The colors stay at ${JSON.stringify(now)}, although they should be ${on ? "there" : "gone"}`); };
+  /** How strong the two sounds are right now, the road first, and where the ring in the middle is. */
+  const heard = () => page.evaluate(() => ["road", "rail"].map((kind) => (window.gains ?? []).reduce((sum, g) => sum + (g.kind === kind ? g.gain.value : 0), 0))), ring = () => page.evaluate(() => { const b = document.querySelector("#ear").getBoundingClientRect(); return b.width ? [b.left + b.width / 2, b.top + b.height / 2].map(Math.round) : null; });
+  const sounds = async (fits, text) => { let now; for (let i = 0; i < 60; i++) { now = await heard(); if (fits(...now)) return; await wait(250); } wrong.push(`${text}, but the sounds are ${JSON.stringify(now)} strong`); };
+  // A browser without a loudspeaker still says how strong it would play.
+  await page.addInitScript(() => {
+    const Source = window.AudioBufferSourceNode, Gain = window.GainNode;
+    let kind;
+    window.AudioBufferSourceNode = class extends Source { constructor(...all) { super(...all); kind = this.buffer.duration > 20 ? "rail" : "road"; } };
+    window.GainNode = class extends Gain { constructor(...all) { super(...all); this.kind = kind; (window.gains ??= []).push(this); } };
+  });
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await wait(1500);
+  expect(!asked.length, `The noise loads before anybody asks for it: ${asked}`);
+  await theme("Lärm");
+  await says("mit 55 dB(A) oder mehr", "Over the whole day");
+  await settled(true);
+  expect(asked.includes("laerm") && asked.includes("wash"), `The files of the noise have other names now (${asked}), so nothing says any more that they load too early`);
+  expect(await picksFit(), "The source and the two times don't fit beside each other");
+  await wait(1500);
+  await shot(`${device}-tag`);
+  // The ring stands in the middle of what nothing covers, and people hear what lies in it.
+  await named("Anhören");
+  const at = await ring(), free = await page.evaluate(() => { const c = document.querySelector("#city").getBoundingClientRect(), sheet = document.querySelector("#sheet").getBoundingClientRect(); return { middle: c.left + c.width / 2, end: matchMedia("(min-width:900px)").matches ? c.bottom : sheet.top }; });
+  expect(at && Math.abs(at[0] - free.middle) < 2 && at[1] < free.end - 22, `The ring stands at ${at}, and the free part is ${JSON.stringify(free)}`);
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8129, 8.15], facing: 0, distance: 900, rise: 1.4, lift: 0 }));
+  await wait(3000);
+  const under = await page.evaluate((y) => { const { height, top } = document.querySelector("#city").getBoundingClientRect(); return window.oelde.aimsAt((y - top) / height)?.at; }, at?.[1]);
+  expect(under && Math.hypot((under[0] - 51.8129) * 111320, (under[1] - 8.15) * 68800) < 400, `The ring lies over ${under}`);
+  await sounds((road, rail) => road > 0.03 && rail < 0.002, "Near the motorway people should hear only the road");
+  await shot(`${device}-ring`);
+  await named("Ton aus");
+  expect(!await ring(), "The ring stays after the sound is off");
+  await named("Nacht");
+  await says("oder mehr in der Nacht", "At night");
+  await settled(true);
+  expect(/22 bis 6 Uhr/.test(await sky()), `At night the button of the weather says ${await sky()}`);
+  expect(await swatchesFit(), "The six colors of the night don't fit beside each other");
+  await page.selectOption("#page select", "Bahn");
+  await says("in der Nacht: an der Bahn etwa 1.600", "With only the railway");
+  await settled(true);
+  await wait(1500);
+  await shot(`${device}-nacht`);
+  await named("24 Stunden");
+  await page.selectOption("#page select", "Beides");
+  // At a place, people hear that place, wherever the map goes.
+  await named("Bahnhof70 bis 74 dB(A)");
+  await says("vor allem von der Bahn", "At the station");
+  await wait(2500);
+  await named("Anhören");
+  await sounds((road, rail) => rail > 0.1 && road > 0.01 && road < rail / 3, "At the station people should hear a train, and the street behind it");
+  expect(!await ring(), "There are two rings, one around the chosen place and one in the middle");
+  await shot(`${device}-ort`);
+  // A tap on the map tells about that spot.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8395, 8.1625], facing: 0, distance: 500, rise: 1.3, lift: 0 })); await wait(2500);
+  await page.evaluate(() => window.oelde.tap(0, 0));
+  await says("Unter 55 dB(A)", "After a tap where nothing is mapped");
+  await sounds((road, rail) => road < 0.002 && rail < 0.002, "Where nothing is mapped, there is nothing to hear");
+  // On foot, the button for the sound stands beside the small map and leaves room for everything else.
+  await press("#go");
+  await page.waitForSelector("body.roams", { timeout: 120_000 });
+  await wait(2500);
+  const crowd = await page.evaluate(() => { const seen = ["#away", "#snap", "#hear", "#plan", "#street", "#pad", "#moves"].map((id) => [id, document.querySelector(id).getBoundingClientRect()]).filter(([, b]) => b.width); return seen.flatMap(([a, p], i) => seen.slice(i + 1).filter(([, q]) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom).map(([b]) => `${a} and ${b}`)); });
+  expect(!crowd.length, `On foot, these lie over each other: ${crowd}`);
+  expect((await page.textContent("#hear")) === "Ton aus" && !await ring(), `On foot, the button says ${await page.textContent("#hear")}, and the ring is ${await ring()}`);
+  await shot(`${device}-zu-fuss`);
+  await press("#hear");
+  expect((await page.textContent("#hear")) === "Anhören", "The sound goes on after someone on foot turned it off");
+  await press("#hear");
+  expect(/wird es lauter/.test(await page.textContent("#hint")), `Someone on foot who starts to listen reads ${await page.textContent("#hint")}`);
+  await press("#away");
+  await wait(1000);
+  expect(await page.evaluate(() => document.querySelector("#hear").getClientRects().length === 0), "The button for whoever walks stays on the map");
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Lärm ausschalten']").click());
+  await settled(false);
+  await sounds((road, rail) => road < 0.002 && rail < 0.002, "The sound goes on after the theme is off");
+  expect(!await ring(), "The ring stays after the theme is off");
   await finish();
 }
 
@@ -1949,7 +2037,7 @@ if (what === "einwohner") {
   await says("auf etwa 3 Prozent der Stadtfläche", "With the theme on");
   await settled(cells.length);
   expect(asked.length === 1, `The file with the people has another name now (${asked}), so nothing says any more that it loads too early`);
-  expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors don't fit beside each other");
+  expect(await swatchesFit(), "The six colors don't fit beside each other");
   await wait(1500);
   await shot(`${device}-stadt`);
   // A column that stands in front of the spot on the ground is what people tap.
