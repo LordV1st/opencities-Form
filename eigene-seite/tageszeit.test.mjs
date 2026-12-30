@@ -1,10 +1,13 @@
 // Checks what the slider for the time of day, the button for the light and the themes do to each other.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { moonOver } from "./seite/gestirne.js";
 import { sunAt } from "./seite/licht.js";
 
 const OELDE = [51.8262, 8.1437], MINUTE = 60_000;
 globalThis.KARTE = { center: OELDE };
+/** What the map is told: where the sun stands, and the moon, which lights the night. */
+const lightAt = (when) => ({ ...sunAt(OELDE, when), moon: moonOver(OELDE, when) });
 let copies = 0;
 /** The time on a map of its own that opens at this moment, and every sun that the map was told. */
 async function opened(at) {
@@ -17,7 +20,7 @@ async function opened(at) {
 
 test("the map opens with the sun of now and follows the clock until someone chooses a time", async () => {
   const { daytime, first, suns, heard, later } = await opened("2026-12-28T12:15:40+01:00");
-  assert.deepEqual(first, sunAt(OELDE, Date.now()));
+  assert.deepEqual(first, lightAt(Date.now()));
   assert.ok(daytime.live); assert.equal(daytime.minutes, 735); assert.equal(daytime.word, "Tag"); assert.equal(heard.length, 1);
   later(1);
   assert.equal(suns.length, 1); assert.equal(heard.length, 2); assert.equal(daytime.minutes, 736);
@@ -29,7 +32,7 @@ test("the map opens with the sun of now and follows the clock until someone choo
   assert.equal(suns.length, 3); assert.equal(daytime.minutes, 22 * 60);
   daytime.choose(null);
   assert.ok(daytime.live); assert.equal(daytime.minutes, 18 * 60 + 15);
-  assert.deepEqual(suns.at(-1), sunAt(OELDE, Date.now()));
+  assert.deepEqual(suns.at(-1), lightAt(Date.now())); assert.equal(daytime.when, Date.now());
 });
 
 test("someone who pulls the slider gets a new sun a few times a second, and the last one in the end", async () => {

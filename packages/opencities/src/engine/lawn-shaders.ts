@@ -1,5 +1,6 @@
 import { FLOORS } from "./draft-shapes.ts";
 import { clouds } from "./floor-shader.ts";
+import { lamplight } from "./lamplight.ts";
 import { fog, sunlight } from "./shaders.ts";
 import { nearer } from "./solar-shaders.ts";
 
@@ -51,7 +52,7 @@ export const plotFragment = /* glsl */ `
 
 /** Blades of grass. Nobody keeps a list of them: each grows out of the numbers of its own little square of the world, so it stands in the same spot whenever someone comes back. */
 export const bladeVertex = /* glsl */ `
-  ${fog} ${sunlight} ${turf} ${weathered} ${nearer}
+  ${fog} ${lamplight} ${sunlight} ${turf} ${weathered} ${nearer}
   attribute vec4 aBlade; attribute vec2 aAt;
   uniform sampler2D uPlotMap; uniform vec4 uPlot; uniform vec2 uBreeze; uniform float uApart, uReach, uPixel, uShown, uTime, uSway;
   varying vec3 vColor; varying float vDist;
@@ -82,7 +83,7 @@ export const bladeVertex = /* glsl */ `
     // Dark between the blades and light at their tips, more so where a gust turns them over.
     c *= mix(0.62, 1.30, t) * (0.86 + 0.28 * own.x) * (1.0 + 0.22 * t * (blows - 0.45) * min(uSway, 2.0));
     c = mix(c, c * vec3(1.16, 1.05, 0.72), 0.55 * t * own.y);
-    vColor = weathered(c, foot, away, 0.35 + 0.5 * t) * uGround;
+    vColor = weathered(c, foot, away, 0.35 + 0.5 * t) * (uGround + lamplight(foot));
     vec4 mv = viewMatrix * vec4(p, 1.0);
     // As much nearer as the ground of the lawn, or bumps in the real ground would hide them.
     vDist = -mv.z; pull(mv, 0.25 + 0.003 * vDist);

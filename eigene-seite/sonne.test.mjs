@@ -2,6 +2,7 @@
 // those of the usual formulas, right to a minute or two.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { moonOver } from "./seite/gestirne.js";
 import { dayOver, momentOf, sunAt, timeOf } from "./seite/licht.js";
 import { onDay, wayOver, wordsOn } from "./seite/sonnenbahn.js";
 
@@ -51,7 +52,7 @@ test("the map can show the day that people look at the sun on, with shadows as l
   daytime.lend({ when, exact: true, taken: () => daytime.lend(null) });
   mock.timers.tick(200);
   assert.equal(daytime.when, when); assert.equal(daytime.minutes, 1020); assert.ok(!daytime.live);
-  assert.deepEqual(suns.at(-1), { ...sunAt(OELDE, when), exact: true });
+  assert.deepEqual(suns.at(-1), { ...sunAt(OELDE, when), moon: moonOver(OELDE, when), exact: true });
   // Whoever chooses another time gets today back, and the usual shadows.
   daytime.choose(720); mock.timers.tick(200);
   assert.equal(daytime.when, momentOf(720, NOW)); assert.ok(!("exact" in suns.at(-1)));

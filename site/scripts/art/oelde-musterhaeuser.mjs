@@ -1,9 +1,9 @@
-// Model houses for the new quarter Weitkamp II in Oelde, as its zoning plan (Bebauungsplan Nr. 143) allows them. Nobody lives in them and no real house was drawn after: they show what the rules look like when they are built.
+// Model houses for two new quarters in Oelde, as their zoning plans allow them: Weitkamp II (Bebauungsplan Nr. 143) and the Hammelmann site (Nr. 137). Nobody lives in them and no real house was drawn after: they show what the rules look like when they are built.
 // A house has its own grid: x runs along its front from left to right as seen from the street, and y into the house. Heights count from the finished street, as in the plan, so the floor is at FLOOR.
 // `node eigene-seite/bauland.mjs` puts them on the plots, and eigene-seite/bauland.test.mjs holds each of them against the rules of its zone.
 import { ANTHRACITE, home, STEEL } from "./oelde-siedlung.mjs";
 import { LIMITS, PAINT } from "../../../eigene-seite/seite/bauland.js";
-import { squareMeters } from "../../../packages/opencities/src/builder/geo.mjs";
+import { inset, squareMeters } from "../../../packages/opencities/src/builder/geo.mjs";
 
 /** How high the ground floor is above the street, within `LIMITS.floor`. */
 export const FLOOR = 0.3;
@@ -21,15 +21,18 @@ function made(draw, ahead = 0) {
   });
 }
 
-/** A flat roof with plants on it, behind a low edge. `racks` stand on it with solar panels, which don't count for the height (`LIMITS.panels`). */
-const planted = ({ block, plane }, x0, x1, y0, y1, top, { edge = ANTHRACITE, racks = 0 } = {}) => {
-  block(x0, x1, y0, y1, top - 0.3, top, edge, { roofColor: edge });
-  block(x0 + 0.16, x1 - 0.16, y0 + 0.16, y1 - 0.16, top - 0.2, top + 0.02, edge, { roofColor: GRAVEL });
-  block(x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 - 0.5, top - 0.1, top + 0.06, edge, { roofColor: GREEN });
-  // Two rows back to back, one looking left and the other right, as on most flat roofs now.
-  for (let i = 0; i < racks; i++) {
-    const w = 1.1, m = x0 + ((x1 - x0) * (i + 0.5)) / racks, foot = top + 0.16;
-    for (const s of [-1, 1]) plane([[m + s * 0.05, y0 + 1.1], [m + s * (w + 0.05), y0 + 1.1], [m + s * (w + 0.05), y1 - 1.1], [m + s * 0.05, y1 - 1.1]], foot, ([x]) => foot + 0.05 + (w + 0.05 - s * (x - m)) * 0.19, STEEL, CELL);
+/** A flat roof with plants on it, behind a low edge, over any outline. */
+const greened = ({ add }, ring, top, edge = ANTHRACITE) => { for (const [by, from, to, roofColor] of [[0, -0.3, 0, edge], [0.16, -0.2, 0.02, GRAVEL], [0.5, -0.1, 0.06, GREEN]]) add(inset(ring, ring.map(() => by)), top + from, top + to, edge, { roofColor }); };
+/** The same over a rectangle. `racks` stand on it with solar panels, which don't count for the height (`LIMITS.panels`). */
+const planted = (b, x0, x1, y0, y1, top, { edge = ANTHRACITE, racks = 0 } = {}) => {
+  greened(b, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], top, edge);
+  racked(b, x0, x1, y0, y1, top, racks);
+};
+/** Solar panels on a flat roof, in pairs of rows back to back, one looking left and the other right, as on most flat roofs now. `on` puts them on a wing that runs another way than the grid of the house. */
+const racked = ({ plane }, x0, x1, y0, y1, top, many, { on = (p) => p, back = (p) => p } = {}) => {
+  for (let i = 0; i < many; i++) {
+    const w = 1.1, m = x0 + ((x1 - x0) * (i + 0.5)) / many, foot = top + 0.16;
+    for (const s of [-1, 1]) plane([[m + s * 0.05, y0 + 1.1], [m + s * (w + 0.05), y0 + 1.1], [m + s * (w + 0.05), y1 - 1.1], [m + s * 0.05, y1 - 1.1]].map(on), foot, (p) => foot + 0.05 + (w + 0.05 - s * (back(p)[0] - m)) * 0.19, STEEL, CELL);
   }
 };
 /** A window with one leaf or more, its middle at u. */
@@ -49,9 +52,9 @@ const cells = ({ panels }, up, along, [from, to], [foot, head], rows, many) => p
 /** How far a second gable stands out before the wall, which is a little more than the eaves and their gutter do. */
 const OUT = 0.6;
 /**
- * A house with its ridge along the street. The wall ends at `eaves` and the roof rises by `pitch` degrees. `gable` gives it a second gable toward the street, whose walls stand higher, `ends` leaves out the windows of a side that another house touches, and `sun` puts the panels to the front or to the back.
+ * A house with its ridge along the street. The wall ends at `eaves` and the roof rises by `pitch` degrees. `gable` gives it a second gable toward the street, whose walls stand higher, `tall` stands for two full storeys under a low roof without a dormer, `ends` leaves out the windows of a side that another house touches, and `sun` puts the panels to the front or to the back.
  */
-const saddle = ({ wide, deep, eaves, pitch, gable, ends = [true, true], over = 0.3 }) => {
+const saddle = ({ wide, deep, eaves, pitch, gable, tall = false, ends = [true, true], over = 0.3 }) => {
   const top = [deep / 2, eaves + (deep / 2) * slope(pitch)], door = gable ? (gable[0] + gable[1]) / 2 - 0.2 : wide * 0.36;
   // The dormer takes nearly as much of the roof as the plan allows, and keeps away from its end. Its own eaves count too.
   const dormerTo = wide - LIMITS.verge - 0.15, dormerFrom = dormerTo - min(3, wide * LIMITS.gable - 0.3);
@@ -71,13 +74,13 @@ const saddle = ({ wide, deep, eaves, pitch, gable, ends = [true, true], over = 0
       f.verge([[-0.25, at(-0.25)], [w / 2, peak], [w + 0.25, at(w + 0.25)]], 0.3, ANTHRACITE, TILE);
       eave("y", [-OUT, 2.2], x0, -0.25, g.L, ANTHRACITE, TILE, { gutter: null }); eave("y", [-OUT, 2.2], x1, 0.25, g.R, ANTHRACITE, TILE, { gutter: null });
       window(f, w / 2, 2.3, 3.6, 5.6); entry(f, door - x0);
-    } else { const f = shed({ at: r.atF, x0: dormerFrom, x1: dormerTo, y: 1.1, eaves: eaves + 2.1, top: eaves + 2.45, wall: ACCENT, tile: ANTHRACITE }); window(f, f.long / 2, f.long - 0.7, eaves + 0.95, eaves + 1.95); pane(wide * 0.22, wide * 0.22 + 0.8, 1.5, 2.6, ([, y]) => r.F(y)); }
+    } else if (tall) { for (const u of [0.2, 0.76]) window(front, wide * u, 1.6, 3.95, 5.3); window(back, wide * 0.28, 1.9, 3.7, 5.3); window(back, wide * 0.72, 1.9, 3.7, 5.3); } else { const f = shed({ at: r.atF, x0: dormerFrom, x1: dormerTo, y: 1.1, eaves: eaves + 2.1, top: eaves + 2.45, wall: ACCENT, tile: ANTHRACITE }); window(f, f.long / 2, f.long - 0.7, eaves + 0.95, eaves + 1.95); pane(wide * 0.22, wide * 0.22 + 0.8, 1.5, 2.6, ([, y]) => r.F(y)); }
     pane(wide * 0.12, wide * 0.12 + 0.8, deep - 2.6, deep - 1.5, ([, y]) => r.B(y)); pane(wide * 0.88 - 0.8, wide * 0.88, deep - 2.6, deep - 1.5, ([, y]) => r.B(y));
     b.add(b.ring(wide * 0.7, deep / 2 + 0.7, 0.16, 8), top[1] - 0.8, top[1] + 0.55, STEEL);
   };
   const run = deep / 2, high = (y) => (y < run ? eaves + y * slope(pitch) : eaves + (deep - y) * slope(pitch)), rows = 3;
   // Beside a second gable there is room for upright panels only.
-  const solar = (front) => (b) => { for (const [from, to] of !front ? [[wide * 0.22, wide * 0.78]] : gable ? [[0.4, gable[0] - 0.5], [gable[1] + 0.5, wide - 0.4]] : [[0.4, dormerFrom - 0.3]]) cells(b, ([, y]) => high(y), "x", [from, to], front ? [run - 0.35 - rows, run - 0.35] : [run + 0.35, run + 0.35 + rows], front && gable ? 2 : rows, front ? round((to - from) / 1.65) : 4); };
+  const solar = (front) => (b) => { for (const [from, to] of !front ? [[wide * 0.22, wide * 0.78]] : gable ? [[0.4, gable[0] - 0.5], [gable[1] + 0.5, wide - 0.4]] : [[0.4, tall ? wide - 0.4 : dormerFrom - 0.3]]) cells(b, ([, y]) => high(y), "x", [from, to], front ? [run - 0.35 - rows, run - 0.35] : [run + 0.35, run + 0.35 + rows], front && gable ? 2 : rows, front ? round((to - from) / 1.65) : 4); };
   return { wide, deep: deep + (gable ? OUT : 0), ahead: gable ? OUT : 0, door, eaves, top: top[1], pitch, storeys: 2, draw, extras: { front: solar(true), back: solar(false) } };
 };
 
@@ -189,31 +192,94 @@ const garage = { wide: 3.2, deep: 6.5, storeys: 0, extras: {}, draw(b) { const {
 /** Posts of wood under a planted roof, with a shed at the back. */
 const carport = { wide: 3.2, deep: 6.5, storeys: 0, extras: {}, draw(b) { const { block } = b; for (const [x, y] of [[0.08, 0.3], [3.12, 0.3], [0.08, 2.6], [3.12, 2.6]]) block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, 0, 2.35, WOOD); block(0, 3.2, 4.7, 6.5, 0, 2.35, WOOD); planted(b, -0.1, 3.3, -0.1, 6.6, 2.6, { edge: WOOD }); } };
 
-/** An apartment house: two floors, and a third one that stands back from its walls by a meter, and by two on one side. The roof is a low saddle or a low pyramid. */
-const flats = ({ wide, deep, pitch, hipped }) => {
-  const second = 6.3, high = 9.4, [x0, x1, y0, y1] = [1, wide - 1, 2, deep - 1], out = 0.5, half = (y1 - y0) / 2, top = high + half * slope(pitch);
+/** An apartment house: two floors, and with `third` one more that stands back from its walls by a meter, and by two on one side. The roof is a low saddle or a low pyramid. */
+const flats = ({ wide, deep, pitch, hipped, third = true }) => {
+  const second = 6.3, high = third ? 9.4 : second, [x0, x1, y0, y1] = third ? [1, wide - 1, 2, deep - 1] : [0, wide, 0, deep], out = 0.5, half = (y1 - y0) / 2, top = high + half * slope(pitch);
   return {
-    wide, deep, door: wide / 2 - 0.15, eaves: high, top, pitch, storeys: 3, setBack: [x0, wide - x1, y0, deep - y1], extras: { back: (b) => cells(b, ([, y]) => high + (y1 - y) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y1 - 3.4, y1 - 0.2], 2, hipped ? 3 : 6), front: (b) => cells(b, ([, y]) => high + (y - y0) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y0 + 0.2, y0 + 3.4], 2, hipped ? 3 : 6) },
+    wide, deep, door: wide / 2 - 0.15, eaves: high, top, pitch, ...(third ? { storeys: 3, setBack: [x0, wide - x1, y0, deep - y1] } : { storeys: 2 }), extras: { back: (b) => cells(b, ([, y]) => high + (y1 - y) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y1 - 3.4, y1 - 0.2], 2, hipped ? 3 : 6), front: (b) => cells(b, ([, y]) => high + (y - y0) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y0 + 0.2, y0 + 3.4], 2, hipped ? 3 : 6) },
     draw(b) {
       const { block, ridge, sides } = b;
-      block(0, wide, 0, deep, 0, second - 0.1, WALL); block(-0.06, wide + 0.06, -0.06, deep + 0.06, second - 0.12, second + 0.1, ANTHRACITE, { roofColor: "#a8a59d" });
-      block(x0, x1, y0, y1, second, high - 0.3, ACCENT);
+      block(0, wide, 0, deep, 0, second - 0.1, WALL);
+      if (third) { block(-0.06, wide + 0.06, -0.06, deep + 0.06, second - 0.12, second + 0.1, ANTHRACITE, { roofColor: "#a8a59d" }); block(x0, x1, y0, y1, second, high - 0.3, ACCENT); }
       if (hipped) {
         // Its ridge runs along the longer side.
         const low = high - out * slope(pitch); block(x0 - out, x1 + out, y0 - out, y1 + out, low - 0.2, low + 0.02, ANTHRACITE);
         b.add([[x0 - out, y0 - out], [x1 + out, y0 - out], [x1 + out, y1 + out], [x0 - out, y1 + out]], low, low + (half + out) * slope(pitch), ANTHRACITE, { roof: "pointed", rise: (half + out) * slope(pitch) - 0.001, roofColor: TILE });
-      } else ridge({ x0, x1, front: [y0, high], back: [y1, high], top: [(y0 + y1) / 2, top], wall: ACCENT, tile: TILE, over: 0.4, eaves: out });
+      } else ridge({ x0, x1, front: [y0, high], back: [y1, high], top: [(y0 + y1) / 2, top], wall: third ? ACCENT : WALL, tile: TILE, over: 0.4, eaves: out });
       const [front, right, back, left] = sides(0, wide, 0, deep), [f3, r3, b3, l3] = sides(x0, x1, y0, y1);
       front.box(wide * 0.43, wide * 0.57, 0, second - 0.2, 0.02, ACCENT); entry(front, wide / 2 - 0.15); window(front, wide / 2, 1.4, 3.9, 5.4);
       for (const u of [0.12, 0.3, 0.7, 0.88]) { window(front, wide * u, 1.5, 1.2, 2.5); window(front, wide * u, 1.5, 4, 5.4); }
       for (const f of [right, left]) for (const u of [0.25, 0.6]) { window(f, deep * u, 1.2, 1.2, 2.5); window(f, deep * u, 1.2, 4, 5.4); }
       // Terraces, balconies over them, and a railing around the terrace on the roof.
       for (const u of [0.24, 0.76]) { patio(back, wide * u, 3.4); back.win(wide * u, 3.4, 3.35, 5.5, { cols: 3, ...GLASS }); back.box(wide * u - 2, wide * u + 2, 3.05, 3.25, 1.7, "#c9c6be", { back: 0 }); back.box(wide * u - 2, wide * u + 2, 3.25, 4.25, 1.7, FRAME, { back: 1.64 }); for (const s of [-1, 1]) back.box(wide * u + s * 1.97 - 0.04, wide * u + s * 1.97 + 0.04, 0, 4.25, 1.7, FRAME, { back: 1.6 }); }
+      if (!third) return;
       front.box(0.1, wide - 0.1, second + 0.95, second + 1.02, 0, FRAME, { back: -0.08 }); for (let i = 0; i <= 8; i++) front.box(0.1 + ((wide - 0.28) * i) / 8, 0.18 + ((wide - 0.28) * i) / 8, second, second + 0.98, 0, FRAME, { back: -0.08 });
       for (const u of [0.2, 0.5, 0.8]) { f3.win((x1 - x0) * u, 2.2, second + 0.12, second + 2.35, { cols: 2, ...GLASS }); window(b3, (x1 - x0) * u, 1.6, second + 0.95, second + 2.35); } for (const f of [r3, l3]) window(f, (y1 - y0) / 2, 1.4, second + 0.95, second + 2.35);
     },
   };
 };
+
+/** One house of a terrace: two storeys under a flat roof with plants and panels. `ends` says on which sides nobody else lives. */
+const town = ({ wide, deep, top, ends }) => ({
+  wide, deep, door: 1.35, eaves: top, top, pitch: 0, storeys: 2, extras: {},
+  draw(b) {
+    const { block, sides } = b, [left, right] = ends.map((free) => (free ? 0.04 : 0));
+    block(0, wide, 0, deep, 0, top - 0.25, WALL); planted(b, -left, wide + right, -0.04, deep + 0.04, top, { racks: 2 });
+    const [front, east, back, west] = sides(0, wide, 0, deep);
+    front.box(0.5, 2.4, 3.05, top - 0.4, 0.02, ACCENT); entry(front, 1.35); window(front, wide * 0.72, 1.9, 1.2, 2.45); window(front, 1.45, 1.1, 3.95, 5.3); window(front, wide * 0.72, 2.2, 3.5, 5.3);
+    patio(back, wide * 0.38, 3.2); window(back, wide * 0.82, 1, 1.2, 2.45); for (const u of [0.28, 0.72]) window(back, wide * u, 1.7, 3.5, 5.3);
+    // The gutter pipe hides the joint to the next house.
+    for (const f of [front, back]) f.box(0.02, 0.12, 0.1, top - 0.3, 0.1, STEEL);
+    for (const [f, free] of [[east, ends[1]], [west, ends[0]]]) if (free) for (const u of [0.3, 0.7]) { window(f, deep * u, 1.1, 1.2, 2.45); window(f, deep * u, 1.1, 3.95, 5.3); }
+  },
+});
+
+/** How high the shops on the ground floor are, and each floor above them. */
+const SHOP = 3.9, FLAT = 3.1, PART = 9.8;
+/**
+ * Shops or offices on the ground floor and homes above, with a last floor that stands back under a flat roof. `ring` is the outline against the clock and starts at the left end of the front, and `looks` says what each wall is: "shop" has large panes, "yard" balconies and "side" only windows. A front that is longer than the plan allows gets parts that differ, `PART` meters wide at most.
+ */
+const shops = ({ ring, looks, full, setBack, wings }) => {
+  const second = SHOP + FLAT * (full - 1), top = second + 3.4, xs = ring.map(([x]) => x), ys = ring.map(([, y]) => y), upper = inset(ring, setBack);
+  return {
+    wide: max(...xs), deep: max(...ys), ring, door: 2, eaves: top, top, pitch: 0, storeys: full + 1, setBack, extras: {},
+    draw(b) {
+      const { add, wall } = b, spread = (list, by) => inset(list, list.map(() => by));
+      add(ring, 0, second - 0.1, WALL); add(spread(ring, -0.06), second - 0.12, second + 0.1, ANTHRACITE, { roofColor: "#a8a59d" });
+      add(upper, second, top - 0.3, ACCENT); greened(b, spread(upper, -0.25), top);
+      for (const wing of wings) racked(b, ...wing.box, top, wing.racks, wing);
+      const edges = (list) => list.map((p, i) => { const q = list[(i + 1) % list.length]; return [wall(p, q), Math.hypot(q[0] - p[0], q[1] - p[1])]; }), floors = Array.from({ length: full - 1 }, (_, i) => SHOP + FLAT * i);
+      for (const [i, [f, long]] of edges(ring).entries()) {
+        const look = looks[i], bays = max(1, round(long / 3.4)), bay = long / bays, parts = Math.ceil(long / PART), middle = (k) => bay * (k + 0.5);
+        if (look !== "yard" && parts > 1) for (let k = 1; k < parts; k += 2) f.box((long * k) / parts, (long * (k + 1)) / parts, SHOP, second - 0.12, 0.16, ACCENT);
+        if (look === "shop") { f.box(0.25, long - 0.25, SHOP - 0.62, SHOP - 0.16, 0.12, ANTHRACITE); f.box(0, long, SHOP - 0.08, SHOP + 0.06, 0.18, "#c9c6be"); }
+        for (let k = 0; k < bays; k++) {
+          const u = middle(k), over = look !== "yard" && parts > 1 && Math.floor((u / long) * parts) % 2 ? 0.16 : 0;
+          if (look === "shop") f.win(u, bay - 0.5, 0.12, SHOP - 0.7, { cols: k === bays >> 1 ? 2 : 1, ...GLASS }); else if (look === "yard") window(f, u, 1.5, 1.1, 2.7); else if (k % 2 === 0) window(f, u, 1.2, 1.6, 2.7);
+          for (const z of floors) {
+            if (look !== "yard" || bay < 2.6) { window(f, u, look === "side" ? 1.2 : 1.9, z + (look === "side" ? 0.9 : 0.35), z + 2.4, { d: over }); continue; }
+            f.win(u, 2.4, z + 0.1, z + 2.35, { cols: 2, ...GLASS });
+            if (k % 2 === 0) { f.box(u - 1.5, u + 1.5, z - 0.12, z + 0.06, 1.7, "#c9c6be", { back: 0 }); f.box(u - 1.5, u + 1.5, z + 0.06, z + 1.05, 1.7, FRAME, { back: 1.64 }); for (const s of [-1, 1]) f.box(u + s * 1.47 - 0.03, u + s * 1.47 + 0.03, z + 0.06, z + 1.05, 1.7, FRAME, { back: 0 }); }
+          }
+        }
+      }
+      for (const [f, long] of edges(upper)) { const bays = max(1, round(long / 3.6)); for (let k = 0; k < bays; k++) if (long > 2.6) f.win((long * (k + 0.5)) / bays, 1.9, second + 0.12, second + 2.4, { cols: 2, ...GLASS }); }
+      // A railing around the terraces on the roof.
+      for (const [f, long] of edges(spread(ring, 0.1))) { f.box(0, long, second + 1, second + 1.06, 0.03, FRAME); const n = round(long / 1.6); for (let k = 0; k < n; k++) f.box((long * k) / n, (long * k) / n + 0.06, second, second + 1, 0.03, FRAME); }
+    },
+  };
+};
+/** The same as a plain block along the street. */
+const store = ({ wide, deep, full }) => shops({ ring: [[0, 0], [wide, 0], [wide, deep], [0, deep]], looks: ["shop", "side", "yard", "side"], full, setBack: [2, 1, 1, 1], wings: [{ box: [1.2, wide - 1.2, 2.2, deep - 1.2], racks: round(wide / 4.4) }] });
+/** The house at a crossing, with a wing along each street. They meet at `angle` degrees, and the corner between them is cut off for the way in. */
+const corner = ({ first, second, deep, angle, cut, full }) => {
+  const a = PI - (angle * PI) / 180, w = [Math.cos(a), Math.sin(a)], n = [-w[1], w[0]], from = [first, 0], at = (s, t) => [from[0] + w[0] * s + n[0] * t, from[1] + w[1] * s + n[1] * t], inner = (deep - at(0, deep)[1]) / w[1];
+  const ring = [[0, 0], [first - cut, 0], at(cut, 0), at(second, 0), at(second, deep), at(inner, deep), [0, deep]];
+  const back = ([x, y]) => [(x - from[0]) * w[0] + (y - from[1]) * w[1], (x - from[0]) * n[0] + (y - from[1]) * n[1]], end = ring[5][0];
+  return shops({ ring, looks: ["shop", "shop", "shop", "side", "yard", "yard", "side"], full, setBack: [1, 1, 1, 1, 2, 1, 1], wings: [{ box: [1.2, end - 1, 1.2, deep - 1.2], racks: round(end / 5) }, { box: [inner + 1, second - 1.2, 1.2, deep - 2.2], racks: round((second - inner) / 5), on: ([s, t]) => at(s, t), back }] });
+};
+/** A bench of wood, for the small square. */
+const bench = { wide: 1.8, deep: 0.55, storeys: 0, extras: {}, draw({ block }) { for (const x of [0.2, 1.45]) block(x, x + 0.15, 0.08, 0.5, 0, 0.4, FRAME); for (let i = 0; i < 4; i++) block(0, 1.8, 0.04 + i * 0.13, 0.14 + i * 0.13, 0.4, 0.45, WOOD); for (const z of [0.55, 0.7]) block(0, 1.8, 0.5, 0.55, z, z + 0.11, WOOD); } };
 
 /** Every kind of house: which zone of the plan it is for, its size, its measures as the plan counts them, and how it is drawn. `extras` are what isn't on every one of them: panels, by the side of the house that they look to. */
 export const KINDS = {
@@ -229,8 +295,18 @@ export const KINDS = {
   reiheEnde: { zones: [3], roof: "Pultdach", ...shedRoof({ wide: 5, deep: 9, low: 5.75, pitch: 8, slim: true, ends: [true, false] }) },
   kette: { zones: [4], roof: "Pultdach", ...chain({ wide: 9.6, deep: 10.2, low: 3.3, pitch: 12, garage: [3.4, 2.2] }) },
   mfhSattel: { zones: [5, 6], roof: "Satteldach", ...flats({ wide: 14.8, deep: 13, pitch: 15 }) },
-  mfhZelt: { zones: [5, 6], roof: "Zeltdach", ...flats({ wide: 14.8, deep: 13, pitch: 14, hipped: true }) },
-  garage, carport,
+  mfhZelt: { zones: [5, 6, "wa2"], roof: "Zeltdach", ...flats({ wide: 14.8, deep: 13, pitch: 14, hipped: true }) },
+  stadt: { zones: ["wa1"], roof: "Flachdach", ...town({ wide: 6, deep: 10.5, top: 6.6, ends: [false, false] }) },
+  stadtEnde: { zones: ["wa1"], roof: "Flachdach", ...town({ wide: 6, deep: 10.5, top: 6.6, ends: [true, false] }) },
+  halb: { zones: ["wa3"], roof: "Satteldach", ...saddle({ wide: 6.9, deep: 11, eaves: 6, pitch: 22, tall: true, ends: [true, false], over: 0.12 }) },
+  breit: { zones: ["wa3"], roof: "Satteldach", ...saddle({ wide: 10.6, deep: 9.6, eaves: 6, pitch: 24, tall: true }) },
+  stadtvilla: { zones: ["wa2", "wa3"], roof: "Zeltdach", ...villa({ wide: 10.8, deep: 10.8, wall: 6.35, pitch: 18 }) },
+  mfhSteil: { zones: ["wa2", "wa5"], roof: "Satteldach", ...flats({ wide: 14.8, deep: 13, pitch: 22 }) },
+  mfhZwei: { zones: ["wa4"], roof: "Satteldach", ...flats({ wide: 14.8, deep: 12, pitch: 22, third: false }) },
+  laden: { zones: ["mu2"], roof: "Flachdach", ...store({ wide: 14.6, deep: 13.2, full: 2 }) },
+  ladenBreit: { zones: ["mu2"], roof: "Flachdach", ...store({ wide: 19.6, deep: 13.2, full: 2 }) },
+  ecke: { zones: ["mu3"], roof: "Flachdach", ...corner({ first: 35, second: 34, deep: 13, angle: 102, cut: 3.6, full: 3 }) },
+  garage, carport, bank: bench,
 };
-/** What a kind is made of, as rows for the map, and each of its extras under its name after a colon. */
-export const partsOf = () => Object.fromEntries(Object.entries(KINDS).flatMap(([name, { draw, extras, ahead }]) => [[name, made(draw, ahead)], ...Object.entries(extras).map(([extra, draw]) => [`${name}:${extra}`, made(draw, ahead)])]));
+/** What each kind is made of, as rows for the map, and each of its extras under the kind's name and a colon. With `names`, only those. */
+export const partsOf = (names) => Object.fromEntries(Object.entries(KINDS).flatMap(([name, { draw, extras, ahead }]) => [[name, draw], ...Object.entries(extras).map(([extra, draw]) => [`${name}:${extra}`, draw])].filter(([name]) => !names || names.has(name)).map(([name, draw]) => [name, made(draw, ahead)])));

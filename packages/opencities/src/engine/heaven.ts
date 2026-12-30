@@ -215,7 +215,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
   return {
     update(next: Hour = HOURS.afternoon, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }, flow = dt) {
       if (!ready) return;
-      equator(latitude, sky.uEquator.value);
+      if (!sky.uReal.value) equator(latitude, sky.uEquator.value);
       since += dt;
       const way = !started ? Infinity : hour === next ? 0 : wayOf(hour, next), far = still || way > JUMP;
       /** Whether the sun moved on so little that the fine picture can turn into the next one. */

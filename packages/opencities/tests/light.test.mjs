@@ -200,3 +200,20 @@ test("the map hears when shadows become exact, also from a sun that stands still
   assert.ok(!moves(60, 200, false) && moves(110, 200, false), "on the way");
   assert.ok(!moves(0, 280, true) && moves(0, 320, true) && !moves(0, 320, false) && moves(0, 60, false), "closer and farther away");
 });
+
+test("the real moon lights the night from where it stands, and once it has set there is no beam", () => {
+  const night = (moon) => hourOf({ up: -30, toward: 10, moon }), of = (v) => Math.max(...v), full = night({ up: 50, toward: 180, lit: 1 }), half = night({ up: 50, toward: 180, lit: .5 }), down = night({ up: -5, toward: 90, lit: 1 });
+  assert.deepEqual(full.beam, HOURS.night.beam);
+  assert.ok(of(half.beam) < of(full.beam) && of(half.beam) > 0 && of(down.beam) === 0 && down.dark === 0);
+  assert.ok(of(down.shade) > of(full.shade), "the sky makes up for some of it");
+  // Its disc is where it really is, and its shadows never cross the whole city.
+  const low = night({ up: 6, toward: 90, lit: 1 });
+  assert.ok(Math.abs(low.disc[1] - Math.sin(6 * Math.PI / 180)) < 1e-9 && low.disc[0] > .99 && low.sun[1] > .4);
+  // At dusk it takes over without a jump, as the made-up one does.
+  const flat = ({ beam, glare, shade, ground, dark, night: lamps }) => [...beam, ...glare, ...shade, ...ground, dark, lamps];
+  let last = null;
+  for (let up = -12; up < 6; up += .01) { const now = flat(hourOf({ up, toward: 240, moon: { up: 40, toward: 120, lit: .7 } })); if (last) assert.ok(Math.max(...now.map((v, i) => Math.abs(v - last[i]))) < .01, `a jump at ${up.toFixed(2)} degrees`); last = now; }
+  // As the moon comes up, its light grows slowly too.
+  last = null;
+  for (let up = -1; up < 12; up += .02) { const now = flat(night({ up, toward: 90, lit: 1 })); if (last) assert.ok(Math.max(...now.map((v, i) => Math.abs(v - last[i]))) < .01); last = now; }
+});

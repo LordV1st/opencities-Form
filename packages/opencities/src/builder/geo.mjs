@@ -35,6 +35,11 @@ export function insideOf(r, row = 64) {
     return c;
   };
 }
+/** An outline that lies `by[i]` meters inside each edge of another one, which runs against the clock and turns at every corner. */
+export const inset = (ring, by) => {
+  const lines = ring.map((p, i) => { const q = ring[(i + 1) % ring.length], long = Math.hypot(q[0] - p[0], q[1] - p[1]), u = [(q[0] - p[0]) / long, (q[1] - p[1]) / long]; return { u, at: [p[0] - u[1] * by[i], p[1] + u[0] * by[i]] }; });
+  return lines.map(({ u, at }, i) => { const { u: v, at: from } = lines.at(i - 1), k = ((at[0] - from[0]) * u[1] - (at[1] - from[1]) * u[0]) / (v[0] * u[1] - v[1] * u[0]); return [from[0] + v[0] * k, from[1] + v[1] * k]; });
+};
 export const middle = (r) => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
 export const boxOf = (r) => r.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [Infinity, Infinity, -Infinity, -Infinity]);
 /** A clean counterclockwise ring without repeated points, or null when there is no area. */

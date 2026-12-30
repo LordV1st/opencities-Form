@@ -131,11 +131,11 @@ const knownIn = ({ k = {} }: Rows): Known => (id) => k[id] ?? 0;
 
 /** Everything on a square but its raised roads, in shapes that take a moment each. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
 export function housesOn(rows: Rows, { ground, glass, joinedFrom, stream }: Town): House[] {
-  const { b, p, t, m = [], x = [] } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
+  const { b, p, t, m = [], x = [], f } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
   const blocks = { stadiums: [], joinedFrom, buildings: b.map(([, ...rest]) => rest as SceneData["buildings"][number]) }, numbers = b.map(([n]) => n), PAINT = 1;
   return [
     ...(b.length ? [{ make: () => buildingGeometry(blocks, ground, known, glass, numbers, stream), defines: {} }] : []),
-    ...inTurn(sections).map((some) => ({ make: () => partGeometry(some, known, ground, glass), defines: { PAINT } })),
+    ...inTurn(sections).map((some) => ({ make: () => partGeometry(some, known, ground, glass, [], f), defines: { PAINT } })),
     // These stand alone, so their detailed version can take their place.
     ...Array.from(heavy, (model) => { const simple = p.filter((r) => r[8] === model); return { make: () => partGeometry(simple, known, ground, glass), defines: { PAINT }, model }; }),
     ...m.map(([index, model]) => ({ make: () => modelGeometry([model], known, [index]), defines: { PAINT, MODEL: 1 }, model: index })),

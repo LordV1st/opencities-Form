@@ -52,7 +52,7 @@ export const sun = {
   /** Shows the sun, and the page to choose the day and the time. */
   open() {
     // A theme may show another day right now, and hears that it is over.
-    if (!on) { daytime.lent?.taken(); on = true; if (!seen) goTo(chosen); show(true); }
+    if (!on) { daytime.lent?.taken?.(); on = true; if (!seen) goTo(chosen); show(true); }
     sheet.push({ ...PAGE }, true);
   },
   stop() { if (!on) return; on = false; void page.city.sunpath(null); page.lend(null); sheet.remove(PAGE.id); },

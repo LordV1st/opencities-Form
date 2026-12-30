@@ -61,7 +61,7 @@ export const personFragment = /* glsl */ `
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vWorld, n);
     #endif
-    vec3 light = uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
+    vec3 light = uShade * overcast(mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y), uStorm) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
     float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
     c = c * light * mix(0.74, 1.0, smoothstep(0.0, 0.5, vUp)) + uShade * edge * 0.05;
     #ifdef BANDS

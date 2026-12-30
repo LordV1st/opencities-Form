@@ -18,7 +18,7 @@ const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", brig
 /** A slider over a day, whose sun rises and sets at `day`. */
 export const hours = ({ day, minutes, change }) => slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => change(to * STEP), marks: [{ at: (day.rise + day.set) / 2 / STEP, name: `Sonne von ${timeOf(day.rise)} bis ${timeOf(day.set)} Uhr` }], track: skyOf(day) });
 /** The slider, and the choices for the light below it. Another day can bring its own. */
-const light = () => daytime.lent?.light?.() ?? [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken(); fair = !fair; blow(); } }] : [])])];
+const light = () => daytime.lent?.light?.() ?? [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken?.(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
@@ -59,6 +59,8 @@ export const weather = {
   light,
   /** The button makes room while someone walks. */
   walking(on) { walks = on; show(); },
+  /** How much of the sky is full of clouds right now, from 0 to 1, or nothing while nobody knows. */
+  get clouds() { return now()?.clouds / 100; },
   /** Opens the page, on a phone always as low as at first, because people look at the map while they pull the slider. */
   open() { if (sheet.page?.id !== page.id) sheet.push({ ...page }, true); },
   toggle() { const { id, open } = daytime.lent?.page ?? { id: page.id, open: this.open }; if (sheet.page?.id === id) sheet.close(); else open(); },

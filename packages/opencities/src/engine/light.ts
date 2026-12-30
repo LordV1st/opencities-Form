@@ -3,7 +3,7 @@ import { LIGHT, SUN } from "./shaders.ts";
 
 export type Time = "sunrise" | "noon" | "afternoon" | "sunset" | "night";
 /** Where the sun stands at some moment, in degrees: how high, which is below 0 once it has set, and in which direction of the compass. */
-export type Sun = { up: number; toward: number; /** Shadows as long as they really are and clear to see, for whoever plans with them. Otherwise they are shorter and faint, so that streets stay bright. */ exact?: boolean };
+export type Sun = { up: number; toward: number; /** Where the moon stands, counted the same way, and how much of it shines, from 0 to 1. Without it, a full moon hangs in the same spot all night. */ moon?: { up: number; toward: number; lit: number }; /** Shadows as long as they really are and clear to see, for whoever plans with them. Otherwise they are shorter and faint, so that streets stay bright. */ exact?: boolean };
 /** One of the lights with a name, or the light of any moment of a day. */
 export type Daylight = Time | Sun;
 type Spot = readonly [east: number, up: number, south: number];
@@ -54,6 +54,15 @@ export const HOURS = Object.fromEntries(Object.entries(LIGHTS).map(([name, light
 /** A direction with length 1, from its height and its direction of the compass in degrees. */
 export const directionOf = (up: number, toward: number): Spot => { const [a, b] = [up, toward].map(degToRad); return [Math.sin(b) * Math.cos(a), Math.sin(a), -Math.cos(b) * Math.cos(a)]; };
 
+/** Where the light comes from under a sun or a moon this high. Never very low, or shadows would cross the whole city. */
+const over = (up: number, toward: number) => directionOf(Math.max(up, 25 + 0.45 * Math.max(0, up)), toward);
+/** The night under the real moon. A thin or a low one lights less, and once it has set there is no beam and no shadow. The sky makes up for some of that, so that people still find their way. */
+function moonlit(night: Hour, { up, toward, lit }: NonNullable<Sun["moon"]>): Hour {
+  const much = smoothstep(up, 0, 10) * (0.4 + 0.6 * lit), some = (v: Spot, by: number): Spot => [v[0] * by, v[1] * by, v[2] * by];
+  // All shadows are drawn anew when it moves on, so they do that by whole degrees, and not at all without a moon.
+  return { ...night, sun: much ? over(Math.round(up), Math.round(toward)) : night.sun, disc: directionOf(up, toward), beam: some(night.beam, much), glare: some(night.glare, much), dark: night.dark * much, shade: some(night.shade, 1 + 0.3 * (1 - much)) };
+}
+
 /** The lowest sun whose shadows can be exact, in degrees. They are 14 times as long as what throws them then. */
 const LOWEST = 4;
 /** How much darker exact shadows are while the sun is up. */
@@ -61,19 +70,19 @@ const CLEAR = 1.7;
 /** The light of a moment, between the two lights above whose sun is a little lower and a little higher. */
 export function hourOf(time: Daylight): Hour {
   if (typeof time === "string") return HOURS[time];
-  const { up, toward } = time, { night, afternoon, noon } = HOURS, morning = toward < 180, moon = up < BLUE, exact = !moon && Boolean(time.exact), low = morning ? HOURS.sunrise : HOURS.sunset;
+  const { up, toward } = time, { afternoon, noon } = HOURS, night = time.moon ? moonlit(HOURS.night, time.moon) : HOURS.night, morning = toward < 180, moon = up < BLUE, exact = !moon && Boolean(time.exact), low = morning ? HOURS.sunrise : HOURS.sunset;
   const [from, to, start, end] = moon ? [night, DUSK, NIGHT, BLUE] as const : up < 3 ? [DUSK, low, BLUE, 3] as const : up < 12 ? [low, afternoon, 3, 12] as const : [afternoon, noon, 12, 50] as const, k = smoothstep(up, start, end);
   const spot = (a: Spot, b: Spot): Spot => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], hue = (a: string, b: string) => `#${color(a).lerp(color(b), k).getHexString()}`;
   return {
     height: Math.max(NIGHT, up), morning, moon, exact, pale: spot(from.pale, to.pale), clouds: [lerp(from.clouds[0], to.clouds[0], k), lerp(from.clouds[1], to.clouds[1], k)],
     sky: hue(from.sky, to.sky), mid: hue(from.mid, to.mid), horizon: hue(from.horizon, to.horizon), storm: hue(from.storm, to.storm),
-    sun: moon ? night.sun : directionOf(Math.max(up, exact ? LOWEST : 25 + 0.45 * Math.max(0, up)), toward), disc: moon ? night.disc : directionOf(up, toward),
+    sun: moon ? night.sun : exact ? directionOf(Math.max(up, LOWEST), toward) : over(up, toward), disc: moon ? night.disc : directionOf(up, toward),
     beam: spot(from.beam, to.beam), shade: spot(from.shade, to.shade), ground: spot(from.ground, to.ground), glare: spot(from.glare, to.glare),
     dark: lerp(from.dark, to.dark, k) * (exact ? lerp(1, CLEAR, smoothstep(up, BLUE, 3)) : 1), night: lerp(from.night, to.night, k),
   };
 }
 
-/** How far the sun moves from one light to another, in degrees. All of the night is one light. */
+/** How far the sun moves from one light to another, in degrees. Without the real moon, all of the night is one light. */
 export const wayOf = (a: Hour, b: Hour) => Math.max(Math.abs(a.height - b.height), radToDeg(at(a.disc).angleTo(at(b.disc))));
 /** After a longer way than this, in degrees, the sun fades out and in again. On a shorter one it takes its shadows and the sky along. */
 export const JUMP = 15;
@@ -107,7 +116,7 @@ export function buildLight() {
         shines = hour;
         u.uDisc.value.set(...hour.disc).normalize();
         const sun = at(hour.sun).normalize();
-        // The moon stands still all night, and so do its shadows.
+        // Without the real moon nothing moves all night, and shadows stay as they are.
         if (other || !sun.equals(u.uSun.value)) { u.uSun.value.copy(sun); waited = 0; turn(hour.exact); }
       }
       if (!far || shines === hour) up = Math.min(1, up + step);
