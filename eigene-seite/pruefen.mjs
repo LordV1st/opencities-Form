@@ -561,8 +561,8 @@ if (what === "sonne") {
     await press("#light"); await stands(null, null, "After the button for the light"); expect(!/^Sonnenstand/.test(await title()) || await page.evaluate(() => document.querySelector("#sheet").hidden), "After the button for the light, the page of the sun stays");
   }
   if (parts.includes("viertel")) {
-    // The new quarter, for whoever plans a terrace there.
-    await theme("Neubaugebiet"); await says("So könnte das neue Viertel aussehen", "In the new quarter");
+    // The new quarter, for whoever plans a terrace there. Its page is complete once all houses stand, which takes a busy computer without a graphics card more than a minute.
+    await theme("Neubaugebiet"); await page.waitForFunction(() => !/werden geladen/.test(document.querySelector("#page").textContent), null, { timeout: 240_000 }); await says("So könnte das neue Viertel aussehen", "In the new quarter");
     await named("Sonne"); await stands([6, 21], "17:00", "In the new quarter"); await whole("In the new quarter");
     await wait(4000); await shot(`${device}-viertel`);
     await press("#back"); await says("So könnte das neue Viertel aussehen", "On the way back"); await stands([6, 21], "17:00", "On the way back to the new quarter");
