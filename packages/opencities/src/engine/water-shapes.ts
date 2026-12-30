@@ -197,3 +197,8 @@ export function squared(ring: Spot[], size: number, from = 0, halves = false, cu
   }
   return out;
 }
+/** Gives a spot the number that `add` gave it before, so that squares which touch share their corners. `parts` says into how many parts a meter is cut to tell two spots apart. */
+export function shared(add: (x: number, z: number) => number, parts = 100) {
+  const known = new Map<number, number>();
+  return ([x, z]: Spot) => { const key = Math.round(x * parts) * 1e8 + Math.round(z * parts); let at = known.get(key); if (at === undefined) known.set(key, (at = add(x, z))); return at; };
+}
