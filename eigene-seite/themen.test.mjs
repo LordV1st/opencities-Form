@@ -129,11 +129,14 @@ test("the journey through time names every picture that the map has, and ends to
 });
 
 test("the legend of the water has the colors and the depths of the map", async () => {
-  const { DEPTHS, FLOOD_COLORS } = await import("../packages/opencities/src/engine/flood-format.mjs"), { regen } = await import("./seite/themen/regen.js"), { swatches } = regen.panel({}, {});
+  const { DEPTHS, FLOOD_COLORS, SPEEDS } = await import("../packages/opencities/src/engine/flood-format.mjs"), { regen } = await import("./seite/themen/regen.js"), { swatches } = regen.panel({}, {});
   assert.deepEqual(swatches.map((s) => s.color), FLOOD_COLORS);
   assert.deepEqual(swatches.map((s) => s.name), DEPTHS.map((m) => `ab ${m < 1 ? `${m * 100} cm` : `${m} m`}`));
   // Every depth has its words, from less than the map shows to the deepest.
-  assert.deepEqual([0, 1, DEPTHS.length].map((depth) => regen.card({ depth, rain: 1 }).name), ["Wasser unter 10 cm hoch", "Wasser 10 bis 30 cm hoch", "Wasser über 4 m hoch"]);
+  assert.deepEqual([0, 1, DEPTHS.length].map((depth) => regen.card({ depth, speed: 0, rain: 1 }).name), ["Wasser unter 10 cm hoch", "Wasser 10 bis 30 cm hoch", "Wasser über 4 m hoch"]);
+  // So has every speed, and shallow water has none.
+  assert.deepEqual([0, ...SPEEDS].map((_, speed) => regen.card({ depth: 1, speed, rain: 1 }).rows.at(-1)[1].split(" m/s")[0]), ["unter 0,2", "0,2 bis 0,5", "0,5 bis 1", "1 bis 2", "über 2"]);
+  assert.deepEqual(regen.card({ depth: 0, speed: null, rain: 1 }).rows, [["Regen", "Jahrhundertregen"]]);
 });
 
 test("without the maps of the water the slider goes back to dry ground and says why, and a depth stays with its rain", async () => {
@@ -141,9 +144,10 @@ test("without the maps of the water the slider goes back to dry ground and says 
   console.error = () => {};
   try {
     await regen.on(city);
-    const later = regen.find({ depth: new Promise((done) => setTimeout(done, 5, 3)) });
+    const later = regen.find({ water: new Promise((done) => setTimeout(done, 5, { depth: 3, speed: 2 })) });
     panel().slider.change(2);
-    assert.deepEqual(regen.card(await later).rows, [["Regen", "Jahrhundertregen"]]);
+    assert.deepEqual(regen.card(await later).rows, [["Regen", "Jahrhundertregen"], ["Tempo", "0,5 bis 1 m/s, also 2 bis 4 km/h"]]);
+    assert.match(regen.card(await regen.find({ water: Promise.reject(new Error("no connection")) })).name, /unbekannt/);
     city.flood = async ({ level }) => { if (level) throw new Error("no connection"); };
     panel().slider.change(1);
     await turn();

@@ -100,8 +100,8 @@ export type Options = {
   onArea?: (area: number | null, all?: number[]) => void;
   /** Someone tapped one of the things that the page named with `things`, by its place in the list. */
   onThing?: (thing: number) => void;
-  /** Someone tapped the ground while water stands on it, or null when that is let go. `depth` is the class of the federal maps: 0 for less than 10 cm of water, 1 from 10 cm, 2 from 30 cm, 3 from 50 cm, 4 from 1 m, 5 from 2 m and 6 from 4 m on. It may load first, and fails without a connection. */
-  onFlood?: (tap: { at: [lat: number, lon: number]; depth: Promise<number> } | null) => void;
+  /** Someone tapped the ground while water stands on it, or null when that is let go. `water` has the classes of the federal maps. `depth` is 0 for less than 10 cm of water, 1 from 10 cm, 2 from 30 cm, 3 from 50 cm, 4 from 1 m, 5 from 2 m and 6 from 4 m on. `speed` is 0 for less than 0.2 m/s, 1 from 0.2, 2 from 0.5, 3 from 1 and 4 from 2 m/s on, and null where `depth` is 0, because the maps give none there. It may load first, and fails without a connection. */
+  onFlood?: (tap: { at: [lat: number, lon: number]; water: Promise<import("./flood.ts").Water> } | null) => void;
   /** The cabin in the shaft that `shaft` opens has moved. `depth` is in meters, `riding` says that it goes from stop to stop by itself, `layer` is the number of the layer around it, from 0, `degrees` how warm it is there, and `finds` what stands in the wall in front of it. */
   onShaft?: (ride: import("./shaft.ts").Ride) => void;
   /** Someone in the shaft tapped a find in the wall. It gives the name that the find has in `bore.json`. */
@@ -664,7 +664,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if ((!fields && !streets && !flood?.level) || olden?.year) return null;
     const p = groundUnder(rayAt(x, y));
     if (!p) return null;
-    if (flood?.level) return () => { flood!.choose(true); onFlood?.({ at: latLon(p.x, p.z), depth: flood!.at(p) }); };
+    if (flood?.level) return () => { flood!.choose(true); onFlood?.({ at: latLon(p.x, p.z), water: flood!.at(p) }); };
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
     const street = streets?.at(p.x, p.z, Math.min(40, 6 + (slack * 2 * Math.tan((camera.fov * Math.PI) / 360) * p.far) / height)) ?? null;
     if (street !== null) return () => { onStreet?.(streets!.choose(street)); wake(); };
@@ -2228,14 +2228,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (typeof next.choose === "number") { letGo(); overlay.choose(next.choose); onArea?.(overlay.chosen); } else if (next.choose === null) overlay.choose(null);
     },
     areaStatus: () => overlay?.status() ?? null,
-    /** Lets water stand on the ground, as deep as the federal maps of heavy rain say: 0 is dry, 1 the lighter rain and 2 the heavier one. It rises and sinks slowly. A tap on the ground then goes to `onFlood`. Its files load when someone first asks for water, and it fails when they can't be loaded. It gives null in a place without such maps. */
+    /** Lets water stand on the ground, as deep as the federal maps of heavy rain say: 0 is dry, 1 the lighter rain and 2 the heavier one. It rises and sinks slowly, and foam shows which way it flows and how fast. A tap on the ground then goes to `onFlood`. Its files load when someone first asks for water, and it fails when they can't be loaded. It gives null in a place without such maps. */
     async flood(next: { level?: 0 | 1 | 2 } = {}) {
       const { terrain } = city, maps = place.flood;
       if (!maps || !terrain) return null;
       if (next.level !== undefined) wetness = next.level;
       if (wetness && !flood) {
         flooding ??= import("./flood.ts")
-          .then(({ floodOf }) => floodOf({ maps, base: `${files}/flood/${maps.made}`, renderer, scene: city.scene, terrain, defines: city.skin.defines, uniforms: { ...city.light, ...city.skin.uniforms }, small: city.closeUp.small, still, wake }))
+          .then(({ floodOf }) => floodOf({ maps, base: `${files}/flood/${maps.made}`, renderer, scene: city.scene, terrain, defines: city.skin.defines, uniforms: { ...city.light, ...city.skin.uniforms }, small: city.closeUp.small, still, dense, wake }))
           .then((made) => { if (gone()) { made.dispose(); return null; } return (flood = made); })
           // Without a connection it can be tried again.
           .finally(() => { if (!flood) flooding = null; });

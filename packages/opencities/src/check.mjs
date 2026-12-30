@@ -594,7 +594,7 @@ export function checkFlood({ reach, tiles, read, ground }, { reach: own, sources
   if (!Number.isInteger(tiles) || tiles < 1 || !(reach >= tiles * wide)) return [`needs how far it reaches, and how many "tiles" there are each way. ${again}`];
   const all = new Set(["whole.webp", "whole-small.webp", "lift.webp", ...Array.from({ length: (2 * tiles) ** 2 }, (_, i) => `${(i % (2 * tiles)) - tiles}_${Math.floor(i / (2 * tiles)) - tiles}.webp`)]), here = new Set(names.filter((n) => n !== ".DS_Store")), missing = [...all].filter((n) => !here.has(n)), odd = [...here].filter((n) => !all.has(n));
   return [
-    ...(ground !== now ? [`was made for other ground or other streams, so the water would stand too high or too low. ${again}`] : []), ...(tiles * wide < own ? [`ends before the map does. ${again}`] : []), ...(day(read) ? [`needs the day it was "read". ${again}`] : []),
+    ...(ground !== now ? [`was made for other ground, other streams or an older form of the pictures, so the water would be wrong. ${again}`] : []), ...(tiles * wide < own ? [`ends before the map does. ${again}`] : []), ...(day(read) ? [`needs the day it was "read". ${again}`] : []),
     ...(missing.length ? [`${missing.length} pictures are missing in flood/, such as ${missing[0]}. ${again}`] : []), ...(odd.length ? [`flood/ holds files that nothing uses, such as ${odd[0]}`] : []),
     ...(sources.some((s) => /BKG/.test(s.name)) ? [] : ['"sources" in place.json must credit the BKG, whose maps these are']),
   ];

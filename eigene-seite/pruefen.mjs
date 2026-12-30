@@ -1942,7 +1942,7 @@ if (what === "regen") {
   const { width, height } = page.viewportSize();
   // Open water that no tree, house or sheet covers.
   for (const [x, y] of device === "computer" ? [[0.16, 0.62], [0.42, 0.15]] : [[0.38, 0.26], [0.35, 0.47]]) { await (device === "computer" ? page.mouse.click(340 + (width - 340) * x, height * y) : page.touchscreen.tap(width * x, height * y)); if (await page.waitForFunction(() => /Wasser .* hoch/.test(document.querySelector("#sheet").innerText), null, { timeout: 8000 }).catch(() => null)) break; }
-  expect(/Wasser .* hoch[^]*erste Orientierung/.test(await words()), `A tap on the water opens ${JSON.stringify(await words())}`);
+  expect(/Wasser .* hoch[^]*Tempo\s[^]* m\/s[^]*erste Orientierung/.test(await words()), `A tap on the water opens ${JSON.stringify(await words())}`);
   await shot(`${device}-tipp`);
   await press("#back");
   // On a phone the button lies at the end of the page, and the time and the glasses at its start.

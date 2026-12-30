@@ -653,13 +653,16 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 
 ## Water after heavy rain
 
-`npm run flood -- places/de/oelde` reads two maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands after a rain that falls once in a hundred years, and after 90 mm in one hour. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
+`npm run flood -- places/de/oelde` reads four maps of the Bundesamt für Kartographie und Geodäsie (BKG): how deep water stands and how fast it flows after a rain that falls once in a hundred years, and after 90 mm in one hour. It takes about a minute once the pictures are here. `city.flood({ level: 1 })` lets the water rise. It works for North Rhine-Westphalia so far. Other states have the same layers under their own two letters.
 
 - **They are maps to get a first idea.** Whoever shows them must say so, link the [disclaimer](https://sgx.geodatenzentrum.de/web_public/gdz/dokumentation/deu/starkregengefahrenhinweiskarte_haftungsausschluss.pdf) and credit the BKG. Never color a house by its danger, and never say that a dry spot is safe. A town's own map counts more.
 - **The model leaves houses out,** so the maps have no water below them. The command lets it run up to 4 m further, or a gap would show along each wall.
 - **The maps give classes, not depths,** and their ground is some years older than ours. So the command looks for a surface that is as level as water and still close to the class at each spot. In the beds of streams it trusts the maps hardly at all, because they count from the bottom.
 - **A tile has both rains as numbers in one picture,** without loss. A shade that is only a little wrong would be a wrong class. Between two pixels the viewer mixes the classes, and the lines between them stay smooth.
 - **The water has no shape of its own.** It is drawn as one more coat over the patches of the ground, lifted in the shader. When someone comes closer and the ground gets finer, so does the water.
+- **The way of the water is ours, not theirs.** The maps say how fast it is, but for North Rhine-Westphalia alone of all 14 states they don't say where to. `builder/flood-flow.mjs` follows our ground: it evens out the heights along the water, more easily where it is fast, and then the way is down. Whoever shows it must say that it is estimated. On the streams of Oelde, whose way is known, it was right at 97 of 100 spots, and a test keeps an eye on that. The ground alone was right at only 75, because every small bump turned the water around.
+- **Each tile carries the way below its depths,** at 4 m for each pixel, so it is one request and not two. `flood-format.mjs` packs and unpacks it. A tap reads the speed from there too, so it never says anything else than the lines on the water do.
+- **Lines that drift show it.** `flood-shaders.ts` draws noise out along the way, as `wash-shaders.ts` does with the wind. Up to 50 m over the water they go as fast as it does. From higher up they go faster by as much, or nobody would see them move. What counts is the height of the eye and not the distance, so for people on foot they are right everywhere. White alone can't be seen on the pale color of shallow streets, so there are dark lines too.
 - Cars, buses and trains don't heed the water.
 
 ## A lift into the ground
