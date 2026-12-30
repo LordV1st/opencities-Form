@@ -62,7 +62,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
     return r;
   };
   const ride = (trip: string) => { const b = node("button", "display:block;width:100%;min-height:44px;margin-top:8px;padding:4px 10px;border:0;border-radius:var(--card-round,10px);background:var(--card-button,#17211c);color:var(--card-on-button,#fff);font:700 15px/1.2 system-ui,sans-serif;cursor:pointer", aboard!.name); b.addEventListener("click", () => { close(); aboard!.press(trip); }); return b; };
-  const foot = (text: string) => { const f = node("div", "margin-top:6px;padding-top:5px;border-top:1px solid var(--card-line,#e2e6e4);color:var(--card-soft,#66716c);font-size:11px", text); if (note) f.append(node("div", "margin-top:2px;color:var(--card-ink,#17211c);font-size:12px", note)); return f; };
+  const foot = (text: string) => { const f = node("div", "margin-top:6px;padding-top:5px;border-top:1px solid var(--card-line,#e2e6e4);color:var(--card-soft,#66716c);font-size:12px", text); if (note) f.append(node("div", "margin-top:2px;color:var(--card-ink,#17211c)", note)); return f; };
   const fill = () => {
     if (!what) return;
     const now = buses.clock(), minute = clockOf(now), trip = "bus" in what ? buses.trip(what.bus) : null, same = `${JSON.stringify(what)} ${minute} ${only} ${trip?.route}`;

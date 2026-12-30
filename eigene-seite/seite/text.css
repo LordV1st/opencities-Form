@@ -1,5 +1,6 @@
-/* The same colors as by day in karte.css. */
-:root{--page:#fffdfb;--ink:#211a18;--soft:#6a5e59;--line:#211a1826;--fill:#f3eeea;--accent:#a03427;--on-accent:#fff;--round:22px;--card:14px;color-scheme:light}
+/* The same colors as in karte.css. There is no map here whose light they could follow, so they are dark on a device that is set to dark. */
+:root{--page:#fffdfb;--ink:#211a18;--soft:#6a5e59;--line:#211a1826;--fill:#f3eeea;--accent:#a03427;--on-accent:#fff;--accent-ink:#a03427;--round:22px;--card:14px;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--page:#1f1c1e;--ink:#f6f1ee;--soft:#c0b5b0;--line:#ffffff29;--fill:#302c2e;--accent:#c65039;--accent-ink:#ffb09e}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -14,9 +15,10 @@ p,ul,address{margin:0 0 12px;max-width:66ch;overflow-wrap:anywhere}
 address{font-style:normal}
 ul{padding-left:20px}
 li{margin-bottom:6px}
-a{color:var(--accent);text-underline-offset:2px}
+a{color:var(--accent-ink);text-underline-offset:2px}
 a:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
-mark{background:#ffd978;color:inherit;padding:1px 5px;border-radius:4px}
-.draft{background:#ffd978;border-radius:var(--card);padding:12px 14px;max-width:none}
+mark,.draft{background:#ffd978;color:#211a18}
+mark{padding:1px 5px;border-radius:4px}
+.draft{border-radius:var(--card);padding:12px 14px;max-width:none}
 footer{padding-bottom:40px}
 footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}

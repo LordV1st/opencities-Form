@@ -30,9 +30,14 @@ test("every rule takes its colors from the top of karte.css, or it would be wron
   assert.deepEqual(own.map(([, rule]) => rule.trim()).filter((rule) => !FIXED.includes(rule)), [], RENAMED);
 });
 
-test("the pages with the legal texts have the colors of the day", () => {
-  const theirs = block(read("text.css"), ":root");
-  for (const [name, value] of Object.entries(theirs)) assert.equal(value, DAY[name], name);
+test("the pages with the legal texts have the same colors, by day and on a dark device", () => {
+  const text = read("text.css"), day = block(text, ":root"), dark = block(text.slice(text.indexOf("prefers-color-scheme:dark")), ":root");
+  for (const [name, value] of Object.entries(day)) { assert.equal(value, DAY[name], name); assert.equal(dark[name] ?? value, NIGHT[name], `${name} in the dark`); }
+  for (const color of [DAY, NIGHT].map((set) => set["--page"])) assert.ok(read("rahmen.html").includes(`content="${color}"`), `${color} for the bars of the browser`);
+});
+
+test("no words are smaller than 12 pixels", () => {
+  for (const file of ["karte.css", "text.css", "eingang.css", "../../packages/opencities/src/engine/bus-card.ts"]) assert.deepEqual([...read(file).matchAll(/font(?:-size)?:[^;}]*?([\d.]+)px/g)].filter(([, size]) => size > 0 && size < 12).map(([all]) => all), [], file);
 });
 
 test("words can be read on every surface, by day and at night", () => {

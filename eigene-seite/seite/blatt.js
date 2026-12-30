@@ -51,7 +51,7 @@ const goBack = () => {
   if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) focusOn([came, ...rest()]);
 };
 const draw = (focus) => {
-  const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at);
+  const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at), fresh = seen && ($("sheet").hidden || drawn !== page);
   if (seen && !inside && (focus || $("sheet").hidden)) came = at === document.body ? null : at;
   $("sheet").hidden = !seen;
   $("sheet").classList.toggle("card", Boolean(page?.card));
@@ -84,7 +84,7 @@ const draw = (focus) => {
     $("page").scrollTop = page.scroll ?? 0;
     if (moves) $("title").focus({ preventScroll: true });
   }
-  tell(seen ? stack[0] : null);
+  tell(seen ? stack[0] : null, fresh);
   if (inside && !seen) setTimeout(goBack);
 };
 /** Puts other pages in place of the ones that are open. What belongs to a card that goes away is let go on the map. */
@@ -93,7 +93,7 @@ const swap = (pages) => { const old = stack; stack = pages; return () => { for (
 const keep = () => { const page = stack.at(-1); if (page && page === drawn) page.scroll = $("page").scrollTop; };
 
 export const sheet = {
-  /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
+  /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and whether another one came up, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
   start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; if (wide.matches) stack = [home]; draw(); },
   get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
   /** The open pages that people can close one after the other, the one on the screen last. Beside the map the first list always stays, and on a phone it is gone once something covers it. */

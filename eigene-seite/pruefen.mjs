@@ -3170,7 +3170,21 @@ for (const [width, height] of { handy: [[390, 844], [360, 640], [320, 568]], que
   expect(!piled.length, `On ${width} × ${height}, a notice covers ${piled.join(" and ")}`);
 }
 await page.setViewportSize(viewport);
-await page.evaluate(() => { document.querySelector("#peek").hidden = true; const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
+// The panel behind "Ansicht" would lie over what people search for, so it goes. The card of a place, even one with a lot to say, ends below the buttons.
+if (what === "handy") {
+  await page.fill("#q", "Thomas-Morus-Gymnasium"); await page.waitForSelector("#hits li:not(.none)");
+  await page.press("#q", "Enter"); await page.waitForSelector("#sheet.card");
+  expect(await page.evaluate(() => document.querySelector("#look").getAttribute("aria-expanded") === "false" && !document.querySelector("#looks").offsetParent), "The panel of the view stays open over what people search for");
+  for (const [width, height] of [[390, 664], [375, 553], [360, 640], [320, 568]]) for (const alone of [false, true]) {
+    await page.setViewportSize({ width, height }); await page.evaluate((alone) => { document.querySelector("#peek").hidden = alone; }, alone); await wait(300);
+    const under = await page.evaluate(() => { const top = document.querySelector("#sheet").getBoundingClientRect().top; return [...document.querySelectorAll("#own button")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().bottom > top).map((b) => b.id); });
+    expect(!under.length, `On ${width} × ${height}, the card of a place covers ${under.join(" and ")}`);
+  }
+  await page.setViewportSize(viewport); await press("#look");
+  await press("#t-themen");
+  expect(await page.getAttribute("#look", "aria-expanded") === "false", "The panel of the view stays open over the themes");
+  await press("#close"); await page.press("#q", "Escape");
+} else await page.evaluate(() => { document.querySelector("#peek").hidden = true; const b = document.querySelector("#look"); if (b.offsetParent) b.click(); });
 if (what !== "quer") {
   await theme("Solaranlagen");
   expect(/\d+ größere Anlagen/.test(await page.textContent("#page")), "The theme of the solar plants doesn't say how many there are");

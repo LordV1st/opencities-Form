@@ -71,6 +71,8 @@ const inform = (words) => {
 /** Small print, as text or with links in it. */
 const small = (parts) => { const p = make("p", "", { className: "note" }); p.append(...[parts].flat()); return p; };
 const quiet = () => sheet.drop();
+/** Shows the buttons behind "Ansicht", or puts them away, because they would lie over the name or the card of whatever people turn to next. */
+const unroll = (open) => { $("tools").classList.toggle("open", open); $("look").setAttribute("aria-expanded", open); };
 /** Tells what changed at a building that people may still expect to be open. */
 const warn = ({ name, notice, text, source }) => inform({ name, notice, what: text, link: source });
 const picked = (it) => {
@@ -465,7 +467,7 @@ MEHR.body = () => {
   return [box, made, small(document.body.dataset.version)];
 };
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
-sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); changed(); }, () => [$("chips").querySelector(".on button"), canvas()]);
+sheet.start(ORTE, (root, fresh) => { if (fresh) unroll(false); for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); changed(); }, () => [$("chips").querySelector(".on button"), canvas()]);
 $("skip").onclick = () => $("t-orte").focus();
 for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
 
@@ -561,7 +563,7 @@ $("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CAN
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10 && !city?.gesture) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
 // A tap on the map frees it on a phone, unless it opened a card or a window. A theme stays on, and its button below the search opens its page again.
-const onTap = async () => { const { page } = sheet, mine = answer; if (touch.held || wide.matches || !page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); };
+const onTap = async () => { if (city.busCard()) unroll(false); const { page } = sheet, mine = answer; if (touch.held || wide.matches || !page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); };
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
@@ -570,7 +572,7 @@ $("city").addEventListener("keydown", (e) => {
   if (e.key === "Escape" && sheet.page?.card) sheet.close();
   if (e.key !== "Enter" || e.repeat) return;
   // What the view aims at stands in the ring that karte.css draws.
-  if (city.tap()) city.buses()?.enter(); else toast("Hier gibt es nichts zu öffnen.");
+  if (city.tap()) { unroll(false); city.buses()?.enter(); } else toast("Hier gibt es nichts zu öffnen.");
 });
 
 // Fingers zoom by themselves, so on a phone the two buttons wait among those of the view and leave the map more room. Whoever can't do that still finds them there.
@@ -579,7 +581,10 @@ $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
-$("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
+$("look").onclick = () => unroll(!$("tools").classList.contains("open"));
+/** Tells the styles how far down the buttons beside it reach, because "Umsehen" comes and goes. */
+const own = new ResizeObserver(() => document.body.style.setProperty("--own", `${Math.round($("own").getBoundingClientRect().bottom - $("view").getBoundingClientRect().top)}px`));
+for (const id of ["own", "view"]) own.observe($(id));
 /** The buttons and pages are dark while the map is, or they would dazzle, and in the photo mode, as in a camera. The bars of the browser take the color of the sky. */
 const darken = () => {
   const root = document.documentElement, dark = daytime.word === "Nacht" || document.body.classList.contains("shoots");
@@ -603,7 +608,7 @@ const snap = async () => {
   if (busy() || $("go").disabled) return;
   // Nobody should pass on where they are without knowing it. On a phone, the open buttons would stand in the picture.
   stopHere(); clear();
-  if ($("tools").classList.contains("open")) $("look").click();
+  unroll(false);
   // Whoever looks through the phone while they walk keeps that view, and turns it with a finger from now on.
   const through = Boolean(stroll?.on);
   if (through) { me.eyes(true); stroll.stop(); }
@@ -693,7 +698,7 @@ const choose = (h) => {
   // The map calls it a castle, and the theme knows more about it.
   const same = knowing.same(h);
   if (same) { shut(); clear(); $("q").value = ""; $("q").blur(); return visitIn(knowing, same.id); }
-  clear(); shut(); hint(); mark(-1);
+  clear(); shut(); hint(); unroll(false); mark(-1);
   $("q").value = h.name; $("q").blur();
   const n = active?.places?.indexOf(h) ?? -1;
   if (n >= 0) aim(n);

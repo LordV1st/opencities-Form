@@ -89,6 +89,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #chips svg{width:20px;height:20px}
 #chips .on{display:flex}
 #chips .on button{background:none;color:inherit}
+#chips .on button:first-child{padding-right:8px}
 #chips .on button+button{padding:0 10px 0 4px;margin-left:-6px}
 #leave{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:3;display:flex;gap:8px}
 #snap{padding:0 10px}
@@ -108,7 +109,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .group{display:grid;gap:2px;padding:4px;border-radius:var(--round)}
 .group:not(:has(button)){display:none}
 #height{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:12px;z-index:2;display:grid;justify-items:center;gap:6px}
-:is(#tools,#height) button{display:grid;place-items:center;align-content:center;gap:2px;padding:0;font-size:11.5px;letter-spacing:-.01em;line-height:1.1}
+:is(#tools,#height) button{display:grid;place-items:center;align-content:center;gap:2px;padding:0;font-size:12px;letter-spacing:-.02em;line-height:1.1}
 .group button{background:none}
 #tools button{width:58px;height:50px;border-radius:var(--inner)}
 #height button{width:62px;height:54px}
@@ -338,8 +339,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(120px + env(safe-area-inset-to
 }
 
 /* The sheet. */
-#sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - 76px);margin:0 8px 8px;background:var(--page);border-radius:var(--sheet);box-shadow:var(--shade);overflow:hidden}
-#sheet:not(.card,.full){max-height:min(64%,calc(100% - 76px))}
+#sheet{grid-area:view;align-self:end;justify-self:center;z-index:6;display:flex;flex-direction:column;width:calc(100% - 16px);max-width:520px;max-height:calc(100% - var(--free));margin:0 8px 8px;background:var(--page);border-radius:var(--sheet);box-shadow:var(--shade);overflow:hidden}
+#sheet:not(.card,.full){max-height:min(64%,calc(100% - var(--free)))}
 /* It reaches up to the search then, and what is between them would only show at its corners. */
 @media (max-width:559px){.reads:has(#sheet.full:not(.low,[hidden])) :is(#chips,#tools){visibility:hidden}}
 /* What a theme or a list shows is on the map, so its sheet opens with its first lines, and people pull it up for the rest. */
@@ -349,7 +350,9 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(120px + env(safe-area-inset-to
 /* A theme that tells a story takes more, and always the same, so that the map above it stays where it is. */
 #sheet.low.roomy:not(.card){height:clamp(176px,46%,350px);max-height:none}
 /* A card leaves the map even more room: its first sentence is enough. */
-#sheet{--low:186px}
+#sheet{--low:186px;--free:76px}
+/* Pulled up it still ends below the buttons of the map, where `--own` in karte.js says how far down they reach, and people scroll to the rest. */
+#sheet.card{--free:calc(var(--own,172px) + 14px)}
 #sheet.low.card{max-height:var(--low)}
 .low #page{overflow:hidden;touch-action:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),#0000);mask-image:linear-gradient(#000 calc(100% - 30px),#0000)}
 #pull svg{transition:transform .2s}
@@ -393,7 +396,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(120px + env(safe-area-inset-to
 @media (max-width:559px){.tiles .line,.two small{display:none}.list.two{grid-template-columns:1fr 1fr;gap:8px}.list.two>*{display:flex;align-items:center;min-height:46px;padding:4px 14px;border-radius:var(--card);font-size:15px}}
 /* One line for the sources, so that the map gets the rest. The page behind "Quellen" names them all. */
 @media (max-width:559px),(max-height:520px){#credit :is(.most,.more){display:none}}
-@media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:620px){#credit{padding-inline:6px;font-size:11.5px;word-spacing:-1px}#credit a[target]::after{content:"";content:"" / " (öffnet einen neuen Tab)";margin:0}}
+@media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:620px){#credit{padding-inline:4px;letter-spacing:-.02em;word-spacing:-1px}#credit a[target]::after{content:"";content:"" / " (öffnet einen neuen Tab)";margin:0}}
 .kinds{display:flex;flex-wrap:wrap;gap:8px}
 .pair{display:flex;flex-wrap:wrap;gap:6px}
 .pair:has(.slim){flex-wrap:nowrap}
@@ -632,7 +635,14 @@ dd{margin:0}
 /* On a phone held sideways, the lights reach into the corner of the weather. While they are open, it is theirs. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:899px){#tools.open~#weather{visibility:hidden}}
 /* A small phone: the buttons still end above the edge. */
-@media (orientation:portrait) and (max-height:620px),(orientation:landscape) and (max-height:370px) and (min-width:560px){#tools{gap:6px}#tools button{height:44px}#tools svg{width:20px;height:20px}}
+@media (orientation:portrait) and (max-height:660px),(orientation:landscape) and (max-height:370px) and (min-width:560px){#tools{gap:6px}#tools button{height:44px}#tools svg{width:20px;height:20px}}
+/* Held upright, it has the two that always show side by side, or a card would have to end far down. "Umsehen" gets a row of its own. */
+@media (orientation:portrait) and (max-height:660px){
+  #own{grid-template-columns:auto auto}
+  #tools #peek{order:1;grid-column:1/-1;width:auto}
+  #over{--rail:144px}
+  body:has(#sheet.low:not([hidden])) #hint{top:calc(var(--own) + 8px);right:10px;max-width:calc(100% - 20px)}
+}
 /* Where six colors or the columns of a table have no room beside each other. */
 @media (max-width:359px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   .swatches:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}
@@ -650,7 +660,7 @@ dd{margin:0}
   #tools{top:61px;display:flex;flex-wrap:wrap;justify-content:end;gap:4px}
   .group,.open #looks{display:flex;flex-wrap:wrap;justify-content:end;width:auto}
   #looks div+div{margin:0;padding:0;border:0}
-  #tools button{width:50px;height:44px;font-size:11px}
+  #tools button{width:54px;height:44px}
 }
 /* With its own colors, Windows would take away those that mean something. */
 @media (forced-colors:active){.badge,.legend i,.legend .ref,.swatches i,.items i,.bars b,.swings b,.cross i,#tells i{forced-color-adjust:none}button[aria-pressed=true],#hits li[aria-selected=true]{outline:3px solid Highlight}}
@@ -660,7 +670,10 @@ dd{margin:0}
 /* Whoever steers with a mouse has the arrow keys, so the round pad would only be in the way. */
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}:is(button,.list>a,.pair>a):not([aria-pressed=true],.main,.lead,.quiet,:disabled):hover,#menu button:not([aria-expanded=true]):hover svg,:is(#close,#pull):hover svg{background:var(--hover)}}
 /* The small map leaves no room there for both buttons in a row. */
+/* The theme that is on fits beside the buttons of the map there without its picture, which its sheet shows too. */
+@media (max-width:359px){#chips .on{max-width:100%}#chips .on button:first-child{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}#chips .on button:first-child svg{display:none}}
 @media (max-width:359px){#leave{flex-direction:column;align-items:flex-start}#street{top:calc(114px + env(safe-area-inset-top))}}
-@media (max-width:360px){#sheet:has(.picks~.swatches){--least:208px}.step b{font-size:20px}.tiles button{font-size:13px;gap:5px;padding-inline:5px}.tiles .badge{width:26px;height:26px}.pair{gap:4px}.pair>:not(.slim){padding-inline:6px;font-size:14px}.swatches>*{font-size:11.5px}}
+@media (max-width:389px){.tiles button{font-size:14px;gap:8px;padding-inline:8px}}
+@media (max-width:360px){#sheet:has(.picks~.swatches){--least:208px}.step b{font-size:20px}.tiles button{font-size:13px;gap:5px;padding-inline:5px}.tiles .badge{width:26px;height:26px}.pair{gap:4px}.pair>:not(.slim){padding-inline:6px;font-size:14px}.swatches>*{font-size:12px;letter-spacing:-.02em}}
 @media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#here svg{animation:none!important}#poster,#toast{transition:none}}
 @media (prefers-reduced-motion:no-preference){#sheet{animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(24px);opacity:.4}}}
