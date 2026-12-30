@@ -7,6 +7,8 @@ export type HereMark = ReturnType<typeof hereOf>;
 
 /** The shorter way around from one angle to another, in radians. */
 export const swing = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+/** Goes from one number toward another, by so much at most. */
+export const toward = (from: number, to: number, by: number) => from + THREE.MathUtils.clamp(to - from, -by, by);
 
 const BLUE = "vec3(0.10, 0.45, 0.91)";
 /** On the ground: a pale circle that shows how far off the spot may be, and a beam toward where the phone points. */
