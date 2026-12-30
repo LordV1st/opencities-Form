@@ -4,13 +4,13 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { metersFrom } from "../packages/opencities/src/builder/geo.mjs";
-import { fastest } from "../packages/opencities/src/engine/fastest.ts";
+import { waysOn } from "../packages/opencities/src/engine/fastest.ts";
 import { cornersOf } from "./seite/gitter.js";
-import { endsIn, lineOf, roadsOf, shownOf, streamsOf, TIMES, viewTo, wordsOf } from "./seite/pendler.js";
+import { endsIn, lineOf, shownOf, streamsOf, TIMES, viewTo, wordsOf } from "./seite/pendler.js";
 import { toward } from "./live/erde.js";
 import { minutesAt, sunAt } from "./seite/licht.js";
 
-const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")), file = json("./pendler.json"), net = json("./pendlerwege.json"), roads = roadsOf(net), { center } = json("../places/de/oelde/place.json"), place = (name) => file.places.find((p) => p.name === name), said = (name) => wordsOf(file, place(name), center);
+const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")), file = json("./pendler.json"), net = json("./pendlerwege.json"), { roads, list: streams } = streamsOf(file, net), { center } = json("../places/de/oelde/place.json"), place = (name) => file.places.find((p) => p.name === name), said = (name) => wordsOf(file, place(name), center);
 const sum = (way) => file.places.reduce((all, p) => all + p[way], 0);
 
 test("the numbers are those of the atlas, and no more people have a place than there are", () => {
@@ -25,12 +25,11 @@ test("the numbers are those of the atlas, and no more people have a place than t
 });
 
 test("everybody whose place is known has one light, which starts or ends in Oelde", () => {
-  const streams = streamsOf(file, net);
   assert.equal(streams.reduce((all, s) => all + s.flows.reduce((n, f) => n + f.ends.length, 0), 0), shownOf(file));
   for (const s of streams) for (const f of s.flows) { assert.equal(f.ends.length, place(s.id)[f.into ? "in" : "out"], s.id); const all = new Set(f.into ? net.work : net.homes); assert.ok(f.ends.every((end) => all.has(end)), s.id); }
-  assert.deepEqual(streams[1].notes.map((n) => n.text), ["1.433", "1.135"]);
-  assert.equal(streams.find((s) => s.id === "Hamm").notes.length, 1, "no number for those the atlas doesn't name");
-  assert.deepEqual(streamsOf(file, net), streams, "and the same ones each time");
+  assert.deepEqual(streams[1].flows.map((f) => f.note), ["1.433", "1.135"]);
+  assert.equal(streams.find((s) => s.id === "Hamm").flows.length, 1, "no number for those the atlas doesn't name");
+  assert.deepEqual(streamsOf(file, net).list, streams, "and the same ones each time");
 });
 
 test("lights spread over the squares by their numbers, and none starts where only few people live", () => {
@@ -43,7 +42,7 @@ test("lights spread over the squares by their numbers, and none starts where onl
 test("the roads fit the squares and the places, and everybody gets there and back", () => {
   assert.equal(net.squares, createHash("sha256").update(JSON.stringify([file.homes, file.work, file.places.map((p) => p.at)])).digest("hex").slice(0, 8), "run pendlerwege.mjs again");
   assert.deepEqual([net.places.length, net.homes.length, net.work.length], [file.places.length, file.homes.length, file.work.length]);
-  const away = metersFrom(center), corner = cornersOf(file.grid), at = [], far = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
+  const away = metersFrom(center), corner = cornersOf(file.grid), waysFrom = waysOn(net.spots, roads), at = [], far = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
   for (const { from, to, line, time } of roads) {
     for (const [end, spot] of [[from, line[0]], [to, line.at(-1)]]) { at[end] ??= away(spot); assert.ok(far(at[end], away(spot)) < 2, `junction ${end} is one spot`); }
     const long = line.slice(1).reduce((n, p, i) => n + far(away(p), away(line[i])), 0);
@@ -54,7 +53,7 @@ test("the roads fit the squares and the places, and everybody gets there and bac
   file.places.forEach((p, i) => {
     assert.ok(far(at[net.places[i]], away(p.at)) < 1200, `${p.name}: ${far(at[net.places[i]], away(p.at))}`);
     for (const home of [false, true]) {
-      const { time } = fastest(net.spots, roads, net.places[i], home), minutes = [...net.homes, ...net.work].map((n) => time[n] / 60);
+      const { time } = waysFrom(net.places[i], home), minutes = [...net.homes, ...net.work].map((n) => time[n] / 60);
       assert.ok(Math.min(...minutes) > p.km * 0.3 && Math.max(...minutes) < 12 + p.km * 1.4, `${p.name}: ${Math.min(...minutes)} to ${Math.max(...minutes)} minutes`);
     }
   });

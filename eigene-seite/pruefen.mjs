@@ -91,7 +91,7 @@ import { cornersOf } from "./seite/gitter.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
-import { roadsOf, shownOf } from "./seite/pendler.js";
+import { shownOf, streamsOf } from "./seite/pendler.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { PASSWORD, serve } from "./zeigen.mjs";
@@ -1970,7 +1970,7 @@ if (what === "pendler") {
     if (!turn) await shot(`${device}-gedreht`);
   }
   // Close to the middle of a place, its own people are most of those on the road.
-  const net = JSON.parse(readFileSync(join(root, "eigene-seite/pendlerwege.json"), "utf8")), last = roadsOf(net).find((r) => [r.from, r.to].includes(net.places[file.places.indexOf(beckum)]));
+  const net = JSON.parse(readFileSync(join(root, "eigene-seite/pendlerwege.json"), "utf8")), last = streamsOf(file, net).roads.find((r) => [r.from, r.to].includes(net.places[file.places.indexOf(beckum)]));
   await page.evaluate((at) => window.oelde.setCamera({ at, facing: 312, distance: 5000, rise: 1.2, lift: 0 }), last.line[last.line.length >> 1]);
   await wait(2000);
   const card = await tapDown(0.1, -0.4);
@@ -1994,7 +1994,15 @@ if (what === "pendler") {
   await wait(2500);
   expect(!/Novembertag/.test(await sky()) && all(await status()), "Another light doesn't take the November day off the map");
   await shot(`${device}-tag`);
-  // Whoever comes close to the town still chooses houses there, also beside a busy road, and no sign is in the way.
+  // The roads of the town are close together, and a tap on a house still means the house. These are five large ones.
+  for (const at of [[51.82624, 8.14712], [51.83106, 8.1347], [51.82953, 8.13561], [51.82825, 8.13466], [51.82965, 8.1344]]) {
+    await page.evaluate((to) => window.oelde.setCamera({ at: to, facing: 0, distance: 3500, rise: 1.3, lift: 0 }), at);
+    await wait(1200);
+    await page.evaluate(() => window.oelde.tap(0, 0));
+    await wait(300);
+    expect((await status()).chosen === null, `A tap on the house at ${at.join(", ")} chooses the stream to ${(await status()).chosen}`);
+  }
+  // Whoever comes closer finds no sign in the way.
   await page.evaluate((at) => window.oelde.setCamera({ at, facing: 0, distance: 700, rise: 1, lift: 0 }), center);
   await wait(3500);
   for (const [x, y] of [[0, 0], [0.3, 0.2], [-0.3, 0.3], [0.2, -0.2]]) { await page.evaluate((spot) => window.oelde.tap(...spot), [x, y]); await wait(300); expect((await status()).chosen === null, `A tap on the town at ${x}, ${y} chooses the stream to ${(await status()).chosen}`); }

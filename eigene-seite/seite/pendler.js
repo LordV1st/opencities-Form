@@ -1,6 +1,6 @@
 // Who commutes between Oelde and the places around it, from pendler.json, and the roads for their lights, from pendlerwege.json. Works without the page, so it can be tested.
 import { apart, toward } from "../live/erde.js";
-import { dice, number, sideOf } from "./bau.js";
+import { dice, number, ringOf, sideOf } from "./bau.js";
 
 /** Those who come to work in Oelde and those who leave for work: the color of their lights, and where they go to work. People who can't tell red from green still see the difference. */
 export const WAYS = {
@@ -9,8 +9,8 @@ export const WAYS = {
 };
 /** The two times of the day, on a Tuesday in November, when it is dawn at one and dusk at the other. The atlas doesn't know when anybody sets out. `says` is what the page tells about each, and `do` what everybody does then. */
 export const TIMES = [
-  { name: "Morgens um 7", icon: "i-dawn", when: Date.UTC(2024, 10, 5, 6), do: { in: "kommen herein", out: "fahren hinaus" }, back: false, says: "Jedes Licht ist ein Mensch auf dem Weg zur Arbeit. Ein Drittel der Menschen aus Oelde fährt hinaus, und fast genauso viele kommen herein. Ihre Straßen kennt niemand. Die Lichter nehmen den schnellsten Weg mit dem Auto." },
-  { name: "Abends um 5", icon: "i-moon", when: Date.UTC(2024, 10, 5, 16), do: { in: "fahren heim", out: "kommen zurück" }, back: true, says: "Jedes Licht ist ein Mensch auf dem Weg nach Hause. Wer morgens kam, fährt wieder hinaus, und wer hinausfuhr, kommt zurück. Ihre Straßen kennt niemand. Die Lichter nehmen den schnellsten Weg mit dem Auto." },
+  { name: "Morgens um 7", icon: "i-dawn", when: Date.UTC(2024, 10, 5, 6), do: { in: "kommen herein", out: "fahren hinaus" }, back: false, says: "Jedes Licht ist ein Mensch auf dem Weg zur Arbeit. Ein Drittel der Menschen aus Oelde fährt hinaus, und fast genauso viele kommen herein." },
+  { name: "Abends um 5", icon: "i-moon", when: Date.UTC(2024, 10, 5, 16), do: { in: "fahren heim", out: "kommen zurück" }, back: true, says: "Jedes Licht ist ein Mensch auf dem Weg nach Hause. Wer morgens kam, fährt wieder hinaus, und wer hinausfuhr, kommt zurück." },
 ];
 /** A view to a place shows the way up to so many meters. */
 const FAR = 16_000;
@@ -30,18 +30,13 @@ export function endsIn(squares, ends, count, seed) {
   for (let k = chosen.length - 1; k > 0; k--) { const other = Math.floor(random() * (k + 1)); [chosen[k], chosen[other]] = [chosen[other], chosen[k]]; }
   return chosen;
 }
-/** The roads of pendlerwege.json for `city.streams`. Each line there is written as its first point and the steps from there, in hundred thousandths of a degree. */
-export const roadsOf = ({ roads }) => roads.map(([from, to, time, oneWay, ...steps]) => {
-  const line = []; let lat = 0, lon = 0;
-  for (let i = 0; i < steps.length; i += 2) line.push([(lat += steps[i]) / 1e5, (lon += steps[i + 1]) / 1e5]);
-  return { from, to, time, oneWay: Boolean(oneWay), line };
-});
-/** The streams for `city.streams`, the largest first: in the morning, those who come end at work, and those who leave start at home. */
-export function streamsOf({ places, homes, work }, ends) {
-  return places.map(({ name, at, ...p }, i) => ({
-    id: name, name, at, end: ends.places[i], notes: waysOf(p).map((way) => ({ color: WAYS[way].color, text: number(p[way]) })),
-    flows: waysOf(p).map((way, k) => ({ color: WAYS[way].color, into: way === "in", ends: way === "in" ? endsIn(work, ends.work, p.in, i * 2 + k) : endsIn(homes, ends.homes, p.out, i * 2 + k) })),
-  }));
+/** What `city.streams` shows, from both files: the roads, and the streams with the largest first. In the morning, those who come end at work, and those who leave start at home. Lines of roads are written as their first point and the steps from there, in hundred thousandths of a degree. */
+export function streamsOf({ places, homes, work }, { roads, ...ends }) {
+  const spots = { in: [work, ends.work], out: [homes, ends.homes] };
+  return {
+    roads: roads.map(([from, to, time, oneWay, ...steps]) => ({ from, to, time, oneWay: Boolean(oneWay), line: ringOf(steps, [0, 0], 1e5) })),
+    list: places.map(({ name, at, ...p }, i) => ({ id: name, name, at, end: ends.places[i], flows: waysOf(p).map((way, k) => ({ color: WAYS[way].color, into: way === "in", note: number(p[way]), ends: endsIn(...spots[way], p[way], i * 2 + k) })) })),
+  };
 }
 
 /** What so many of 100 do, such as "kommen 14" or "kommt einer". */

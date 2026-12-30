@@ -105,16 +105,4 @@ export const homesIn = (scene) => tallHomesIn(scene).map(({ ring }) => ring);
 /** Numbers between 0 and 1 that are the same every time, so that a file only changes when the map does. */
 export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 
-/** A heap that gives back the cheapest thing first, as [cost, thing]. */
-export function cheapestFirst() {
-  const heap = [];
-  return {
-    get size() { return heap.length; },
-    push(cost, thing) { let i = heap.push(null) - 1; while (i) { const up = (i - 1) >> 1; if (heap[up][0] <= cost) break; heap[i] = heap[up]; i = up; } heap[i] = [cost, thing]; },
-    pop() {
-      const [top] = heap, last = heap.pop();
-      if (!heap.length) return top;
-      for (let i = 0; ;) { let c = 2 * i + 1; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (c >= heap.length || heap[c][0] >= last[0]) { heap[i] = last; return top; } heap[i] = heap[c]; i = c; }
-    },
-  };
-}
+export { cheapestFirst } from "../engine/fastest.ts";

@@ -13,10 +13,10 @@ const LIST = [
   { id: "near", name: "Near", at: [0, 10_000], end: 1, flows: [{ color: ORANGE, into: true, ends: [3, 3, 4] }, { color: BLUE, into: false, ends: [3, 4] }] },
   { id: "far", name: "Far", at: [20_000, 0], end: 2, flows: [{ color: BLUE, into: false, ends: [3] }] },
 ];
-const made = (still = false, list = LIST) => {
+const made = (still = false, list = LIST, left = false) => {
   const scene = new THREE.Scene(), tags = [], taps = [];
-  const streams = streamsOf({ list, roads: ROADS, scene, ground: (x) => x / 1000, decks: [], reach: 5000, uniforms: { uNight: { value: 1 }, uFar: { value: 1e6 } }, scale: { value: 800 }, dense: () => 2, spot: ([lat, lon]) => [lon, -lat], still, wake() {}, tag: ({ name: text }, at, tap) => { const tag = { text, at, tap }; tags.push(tag); return tag; }, untag: (tag) => tags.splice(tags.indexOf(tag), 1), tap: (id) => taps.push(id) });
-  const swarm = scene.children[0].children[0].geometry;
+  const streams = streamsOf({ list, roads: ROADS, left, scene, ground: (x) => x / 1000, decks: [], reach: 5000, uniforms: { uNight: { value: 1 }, uFar: { value: 1e6 } }, scale: { value: 800 }, dense: () => 2, spot: ([lat, lon]) => [lon, -lat], still, wake() {}, tag: (text, at, tap) => { const tag = { text, at, tap }; tags.push(tag); return tag; }, untag: (tag) => tags.splice(tags.indexOf(tag), 1), tap: (id) => taps.push(id) });
+  const swarm = scene.children[0].children.at(-1).geometry;
   /** The lights on their way: where each is, which way is right there, how much it shows and its color. */
   const going = () => Array.from({ length: swarm.instanceCount }, (_, i) => { const get = (name) => { const a = swarm.getAttribute(name); return Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k)); }, [x, y, z, beside] = get("aHead"), [wasX, , wasZ, see] = get("aTail"), [sideX, sideZ] = get("aSides"); return { x, y, z, beside, wasX, wasZ, see, sideX, sideZ, ink: get("aInk")[0] ? ORANGE : BLUE }; });
   return { streams, scene, tags, taps, going, seen: () => streams.status().all.map((s) => Math.round(s.seen * 100) / 100) };
@@ -115,10 +115,15 @@ test("without movement they are there at once and stand still", () => {
   assert.deepEqual([streams.status().back, seen()], [true, [1, 1]]);
 });
 
-test("the names of the places go when someone comes close to the city", () => {
-  const { streams, tags } = made(true);
-  streams.step(0, 0, 9000); assert.ok(tags.every((t) => t.from > 10_000 && t.whole));
-  streams.step(0, 0, 900); assert.ok(tags.every((t) => t.from < 10));
+test("the names of the places show from far away, as a whole, and not to someone close to the city", () => {
+  assert.ok(made().tags.every((t) => t.from > 10_000 && t.beyond > 1000 && t.whole));
+});
+
+test("where people drive on the left, so do the lights", () => {
+  const { streams, going } = made(true, LIST, true);
+  let some = 0;
+  drive(streams, 9000, () => { for (const { x, wasX, sideX, sideZ } of going()) if (x > 200 && x < 9800) { some++; assert.ok(Math.abs(sideX) < 0.01 && sideZ * (x - wasX) < -0.99); } });
+  assert.ok(some > 100);
 });
 
 test("a tap on a road finds the stream with the most people there, but not from close by", () => {

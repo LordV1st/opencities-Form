@@ -68,8 +68,8 @@ export const beyondOf = ({ center, box }) => {
 export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Loads something only when it is asked for, and only once. After an error it can be tried again. */
 export const lazy = (load) => { let got = null; return () => (got ??= load().catch((error) => { got = null; throw error; })); };
-/** An outline that a file keeps as whole millionths of a degree north and east, from the middle of the map and then from corner to corner. */
-export const ringOf = (steps, [lat, lon]) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([lat + (n += steps[i]) / 1e6, lon + (e += steps[i + 1]) / 1e6]); return ring; };
+/** An outline that a file keeps as whole millionths of a degree north and east, or as other parts of it, from the middle of the map and then from corner to corner. */
+export const ringOf = (steps, [lat, lon], parts = 1e6) => { const ring = []; let [n, e] = [0, 0]; for (let i = 0; i < steps.length; i += 2) ring.push([lat + (n += steps[i]) / parts, lon + (e += steps[i + 1]) / parts]); return ring; };
 /** The same the other way round, without the last corner, which repeats the first. */
 export const stepsOf = (ring, [lat, lon]) => {
   const out = [];

@@ -1,7 +1,7 @@
 import { nearer } from "./solar-shaders.ts";
 import { haze } from "./trail-shaders.ts";
 
-/** How many meters right of the middle of its road a light keeps at least, as cars do. From far away it is as many pixels as its line needs, so those who come never cover those who go. */
+/** How many meters right of the middle of its road the first line lies, as cars do. Each line is some pixels farther out, so those who come never cover those who go, from far away or from close by. */
 const LANE = 1.8;
 /** A spot on the right side of a road, `beside` pixels from its middle. `side` points to the right there. */
 const lane = /* glsl */ `
@@ -9,7 +9,7 @@ const lane = /* glsl */ `
   ${haze}
   ${nearer}
   float pixel(vec3 at) { return uDense * max(1.0, length((viewMatrix * vec4(at, 1.0)).xyz)) / uScale; }
-  vec3 onLane(vec3 at, vec2 side, float beside) { return at + vec3(side.x, 0.0, side.y) * max(${LANE.toFixed(1)}, beside * pixel(at)); }
+  vec3 onLane(vec3 at, vec2 side, float beside) { return at + vec3(side.x, 0.0, side.y) * (${LANE.toFixed(1)} + beside * pixel(at)); }
   // It lies on the road, and never dips into a hill that is drawn coarser. Places may be farther away than the camera draws anything. Their lights still show, behind everything else.
   void lay(vec4 mv) { pull(mv, 0.6 + 0.004 * length(mv.xyz)); gl_Position.z = min(gl_Position.z, gl_Position.w * 0.99999); }`;
 /** At night the lights add up, so a busy road is brighter. By day they cover what is behind them, because nothing glows against a bright ground. */
