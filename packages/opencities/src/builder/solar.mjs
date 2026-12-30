@@ -147,10 +147,10 @@ export function middleOf(i, areas, center) {
   return [center[0] + y / 111320, center[1] + x / (111320 * Math.cos((center[0] * Math.PI) / 180))].map((v) => Number(v.toFixed(6)));
 }
 
-/** The map of a place with the buildings that contributors wrote, its ground, and the colors of guessed roofs, if its style has them. */
-function mapOf(folder) {
-  const place = read(join(folder, "place.json")), shapes = join(folder, "buildings"), buildings = Object.fromEntries((existsSync(shapes) ? readdirSync(shapes).filter((f) => f.endsWith(".json")) : []).map((f) => { const b = read(join(shapes, f)); return [b.id, b]; }));
-  return { center: place.center, scene: applyEdits(sceneIn(folder), { buildings, businesses: [] }, place.center), hills: groundIn(folder).drawn, tiles: STYLES[place.style]?.tiles };
+/** The map of a place with the `buildings` that contributors wrote, its ground, and the colors of guessed roofs, if its style has them. */
+export function mapOf(folder) {
+  const ground = groundIn(folder), place = read(join(folder, "place.json")), shapes = join(folder, "buildings"), buildings = Object.fromEntries((existsSync(shapes) ? readdirSync(shapes).filter((f) => f.endsWith(".json")) : []).map((f) => { const b = read(join(shapes, f)); return [b.id, b]; }));
+  return { center: place.center, buildings, scene: applyEdits(sceneIn(folder, undefined, ground), { buildings, businesses: [] }, place.center), hills: ground.drawn, tiles: STYLES[place.style]?.tiles };
 }
 /** A map as `mapOf` gives it, and the roof over any spot of it, with the halls of `solar.json`. For whoever lays something else on the roofs. */
 export function drawnRoofs(folder) {

@@ -174,8 +174,15 @@ class Rounds(unittest.TestCase):
             box(model, 0.1, loose="loose")
             said, log = self.rounds(model, "--accept")
             self.assertIn("Hangs in the air: box.glb: a piece of 0.50 by 0.30 by 0.50 m is 30 cm away from everything", said)
-            self.assertIn("NOT ACCEPTED: 1 piece hangs in the air", said)
+            self.assertIn("NOT ACCEPTED: 1 instead of 0 pieces hang in the air", said)
             self.assertEqual(len(log[1]["loose"]), 1)
+
+            # What hung there before the work began doesn't stop anybody.
+            old = Path(folder) / "old" / "box.glb"
+            old.parent.mkdir()
+            box(old, 0.1, loose="loose")
+            self.assertIn("Hangs in the air", self.rounds(old)[0])
+            self.assertIn("say nothing against it", self.rounds(old, "--accept")[0])
 
     def test_a_building_that_moves_on_the_map(self):
         with tempfile.TemporaryDirectory() as folder:

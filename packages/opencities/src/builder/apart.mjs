@@ -43,8 +43,8 @@ export function groundIn(folder, { hills } = read(folder, "scene.json"), extras 
   const drawn = hillsIn(folder, { hills }), changed = hills && groundWith(hills, extras, read(folder, "place.json").center, drawn);
   return changed === hills ? { hills, drawn } : { hills: changed, drawn: hillsIn(folder, { hills: changed }, hills) };
 }
-/** The whole map of a place, with all its models and the ground that its extras change. For a place that isn't kept in parts it is what `scene.json` says. */
-export const sceneIn = (folder, extras) => putTogether(folder, (scene) => groundIn(folder, scene, extras));
+/** The whole map of a place, with all its models and the ground that its extras change. For a place that isn't kept in parts it is what `scene.json` says. Whoever has the `ground` from `groundIn` already can save working it out again. */
+export const sceneIn = (folder, extras, ground) => putTogether(folder, (scene) => ground ?? groundIn(folder, scene, extras));
 /** The map with its models where they stand, on the plain ground of `scene.json`. It is for commands that only ask what is where, and it also works while relief.json waits to be made again. */
 export const plainSceneIn = (folder) => putTogether(folder, ({ hills }) => ({ hills, drawn: hills }));
 function putTogether(folder, groundFor) {

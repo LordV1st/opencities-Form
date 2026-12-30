@@ -37,7 +37,7 @@ export function bahnhof() {
   // The corner between the two eastern wings has a roof of lead.
   add([[31, -34.2], [31.8, -34.2], [33.6, -32.4], [33.6, -31.6], [31, -31.6]], up(0), up(7.3), APRICOT); roof(LEAD, [30.2, -34.6, 7.4], [32, -34.6, 7.4], [34, -32.6, 7.4]); plane([[28.6, -28.9], [32, -34.7], [34.1, -32.5]], up(7.2), ([x, y]) => up(7.35 + max(0, (y + 34.7) * 0.42 + (34.1 - x) * 0.3)), LEAD, LEAD);
   // The chimney, and the roof lights.
-  body(23.25, 24.15, -36, -35.1, 8, 13.4, BRICK); body(23.1, 24.3, -36.15, -34.95, 13.4, 13.55, "#6d6a66"); body(23.35, 24.05, -35.9, -35.2, 13.8, 13.9, "#4c4a48");
+  body(23.25, 24.15, -36, -35.1, 8, 13.4, BRICK); body(23.1, 24.3, -36.15, -34.95, 13.4, 13.55, "#6d6a66"); body(23.35, 24.05, -35.9, -35.2, 13.8, 13.9, "#4c4a48"); for (const x of [23.4, 23.94]) for (const y of [-35.85, -35.31]) body(x, x + 0.06, y, y + 0.06, 13.55, 13.8, "#4c4a48");
   // The porch over the entrance: a low hipped roof of slate on four posts, and a strip to both sides of it.
   { const e = 3.55, apex = [15.4, -46.1, 4.5], back = [15.4, -44.6, 4.5]; roof(SLATE, [12, -48.6, e], [18.8, -48.6, e], apex); roof(SLATE, [18.8, -48.6, e], [18.8, -44.6, e], back, apex); roof(SLATE, [12, -44.6, e], [12, -48.6, e], apex, back); body(12.05, 18.75, -48.55, -44.95, 3.3, 3.42, WHITE); for (const u of [12.4, 14.5, 16.3, 18.4]) body(u - 0.14, u + 0.14, -48.4, -48.12, 0, 3.32, WHITE); }
   body(7.9, 12, -45.6, -44.9, 3.25, 3.4, "#cfcfca"); body(18.8, 23.3, -45.6, -44.9, 3.25, 3.4, "#cfcfca");

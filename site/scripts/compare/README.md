@@ -31,17 +31,17 @@ It takes `.glb` files, and `buildings/*.json`, `models/*.json` and `near/*.bin` 
 
 ## Does something hang in the air?
 
-A sign without its arm, or a hatch above the roof, is easy to miss in a picture. So every round also looks for pieces that touch neither the ground nor anything that stands on it, and names them with their size, how far they are from the nearest thing, and where to change them. While there is one, `--accept` doesn't accept. For a file of a place, the ground, the houses and the other models around it count too. A `.glb` file stands on its lowest spot.
+A sign without its arm, or a hatch above the roof, is easy to miss in a picture. So every round also looks for pieces that touch neither the ground nor anything that stands on it, and names them with their size, how far they are from the nearest thing, and where to change them. `--accept` doesn't accept when there are more of them than before the work began. For a file of a place, the ground, the houses and the other models around it count too. A `.glb` file stands on its lowest spot.
 
 ```sh
-npm run floating -- places/de/oelde                       # everything that people added, both versions of every model, in half a minute
+npm run floating -- places/de/oelde                       # everything that people added, both versions of every model, in a quarter of a minute
 npm run floating -- places/de/oelde kita-langstruempfe    # only this
 ```
 
-- **What counts as touching:** 5 cm for a building made of sections, 10 cm for a model, and 15 cm for its version for phones, because packing moves the corners a little. The numbers are in `TOUCH` in `site/scripts/floating.mjs`.
+- **What counts as touching:** 5 cm for a building made of sections, 10 cm for a model, and 15 cm for its version for phones, because packing moves the corners a little. The numbers are in `TOUCH` in `site/scripts/floating.mjs`. Buildings are measured as the viewer draws them, with their sloping roofs.
 - **What is left out:** pieces shorter than 30 cm, leaves and wire mesh, which are pictures with holes, and what is hidden on all sides.
 - **What it can't see:** a beam that is held at only one of its ends counts as held. Look at the picture for that.
-- **When it finds something:** let the piece reach what holds it, or add the arm, the post or the rail that is there in reality. On phones, thin ropes and rails may have been lost on the way. `thin: true` for `packNear` keeps them.
+- **When it finds something:** let the piece reach what holds it, or add the arm, the post or the rail that is there in reality. On phones, thin ropes and rails may have been lost when the model was packed. `thin: true` for `packNear` keeps them, and `putOnMap` in `site/scripts/art/oelde-park-kit.mjs` always does.
 - **When something slips through,** improve the check and add it to `site/tests/floating.test.mjs`, so that it is found the next time.
 
 ## Photos and drawings

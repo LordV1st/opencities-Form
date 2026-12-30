@@ -31,6 +31,8 @@ VIEWS, LIGHT = {"vorn": (0, 0), "schräg": (45, 25), "Seite": (90, 0), "hinten":
 # Kept back while someone works on a model, with light from the right. Every time they were used they move on, because whoever has seen them would work toward them.
 HELD, ON, LAMP = {"Abnahme 1": (215, 40), "Abnahme 2": (305, 12)}, 50, (0.7, 0.25, 0.65)
 SIZE, PHOTO = (1200, 900), 1600
+# So many pieces that hang in the air are named after a round.
+FEW = 10
 
 
 def asked():
@@ -80,9 +82,10 @@ def origin_of(model):
 def hanging(model):
     """A line for each piece of a model that hangs in the air. A file of a place is looked at where it stands. Any other .json file doesn't say where the ground is, so nothing is known about it."""
     place = model.resolve().parent.parent
-    if model.suffix != ".glb" and not (place / "place.json").is_file():
+    what = [model] if model.suffix == ".glb" else [place, model.name] if (place / "place.json").is_file() else None
+    if not what:
         return []
-    ran = subprocess.run(["node", ROOT / "site/scripts/floating.mjs", *([model] if model.suffix == ".glb" else [place, model.name])], capture_output=True, text=True)
+    ran = subprocess.run(["node", ROOT / "site/scripts/floating.mjs", *what], capture_output=True, text=True)
     if not ran.stdout:
         raise SystemExit(f"Can't tell whether something hangs in the air:\n{ran.stderr.strip()}")
     return ran.stdout.splitlines()[:-1]
@@ -160,9 +163,10 @@ def look_at_photos(shots, photos):
     return numbers, sheets.table(rows, [(sheets.OUT, "Modell ragt über"), (sheets.IN, "Modell fehlt"), (None, "Prozent: so viel der Fläche deckt sich")])
 
 
-def worse_in(entry):
-    """What speaks against the new version."""
-    loose = [f"{len(entry['loose'])} {'piece hangs' if len(entry['loose']) == 1 else 'pieces hang'} in the air"] if entry["loose"] else []
+def worse_in(entry, start):
+    """What speaks against the new version. What hung in the air when the work began is no reason, or some models could never be accepted."""
+    before, now = len(start.get("loose", [])) if start else 0, len(entry["loose"])
+    loose = [f"{now} instead of {before} pieces hang in the air"] if now > before else []
     photos = [f"photo {n} fits less well" for n, p in entry["photos"].items() if p["shared"][-1] < p["shared"][0] - 0.005]
     return loose + photos + [f"{n} shows more of the inside" for n, v in entry["views"].items() if v["inside_seen"][1] > v["inside_seen"][0] + 0.0005]
 
@@ -215,7 +219,7 @@ def main():
         if photos:
             entry["photos"], sheet = look_at_photos(photo_shots, photos)
             sheet.save(made / "photos.jpg", quality=88)
-        entry["worse"] = worse_in(entry)
+        entry["worse"] = worse_in(entry, start)
         shutil.copy(o.model, made / f"model{o.model.suffix}")
         into = keep / f"{entry['round']:02}"
         shutil.copytree(made, into, dirs_exist_ok=True)
@@ -235,8 +239,10 @@ def tell(now, log, start, into):
     for i, p in enumerate(now["places"], 1):
         x, y, z = p["at"]
         print(f"{i}. {p['view']}: {p['what']}, {' by '.join(map(size, p['size']))}, at x {x}, y {y}, z {z}{on_map(x, z) if on_map else ''}")
-    for line in now["loose"]:
+    for line in now["loose"][:FEW]:
         print(f"Hangs in the air: {line}")
+    if len(now["loose"]) > FEW:
+        print(f"... and {len(now['loose']) - FEW} more. `npm run floating` names them all.")
     first = {p["name"]: p for p in start["entries"]} if start else {}
     for name, p in now["photos"].items():
         so_far = [r["photos"][name]["shared"][-1] for r in log if name in r["photos"]] + p["shared"][-1:]

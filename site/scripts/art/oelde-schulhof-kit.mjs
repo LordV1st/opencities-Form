@@ -213,5 +213,5 @@ const floorTo = (v, step) => Math.floor(v / step) * step;
 /** Puts a yard on the map. `draw(Y, light)` draws it on its site; with `light` only what can be seen from far away. Where the ground is flat, `squares` makes the squares it is cut into that many times larger, and the file smaller. */
 export async function putYard(id, { site, spot, name, notes, source = PHOTOS, open, squares = 1, draw }) {
   const [lat, lon] = site.earth(spot);
-  await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, open, thin: true, draw: (m, light, phone) => draw(yard(site, m, squares * cell), light, phone) }, pictures);
+  await putOnMap(id, { name, spot: parkOf([(lon - CENTER[1]) * KX, (lat - CENTER[0]) * KY]), source, notes, open, draw: (m, light, phone) => draw(yard(site, m, squares * cell), light, phone) }, pictures);
 }
