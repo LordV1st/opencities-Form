@@ -54,7 +54,7 @@ export function chargingOf({ file, ground, scene, uniforms, dense, spot, still, 
 
   /** A station's dot stands over the middle of its posts. */
   const middles = stations.map((_, i) => { const own = posts.filter((p) => p.station === i), n = own.length; return new THREE.Vector3(own.reduce((s, p) => s + p.x, 0) / n, Math.max(...own.map((p) => p.y + p.tall)) + 2.5, own.reduce((s, p) => s + p.z, 0) / n); });
-  const dots = keep(dotsOf({ dots: stations.map((s, i) => ({ at: middles[i], wide: dotOf(Math.max(...pointsOf(s).map((p) => p.kw))), planned: false, says: 0 })), from: [25, 60], dense: uDense, asked: uAsked, show: { value: 0 } }));
+  const dots = keep(dotsOf({ dots: stations.map((s, i) => ({ at: middles[i], wide: dotOf(Math.max(...pointsOf(s).map((p) => p.kw))), says: 0 })), from: [25, 60], dense: uDense, asked: uAsked }));
   group.add(dots.points);
 
   let chosen: number | null = null, asked = false, states: ReadonlyMap<string, PointState> | null = null, filled = false;

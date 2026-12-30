@@ -139,8 +139,8 @@ const showTheme = (theme, still = false) => {
 /** Shows what a theme lays on the map, near where people looked before. */
 const overlook = (theme, goal) => {
   // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map. How much room there is for it shows only now.
-  const room = frame(), near = (spots, least, many, rise) => { const all = closest(spots, (spot) => apart(goal.at, spot), many); return all.length ? over(all, room, least, rise) : null; };
-  const pose = theme.over({ ...goal, above: (least) => above(goal, least), near }, city), { lift } = city.gaze();
+  const room = frame(), all = (spots, least, rise) => (spots.length ? over(spots, room, least, rise) : null), near = (spots, least, many, rise) => all(closest(spots, (spot) => apart(goal.at, spot), many), least, rise);
+  const pose = theme.over({ ...goal, above: (least) => above(goal, least), near, all }, city), { lift } = city.gaze();
   // A theme that is content with where they looked before gets exactly that view back, and not the one of the last theme.
   const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: facingOf(goal) } : null;
   if (to) { glide(to, () => { bound.landed = city.gaze().goal; }); mark(-1); bound.from = { lift, ...goal }; }

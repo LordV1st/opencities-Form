@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { MAKES, type Make, type Tower } from "./turbine-makes.ts";
 
 /** One turbine in `turbines.json`: its spot, how high its hub is and how wide its rotor in meters, its type, its power, and the day it started or should start. */
-export type Turbine = { id: string; at: [lat: number, lon: number]; hub: number; rotor: number; /** Missing when the register has no type. */ model?: string; kw: number; since?: string; planned?: string | true };
+export type Turbine = { id: string; at: [lat: number, lon: number]; hub: number; rotor: number; /** Missing when the register has no type. */ model?: string; kw: number; since?: string; planned?: string | true;
+  /** For one that isn't built: the day it was permitted or, without a permit, the day somebody applied for it. Then it is drawn paler. It `replaces` older ones when the application says so. */ permit?: string; asked?: string; replaces?: true };
 export type TurbineFile = { source: string; license: string; read: string; turbines: Turbine[] };
 
 /** A slice of a shape: where its middle is, half its width and height, how far it is turned, and how much it is shaped like a wing, from 0 to 1. */
@@ -108,10 +109,10 @@ function typical({ hub, rotor, model = "" }: Turbine): Make {
 export type Size = ReturnType<typeof sizesOf>;
 /** Every size of a turbine in meters: those of its type, or typical ones for its height and width. Some owners add the rotor or the power to the type, as in "NM 1000/60". */
 export function sizesOf(turbine: Turbine) {
-  const { hub, rotor, model = "" } = turbine, make = MAKES[model] ?? MAKES[model.replace(/\/\d+$/, "")] ?? typical(turbine), blade = rotor / 2, tower = typeof make.tower === "function" ? make.tower(hub) : make.tower, { concrete, lattice = false, green = false } = tower, { look, rack = 0, label } = make, drop = look === "drop";
+  const { hub, rotor, model = "" } = turbine, make = MAKES[model] ?? MAKES[model.replace(/\/\d+$/, "")] ?? typical(turbine), blade = rotor / 2, tower = typeof make.tower === "function" ? make.tower(hub) : make.tower, { concrete, lattice = false, green = false } = tower, { look, rack = 0, ring, label } = make, drop = look === "drop";
   const [back, front, wide, low, high] = make.house, [ahead, thick, nose] = make.hub, [chord, at, narrow] = make.blade, foot = lattice ? tower.foot / Math.SQRT2 : tower.foot / 2, neck = lattice ? tower.neck / Math.SQRT2 : tower.neck / 2;
   return {
-    look, label, hub, blade, chord, at, narrow, back, front, wide, low, high, ahead, thick, nose, drop, rack,
+    look, label, hub, blade, chord, at, narrow, back, front, wide, low, high, ahead, thick, nose, drop, rack, ring,
     /** Radii of the tower at its foot, under its house and where its concrete ends, and which share of its height that is. */
     foot, neck, lattice, waist: concrete ? concrete.wide / 2 : foot + (neck - foot) * JOINT, share: concrete ? Math.min(concrete.to / hub, 0.85) : JOINT, flare: concrete?.flare ?? 1,
     /** What the lower part of its tower is: 0 for steel, 1 for bare and 2 for painted concrete. */

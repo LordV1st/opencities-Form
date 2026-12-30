@@ -62,6 +62,24 @@ test("hands reach what they hold, and no arm is longer than it is", () => {
   }
 });
 
+test("no coat tears open below an arm that reaches up to the buttons of the lift", () => {
+  const file = bytesOf(CREW_CLOSE);
+  let from = 0;
+  for (const f of crew.FIGURES) {
+    const g = shapeOf(file, from, f.shapes[0]), [at, joint, hold] = ["aAt", "aJoints", "aHold"].map((n) => g.getAttribute(n).array), index = g.index.array, body = bodyOf(f), out = new Float32Array(NUMBERS);
+    from += sizeOf(f.shapes[0]);
+    /** How long the edges of the triangles are in a pose, in meters. */
+    const edges = (act) => {
+      poseOf(body, { ...still, ...act }, out);
+      const spots = Array.from({ length: at.length / 4 }, (_, i) => [0, 4, 8].map((row) => [0, 1, 2, 3].reduce((sum, k) => { const m = joint[i * 4 + k] * 12 + row; return sum + (hold[i * 4 + k] / 255) * ((out[m] * at[i * 4] + out[m + 1] * at[i * 4 + 1] + out[m + 2] * at[i * 4 + 2]) / 1e4 + out[m + 3]); }, 0)));
+      return Array.from(index, (a, i) => far(spots[a], spots[index[i % 3 === 2 ? i - 2 : i + 1]]));
+    };
+    const rest = edges(), up = { much: 1, point: [0, 0.35, 1], palm: [0, -1, 0.3] }, now = edges({ left: { ...up, at: [0.145, 1.85, 0.53] }, right: { ...up, at: [-0.145, 1.85, 0.53] } });
+    const torn = now.filter((long, i) => rest[i] > 0.004 && long > 5 * rest[i]).length, most = now.reduce((most, long, i) => Math.max(most, long - rest[i]), 0);
+    assert.ok(torn < 10 && most < 0.09, `${f.name}: ${torn} edges get more than five times as long, and one ${(most * 100).toFixed(1)} cm longer`);
+  }
+});
+
 const ways = [[0, 0, 300, 0, 0, 400], [100, 100, 600, 50], [0, 0, 500, 0]].map(wayOf);
 
 test("passers walk from door to door and back, and never jump", () => {

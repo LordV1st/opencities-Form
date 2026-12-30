@@ -412,6 +412,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .legend button{width:calc(100% + 16px);padding:0 8px;margin:0 -8px;font-weight:400;text-align:left;background:none!important}
 .legend button[aria-pressed=true]{background:var(--gold)!important}
 .legend i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid #6b4a43}
+.legend .ring{border:5px solid #3385e0;border-radius:50%}
 .legend .ref{flex:none;min-width:46px;padding:2px 6px;border-radius:5px;color:#000;font-size:14px;text-align:center}
 .legend span{flex:1}
 .legend small{font-size:14px;color:#6b4a43;font-variant-numeric:tabular-nums}
@@ -440,7 +441,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .items span{flex:1;font-weight:600}
 .items small{display:block;font-size:14px;font-weight:400;color:#6b4a43}
 .bars{list-style:none;padding:0}
-.bars li{display:grid;grid-template-columns:92px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
+.bars li{display:grid;grid-template-columns:98px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
 .bars b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px #6b4a43}
 .bars small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
 /* Bars that go up and down from one line, with a number at the end of each. */

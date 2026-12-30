@@ -4,7 +4,7 @@ import math
 import bpy, bmesh, numpy as np
 from mathutils import Vector
 
-from mesh import JOINTS, NAMES, applied, corners, holds, pieces, smooth, spread, strongest, triangles
+from mesh import JOINTS, NAMES, applied, corners, group, holds, pieces, smooth, spread, strongest, triangles
 
 #: How each kind of cloth falls: how long, how much larger than the body it is cut, how stiff it is when it stretches and bends, and how much of its shape it keeps.
 CLOTH = {
@@ -45,13 +45,6 @@ def pose(o, how, back=False):
 def firm(o):
     o.modifiers.new("firm", "COLLISION")
     o.collision.thickness_outer, o.collision.cloth_friction = .002, 10
-
-
-def group(o, name, weights):
-    g = o.vertex_groups.new(name=name)
-    for i in np.nonzero(weights > 0)[0]:
-        g.add([int(i)], float(weights[i]), "REPLACE")
-    return name
 
 
 def finer(o):

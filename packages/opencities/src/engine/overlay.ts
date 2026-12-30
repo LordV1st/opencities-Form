@@ -133,8 +133,8 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     if (!dotted.length) return;
     dots = dotsOf({ dots: dotted.map((i) => {
       const { flat, middle: [x, y, z], glow = 0, dot, line, color } = areas[i], across = 2 * Math.max(...flat.map((p) => Math.hypot(p.x - x, p.z - z)));
-      return { at: new THREE.Vector3(x, y + Math.max(OVER, glow), z), wide: dot!, planned: false, ink: line ?? color, later: Math.max(1, across / SMALL), of: whole(i) };
-    }), from: DOTS, dense: uDense, asked: uOn, show: { value: 0 } });
+      return { at: new THREE.Vector3(x, y + Math.max(OVER, glow), z), wide: dot!, ink: line ?? color, later: Math.max(1, across / SMALL), of: whole(i) };
+    }), from: DOTS, dense: uDense, asked: uOn });
     scene.add(dots.points);
   };
   /** The area that a tap on this one means. */

@@ -31,6 +31,8 @@ export const LINE_COLORS = ["#e34948", "#2a78d6", "#1baa62", "#eda100", "#8a5bd6
 export const colorOf = (line: number) => LINE_COLORS[line % LINE_COLORS.length];
 const NEAR = 650, AGAIN = 90, /** Whoever gets in does so this many seconds before the bus leaves, while its doors are open. */ EARLY = 12, HEIGHT = 0.14, CELLS = 24, KINDS = ["bus", "small", "van"] as const;
 /** Companies whose city buses wear colors of their own, which vehicle-shaders.ts paints. */
+/** From so many pixels on the screen from its middle to its ends, a bus is large enough to be meant by a tap. From high over the whole city nobody sees one. */
+const SEEN = 2.5;
 const PAINTED = [/Regionalverkehr Münsterland/];
 const FONT = "\"Arial Narrow\", \"Roboto Condensed\", system-ui, sans-serif";
 
@@ -344,10 +346,10 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean, clear: () => number): What | null {
       let best: What | null = null, near = 1, wall: number | null = null;
       const per = height / (2 * Math.tan((camera.fov * Math.PI) / 360)), tryAt = (x: number, y: number, z: number, meters: number, least: number, found: What) => {
-        const far = camera.position.distanceTo(spot.set(x, y, z));
+        const far = camera.position.distanceTo(spot.set(x, y, z)), wide = (meters * per) / far;
         spot.project(camera);
-        if (spot.z > 1) return;
-        const off = Math.hypot((spot.x * 0.5 + 0.5) * width - px, (0.5 - spot.y * 0.5) * height - py) / (Math.max(least, (meters * per) / far) + slack);
+        if (spot.z > 1 || ("bus" in found && wide < SEEN)) return;
+        const off = Math.hypot((spot.x * 0.5 + 0.5) * width - px, (0.5 - spot.y * 0.5) * height - py) / (Math.max(least, wide) + slack);
         if (off < near && !("bus" in found && far > (wall ??= clear()) + 3)) { near = off; best = found; }
       };
       for (const m of moving.values()) if (!street || Math.hypot(m.x - camera.position.x, m.z - camera.position.z) < 160) tryAt(m.x, m.y + 1.6 * m.size, m.z, m.shape.long * 0.4 * m.size, 6, { bus: m.key });
