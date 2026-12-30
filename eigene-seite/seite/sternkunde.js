@@ -1,7 +1,8 @@
 // What there is to find in the sky over Oelde, and what to say about it. Works without the page and without the map, so it can be tested.
 import { number, wayOf } from "./bau.js";
-import { aheadOf, arrowOf, heavenAt, passesOver, risesFrom, seenIn, spotOf, stationAt, STARRY, times, wayOver } from "./gestirne.js";
+import { aheadOf, arrowOf, heavenAt, moonTo, passesOver, PLANETS, risesFrom, seenIn, spotOf, stationAt, times, wayOver } from "./gestirne.js";
 import { clock } from "./laden.js";
+import { riseOf } from "./ortung.js";
 
 /** So many degrees over the horizon something can be found, even if a house may still hide it. */
 const LOW = 2;
@@ -10,6 +11,8 @@ const REACH = { star: 4, planet: 7, figure: 12, moon: 8, iss: 9 };
 /** What is worth a button besides the moon, the station and the planets, as far as it comes up in the next 24 hours. */
 const BEST = ["wagen", "Polarstern", "Ori", "Cas", "Cyg", "Leo", "Sirius", "Wega"];
 const MOON = "mond", ISS = "iss";
+/** Works something out for a moment, and then not again for ten minutes unless it is about something else. */
+const lasting = (work) => { let last = [], got; return (now, about) => { const step = Math.floor(now / 600_000); if (last[0] !== step || last[1] !== about) { got = work(now, about); last = [step, about]; } return got; }; };
 /** Where something stands, in words. */
 const placed = (at) => { const { up, toward } = spotOf(at); return `${Math.round(up)} Grad hoch im ${wayOf(toward)}en`; };
 const round = (n, to) => number(Math.round(n / to) * to);
@@ -26,20 +29,20 @@ export function skyOf(chart, place) {
   /** The arrow to something at one of the moments that `heavenAt` gives. */
   const to = (id) => (is) => (id === MOON ? is.moon.at : fixed.has(id) ? times(is.frame, fixed.get(id).arrow) : is.planets.find((p) => p.id === id)?.at);
   const kindOf = (id) => (id === MOON ? "moon" : id === ISS ? ISS : fixed.get(id)?.kind ?? "planet");
-  let ahead = null, passes = null;
-  /** The next 24 hours and the next times that the station comes over. Both take a moment to work out, so they stay for ten minutes. */
-  const soon = (now) => { const step = Math.floor(now / 600_000); if (ahead?.step !== step) ahead = { step, list: aheadOf(place, now) }; return ahead.list; };
-  const over = (track, now) => { const step = Math.floor(now / 600_000); if (passes?.track !== track || passes.step !== step) passes = { track, step, list: passesOver(track, place, now) }; return passes.list.filter((p) => p.to > now); };
+  /** How the page calls everything that has a button. */
+  const called = (id) => fixed.get(id)?.name ?? { [MOON]: "Mond", [ISS]: "ISS" }[id] ?? PLANETS.find((p) => p[0] === id)[1];
+  /** The next 24 hours, when the moon comes up and when the station comes over. */
+  const soon = lasting((now) => aheadOf(place, now)), moonrise = lasting((now) => risesFrom((when) => moonTo(place, when), now)), passes = lasting((now, track) => passesOver(track, place, now));
   /** The next pass that people can see, or else just the next one. */
-  const passOf = (track, now) => { const all = over(track, now); return all.find((p) => p.seen) ?? all[0] ?? null; };
+  const passOf = (track, now) => { const all = passes(now, track).filter((p) => p.to > now); return all.find((p) => p.seen) ?? all[0] ?? null; };
 
   return {
-    /** Everything at a moment: the sky as `heavenAt` gives it, the space station while it is over the horizon, and whether stars show. */
-    at(when, track = null) { const is = heavenAt(place, when), station = stationAt(track, place, when); return { ...is, when, dark: spotOf(is.sun).up <= STARRY, station: station?.at[2] > 0 ? station : null }; },
+    /** Everything at a moment: the sky as `heavenAt` gives it, and the space station while it is over the horizon. */
+    at(when, track = null) { const station = stationAt(track, place, when); return { ...heavenAt(place, when), station: station?.at[2] > 0 ? station : null }; },
     /** What a phone can point at then, each with an arrow, with how many degrees beside it still count, and whether it is so `large` that nobody needs a ring around it. */
     things(is) {
       const list = [[MOON, is.moon.at], [ISS, is.station?.at], ...(is.dark ? [...is.planets.map((p) => [p.id, p.at]), ...[...fixed.keys()].map((id) => [id, to(id)(is)])] : [])];
-      return list.filter(([, at]) => at && spotOf(at).up > LOW).map(([id, at]) => { const kind = kindOf(id); return { id, to: at, reach: REACH[kind], large: kind === "figure" }; });
+      return list.filter(([, at]) => at && riseOf(at) > LOW).map(([id, at]) => { const kind = kindOf(id); return { id, to: at, reach: REACH[kind], large: kind === "figure" }; });
     },
     /** What to say about something that a phone points at. */
     tell(id, is) {
@@ -56,23 +59,22 @@ export function skyOf(chart, place) {
       const all = [{ id: MOON, when: ready.has(MOON) ? now : seenIn(list, to(MOON), true)?.when }, ...(track ? [{ id: ISS, when: ready.has(ISS) ? now : pass?.from }] : []), ...rest].filter((f) => f.when);
       // The moon and the station are what most people look for, so they always come first.
       const first = (f) => (f.id === MOON || f.id === ISS ? 0 : f.when);
-      return all.sort((a, b) => first(a) - first(b)).map((f) => ({ ...f, name: f.id === MOON ? "Mond" : f.id === ISS ? "ISS" : fixed.get(f.id)?.name ?? is.planets.find((p) => p.id === f.id).name, now: f.when === now }));
+      return all.sort((a, b) => first(a) - first(b)).map((f) => ({ ...f, name: called(f.id), now: f.when === now }));
     },
-    /** What to say about something that doesn't show at a moment, and when it does: a title, a text and the time, or for the station its whole `pass`. */
+    /** What to say about something that doesn't show at a moment, and when it does: a title, a text and the time, and for the station that of its highest point and its whole `pass`. */
     later(id, now, track = null) {
-      const moonAt = (when) => heavenAt(place, when).moon, next = id === ISS ? null : seenIn(soon(now), to(id), id === MOON);
       if (id === ISS) {
         const pass = passOf(track, now);
         if (!pass) return { title: "Heute keine ISS über Oelde", text: "In den nächsten 24 Stunden kommt sie nicht vorbei." };
-        const { dark } = this.at(pass.top.when), eye = pass.seen ? "Ein heller Punkt, der nicht blinkt." : dark ? "Im Erdschatten, also für das Auge unsichtbar." : "Am Tag, also für das Auge unsichtbar.";
-        return { title: pass.seen ? `Die ISS ist um ${clock(pass.from)} Uhr zu sehen` : `ISS über Oelde um ${clock(pass.from)} Uhr`, text: `Von ${wayOf(pass.start)}en nach ${wayOf(pass.end)}en, bis ${Math.round(pass.top.up)} Grad hoch. ${eye}`, when: pass.from, pass };
+        const { from, start, end, top, seen } = pass, eye = seen ? "Ein heller Punkt, der nicht blinkt." : heavenAt(place, top.when).dark ? "Im Erdschatten, also für das Auge unsichtbar." : "Am Tag, also für das Auge unsichtbar.";
+        return { title: seen ? `Die ISS ist um ${clock(from)} Uhr zu sehen` : `ISS über Oelde um ${clock(from)} Uhr`, text: `Von ${wayOf(start)}en nach ${wayOf(end)}en, bis ${Math.round(top.up)} Grad hoch. ${eye}`, when: top.when, pass };
       }
+      const next = seenIn(soon(now), to(id), id === MOON), when = next?.when;
       if (id === MOON) {
-        const { phase } = moonAt(next?.when ?? now), rises = risesFrom((when) => moonAt(when).at, now);
-        return { title: next ? `Der Mond zeigt sich ab ${clock(next.when)} Uhr` : "Der Mond steht heute zu tief", text: rises ? `Er geht um ${clock(rises.when)} Uhr im ${wayOf(rises.toward)}en auf, als ${phase.replace(/^\w+(?= )/, (word) => word.toLowerCase())}.` : `${phase}.`, when: next?.when };
+        const { phase } = (next ?? heavenAt(place, now)).moon, rises = moonrise(now);
+        return { title: next ? `Der Mond zeigt sich ab ${clock(when)} Uhr` : "Der Mond steht heute zu tief", text: rises ? `Er geht um ${clock(rises.when)} Uhr im ${wayOf(rises.toward)}en auf, als ${phase.replace(/^\w+(?= )/, (word) => word.toLowerCase())}.` : `${phase}.`, when };
       }
-      const name = fixed.get(id)?.name ?? heavenAt(place, now).planets.find((p) => p.id === id).name;
-      return next ? { title: `${name}: ab ${clock(next.when)} Uhr`, text: `Dann ${placed(to(id)(next))}.`, when: next.when } : { title: `${name}: heute nicht zu sehen`, text: "Steht in den nächsten 24 Stunden nur am Tag oder zu tief am Himmel." };
+      return next ? { title: `${called(id)}: ab ${clock(when)} Uhr`, text: `Dann ${placed(to(id)(next))}.`, when } : { title: `${called(id)}: heute nicht zu sehen`, text: "Steht in den nächsten 24 Stunden nur am Tag oder zu tief am Himmel." };
     },
     /** The way of the station over the sky around a moment. */
     way: (track, when) => wayOver(track, place, when),

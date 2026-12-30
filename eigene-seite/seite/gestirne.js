@@ -1,6 +1,8 @@
 // Where the moon, the planets, the stars and the space station stand over Oelde at some moment. Works without the page, so it can be
 // tested against what NASA's own service says for the same spot. All arrows have length 1 and count to the east, to the north and up,
 // like those of `poseOf` in ortung.js. The stars are written down for the year 2000, and `frame` turns them to where they are now.
+import { sunAt } from "./licht.js";
+import { bearing, riseOf } from "./ortung.js";
 
 const RAD = Math.PI / 180, DAY = 86_400_000, MINUTE = 60_000, { sin, cos, hypot } = Math;
 /** Turns an arrow, such as one of the lists of stars with `frame`. */
@@ -8,7 +10,7 @@ export const times = (m, v) => m.map((row) => dot(row, v));
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], long = (v) => hypot(...v), unit = (v) => { const far = long(v); return v.map((n) => n / far); }, less = (a, b) => a.map((v, i) => v - b[i]);
 /** An arrow from two angles in degrees, and back: how high it points, and in which direction of the compass. */
 export const arrowOf = (lon, lat) => [cos(lat * RAD) * cos(lon * RAD), cos(lat * RAD) * sin(lon * RAD), sin(lat * RAD)];
-export const spotOf = ([east, north, up]) => ({ up: Math.asin(Math.min(1, Math.max(-1, up))) / RAD, toward: ((Math.atan2(east, north) / RAD) + 360) % 360 });
+export const spotOf = (at) => ({ up: riseOf(at), toward: (bearing(at) + 360) % 360 });
 /** Days and centuries since noon on the first day of the year 2000. */
 const daysAt = (when) => when / DAY - 10957.5, agesAt = (when) => daysAt(when) / 36525;
 
@@ -27,7 +29,7 @@ function around([lat, lon], when) {
   return [[-s, c, 0], [-sl * c, -sl * s, cl], [cl * c, cl * s, sl]];
 }
 /** The same for directions of the year 2000, as the lists of stars have them. */
-export const frameAt = (place, when) => { const now = wobbled(when); return around(place, when).map((row) => [0, 1, 2].map((i) => row[0] * now[0][i] + row[1] * now[1][i] + row[2] * now[2][i])); };
+const frameAt = (place, when) => { const now = wobbled(when); return around(place, when).map((row) => [0, 1, 2].map((i) => row[0] * now[0][i] + row[1] * now[1][i] + row[2] * now[2][i])); };
 
 /** The half width of the earth at its equator in kilometers, and how much flatter it is. */
 const EARTH = 6378.137, FLAT = 0.00669438;
@@ -75,18 +77,28 @@ const HALF = 7;
 /** The word for the moon that has gone so many degrees since it was new. */
 export const phaseOf = (gone) => { const at = ((gone % 360) + 360) % 360, near = Math.round(at / 90) * 90; return PHASES[Math.abs(at - near) <= HALF ? (near / 45) % 8 : Math.floor(at / 90) * 2 + 1]; };
 
+/** The way to the moon from a spot on the ground, in kilometers. */
+const moonWay = (place, when) => times(around(place, when), less(moonFrom(when), standing(place, when)));
+/** Only the arrow to the moon, for whoever asks about many moments. */
+export const moonTo = (place, when) => unit(moonWay(place, when));
+/** The arrow from the earth to the sun, for directions of the year 2000. */
+const sunFrom = (when) => unit(planetFrom("erde", when).map((v) => -v));
+
+/** How far below the horizon the sun has to be so that stars show, in degrees. */
+const STARRY = -8;
 const AU = 149_597_870.7;
 /**
  * The sun, the moon and the planets over a spot, each with the arrow `at` that points to it. `sun` is one too, and `moon.sun` the
- * one from the moon to the sun, which says which part of it shines. `lit` is how much of the moon that is, from 0 to 1. `far` counts kilometers.
+ * one from the moon to the sun, which says which part of it shines. `lit` is how much of the moon that is, from 0 to 1. `far` counts
+ * kilometers, and `dark` says whether stars show.
  */
 export function heavenAt(place, when) {
-  const frame = frameAt(place, when), here = around(place, when), earth = planetFrom("erde", when), toSun = earth.map((v) => -v), sun = unit(times(frame, toSun));
-  const moonAway = times(here, less(moonFrom(when), standing(place, when))), moon = unit(moonAway), fromMoon = unit(less(times(frame, toSun).map((v) => v * AU), moonAway)), lit = (1 - dot(moon, fromMoon)) / 2;
+  const frame = frameAt(place, when), earth = planetFrom("erde", when), toSun = earth.map((v) => -v), sun = unit(times(frame, toSun));
+  const moonAway = moonWay(place, when), moon = unit(moonAway), fromMoon = unit(less(times(frame, toSun).map((v) => v * AU), moonAway)), lit = (1 - dot(moon, fromMoon)) / 2;
   // How far the moon has gone since it was new. It counts along the way of both, seen from the north.
   const pole = times(frame, leaned([0, 0, 1])), east = [pole[1] * sun[2] - pole[2] * sun[1], pole[2] * sun[0] - pole[0] * sun[2], pole[0] * sun[1] - pole[1] * sun[0]];
   return {
-    frame, sun, moon: { at: moon, sun: fromMoon, pole, lit, far: long(moonAway), phase: phaseOf(Math.atan2(dot(moon, east), dot(moon, sun)) / RAD) },
+    when, dark: riseOf(sun) <= STARRY, frame, sun, moon: { at: moon, sun: fromMoon, pole, lit, far: long(moonAway), phase: phaseOf(Math.atan2(dot(moon, east), dot(moon, sun)) / RAD) },
     planets: PLANETS.map(([id, name, color]) => {
       const from = planetFrom(id, when), way = less(from, earth), [far, out] = [long(way), long(from)], angle = Math.acos(Math.min(1, dot(way, from) / (far * out))) / RAD;
       return { id, name, color, at: unit(times(frame, way)), far: far * AU, mag: BRIGHT[id](angle) + 5 * Math.log10(far * out) };
@@ -110,7 +122,7 @@ function stationFrom({ from, spots }, when) {
 export function stationAt(track, place, when) {
   const from = track && stationFrom(track, when);
   if (!from) return null;
-  const now = wobbled(when), way = times(around(place, when), less(times(now, from), standing(place, when))), sun = unit(planetFrom("erde", when).map((v) => -v)), along = dot(from, sun);
+  const now = wobbled(when), way = times(around(place, when), less(times(now, from), standing(place, when))), sun = sunFrom(when), along = dot(from, sun);
   return { at: unit(way), far: long(way), high: long(from) - 6371, lit: along > 0 || long(from.map((v, i) => v - along * sun[i])) > 6400 };
 }
 /** The way that the station takes over the sky around a moment, from horizon to horizon, as one arrow every ten seconds, or null while it is below. */
@@ -118,7 +130,6 @@ export function wayOver(track, place, when) {
   const at = (t) => { const is = stationAt(track, place, t); return is && is.at[2] > 0 ? is.at : null; }, walk = (by) => { const all = []; for (let t = when + by, a; (a = at(t)); t += by) all.push(a); return all; }, here = at(when);
   return here && [...walk(-10_000).reverse(), here, ...walk(10_000)];
 }
-const sunUp = (place, when) => Math.asin(unit(times(frameAt(place, when), planetFrom("erde", when).map((v) => -v)))[2]) / RAD;
 /** Each time that the space station goes over a spot in the 24 hours after a moment: when it comes and goes, from which direction to which, its highest point `top`, and whether people can see it for a while. Without the sun on it, or by day, they can't. */
 export function passesOver(track, place, now) {
   if (!track?.spots.length) return [];
@@ -135,7 +146,7 @@ export function passesOver(track, place, now) {
     if (!pass) all.push((pass = { from: when, start: spot.toward, top: { when, ...spot }, shines: 0 }));
     pass.to = when; pass.end = spot.toward;
     if (spot.up > pass.top.up) pass.top = { when, ...spot };
-    if (is.lit && sunUp(place, when) < DARK) pass.shines += STEP;
+    if (is.lit && sunAt(place, when).up < DARK) pass.shines += STEP;
   }
   return all.filter((p) => p.to - p.from > MINUTE).map(({ shines, ...p }) => ({ ...p, seen: shines > MINUTE }));
 }
@@ -143,12 +154,12 @@ export function passesOver(track, place, now) {
 /** The moon over a spot as the light of the map needs it: how high it stands and in which direction, in degrees, and how much of it shines. */
 export const moonOver = (place, when) => { const { moon } = heavenAt(place, when); return { ...spotOf(moon.at), lit: moon.lit }; };
 
-/** How high something has to stand so that houses don't hide it, in degrees, and how far below the horizon the sun has to be so that stars show. */
-export const CLEAR = 12, STARRY = -8;
-/** The sky over a spot now and every ten minutes of the next 24 hours, and whether stars show then. */
-export const aheadOf = (place, now) => Array.from({ length: 145 }, (_, i) => { const STEP = 10 * MINUTE, when = i ? (Math.floor(now / STEP) + i) * STEP : now, is = heavenAt(place, when); return { ...is, when, dark: spotOf(is.sun).up <= STARRY }; });
+/** How high something has to stand so that houses don't hide it, in degrees. */
+const CLEAR = 12;
+/** The sky over a spot now and every ten minutes of the next 24 hours. */
+export const aheadOf = (place, now) => Array.from({ length: 145 }, (_, i) => { const STEP = 10 * MINUTE; return heavenAt(place, i ? (Math.floor(now / STEP) + i) * STEP : now); });
 /** The first of these moments when something stands high enough for people to see it, or nothing. `at` gives its arrow for one of them. The moon also shows by day. */
-export const seenIn = (ahead, at, byDay = false) => ahead.find((is) => (byDay || is.dark) && spotOf(at(is)).up >= CLEAR);
+export const seenIn = (ahead, at, byDay = false) => ahead.find((is) => (byDay || is.dark) && riseOf(at(is)) >= CLEAR);
 /** When something comes up over the horizon next, and where, or null if it doesn't within a day. */
 export function risesFrom(at, now) {
   const STEP = 5 * MINUTE, low = (when) => at(when)[2] < 0;

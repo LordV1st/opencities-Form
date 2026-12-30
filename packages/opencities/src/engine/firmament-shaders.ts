@@ -3,9 +3,9 @@ import { painted } from "./sky.ts";
 /** What everything in the sky shares. It is as far away as can be, so it only has a direction, and houses and hills are drawn over it. */
 const sky = /* glsl */ `
   ${painted}
-  uniform float uStorm, uNight, uThrough;
-  /** How much of what is up there people see. Clouds hide it, but for whoever looks around the map shows what is behind them. */
-  float seen(vec3 d) { return mix(mix(1., painted(d).a, uDrawn) * (1. - uStorm), 1., .8 * uThrough); }`;
+  uniform float uStorm, uNight, uNames;
+  /** How much of what is up there people see. Clouds hide it, but whoever looks for something, with its name, sees what is behind them. */
+  float seen(vec3 d) { return mix(mix(1., painted(d).a, uDrawn) * (1. - uStorm), 1., .8 * uNames); }`;
 const place = /* glsl */ `
   uniform float uScale, uDense;
   /** The size of the picture in pixels of the page. */
@@ -44,18 +44,18 @@ export const starFragment = /* glsl */ `
 /** The lines of the constellations, and the way of the space station. */
 export const lineVertex = /* glsl */ `
   attribute vec3 aEnd; attribute vec2 aSide; attribute float aFigure;
-  uniform mat3 uTurn; uniform vec4 uInk; uniform vec2 uMark; uniform float uApart, uShow;
+  uniform mat3 uTurn; uniform vec4 uInk; uniform float uMarked, uStrong, uApart;
   varying vec4 vInk; varying float vSide; flat varying float vWide;
   ${sky} ${place}
   void main() {
-    vec3 a = uTurn * position, b = uTurn * aEnd, d = aSide.x < .5 ? a : b, way = b - a; bool marked = aFigure == uMark.x;
+    vec3 a = uTurn * position, b = uTurn * aEnd, d = aSide.x < .5 ? a : b, way = b - a; bool marked = aFigure == uMarked;
     // A line leaves the stars at both of its ends alone.
     way *= min(.2, uApart / length(way)); a += way; b -= way;
     a = mat3(viewMatrix) * a; b = mat3(viewMatrix) * b;
     const float LEAST = -.02;
-    vWide = 1.1 + (marked ? 1.1 * uMark.y : 0.); vSide = aSide.y * (vWide * .5 + 1.);
-    vInk = mix(uInk, vec4(1., .79, .3, .95), marked ? uMark.y : 0.);
-    vInk.a *= uShow * smoothstep(-.02, .1, d.y) * smoothstep(.6, 1., uNight) * seen(normalize(d));
+    vWide = 1.1 + (marked ? 1.1 * uStrong : 0.); vSide = aSide.y * (vWide * .5 + 1.);
+    vInk = mix(uInk, vec4(1., .79, .3, .95), marked ? uStrong : 0.);
+    vInk.a *= uNames * smoothstep(-.02, .1, d.y) * smoothstep(.6, 1., uNight) * seen(normalize(d));
     if (a.z > LEAST && b.z > LEAST) { gl_Position = NOWHERE; return; }
     // What lies behind the eye would turn up on the wrong side.
     if (a.z > LEAST) a = mix(b, a, (LEAST - b.z) / (a.z - b.z)); else if (b.z > LEAST) b = mix(a, b, (LEAST - a.z) / (b.z - a.z));
@@ -100,6 +100,6 @@ export const nameVertex = /* glsl */ `
     gl_Position = ahead.z < 0. && aInk.a > .01 ? at : NOWHERE;
   }`;
 export const nameFragment = /* glsl */ `
-  uniform sampler2D uNames; varying vec2 vUv; varying vec4 vInk;
+  uniform sampler2D uSheet; varying vec2 vUv; varying vec4 vInk;
   // The picture holds the letters in one color and the dark around them in the other.
-  void main() { vec2 much = texture2D(uNames, vUv).rg; gl_FragColor = vec4(vInk.rgb * much.r, max(much.r, much.g * .75)) * vInk.a; }`;
+  void main() { vec2 much = texture2D(uSheet, vUv).rg; gl_FragColor = vec4(vInk.rgb * much.r, max(much.r, much.g * .75)) * vInk.a; }`;

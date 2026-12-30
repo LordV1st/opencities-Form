@@ -57,7 +57,8 @@ const over = (up: number, toward: number) => directionOf(Math.max(up, 25 + 0.45 
 /** The night under the real moon. A thin or a low one lights less, and once it has set there is no beam and no shadow. The sky makes up for some of that, so that people still find their way. */
 function moonlit(night: Hour, { up, toward, lit }: NonNullable<Sun["moon"]>): Hour {
   const much = smoothstep(up, 0, 10) * (0.4 + 0.6 * lit), some = (v: Spot, by: number): Spot => [v[0] * by, v[1] * by, v[2] * by];
-  return { ...night, sun: over(up, toward), disc: directionOf(up, toward), beam: some(night.beam, much), glare: some(night.glare, much), dark: night.dark * much, shade: some(night.shade, 1 + 0.3 * (1 - much)) };
+  // All shadows are drawn anew when it moves on, so they do that by whole degrees, and not at all without a moon.
+  return { ...night, sun: much ? over(Math.round(up), Math.round(toward)) : night.sun, disc: directionOf(up, toward), beam: some(night.beam, much), glare: some(night.glare, much), dark: night.dark * much, shade: some(night.shade, 1 + 0.3 * (1 - much)) };
 }
 
 /** The light of a moment, between the two lights above whose sun is a little lower and a little higher. */

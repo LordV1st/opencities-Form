@@ -1,6 +1,6 @@
 // What a phone points at when someone holds it up to the sky: an aircraft, a star, the moon. Everything here only counts, so a test can check it.
 import { number, wayOf } from "./bau.js";
-import { bearing, swing } from "./ortung.js";
+import { bearing, riseOf, swing } from "./ortung.js";
 
 const DEGREES = 180 / Math.PI, dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 /** Whoever holds a phone up doesn't hit exactly, and its compass is often off by some degrees. So many degrees from the middle still count. */
@@ -10,8 +10,6 @@ const HOLD = 4;
 
 /** An arrow that says over the ground where someone looks. Straight up the phone has no direction any more, and the lower edge of the picture says it. */
 const facingOf = ({ ahead, up }) => (Math.abs(ahead[2]) < 0.97 ? ahead : up.map((v) => (ahead[2] > 0 ? -v : v)));
-/** How many degrees an arrow points over the horizon. */
-const riseOf = ([, , up]) => Math.asin(Math.min(1, Math.max(-1, up))) * DEGREES;
 
 /**
  * Where each aircraft is, seen from `eye` by a phone that points `ahead` with the edge of its picture `up`, see `poseOf` in
@@ -34,7 +32,7 @@ export const sighted = (eye, pose, planes) => {
 
 /** The one in the middle, or null. `held` is the id of the one that was there before. A single star right there counts more than the constellation around it. */
 export const aimedAt = (all, held) => {
-  const worth = (p) => (p.off - (p.id === held ? HOLD : 0) * (p.reach / HIT)) / p.reach, first = all.reduce((a, b) => (a && worth(a) <= worth(b) ? a : b), null);
+  const worth = (p) => p.off / p.reach - (p.id === held ? HOLD / HIT : 0), first = all.reduce((a, b) => (a && worth(a) <= worth(b) ? a : b), null);
   return first && worth(first) < 1 ? first : null;
 };
 /** The one that people see best, because it is the closest. */

@@ -213,7 +213,7 @@ const come = async (theme, id, { still = () => true, most = Infinity } = {}) => 
 /** The same for what people chose from a list. */
 const visitIn = async (theme, id) => { showTheme(theme, true); await laying; const still = () => active === theme; if (still()) void come(theme, id, { still }); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
-const sky = (day) => { daytime.lend(day); weather.blow(); };
+const sky = (day) => { daytime.lend(day); weather.blow(); }, glance = (day) => { daytime.glance(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what changes the map, what its colors mean, what there is to know, and where the data comes from. A phone shows only the first lines, and whoever sees colors on the map needs those first. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
   const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: (pose) => overlook(theme, looksAt(), pose), sky, pour, middle, ear, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
@@ -240,7 +240,8 @@ const view3d = async (load, what) => { try { await (await load())({ ...what, cit
 const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
-/** The real stars, planets and moon. They come with the first night on the map, or as soon as someone looks around. Without them the sky has stars of its own. */
+/** The real stars, planets and moon. They come with the first night on the map, once it had so many milliseconds for its houses, or as soon as someone looks around. Without them the sky has stars of its own. */
+const SOON = 3000;
 let stars = null;
 const starry = lazy(async () => { const { starSky } = await import("./sternhimmel.js"); await starSky.mount(city); return (stars = starSky); }), withStars = () => starry().catch((error) => { console.error(error); return null; });
 /** The phone as a window, from himmel.js for the map and from handy.js for whoever walks: the view goes where it points. */
@@ -555,12 +556,14 @@ $("here").onclick = async () => {
 };
 /** Looks around from the own spot, with the phone as a window. The spot stays on, and so does the theme: whoever has the aircraft on hears which one is there. */
 $("peek").onclick = async () => {
-  const self = mine;
-  if (!(await windowed(forSky)) || mine !== self) return;
+  const self = mine, opens = windowed(forSky);
+  // The sky loads meanwhile.
+  if (!active?.raise) void withStars();
+  if (!(await opens) || mine !== self) return;
   const theme = active?.raise ? active : null;
   clear(); flight++; letGo();
   skies.start({
-    city, hint, toast, beyond, planes: Boolean(theme), sky, stars: theme ? null : withStars(),
+    city, hint, toast, beyond, planes: Boolean(theme), glance, stars: theme ? null : withStars(),
     behind: () => (daytime.live && daytime.word === "Nacht" && weather.clouds > 0.6 ? "Über Oelde sind gerade Wolken. Die Karte zeigt, was dahinter steht." : ""),
     // The compass has learned north by now, so the view is there at once.
     phone: (viewer) => { self.viewer = viewer; viewer.onSpot(self); if (self.pose) viewer.onPose(self.pose); return () => { self.viewer = null; }; },
@@ -600,7 +603,7 @@ $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
 $("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
-const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); if (stars) stars.fresh(); else if (city && daytime.word === "Nacht") void withStars(); };
+const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); if (stars) stars.fresh(); else if (city && daytime.word === "Nacht") setTimeout(withStars, SOON); };
 $("light").onclick = () => daytime.turn();
 shine();
 // Whoever held the map still doesn't want its shadows to move either.
@@ -868,7 +871,9 @@ $("jump").onclick = () => me?.jump();
 /** Whoever walks sees with their own eyes where the phone points, until the next press. */
 $("gaze").onclick = async () => {
   if (stroll?.on) return stroll.stop();
-  if (!(await windowed(forWalk)) || stroll.on) return;
+  const opens = windowed(forWalk);
+  void withStars();
+  if (!(await opens) || stroll.on) return;
   $("gaze").setAttribute("aria-pressed", true);
   // The sky over them has its names until they look over their shoulder again.
   void withStars().then((sky) => { if (stroll.on) sky?.look(true); });

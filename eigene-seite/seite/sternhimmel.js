@@ -13,16 +13,16 @@ const sky = skyOf(chart, KARTE.center), live = follow("iss", () => {});
 const FAST = 10;
 /** While nothing moves fast, everything gets its new place this often, in milliseconds. */
 const REST = 1000;
-let /** What draws it, once the map has it. */ drawn = null, /** What stands where, and when it was worked out. */ is = null, done = 0, /** A pass that runs by itself: from when to when, and when that began. */ runs = null, /** The way of the station, and the moments that it is for. */ way = null, looks = false;
+let /** What draws it, once the map has it. */ drawn = null, /** What stands where, what of it a phone can point at, and when that was worked out. */ is = null, things = [], done = 0, /** A pass that runs by itself: from when to when, and when that began. */ runs = null, /** The way of the station, and the moments that it is for. */ way = null, looks = false;
 /** The moment that the sky shows. The clock of the map only ticks once a minute, which is too slow for the station. */
 const moment = () => (runs ? Math.min(runs.to, runs.from + (performance.now() - runs.began) * FAST) : daytime.live ? Date.now() : daytime.when);
 const track = () => live.state.data;
 const place = () => {
   const when = moment();
-  is = sky.at(when, track());
+  is = sky.at(when, track()); things = sky.things(is);
   if (!is.station) way = null; else if (!way || when < way.from || when > way.to) { const spots = sky.way(track(), when); way = { spots, from: when - 600_000, to: when + 600_000 }; }
   done = performance.now();
-  drawn?.show({ ...is, path: looks && way ? way.spots : null });
+  drawn?.show({ ...is, path: way?.spots });
 };
 
 /** While someone looks around, what moves fast has its new place in each picture. */
@@ -31,18 +31,18 @@ const go = () => { next = requestAnimationFrame(go); if (runs || is.station || p
 
 export const starSky = {
   /** The map is there. */
-  async mount(city) { drawn = await city.firmament({ ...chart, face: new URL(face, import.meta.url).href }); place(); },
+  async mount(city) { drawn = await city.firmament({ ...chart, moon: { id: "mond", name: "Mond", face: new URL(face, import.meta.url).href }, station: { id: "iss", name: "ISS" } }); place(); },
   /** The map shows another time. */
   fresh: place,
   /** Someone looks around with the phone, or not any more. For them the sky has its names, everything moves on by itself, and the page asks where the station is. */
   look(on) {
     looks = on; runs = null;
-    drawn?.dress({ names: on, through: on, mark: null });
+    drawn?.dress({ names: on, mark: null });
     if (on) live.start(); else live.stop();
     cancelAnimationFrame(next); (on ? go : place)();
   },
   /** Everything that a phone can point at right now. */
-  things: () => sky.things(is),
+  things: () => things,
   /** Lets something stand out. */
   mark: (id) => drawn?.dress({ mark: id }),
   /** What there is to find, by name and with the time. */

@@ -2351,7 +2351,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!chart) return null;
       const { firmamentOf } = await import("./firmament.ts");
       if (gone() || mine !== charted) return null;
-      return (firmament = firmamentOf({ chart, scene: city.scene, sky: city.pictures.uniforms, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, still, wake }));
+      const next = await firmamentOf({ chart, renderer, camera, scene: city.scene, sky: city.pictures.uniforms, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, still, wake });
+      if (gone() || mine !== charted) { next.dispose(); return null; }
+      firmament = next;
+      const { show, dress } = next;
+      return { show, dress };
     },
     /** Where each of them is drawn right now, and which one is chosen, or null while nobody sees any. */
     planeStatus: () => { const now = planes?.status(); return now ? { ...now, all: now.all.map((p) => ({ ...p, at: latLon(p.x, p.z) })) } : null; },

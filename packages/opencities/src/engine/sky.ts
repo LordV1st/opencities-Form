@@ -5,7 +5,7 @@ import type { Hour } from "./light.ts";
 /** The picture of the sky in a direction: its color, and how much of what is behind the clouds shines through them. */
 export const painted = /* glsl */ `
   uniform sampler2D uDome, uNextDome;
-  uniform float uBlend, uDrawn, uPlain;
+  uniform float uBlend, uDrawn;
   vec4 painted(vec3 d) {
     vec2 at = vec2(atan(d.z, d.x) * .15915494 + .5, sqrt(asin(clamp(d.y, 0., 1.)) * .63661977));
     return mix(textureLod(uDome, at, 0.), textureLod(uNextDome, at, 0.), uBlend);
@@ -13,7 +13,7 @@ export const painted = /* glsl */ `
 
 export const dome = /* glsl */ `
   ${painted}
-  uniform float uReal;
+  uniform float uPlain, uReal;
   uniform mat3 uEquator;
   vec3 film(vec3 x) {
     vec3 c = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);

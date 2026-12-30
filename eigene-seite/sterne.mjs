@@ -9,15 +9,15 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { cells } from "../packages/opencities/src/builder/buses.mjs";
 import { getBytes, getJson } from "../packages/opencities/src/builder/net.mjs";
+import { arrowOf } from "./seite/gestirne.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), RAD = Math.PI / 180;
 /** From Oelde, whatever is farther south than this never gets over the houses, in degrees. */
 const SOUTH = -36;
 /** The faintest star that people see from a small town, as a magnitude. A smaller number is brighter. */
 const FAINT = 5.5;
-const arrow = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
 /** How many degrees two spots are apart. */
-const apart = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(...arrow(...a).map((v, i) => v - arrow(...b)[i])) / 2)) / RAD;
+const apart = (a, b) => 2 * Math.asin(Math.min(1, Math.hypot(...arrowOf(...a).map((v, i) => v - arrowOf(...b)[i])) / 2)) / RAD;
 
 // ---- The stars, from Wikidata. ESA's own catalog may not be used for everything, and nobody says what holds for Yale's.
 const QUERY = `PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX p: <http://www.wikidata.org/prop/> PREFIX ps: <http://www.wikidata.org/prop/statement/> PREFIX pq: <http://www.wikidata.org/prop/qualifier/>
@@ -33,13 +33,8 @@ const real = ([ra, dec]) => dec > SOUTH && ra !== dec;
 // Bright ones have to be in the catalog of the Hipparcos satellite too, or stars that exploded centuries ago would shine again.
 const found = rows.map(([mag, ra, dec, kind, band, listed]) => ({ at: [Number(ra), Number(dec)], mag: Number(mag), color: colorOf(kind), sure: Boolean(band), listed })).filter((s) => s.color >= 0 && real(s.at) && (s.listed || s.mag > 2.9)).sort((a, b) => b.sure - a.sure || a.mag - b.mag);
 /** Without the parts of double stars, which people see as one. */
-const stars = [], near = new Map(), cell = ([ra, dec]) => arrow(ra, dec).map((v) => Math.floor(v * 50));
-for (const star of found) {
-  const [x, y, z] = cell(star.at), around = [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => [-1, 0, 1].flatMap((k) => near.get(`${x + i},${y + j},${z + k}`) ?? [])));
-  if (around.some((s) => apart(s.at, star.at) < 0.05)) continue;
-  stars.push(star);
-  near.set(`${x},${y},${z}`, [...(near.get(`${x},${y},${z}`) ?? []), star]);
-}
+const stars = [];
+for (const star of found) if (!stars.some((s) => apart(s.at, star.at) < 0.05)) stars.push(star);
 stars.sort((a, b) => a.mag - b.mag);
 if (stars.length < 1800) throw new Error(`Only ${stars.length} stars. Has the answer changed?`);
 
@@ -57,7 +52,7 @@ const LINES = "https://cdn.jsdelivr.net/npm/d3-celestial@0.7.35/data/constellati
 const GERMAN = { And: "Andromeda", Aql: "Adler", Aqr: "Wassermann", Ari: "Widder", Aur: "Fuhrmann", Boo: "Bärenhüter", Cam: "Giraffe", Cap: "Steinbock", Cas: "Kassiopeia", Cep: "Kepheus", Cet: "Walfisch", CMa: "Großer Hund", CMi: "Kleiner Hund", Cnc: "Krebs", Col: "Taube", Com: "Haar der Berenike", CrA: "Südliche Krone", CrB: "Nördliche Krone", Crt: "Becher", Crv: "Rabe", CVn: "Jagdhunde", Cyg: "Schwan", Del: "Delfin", Dra: "Drache", Equ: "Füllen", Eri: "Eridanus", For: "Chemischer Ofen", Gem: "Zwillinge", Her: "Herkules", Hya: "Wasserschlange", Lac: "Eidechse", Leo: "Löwe", Lep: "Hase", Lib: "Waage", LMi: "Kleiner Löwe", Lyn: "Luchs", Lyr: "Leier", Mon: "Einhorn", Oph: "Schlangenträger", Ori: "Orion", Peg: "Pegasus", Per: "Perseus", PsA: "Südlicher Fisch", Psc: "Fische", Pup: "Achterdeck des Schiffs", Pyx: "Schiffskompass", Scl: "Bildhauer", Sco: "Skorpion", Sct: "Schild", Ser: "Schlange", Sex: "Sextant", Sge: "Pfeil", Sgr: "Schütze", Tau: "Stier", Tri: "Dreieck", UMa: "Großer Bär", UMi: "Kleiner Bär", Vir: "Jungfrau", Vul: "Füchschen", Ant: "Luftpumpe" };
 /** Those that nobody finds without a chart. They have their lines, but no name in the picture. */
 const PLAIN = new Set(["Cam", "Lyn", "Lac", "Sex", "LMi", "Vul", "Equ", "Sct", "Scl", "For", "Pyx", "Ant", "Mon", "CVn", "Crt", "Com", "CrA", "Col", "Pup", "PsA", "Sge", "Tri"]);
-const whole = (v) => Math.round(v * 100), middle = (spots) => { const [x, y, z] = [0, 1, 2].map((i) => spots.reduce((sum, s) => sum + arrow(...s)[i], 0)); return [((Math.atan2(y, x) / RAD + 360) % 360), Math.atan2(z, Math.hypot(x, y)) / RAD].map(whole); };
+const whole = (v) => Math.round(v * 100), middle = (spots) => { const [x, y, z] = [0, 1, 2].map((i) => spots.reduce((sum, s) => sum + arrowOf(...s)[i], 0)); return [((Math.atan2(y, x) / RAD + 360) % 360), Math.atan2(z, Math.hypot(x, y)) / RAD].map(whole); };
 const parts = new Map();
 for (const { id, geometry } of (await getJson(LINES)).features) {
   const lines = geometry.coordinates.map((line) => line.map(([ra, dec]) => [(ra + 360) % 360, dec]));
