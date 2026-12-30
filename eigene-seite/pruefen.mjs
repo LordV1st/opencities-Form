@@ -1772,6 +1772,33 @@ if (what === "ziehen") {
   await tap(await middleOf("#title")); expect((await still()).height === list.height, "A tap on the title moves the sheet");
   expect(!(await drag(250)).open, "A list that someone pulls down stays open");
   await press("#t-orte"); await still(); await tap(await middleOf("#close")); expect(!(await now()).open, "The × does nothing after someone has pulled the sheet");
+  // No spot of the sheet is dead for a finger. While people read, the page scrolls, and from its start on the way down the sheet comes along.
+  const box = (of) => page.locator(of).boundingBox(), read = () => page.evaluate(() => document.querySelector("#page").scrollTop), scroll = (to) => page.evaluate((y) => { document.querySelector("#page").scrollTop = y; }, to);
+  await press("#chips .on button"); await press("#pull"); await still();
+  const inside = async () => { const { x, y, height } = await box("#page"); return [x + 60, y + height * 0.4]; };
+  expect(!(await drag(110, { spot: await inside(), during: follows(110, 16) })).tall, "A finger that pulls an open page down from its start doesn't bring the sheet down");
+  await press("#pull"); await still(); await scroll(120);
+  const [px, py] = await inside(), stays = async (words) => { const { height } = await now(); expect(height === tall.height, `${words}: the sheet is ${height} px high and not ${tall.height} px`); };
+  await touch("touchStart", px, py); for (const by of [20, 40, 60]) await touch("touchMove", px, py + by); await stays("Someone scrolls back to the start of a page"); await touch("touchEnd");
+  await scroll(0); await touch("touchStart", px, py); for (const by of [20, 40, 60]) await touch("touchMove", px, py - by); await stays("Someone reads on"); await touch("touchEnd");
+  await page.waitForFunction(() => document.querySelector("#page").scrollTop > 10, null, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("An open page doesn't scroll under a finger"));
+  await scroll(0); await touch("touchStart", px, py); for (const by of [20, 40, 10, -30, -60]) await touch("touchMove", px, py + by); await stays("Someone turns around on a page"); expect(await read() > 20, "Whoever turns around on a page can't read on"); await touch("touchEnd"); await still(); await scroll(0);
+  expect(!(await drag(110, { spot: await middleOf("#pull"), during: follows(110, 16) })).tall, "A pull that starts on the arrow doesn't bring the sheet down, or presses the arrow");
+  const gazed = () => page.evaluate(() => JSON.stringify(window.oelde.gaze().goal)), view = await gazed();
+  expect((await drag(-120, { spot: [195, (await now()).top - 10], during: follows(-120) })).tall && await gazed() === view, "A finger just above the sheet doesn't pull it up, or moves the map");
+  // The slider takes a finger that goes sideways from any spot, also where the browser itself moves it only by its thumb. A finger that goes up means the sheet.
+  await press("#weather"); await still();
+  const track = await box("#page .slider input"), middle = track.y + track.height / 2, value = () => page.evaluate(() => Number(document.querySelector("#page .slider input").value)), spotOf = (part) => track.x + track.width * part, last = 95;
+  const stepOf = (part) => Math.round(Math.min(1, Math.max(0, (track.width * part - 15) / (track.width - 30))) * last), before = await now();
+  const alone = (...parts) => page.evaluate(([xs, y]) => { const input = document.querySelector("#page .slider input"), go = (type, x) => input.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); go("pointerdown", xs[0]); for (const x of xs.slice(1)) go("pointermove", x); go("pointerup", xs.at(-1)); }, [parts.map(spotOf), middle]);
+  await alone(0.2); expect(await value() === stepOf(0.2), "A tap on the slider doesn't bring its thumb there");
+  await alone(0.8, 0.7, 0.6); expect(await value() === stepOf(0.6), "A finger beside the thumb of the slider doesn't pull it along");
+  await touch("touchStart", spotOf(0.9), middle); for (const part of [0.8, 0.7, 0.5, 0.4]) await touch("touchMove", spotOf(part), middle + 5);
+  expect(await value() === stepOf(0.4) && (await now()).height === before.height, "A finger that goes sideways doesn't pull the slider, or moves the sheet"); await touch("touchEnd");
+  expect((await drag(-120, { spot: [spotOf(0.7), middle], during: follows(-120, 16) })).tall && await value() === stepOf(0.4), "A finger that goes up from the slider doesn't pull the sheet, or moves the slider");
+  await tap([spotOf(0.8), (await box("#page .slider input")).y + 20]); expect(await value() === stepOf(0.8), "A finger that taps the slider doesn't bring its thumb there");
+  expect(!(await drag(110, { spot: [spotOf(0.3), (await box("#page .slider input")).y + 20], during: follows(110, 16) })).tall && await value() === stepOf(0.8), "A finger that goes down from the slider of an open page doesn't bring the sheet down");
+  await press("#close");
   // Whoever wants less motion gets none, but the sheet still follows the finger.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await press("#chips .on button");

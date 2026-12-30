@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heightFor, restOf, speedOf, timeFor } from "./seite/ziehen.js";
+import { heightFor, restOf, speedOf, stepAt, timeFor } from "./seite/ziehen.js";
 
 /** The stops of a theme on a phone, and of a list that has no low one. */
 const THEME = [0, 248, 482], LIST = [0, 600];
@@ -49,6 +49,14 @@ test("only the end of the way says how fast a finger was", () => {
   assert.equal(speedOf(spots, 300), 0);
   assert.equal(speedOf([{ y: 1, at: 5 }, { y: 9, at: 5 }], 6), 0);
   assert.equal(speedOf([], 6), 0);
+});
+test("a busy phone that reports only a few spots still notices a throw", () => {
+  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 520, at: 140 }], 145), 80 / 140);
+  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 540, at: 120 }, { y: 500, at: 230 }, { y: 500, at: 232 }], 232), 40 / 112);
+});
+test("a slider goes where the finger is, and its thumb stays on it", () => {
+  const box = { width: 330, thumb: 30, last: 95 };
+  assert.deepEqual([-20, 0, 15, 165, 315, 330, 400].map((x) => stepAt(x, box)), [0, 0, 0, 48, 95, 95, 95]);
 });
 test("the glide never takes long, and a throw makes it faster", () => {
   assert.equal(timeFor(234), 320);

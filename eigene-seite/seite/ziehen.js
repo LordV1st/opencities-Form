@@ -3,6 +3,8 @@
 
 /** So far a finger moves before the sheet goes along. In its top row there is nothing to tap, but on the page an unsteady finger should still press a button, and browsers allow about as much. */
 export const SLOPS = { top: 6, page: 14 };
+/** Whoever reaches for the bar of the sheet often lands a little above it, on the map. So far up a finger still means the sheet. */
+export const REACH = 16;
 /** A finger that is at least this fast throws the sheet. */
 const THROW = 0.25;
 /** Only the end of the way says how fast the finger was. Whoever holds still before letting go doesn't throw. */
@@ -20,9 +22,9 @@ const [SHORT, LONG] = [160, 320];
 /** The height for a finger that asks for so much. Above the highest stop the sheet follows less and less. */
 export const heightFor = (asked, top) => { const over = asked - top; return over <= 0 ? Math.max(0, asked) : top + (GIVES * over) / (over + 3 * GIVES); };
 
-/** How fast a finger was at the end, from its spots `{ y, at }` and the time when it let go. */
+/** How fast a finger was at the end, from its spots `{ y, at }` and the time when it let go. A busy phone reports only a few of them. Then the last one before that end counts too. */
 export const speedOf = (spots, now) => {
-  const late = spots.filter(({ at }) => now - at <= LATELY), first = late[0], last = late.at(-1);
+  const late = spots.filter(({ at }) => now - at <= LATELY), last = late.at(-1), first = (late.length < 3 && spots[spots.length - late.length - 1]) || late[0];
   return last?.at > first?.at ? (first.y - last.y) / (last.at - first.at) : 0;
 };
 
@@ -38,3 +40,6 @@ export const restOf = ({ stops, from, high, speed }) => {
 
 /** How long the glide over a way takes. After a throw it starts about as fast as the finger was. */
 export const timeFor = (way, speed = 0) => (Math.abs(speed) < THROW ? LONG : Math.min(LONG, Math.max(SHORT, START * Math.abs(way / speed))));
+
+/** The step of a slider under a finger, from 0 to `last`. `x` is the way from its left end, and the middle of its `thumb` never reaches the ends. */
+export const stepAt = (x, { width, thumb, last }) => Math.round(Math.min(1, Math.max(0, (x - thumb / 2) / (width - thumb))) * last);
