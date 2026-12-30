@@ -677,13 +677,14 @@ if (what === "anhalten") {
   await page.waitForFunction(() => window.oelde?.buses() && window.oelde.trains() && window.oelde.turbines(), null, { timeout: 240_000 });
   await page.waitForFunction(() => window.oelde.groundStatus().waiting === 0, null, { timeout: 120_000 });
   await wait(12_000);
+  // With a time of their own, buses and trains don't catch up with the clock every half minute while everything stands. On a slow computer one of those moments falls into every look.
+  await page.evaluate(() => { window.oelde.buses(window.oelde.buses().clock); window.oelde.trains(window.oelde.trains().clock); });
   const clocks = () => page.evaluate(() => [window.oelde.buses().clock, window.oelde.trains().clock]);
   /** Looks whether the picture changes within some seconds, and whether buses and trains go on. A slow computer still lays the last trees and streets for a while, so a picture that should stand has a few tries. Cars and clouds never pass one. */
   const is = async (should, text, tries = should ? 1 : 10) => {
     const before = await snap(), was = await clocks();
     await wait(3000);
     const now = await clocks(), after = await snap(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
-    // While everything stands, buses and trains catch up with the clock every half minute, which may fall into these seconds.
     if (tries > 1 && Object.values(moves).some(Boolean)) return is(should, text, tries - 1);
     expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
   };
