@@ -1052,15 +1052,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Turning on the spot shouldn't load the ground of a whole circle, so it is sharp below the eye.
     city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), far);
   };
-  /** The spot nearest to `x` where a tag of this width can be read as a whole, beside the panels and buttons at its height. What lies across the middle of the map, such as a sheet, leaves no side to move to. */
-  const asideOf = (x: number, y: number, wide: number) => {
-    let from = wide / 2 + 8, to = width - wide / 2 - 8;
-    for (const c of covers) {
-      const left = (c.left + 1) / 2 * width, right = (c.right + 1) / 2 * width, top = (1 - c.top) / 2 * height, bottom = (1 - c.bottom) / 2 * height;
-      if (y < top || y - 44 > bottom) continue;
-      if (left > width / 2) to = Math.min(to, left - wide / 2 - 8); else if (right < width / 2) from = Math.max(from, right + wide / 2 + 8);
-    }
-    return Math.min(to, Math.max(from, x));
+  /** The spot nearest to this one where a tag of this width can be read as a whole. It moves down from under a bar at the top, such as a search, up from the edge of a sheet at the bottom, and beside anything else at its height. */
+  const clearSpot = (x: number, y: number, wide: number): [x: number, y: number] => {
+    const TALL = 44, GAP = 8, half = wide / 2 + GAP;
+    const over = covers.map((c) => ({ left: (c.left + 1) / 2 * width, right: (c.right + 1) / 2 * width, top: (1 - c.top) / 2 * height, bottom: (1 - c.bottom) / 2 * height })), bar = (c: typeof over[number]) => c.bottom < height / 2 && c.right - c.left > c.bottom - c.top;
+    const aside = (at: number) => {
+      let from = half, to = width - half;
+      for (const c of over) if (!bar(c) && at > c.top && at - TALL < c.bottom) { if (c.left > width / 2) to = Math.min(to, c.left - half); else if (c.right < width / 2) from = Math.max(from, c.right + half); }
+      return Math.min(to, Math.max(from, x));
+    };
+    // Bars can lie below each other, so the upper one comes first.
+    let at = y;
+    for (const c of over.filter(bar).sort((a, b) => a.top - b.top)) if (Math.abs(aside(at) - (c.left + c.right) / 2) < half + (c.right - c.left) / 2 && at > c.top - GAP && at - TALL < c.bottom + GAP) at = c.bottom + GAP + TALL;
+    for (const c of over) if (c.top > height / 2 && c.left < width / 2 && c.right > width / 2 && at > c.top - GAP && at - TALL < c.top) at = c.top - GAP;
+    // Two tags away from its place it would name something else, so it doesn't show at all.
+    return [aside(at), at - y > 2 * TALL ? 0 : at];
   };
   const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; };
   const placeTags = () => {
@@ -1074,7 +1080,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       v.copy(t.at).project(camera);
       const across = (v.x * 0.5 + 0.5) * width, above = (-v.y * 0.5 + 0.5) * height, w = (t.wide ||= t.node.offsetWidth);
       // From the street, or beside a tower, the top is out of view, so the pin of a tour waits at the edge, below the buttons and the small map.
-      const waits = t.pin && own === null, x = across <= 0 || across >= width ? across : waits ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : t.whole ? asideOf(across, above, w) : across, y = waits ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : above;
+      const waits = t.pin && own === null, out = across <= 0 || across >= width, [clearX, clearY] = t.whole && !out ? clearSpot(across, above, w) : [across, above];
+      const x = waits && !out ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : clearX, y = waits ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : clearY;
       const show = !(t.pin && t.pin === hidden) && !(olden?.year && t !== chosen && t !== lit) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < (t.from ? behind : 1) && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.part ? true : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
       t.node.style.visibility = show ? "visible" : "hidden";
       if (!show) continue;

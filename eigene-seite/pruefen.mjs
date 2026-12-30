@@ -1955,11 +1955,20 @@ if (what === "pendler") {
   expect(/^Novembertag · 07:00 Uhr$/.test(await sky()), `The button of the weather says ${await sky()}`);
   await wait(2500);
   await shot(`${device}-morgens`);
-  const cut = await page.evaluate(() => {
-    const box = document.querySelector("#city").getBoundingClientRect(), tools = document.querySelector("#tools").getBoundingClientRect(), signs = [...document.querySelectorAll("#city button")].filter((b) => b.style.transform && b.style.visibility === "visible").map((b) => [b.textContent, b.getBoundingClientRect()]);
-    return { many: signs.length, names: signs.filter(([, r]) => r.left < box.left || r.right > box.right || (r.right > tools.left && r.left < tools.right && r.bottom > tools.top && r.top < tools.bottom)).map(([name]) => name) };
+  // Every sign can be read as a whole, whichever way the map is turned. Only the sheet of a phone may hide one, but then all of it, and a message that goes away again.
+  const signs = () => page.evaluate(() => {
+    const over = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1, seen = (e) => { const { visibility, opacity } = getComputedStyle(e); return visibility !== "hidden" && opacity > 0; };
+    const box = document.querySelector("#city").getBoundingClientRect(), sheet = document.querySelector("#sheet").getBoundingClientRect(), covers = [...document.querySelectorAll("[data-covers]:not(#sheet, #tells)")].filter(seen).map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const all = [...document.querySelectorAll("#city button")].filter((b) => b.style.transform && b.style.visibility === "visible").map((b) => [b.textContent, b.getBoundingClientRect()]);
+    return { many: all.length, cut: all.filter(([, r]) => r.left < box.left || r.right > box.right || (over(r, sheet) && r.top < sheet.top - 1) || covers.some((c) => over(r, c))).map(([name]) => name) };
   });
-  expect(cut.many > 2 && !cut.names.length, `Signs of places are cut off or lie under the buttons: ${JSON.stringify(cut)}`);
+  for (let turn = 0; turn < 8; turn++) {
+    const { many, cut } = await signs();
+    expect(many > 1 && !cut.length, `After ${turn} turns, ${many} signs of places are there, and these are cut off or lie under something: ${cut.join(", ")}`);
+    await page.evaluate(() => window.oelde.turn());
+    await wait(1200);
+    if (!turn) await shot(`${device}-gedreht`);
+  }
   // Halfway to a place its stream is high up in the air, a little above the middle of the picture.
   await page.evaluate((at) => window.oelde.setCamera({ at, facing: 312, distance: 6000, rise: 1.2, lift: 0 }), center.map((v, k) => (v + beckum.at[k]) / 2));
   await wait(2000);
