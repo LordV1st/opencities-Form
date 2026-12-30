@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** What to check, and how many minutes it takes on a computer of GitHub, so that the parts take equally long. One that takes far longer hangs. */
-export const KINDS = { handy: 55, computer: 60, quer: 17, rundum: 40, figur: 20, foto: 20, anhalten: 15, wetter: 14, tv: 13, gehen: 12, orte: 10, tiere: 10, standort: 8, tageszeit: 8, post: 5, himmel: 6, laden: 6, mitfahren: 5, strom: 5, flug: 5, klima: 5, strassen: 5, einwohner: 4, tiefe: 4, zeit: 4, tastatur: 4, muell: 3, regen: 3, hitze: 3, eingang: 1 };
+export const KINDS = { handy: 55, computer: 60, quer: 17, rundum: 40, figur: 20, foto: 20, anhalten: 15, wetter: 14, tv: 13, gehen: 12, orte: 10, tiere: 10, standort: 8, tageszeit: 8, post: 5, himmel: 6, laden: 6, mitfahren: 5, strom: 5, flug: 5, klima: 5, strassen: 5, schulen: 4, einwohner: 4, tiefe: 4, zeit: 4, tastatur: 4, muell: 3, regen: 3, hitze: 3, eingang: 1 };
 /** These only take pictures or measure something, or are a part of another check. They run when someone wants them. */
 export const ON_REQUEST = ["saeulen", "vorschau", "tempo", "baeume", "messen", "zoom", "naeher", "nah", "blick", "schliessen"];
 
