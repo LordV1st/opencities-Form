@@ -343,7 +343,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 /* One row on a phone: the way back as a mere arrow, the title and the buttons. The bar in the middle says that a finger can pull the sheet. */
 #top{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;padding:6px 4px 0 16px;touch-action:none}
 #top::before{content:"";position:absolute;left:50%;top:5px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#cdb591}
-#title{grid-row:1;grid-column:2;display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:19px;line-height:1.2;overflow-wrap:anywhere;outline:none}
+/* A name of several lines keeps this distance from that bar. One line has it anyway. */
+#title{grid-row:1;grid-column:2;display:flex;align-items:center;gap:10px;margin:0;padding:8px 0;min-height:44px;font-size:19px;line-height:1.2;overflow-wrap:anywhere;outline:none}
 #back,#close,#pull{grid-row:1;padding:0;display:grid;place-items:center;background:none;color:var(--ink)}
 #close{grid-column:4}
 #pull{grid-column:3}
@@ -534,7 +535,7 @@ dd{margin:0}
 
 
 /* Where the sheet fills the place it gets. */
-@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card,.full),#sheet.low:not(.card),#sheet.low.card{align-self:stretch;width:100%;max-width:none;height:auto;max-height:none;margin:0;border-radius:0}#top::before{display:none}}
+@media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px),(max-width:559px) and (max-height:420px){#sheet,#sheet:not(.card,.full),#sheet.low:not(.card),#sheet.low.card{align-self:stretch;width:100%;max-width:none;height:auto;max-height:none;margin:0;border-radius:0}#top::before{display:none}#title{padding:0}}
 /* A computer, and a phone held sideways: the menu and the sheet stand beside the map. */
 @media (min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{grid-template:"head view" auto "menu view" auto "sheet view" minmax(0,1fr) "sheet warn" auto "sheet credit" auto/var(--side) minmax(0,1fr);--side:340px}
