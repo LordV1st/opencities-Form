@@ -1731,7 +1731,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         bring({ rows, box: spot.box });
         closeUp(rows);
         if (!shown) return;
-        if (performance.now() - shadedAt > 2500) { city.shade(); shadedAt = performance.now(); } else city.send();
+        if (performance.now() - shadedAt > 2500) { city.shade(); shadedAt = performance.now(); }
         wake();
       }];
       await breath();

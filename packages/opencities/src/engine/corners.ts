@@ -119,9 +119,6 @@ export function bounds(g: THREE.BufferGeometry) {
 /** A finished house: in small numbers, with its box and ball. The page and its helper both end with this. */
 export const compactOf = (g: THREE.BufferGeometry) => compact(bounds(g));
 
-/** How many bytes of a shape the page holds: none anymore once `letGo` has let go of them. */
-export const bytesOf = (g: THREE.BufferGeometry) => [...Object.values(g.attributes), g.index].reduce((n, a) => n + (a?.array?.byteLength ?? 0), 0);
-
 /** Lets go of the page's copy of a shape once the graphics chip has its own. Whoever needs the corners later makes the shape again. */
 export function letGo(g: THREE.BufferGeometry) {
   if (!g.boundingSphere) bounds(g);
