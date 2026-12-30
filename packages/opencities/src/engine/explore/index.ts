@@ -17,7 +17,7 @@ import { loadRide, type Ride } from "./rides/index.ts";
 import { pavedOn, worldOf } from "./collide.ts";
 import { roofsNear } from "./roofs.ts";
 import { driveOf } from "./drive.ts";
-import { airPace, footPace, keyShare, LEAST, MOST, soft, STRAIGHT } from "./gait.ts";
+import { airPace, footOf, footPace, keyShare, LEAST, MOST, soft, STRAIGHT } from "./gait.ts";
 import { ceilingOf, diveOf, FALL, hoverOf, launch, liftOf } from "./jump.ts";
 import { clearSight } from "./sight.ts";
 import { postsOf } from "./posts.ts";
@@ -76,8 +76,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   /** `pack` is on from the first jump, or from when someone asks to hover, until they land or turn it off. `carry` is on while they have flying gear with them, on the ground too. */
   /** `high` is on from well above the ground until landing. `diving` is on while someone asks to come down. */
   let high = false, diving = false;
-  /** The speed while hovering, and on foot with `gentle`. It starts from how fast someone was already going, and changes gently. */
-  let pace = 0;
+  /** The speed while hovering, and on foot with `gentle`. It starts from how fast someone was already going, and changes gently. `spin` is how fast they turn on foot then. */
+  let pace = 0, spin = 0;
   /** How long someone has been going forward, which builds up speed. */
   let onward = 0;
   /** How fast they really get ahead, in meters per second, so the map can load far enough in front of them. */
@@ -530,18 +530,23 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         // A ride that a wall has stopped builds up its speed again.
         onward = heldFor(driving && !hovering && drive.along(turn) < 5 ? Math.min(onward, 0.5) : onward, ahead > (careful ? STRAIGHT : 0.5), dt);
         const rush = rushOf(onward), gear = gearOf(onward);
-        if (careful && !hovering) {
-          // Everybody starts from a standstill and stops right away. Jumping higher in the middle of a flight doesn't slow it down, but all of that speed only goes ahead, never to the side or back.
+        const way = Math.atan2(-Math.sin(yaw) * ahead + Math.cos(yaw) * side, -Math.cos(yaw) * ahead - Math.sin(yaw) * side), walks = careful && !hovering && !air;
+        // Everybody starts from a standstill, and stops after a step or two.
+        if (walks) ({ pace, turn, spin } = footOf({ pace, turn, spin }, going ? { pace: fast * gear, way } : null, dt));
+        else if (careful && !hovering) {
+          // In the air they stop right away. Jumping higher in the middle of a flight doesn't slow it down, but all of that speed only goes ahead, never to the side or back.
+          spin = 0;
           if (!going) pace = 0;
-          else if (!air || rising <= 0 || ahead < Math.abs(side) || pace < fast * gear) pace = Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5));
+          else if (rising <= 0 || ahead < Math.abs(side) || pace < fast * gear) pace = Math.max(0, pace + (fast * gear - pace) * Math.min(1, dt * 5));
         }
         const run = careful ? pace : fast * (1 + (ON_FOOT - 1) * rush) * gear;
-        if (going) {
-          const way = Math.atan2(-Math.sin(yaw) * ahead + Math.cos(yaw) * side, -Math.cos(yaw) * ahead - Math.sin(yaw) * side), off = Math.atan2(Math.sin(way - turn), Math.cos(way - turn));
-          turn += off * Math.min(1, dt * 12);
+        if (going || (walks && pace)) {
+          if (!walks) turn += swing(turn, way) * Math.min(1, dt * 12);
+          // On foot they go where their body points.
+          const to = walks ? turn : way;
           // Small steps, so nobody runs through a wall when the computer is slow.
           const n = Math.ceil((run * dt) / 0.25);
-          for (let i = 0; i < n; i++) { at.x += (Math.sin(way) * run * dt) / n; at.z += (Math.cos(way) * run * dt) / n; world.push(at, RADIUS, TALL); }
+          for (let i = 0; i < n; i++) { at.x += (Math.sin(to) * run * dt) / n; at.z += (Math.cos(to) * run * dt) / n; world.push(at, RADIUS, TALL); }
           at.x = Math.max(-reach, Math.min(reach, at.x)); at.z = Math.max(-reach, Math.min(reach, at.z));
         }
         const boost = driving && !hovering && !diving && held.has("fast") && ahead > 0;
@@ -582,7 +587,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
           alone = Math.max(0, alone - dt);
           if (!phone && !hovering && !alone && drive.along(turn) > 3) yaw += swing(yaw, turn - Math.PI) * Math.min(1, dt * 3.5);
         } else if (air) avatar.fly(rising / speed, at.y - floor);
-        else if (going && careful) avatar.go(pace, fast);
+        // A wall that holds them up slows their steps down too.
+        else if (careful) avatar.go(Math.min(pace, Math.hypot(at.x - wasX, at.z - wasZ) / dt), going ? fast : 0, spin);
         else if (going) avatar.play("run", (fast === RUN ? 1.8 : 1.1) + 0.7 * rush, (fast === RUN ? 0.16 : -0.1) + 0.12 * rush);
         else avatar.play("idle");
         poseAvatar(dt);

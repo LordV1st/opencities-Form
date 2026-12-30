@@ -1,3 +1,4 @@
+import { swing } from "../here.ts";
 import { ease } from "./rush.ts";
 
 // How fast people go on foot and fly on a page that asks for `gentle` steps: the further they push, the faster, and slow enough to stop where they want to. Nothing here draws.
@@ -10,8 +11,8 @@ const WALKS = 0.55;
 export const STRAIGHT = 0.85;
 /** Meters per second: the slowest steps, a brisk walk, and a run with the stick pushed all the way. */
 const STROLL = 1.2, BRISK = 1.8, RUN = 7;
-/** How fast the figure's clips for walking and running go over the ground without sliding, in meters per second. */
-export const WALKING = 1.4, RUNNING = 2.7;
+/** How fast the figure's clips go over the ground without sliding, in meters per second. */
+export const GROUND = { walk: 1.6, run: 2.5, sprint: 4.7 };
 /** The share of their speed that people fly with close to the ground, and between which heights it grows to all of it, in meters. The first jump goes as high as the lower one. */
 const LOW = 0.2, ROOFS = 25, SKY = 250;
 
@@ -22,6 +23,44 @@ export const soft = (push: number, from = LEAST) => Math.sign(push) * part(Math.
 
 /** The speed on foot that a push asks for. The first half of the way hardly changes it, so a thumb that isn't quite still keeps walking. */
 export const footPace = (push: number) => STROLL + (BRISK - STROLL) * part(push, LEAST, WALKS) + (RUN - BRISK) * soft(push, WALKS);
+
+/** How quickly someone gets up to speed and stops, and how quickly they turn. After one second divided by this, about two thirds of the way is done. */
+const STARTS = 5, STOPS = 12, TURNS = 11;
+/** Someone on foot: how fast they go, which way, and how fast they are turning, in radians. */
+export type Foot = { pace: number; turn: number; spin: number };
+/** Where a moment takes someone who goes on foot, or who has just come down from a flight and leaves its speed behind. They go where their body points, so they walk around a corner in a curve, and slower the sharper it is. Without `asks` they stop: a walk within a hand's width, a run within half a meter. */
+export function footOf({ pace, turn, spin }: Foot, asks: { pace: number; way: number } | null, dt: number): Foot {
+  const off = asks ? swing(turn, asks.way) : 0, to = asks ? asks.pace * (0.3 + 0.7 * Math.max(0, Math.cos(off))) : 0, left = (to - Math.min(pace, RUN * 2)) * Math.exp(-dt * (to < pace ? STOPS : STARTS));
+  // A spring that never swings past. It starts and ends softly, and it doesn't matter how long the moment is.
+  const push = spin - TURNS * off, fades = Math.exp(-TURNS * dt);
+  return { pace: !asks && to - left < 0.05 ? 0 : to - left, turn: turn + off + (push * dt - off) * fades, spin: (spin - TURNS * push * dt) * fades };
+}
+
+/** How much of each clip shows, which add up to 1, and how far they are in one round of two steps. All of them start where the left foot lands. */
+export type Strides = { idle: number; walk: number; run: number; sprint: number; round: number };
+/** Where in a round one foot passes the other. People start and stop there. */
+const PASSING = 0.25;
+const toward = (now: number, to: number, most: number) => now + Math.min(most, Math.max(-most, to - now));
+/** Keeps the feet of someone in step with the ground, whatever their speed. `long` is how many seconds each clip takes. */
+export function stridesOf(long: Record<keyof typeof GROUND, number>) {
+  let running = false, goes = 0, runs = 0, rushes = 0, round = PASSING;
+  /** The next moment of someone who goes at `speed` on the way to the one that they ask for, which is 0 to stop. */
+  return (dt: number, speed: number, asks: number): Strides => {
+    // Around the speed where a walk turns into a run, they stay with what they do.
+    if (asks) running = asks > (running ? 2.1 : 2.6);
+    if (!goes) { round = PASSING; runs = Number(running); rushes = 0; }
+    goes = toward(goes, Math.min(1, speed), dt * (asks ? 5 : 3.5));
+    runs = toward(runs, Number(running), dt * 3.5);
+    rushes = toward(rushes, ease(speed, GROUND.run, GROUND.sprint), dt * 3);
+    const fast = ease(runs, 0, 1), show = { walk: goes * (1 - fast), run: goes * fast * (1 - rushes), sprint: goes * fast * rushes }, sum = (of: (clip: keyof typeof GROUND) => number) => show.walk * of("walk") + show.run * of("run") + show.sprint * of("sprint");
+    // Someone who isn't quite going yet takes shorter steps, and feet that kept up with any speed would blur.
+    const share = goes ? speed / sum((c) => GROUND[c]) : 0, steps = goes ? ((share > 1.15 ? 1.15 * (share / 1.15) ** 0.3 : share) * sum((c) => GROUND[c])) / sum((c) => GROUND[c] * long[c]) : 0;
+    // Whoever stops still brings the other foot up beside the first.
+    const beside = PASSING + Math.ceil((round - PASSING) * 2 - 1e-6) / 2;
+    round = (asks ? round + steps * dt : Math.min(beside, round + Math.max(steps, 1.2) * dt)) % 1;
+    return { idle: 1 - goes, ...show, round };
+  };
+}
 
 /** How far each key that is down pushes on foot: a walk, and with the key for running all the way, so that a run around a corner stays in top gear. Two at once aren't faster than one. */
 export const keyShare = (fore: number, aside: number, runs: boolean) => runs ? 1 : WALKS / Math.max(1, Math.hypot(fore, aside));

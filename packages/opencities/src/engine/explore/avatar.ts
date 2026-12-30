@@ -3,16 +3,20 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { LEAP } from "../people-pose.ts";
 import { avatarVertex, personFragment } from "../people-shaders.ts";
 import { gearOf } from "./gear/index.ts";
-import { RUNNING, WALKING } from "./gait.ts";
+import { GROUND, stridesOf } from "./gait.ts";
 import type { Worn } from "./kit.ts";
 import { poseOf } from "./gear/pose.ts";
 import { jetsOf } from "./jets.ts";
 import { type Floor, shadeOf } from "./shade.ts";
 import type { Skin } from "./streets.ts";
 
-export type Clip = "idle" | "run" | "jump" | "walk";
-/** What every avatar has. Walking is for pages that let people go slowly. */
-const CLIPS: Clip[] = ["idle", "run", "jump"];
+export type Clip = "idle" | "run" | "jump" | "walk" | "sprint";
+/** What every avatar has, and what those need too that go at the speed of people. */
+const CLIPS: Clip[] = ["idle", "run", "jump"], STEPS: Clip[] = ["walk", "sprint"];
+/** What turns toward where someone is heading before the rest of the body does, and how much of the way. */
+const LOOKS: [bone: string, share: number][] = [["Spine", 0.2], ["neck", 0.35], ["Head", 0.45]];
+/** How high the hips are, in meters. */
+const HIPS = 0.9, UP = new THREE.Vector3(0, 1, 0);
 /** How many meters away others see its shadow as it is, and not only as a spot. */
 const SHAPED = 70;
 
@@ -26,9 +30,9 @@ function wear(outfit: THREE.Object3D, head: THREE.Object3D) {
   face.bind(new THREE.Skeleton(face.skeleton.bones.map((b) => bones.get(b.name)!), face.skeleton.boneInverses), face.bindMatrix);
 }
 
-/** A person, about 1.7 meters tall. Every avatar has the same skeleton, so one set of movements fits all of them. A name such as "a+astronaut" puts person "a" in another outfit. They get the same light as the other people on the map, from `skin`, and what they ride or wear gets it from `lampOf`. `shelf` holds files that several people share. With `walks`, they also have a clip for walking. */
+/** A person, about 1.7 meters tall. Every avatar has the same skeleton, so one set of movements fits all of them. A name such as "a+astronaut" puts person "a" in another outfit. They get the same light as the other people on the map, from `skin`, and what they ride or wear gets it from `lampOf`. `shelf` holds files that several people share. With `walks`, they also have clips for walking and for running fast, and `go` works. */
 export async function loadAvatar(folder: string, name: string, renderer: THREE.WebGLRenderer, skin: Skin, shelf?: { get(url: string): Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }> }, walks = false) {
-  const moves: Clip[] = walks ? [...CLIPS, "walk"] : CLIPS, loader = new GLTFLoader(), read = (url: string) => shelf?.get(url) ?? loader.loadAsync(url), [person, outfit] = name.split("+");
+  const moves = walks ? [...CLIPS, ...STEPS] : CLIPS, loader = new GLTFLoader(), read = (url: string) => shelf?.get(url) ?? loader.loadAsync(url), [person, outfit] = name.split("+");
   const [{ scene: body }, head, ...clips] = await Promise.all([read(`${folder}/${outfit ? `outfits/${outfit}` : person}.glb`), outfit ? read(`${folder}/heads/${person}.glb`) : null, ...moves.map((c) => read(`${folder}/clips/${c}.glb`))]);
   if (head) wear(body, head.scene);
   const group = new THREE.Group(), owned: { dispose: () => void }[] = [];
@@ -50,7 +54,7 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
   owned.push(dot.geometry, dot.material);
   // Somersaults turn around the hips, not the feet.
   const middle = new THREE.Group();
-  middle.position.y = 0.9;
+  middle.position.y = HIPS;
   body.updateMatrixWorld(true);
   // How the body rests, because new gear is fitted to it.
   const bones: THREE.Object3D[] = [];
@@ -58,21 +62,39 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
   const hold = () => bones.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()] as const), put = (h: ReturnType<typeof hold>) => { bones.forEach((b, i) => { b.position.copy(h[i][0]); b.quaternion.copy(h[i][1]); b.scale.copy(h[i][2]); }); body.updateMatrixWorld(true); }, rest = hold();
   const seats = seatsOf(body);
   let gear: Worn = "jetpack", jetpack = gearOf(gear, body), jets = jetsOf(renderer, skin.uniforms.uNight, jetpack.trail?.color);
-  body.position.y -= 0.9;
+  body.position.y -= HIPS;
   middle.add(body);
   // Leaning into a turn comes after leaning forward.
   middle.rotation.order = "ZXY";
   const shade = shadeOf(body, skin);
   group.add(middle, dot, shade.mesh);
   const mixer = new THREE.AnimationMixer(body), actions = Object.fromEntries(moves.map((c, i) => [c, mixer.clipAction(clips[i].animations[0])])) as Record<Clip, THREE.AnimationAction>;
-  let now: Clip = "idle", landing = 0, left = 0, open = 0, tilt = 0, hovering = false, wearing = false, worn = 0, power = 0, burn = 0, nose = 0, tip = 0, lean = 0, bend = 0, bent = 0, seat: Seat | null = null, owed = 0, up = 0, pace = 0;
-  actions.idle.play();
+  /** How much each movement shows: `was` when the newest one began, which comes in while the others fade. */
+  const shows: Partial<Record<Clip, number>> = { idle: 1 };
+  let was: typeof shows = {}, faded = 1, quick = 0.2;
+  /** With `walks`, "walk" stands for everything that `go` does, and these are the steps in it. */
+  const long = (c: keyof typeof GROUND) => actions[c].getClip().duration, strides = walks ? stridesOf({ walk: long("walk"), run: long("run"), sprint: long("sprint") }) : null;
+  const looks = (walks ? LOOKS : []).flatMap(([name, share]) => { const bone = body.getObjectByName(name); return bone ? [{ bone, share, still: bone.quaternion.clone() }] : []; }), glance = new THREE.Quaternion();
+  let now: Clip = "idle", landing = 0, left = 0, open = 0, tilt = 0, hovering = false, wearing = false, worn = 0, power = 0, burn = 0, nose = 0, tip = 0, lean = 0, bend = 0, bent = 0, seat: Seat | null = null, owed = 0, up = 0, pace = 0, foot = { speed: 0, asks: 0, spin: 0 }, last = 0, press = 0, roll = 0, gaze = 0;
+  for (const c of moves) actions[c].setEffectiveWeight(Number(c === now)).play();
   const change = (clip: Clip) => {
     if (clip === now) return;
-    const quick = clip === "jump" ? 0.08 : 0.2;
-    actions[clip].reset().fadeIn(quick).play();
-    actions[now].fadeOut(quick);
+    quick = clip === "jump" ? 0.08 : 0.2;
+    was = { ...shows };
+    faded = 0;
+    if (!shows[clip]) actions[clip].time = 0;
     now = clip;
+  };
+  /** Shows as much of every movement as is due after a moment. */
+  const blend = (dt: number) => {
+    faded = Math.min(1, faded + dt / quick);
+    for (const c of moves) shows[c] = (was[c] ?? 0) * (1 - faded) + (c === now ? faded : 0);
+    const steps = strides?.(dt, now === "walk" ? foot.speed : 0, now === "walk" ? foot.asks : 0), share = shows.walk ?? 0;
+    for (const c of moves) {
+      if (!steps || c === "jump") actions[c].setEffectiveWeight(shows[c]!);
+      else if (c === "idle") actions[c].setEffectiveWeight(shows[c]! + share * steps.idle);
+      else { actions[c].setEffectiveWeight(share * steps[c]); actions[c].timeScale = 0; actions[c].time = steps.round * long(c); }
+    }
   };
   return {
     group,
@@ -90,7 +112,7 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
       // Fitted away from wherever the person is, because it measures the body where it stands.
       const place = body.position.clone();
       body.removeFromParent();
-      body.position.y += 0.9;
+      body.position.y += HIPS;
       put(rest);
       jetpack = gearOf(name, body); jets = jetsOf(renderer, skin.uniforms.uNight, jetpack.trail?.color);
       body.position.copy(place);
@@ -112,12 +134,17 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
       actions[clip].timeScale = speed;
       change(clip);
     },
-    /** Goes at so many meters per second, on the way to the speed that someone `asks` for: walking when that is slow, and running otherwise. */
-    go(speed: number, asks: number) {
-      // Around the speed where one turns into the other, they stay with what they do.
-      if (asks < (now === "walk" ? 2.6 : 2.1)) this.play("walk", Math.max(0.5, speed / WALKING));
-      // Feet that kept up with the ground at any speed would blur.
-      else this.play("run", Math.min(2.3, Math.max(0.6, (speed / RUNNING) ** 0.6)), Math.min(0.12, 0.012 * speed - 0.1));
+    /** On foot, at so many meters per second, on the way to the speed that someone `asks` for: walking when that is slow, running otherwise, and standing when it is 0. `spin` is how fast they turn, in radians a second. */
+    go(speed: number, asks: number, spin: number) {
+      const glides = wearing && jetpack.glide !== undefined;
+      pace = asks > 2.1 ? Math.min(1, (speed / 7) ** 0.6) : 0;
+      // Someone who stands still after a jump straightens up first.
+      if (!asks && landing > 0) return;
+      landing = 0;
+      foot = { speed, asks, spin };
+      // What glides carries them, so their legs rest.
+      bend = glides ? pace * 0.12 : 0;
+      change(glides ? "idle" : "walk");
     },
     /** In the air. `rise` goes from 1 at the start of a jump to 0 at the top, and `high` is how far below the ground is. */
     fly(rise: number, high: number) {
@@ -154,12 +181,22 @@ export async function loadAvatar(folder: string, name: string, renderer: THREE.W
       tip += (nose - tip) * Math.min(1, dt * 5);
       tilt += ((hovering ? lean : 0) - tilt) * Math.min(1, dt * 4);
       bent += (bend - bent) * Math.min(1, dt * 8);
-      middle.position.y = 0.9 + (seat ? 0 : (glide ?? 0) * worn);
-      middle.rotation.x = seat ? 0 : -left + open * (0.06 + far * tip) + bent;
-      middle.rotation.z = seat ? 0 : tilt * 0.6;
+      // On foot people lean into the way they speed up, back when they stop, and into a turn, and there they look first where they are going.
+      const afoot = now === "walk" && !seat, speed = afoot ? foot.speed : 0, spin = afoot ? foot.spin : 0, soon = Math.min(1, dt * 9), within = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+      press += ((dt > 0 ? within(((speed - last) / dt) * 0.01, -0.1, 0.2) : 0) + within((speed - 5) * 0.012, 0, 0.09) - press) * soon;
+      roll += (within(-spin * speed * 0.02, -0.2, 0.2) - roll) * soon;
+      gaze += (within(spin * 0.25, -0.6, 0.6) - gaze) * soon;
+      last = speed;
+      // That turns them around their feet, and all the rest around their hips.
+      middle.position.set(-HIPS * Math.sin(roll) * Math.cos(press), HIPS * Math.cos(press) * Math.cos(roll) + (seat ? 0 : (glide ?? 0) * worn), HIPS * Math.sin(press));
+      middle.rotation.x = seat ? 0 : -left + open * (0.06 + far * tip) + bent + press;
+      middle.rotation.z = seat ? 0 : tilt * 0.6 + roll;
       for (const s of Object.values(seats)) s.before();
       jetpack.before();
+      for (const l of looks) l.bone.quaternion.copy(l.still);
+      blend(dt);
       mixer.update(dt);
+      for (const l of looks) { l.still.copy(l.bone.quaternion); l.bone.quaternion.premultiply(glance.setFromAxisAngle(UP, gaze * l.share)); }
       jetpack.after(seat ? 0 : glide === undefined ? open : Math.max(open, worn), seat ? 0 : worn, burn, dt, { up, pace });
       // Only the way someone sits now is laid over, so the others let the movement through.
       for (const [how, s] of Object.entries(seats).reverse()) s.after(how === seat ? 1 : 0);
