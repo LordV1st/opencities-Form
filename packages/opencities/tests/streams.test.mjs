@@ -120,9 +120,9 @@ test("the names of the places show from far away, as a whole, and not to someone
 });
 
 test("roads and lights show through houses only to someone far away", () => {
-  const { streams, scene } = made(true), behind = () => scene.children[0].children.filter((mesh) => mesh.material.depthFunc === THREE.GreaterDepth && mesh.visible).length, open = () => scene.children[0].children.filter((mesh) => mesh.material.depthFunc !== THREE.GreaterDepth && mesh.visible).length;
-  streams.step(0, 0, 20_000); assert.deepEqual([open(), behind()], [2, 2], "the lines and the lights");
-  streams.step(0, 0, 900); assert.deepEqual([open(), behind()], [2, 0]);
+  const { streams, scene } = made(true), many = () => [false, true].map((behind) => scene.children[0].children.filter((mesh) => mesh.visible && (mesh.material.depthFunc === THREE.GreaterDepth) === behind).length);
+  streams.step(0, 0, 20_000); assert.deepEqual(many(), [2, 2], "the lines and the lights, in the open and behind something");
+  streams.step(0, 0, 900); assert.deepEqual(many(), [2, 0]);
 });
 
 test("where people drive on the left, so do the lights", () => {
