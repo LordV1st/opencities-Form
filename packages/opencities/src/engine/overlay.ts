@@ -16,6 +16,7 @@ export type Area = {
   /** Areas with the same number are parts of one thing, which is chosen as a whole. One without any color or line is only there for taps, and counts for the first of them. */ of?: number;
   /** Light stands on its outline and rises to so many meters, for what is flat or lies under trees. */ glow?: number;
   /** A see-through column stands on it, so many meters high, for a number that should show as a height. It takes the place of the frame, so `much` can be 0. Only for an area that bulges outward everywhere. */ tall?: number;
+  /** Its line shows without a color too, and not only while it is chosen. */ outlined?: boolean;
   /** How many meters stay free around the column inside the area, so that neighbors don't look like one wall. Without this, it is 4. */ free?: number;
   /** Its marks give way to whoever comes close to it or chooses it, so that they don't hide what is there. The color of a large one is gone everywhere in it then, and not only near its middle. */ yields?: boolean;
   /** Something small stands in the middle of it, such as a wayside cross. A tap on that or on its light counts for the area. */ holds?: boolean;
@@ -116,7 +117,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   };
   const draw = () => {
     bare();
-    const strips = areas.flatMap((a, i) => (a.line && (a.much || whole(i) === uChosen.value) ? [{ ...lay(a), color: a.line, yields: a.yields, of: whole(i) }] : []));
+    const strips = areas.flatMap((a, i) => (a.line && (a.much || a.outlined || whole(i) === uChosen.value) ? [{ ...lay(a), color: a.line, yields: a.yields, of: whole(i) }] : []));
     if (!strips.length) return;
     const shape = letGo(shapeOf(strips));
     inks.forEach((ink, i) => { const mesh = new THREE.Mesh(shape, ink); mesh.frustumCulled = false; mesh.renderOrder = ORDER + 0.5 + i * 0.001; lines.add(mesh); });
@@ -144,7 +145,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   const meant = (i: number) => { const { much, line, of } = areas[i]; return much || line || of === undefined ? i : areas.findIndex((a) => a.of === of); };
   const choose = (i: number | null) => {
     drop(frame);
-    const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much), had = chosen !== null && unseen(areas[chosen]);
+    const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much && !a.outlined), had = chosen !== null && unseen(areas[chosen]);
     chosen = a ? i : null;
     uChosen.value = a ? whole(i!) : -1;
     dots?.choose(uChosen.value);

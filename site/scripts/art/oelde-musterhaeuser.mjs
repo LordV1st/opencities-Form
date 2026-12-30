@@ -2,35 +2,30 @@
 // A house has its own grid: x runs along its front from left to right as seen from the street, and y into the house. Heights count from the finished street, as in the plan, so the floor is at FLOOR.
 // `node eigene-seite/bauland.mjs` puts them on the plots, and eigene-seite/bauland.test.mjs holds each of them against the rules of its zone.
 import { ANTHRACITE, home, STEEL } from "./oelde-siedlung.mjs";
-import { PAINT } from "../../../eigene-seite/seite/bauland.js";
-import { fromGrid } from "../../../packages/opencities/src/builder/nrw.mjs";
+import { LIMITS, PAINT } from "../../../eigene-seite/seite/bauland.js";
+import { squareMeters } from "../../../packages/opencities/src/builder/geo.mjs";
 
-/** The plan asks for a floor between 0.2 and 0.6 m above the street. */
+/** How high the ground floor is above the street, within `LIMITS.floor`. */
 export const FLOOR = 0.3;
 /** Grass, moss and stonecrop on a flat roof, and the gravel around it. */
 const GREEN = "#7f8a5c", GRAVEL = "#b3aea3", FRAME = "#4a4f54", LIGHT = "#e9e9e6", GLASS = { frame: FRAME, pane: "#55626c", t: 0.06 }, CELL = "#2f3a48", WOOD = "#8b6b4c";
-const { wall: WALL, accent: ACCENT, tile: TILE, door: DOOR } = PAINT, { max, min, PI, tan } = Math, slope = (degrees) => tan((degrees * PI) / 180);
+const { wall: WALL, accent: ACCENT, tile: TILE, door: DOOR } = PAINT, { atan2, max, min, PI, round, tan } = Math, slope = (degrees) => tan((degrees * PI) / 180);
 
-/** Any place on the state's grid does, because only the shape counts. */
-const [EAST, NORTH] = [442650, 5742280];
-/** What a house is made of, in meters on its own grid: [top, base, roof, height of the roof, way it slopes, kind of wall, color, color of the roof, ...corners]. The way is an angle in degrees, counted from the y axis toward the x axis. */
-function flatOf(sections) {
-  const [lon0, lat0] = fromGrid(EAST, NORTH), at = (de, dn) => { const [lon, lat] = fromGrid(EAST + de, NORTH + dn); return [lon - lon0, lat - lat0]; }, [a, c] = at(100, 0).map((v) => v / 100), [b, d] = at(0, 100).map((v) => v / 100), e = a * d - b * c, mm = (v) => Math.round(v * 1000) / 1000;
-  return sections.map(({ outline, base = 0, top, roof = "flat", roofHeight = 0, slopeToward = 0, ridge, wall, roofColor, windows }) => {
-    const ring = outline.map(([lat, lon]) => { const [u, v] = [lon - lon0, lat - lat0]; return [mm((u * d - v * b) / e), mm((v * a - u * c) / e)]; });
-    if (ring.reduce((sum, [x, y], i) => { const [p, q] = ring[(i + 1) % ring.length]; return sum + x * q - p * y; }, 0) < 0) ring.reverse();
-    // The state's grid is turned a little against the map, and every slope here follows one of the two axes of its house.
-    return [top, base, roof, roofHeight, roof === "gable" ? Number(ridge === "short") : (Math.round(slopeToward / 90) * 90) % 360, windows, wall, roofColor, ...ring.flat()];
+/** What a house is made of, in meters on its own grid: [top, base, roof, height of the roof, way it slopes, kind of wall, color, color of the roof, ...corners]. The way is an angle in degrees, counted from the y axis toward the x axis. `ahead` is how far the house stands out before the wall that it is drawn from. */
+function made(draw, ahead = 0) {
+  // Any place on the state's grid does, because only the shape counts.
+  const b = home(442650, 5742280, 0), mm = (v) => round(v * 1000) / 1000; draw(b);
+  return b.out.map(({ ring, toward: [x, y] = [0, 1], base = 0, top, roof = "flat", roofHeight = 0, ridge, wall, roofColor, windows }) => {
+    const corners = squareMeters(ring) < 0 ? [...ring].reverse() : ring;
+    return [top, base, roof, roofHeight, roof === "gable" ? Number(ridge === "short") : (round((atan2(x, y) * 180) / PI) + 360) % 360, windows, wall, roofColor, ...corners.flatMap(([x, y]) => [mm(x), mm(y + ahead)])];
   });
 }
-/** `ahead` is how far the house stands out before the wall that it is drawn from. */
-const made = (draw, ahead = 0) => { const b = home(EAST, NORTH + ahead, 0); draw(b); return flatOf(b.out); };
 
-/** A flat roof with plants on it, behind a low edge. `racks` stand on it with solar panels, which may rise by 0.8 m at most and don't count for the height. */
-const planted = ({ block, plane }, x0, x1, y0, y1, top, { edge = ANTHRACITE, racks = 0, lip = 0.12 } = {}) => {
+/** A flat roof with plants on it, behind a low edge. `racks` stand on it with solar panels, which don't count for the height (`LIMITS.panels`). */
+const planted = ({ block, plane }, x0, x1, y0, y1, top, { edge = ANTHRACITE, racks = 0 } = {}) => {
   block(x0, x1, y0, y1, top - 0.3, top, edge, { roofColor: edge });
   block(x0 + 0.16, x1 - 0.16, y0 + 0.16, y1 - 0.16, top - 0.2, top + 0.02, edge, { roofColor: GRAVEL });
-  block(x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 - 0.5, top - 0.1, top + lip * 0.5, edge, { roofColor: GREEN });
+  block(x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 - 0.5, top - 0.1, top + 0.06, edge, { roofColor: GREEN });
   // Two rows back to back, one looking left and the other right, as on most flat roofs now.
   for (let i = 0; i < racks; i++) {
     const w = 1.1, m = x0 + ((x1 - x0) * (i + 0.5)) / racks, foot = top + 0.16;
@@ -67,7 +62,7 @@ const saddle = ({ wide, deep, eaves, pitch, gable, ends = [true, true], over = 0
     patio(back, wide * 0.3, 3); patio(back, wide * 0.72, 1.9);
     for (const [f, on] of [[right, ends[1]], [left, ends[0]]]) if (on) { window(f, deep * 0.28, 1.2, 1.2, 2.4); window(f, deep * 0.72, 1.2, 1.2, 2.4); window(f, deep * 0.36, 1.1, 3.9, 5.2); window(f, deep * 0.64, 1.1, 3.9, 5.2); }
     if (gable) {
-      // The second gable may take two fifths of the ridge at most, and its walls may be 2 m higher. It stands out as far as the eaves, so these end at it.
+      // How wide the second gable may be and how much higher its walls are in `LIMITS`. It stands out as far as the eaves, so these end at it.
       const [x0, x1, high, m] = [...gable, (gable[0] + gable[1]) / 2], peak = min(top[1] - 0.25, high + ((x1 - x0) / 2) * slope(pitch));
       block(x0, x1, -OUT, 2.4, 0, high - 0.1, WALL); const g = roof({ y0: -OUT, y1: r.atF(peak) + 0.1, left: [x0, high], right: [x1, high], top: [m, peak], wall: WALL, tile: TILE });
       const f = wall([x0, -OUT], [x1, -OUT]), w = x1 - x0, at = (u) => high + (w / 2 - Math.abs(u - w / 2)) * slope(pitch);
@@ -103,8 +98,8 @@ const gabled = ({ wide, deep, eaves, pitch }) => {
 };
 
 /** Two full storeys under a low pyramid. */
-const villa = ({ wide, deep, wall: high, pitch, out = 0.6 }) => {
-  const low = high - out * slope(pitch), half = min(wide, deep) / 2 + out, top = low + half * slope(pitch);
+const villa = ({ wide, deep, wall: high, pitch }) => {
+  const out = 0.6, low = high - out * slope(pitch), half = min(wide, deep) / 2 + out, top = low + half * slope(pitch);
   const draw = (b) => {
     const { block, pyramid, sides: around } = b;
     block(0, wide, 0, deep, 0, high - 0.35, WALL);
@@ -140,13 +135,12 @@ const cube = ({ wide, deep, top }) => ({
   },
 });
 
-/** A roof that leans one way over the whole house, lowest at the front or at the back. `low` is the lower wall. */
-const leaning = (b, x0, x1, y0, y1, low, pitch, { out = 0.35, sides = [out, out], lowAt = "front" } = {}) => {
-  const up = ([, y]) => low + (lowAt === "front" ? y - y0 : y1 - y) * slope(pitch), [a, c, d, e] = [x0 - sides[0], x1 + sides[1], y0 - out, y1 + out];
-  b.plane([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], min(up([0, y0]), up([0, y1])) - 0.35, (p) => up(p) - 0.16, WALL, WALL);
+/** A roof that leans one way over the whole house, lowest at the front. `low` is the wall there, and `sides` how far it reaches past the house to the left and right. */
+const leaning = (b, x0, x1, y0, y1, low, pitch, sides) => {
+  const out = 0.35, up = (y) => low + (y - y0) * slope(pitch), [a, c, d, e] = [x0 - sides[0], x1 + sides[1], y0 - out, y1 + out];
+  b.plane([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], low - 0.35, ([, y]) => up(y) - 0.16, WALL, WALL);
   // One smooth sheet of metal in pieces that rise too little to get rows of tiles.
-  const n = Math.ceil(((e - d) * slope(pitch)) / 0.6); for (let i = 0; i < n; i++) { const [p, q] = [i, i + 1].map((k) => d + ((e - d) * k) / n); b.add([[a, p], [c, p], [c, q], [a, q]], min(up([0, p]), up([0, q])) - 0.16, max(up([0, p]), up([0, q])), ANTHRACITE, { roof: "board", rise: (q - p) * slope(pitch), toward: [0, lowAt === "front" ? -1 : 1], roofColor: TILE }); }
-  return up;
+  const n = Math.ceil(((e - d) * slope(pitch)) / 0.6); for (let i = 0; i < n; i++) { const [p, q] = [i, i + 1].map((k) => d + ((e - d) * k) / n); b.add([[a, p], [c, p], [c, q], [a, q]], up(p) - 0.16, up(q), ANTHRACITE, { roof: "board", rise: (q - p) * slope(pitch), toward: [0, -1], roofColor: TILE }); }
 };
 /** Two storeys under one slope. */
 const shedRoof = ({ wide, deep, low, pitch, ends = [true, true], slim = false }) => ({
@@ -154,7 +148,7 @@ const shedRoof = ({ wide, deep, low, pitch, ends = [true, true], slim = false })
   draw(b) {
     const { block, sides } = b;
     block(0, wide, 0, deep, 0, low - 0.3, WALL);
-    leaning(b, 0, wide, 0, deep, low, pitch, { sides: ends.map((free) => (free ? 0.35 : 0)) });
+    leaning(b, 0, wide, 0, deep, low, pitch, ends.map((free) => (free ? 0.35 : 0)));
     const [front, right, back, left] = sides(0, wide, 0, deep);
     if (slim) {
       // The living room looks to the street, because behind these houses runs the loud road.
@@ -168,34 +162,36 @@ const shedRoof = ({ wide, deep, low, pitch, ends = [true, true], slim = false })
     }
     for (const [f, on] of [[right, ends[1]], [left, ends[0]]]) if (on) for (const u of [0.3, 0.7]) { window(f, deep * u, 1.2, 1.2, 2.45); window(f, deep * u, 1.2, 3.85, 5.15); }
   },
-  extras: { roof: (b) => cells(b, ([, y]) => low + y * slope(pitch) + 0.02, "x", [wide * 0.12, wide * 0.88], [deep * 0.2, deep * 0.2 + 5.1], 3, slim ? 2 : 4) },
+  extras: { front: (b) => cells(b, ([, y]) => low + y * slope(pitch) + 0.02, "x", [wide * 0.12, wide * 0.88], [deep * 0.2, deep * 0.2 + 5.1], 3, slim ? 2 : 4) },
 });
 
-/** One link of a chain of houses: a single floor under a low slope, and the garage that joins it to the next house. The end house keeps its distance, so `alone` leaves the garage out of the way. */
+/** How deep the garage between two houses of a chain is. */
+const BETWEEN = 6.4;
+/** One link of a chain of houses: a single floor under a low slope, and the garage that joins it to the next house. */
 const chain = ({ wide, deep, low, pitch, garage: [gap, back] }) => ({
-  wide: wide + gap, deep, door: 1.4, eaves: low, top: low + deep * slope(pitch) * 0.62, pitch, storeys: 1, garage: { x0: wide, x1: wide + gap, y: back },
+  wide: wide + gap, deep, door: 1.4, eaves: low, top: low + deep * slope(pitch) * 0.62, pitch, storeys: 1, garage: { x0: wide, y: back, deep: BETWEEN },
   draw(b) {
-    const { block, sides, wall } = b, deepRoof = deep * 0.62;
+    const { block, sides, wall } = b, deepRoof = deep * 0.62, end = back + BETWEEN;
     // The living room has the high roof, and the rooms behind it a flat one with plants.
-    block(0, wide, 0, deepRoof, 0, low - 0.3, WALL); leaning(b, 0, wide, 0, deepRoof, low, pitch, { sides: [0.2, 0.1] }); block(0, wide, deepRoof, deep, 0, 3, ACCENT); planted(b, 0, wide, deepRoof + 0.02, deep, 3.2);
+    block(0, wide, 0, deepRoof, 0, low - 0.3, WALL); leaning(b, 0, wide, 0, deepRoof, low, pitch, [0.2, 0.1]); block(0, wide, deepRoof, deep, 0, 3, ACCENT); planted(b, 0, wide, deepRoof + 0.02, deep, 3.2);
     const [front, , , left] = sides(0, wide, 0, deep), rear = wall([wide, deep], [0, deep]);
     entry(front, 1.4); window(front, wide * 0.7, 2.3, 1.1, 2.4); window(left, deep * 0.62, 1.4, 1.2, 2.4); window(left, deep * 0.2, 1.2, 1.2, 2.4); patio(rear, wide * 0.5, 4); wall([wide, deepRoof], [0, deepRoof]).box(0.6, wide - 0.6, 3.3, 3.75, 0.05, GLASS.pane, { windows: "glass" });
-    block(wide, wide + gap, back, back + 6.4, 0, 2.6, ACCENT); planted(b, wide, wide + gap, back, back + 6.4, 2.75); gate(wall([wide, back], [wide + gap, back]), gap);
+    block(wide, wide + gap, back, end, 0, 2.6, ACCENT); planted(b, wide, wide + gap, back, end, 2.75); gate(wall([wide, back], [wide + gap, back]), gap);
   },
-  extras: { roof: (b) => cells(b, ([, y]) => low + y * slope(pitch) + 0.02, "x", [0.6, wide - 0.6], [1.2, 4.6], 2, 3) },
+  extras: { front: (b) => cells(b, ([, y]) => low + y * slope(pitch) + 0.02, "x", [0.6, wide - 0.6], [1.2, 4.6], 2, 3) },
 });
 
 /** The door of a garage, in wide panels. */
 const gate = (f, wide) => { f.box(0.3, wide - 0.3, 0.06, 2.2, 0.03, "#8d9296"); for (let i = 1; i < 4; i++) f.box(0.3, wide - 0.3, 0.06 + i * 0.53, 0.09 + i * 0.53, 0.045, "#747a7f"); };
-const garage = { wide: 3.2, deep: 6.5, eaves: 2.75, top: 2.75, pitch: 0, storeys: 0, extras: {}, draw(b) { const { block, wall } = b; block(0, 3.2, 0, 6.5, 0, 2.6, WALL); planted(b, -0.03, 3.23, -0.03, 6.53, 2.75); gate(wall([0, 0], [3.2, 0]), 3.2); const back = wall([3.2, 6.5], [0, 6.5]); back.box(1, 1.95, 0.06, 2.1, 0.03, "#8d9296"); } };
+const garage = { wide: 3.2, deep: 6.5, storeys: 0, extras: {}, draw(b) { const { block, wall } = b; block(0, 3.2, 0, 6.5, 0, 2.6, WALL); planted(b, -0.03, 3.23, -0.03, 6.53, 2.75); gate(wall([0, 0], [3.2, 0]), 3.2); const back = wall([3.2, 6.5], [0, 6.5]); back.box(1, 1.95, 0.06, 2.1, 0.03, "#8d9296"); } };
 /** Posts of wood under a planted roof, with a shed at the back. */
-const carport = { wide: 3.2, deep: 6.5, eaves: 2.6, top: 2.6, pitch: 0, storeys: 0, extras: {}, draw(b) { const { block } = b; for (const [x, y] of [[0.08, 0.3], [3.12, 0.3], [0.08, 2.6], [3.12, 2.6]]) block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, 0, 2.35, WOOD); block(0, 3.2, 4.7, 6.5, 0, 2.35, WOOD); planted(b, -0.1, 3.3, -0.1, 6.6, 2.6, { edge: WOOD }); } };
+const carport = { wide: 3.2, deep: 6.5, storeys: 0, extras: {}, draw(b) { const { block } = b; for (const [x, y] of [[0.08, 0.3], [3.12, 0.3], [0.08, 2.6], [3.12, 2.6]]) block(x - 0.08, x + 0.08, y - 0.08, y + 0.08, 0, 2.35, WOOD); block(0, 3.2, 4.7, 6.5, 0, 2.35, WOOD); planted(b, -0.1, 3.3, -0.1, 6.6, 2.6, { edge: WOOD }); } };
 
 /** An apartment house: two floors, and a third one that stands back from its walls by a meter, and by two on one side. The roof is a low saddle or a low pyramid. */
 const flats = ({ wide, deep, pitch, hipped }) => {
   const second = 6.3, high = 9.4, [x0, x1, y0, y1] = [1, wide - 1, 2, deep - 1], out = 0.5, half = (y1 - y0) / 2, top = high + half * slope(pitch);
   return {
-    wide, deep, door: wide / 2 - 0.15, eaves: high, top, pitch, storeys: 3, setBack: [x0, wide - x1, y0, deep - y1], extras: { roof: (b) => cells(b, ([, y]) => high + (y1 - y) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y1 - 3.4, y1 - 0.2], 2, hipped ? 3 : 6), front: (b) => cells(b, ([, y]) => high + (y - y0) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y0 + 0.2, y0 + 3.4], 2, hipped ? 3 : 6) },
+    wide, deep, door: wide / 2 - 0.15, eaves: high, top, pitch, storeys: 3, setBack: [x0, wide - x1, y0, deep - y1], extras: { back: (b) => cells(b, ([, y]) => high + (y1 - y) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y1 - 3.4, y1 - 0.2], 2, hipped ? 3 : 6), front: (b) => cells(b, ([, y]) => high + (y - y0) * slope(pitch) + 0.02, "x", hipped ? [wide * 0.32, wide * 0.68] : [x0 + 0.8, x1 - 0.8], [y0 + 0.2, y0 + 3.4], 2, hipped ? 3 : 6) },
     draw(b) {
       const { block, ridge, sides } = b;
       block(0, wide, 0, deep, 0, second - 0.1, WALL); block(-0.06, wide + 0.06, -0.06, deep + 0.06, second - 0.12, second + 0.1, ANTHRACITE, { roofColor: "#a8a59d" });
@@ -217,7 +213,7 @@ const flats = ({ wide, deep, pitch, hipped }) => {
   };
 };
 
-/** Every kind of house: which zone of the plan it is for, its size, its measures as the plan counts them, and how it is drawn. `with` names what isn't on every one of them, such as panels on the side that gets the sun. */
+/** Every kind of house: which zone of the plan it is for, its size, its measures as the plan counts them, and how it is drawn. `extras` are what isn't on every one of them: panels, by the side of the house that they look to. */
 export const KINDS = {
   sattel: { zones: [1], roof: "Satteldach", ...saddle({ wide: 11, deep: 9.4, eaves: 4.5, pitch: 38 }) },
   zwerch: { zones: [1], roof: "Satteldach", ...saddle({ wide: 11, deep: 9.2, eaves: 4.4, pitch: 38, gable: [3.4, 7.6, 6.2] }) },
@@ -225,7 +221,6 @@ export const KINDS = {
   doppel: { zones: [1], roof: "Satteldach", ...saddle({ wide: 6.9, deep: 11, eaves: 4.5, pitch: 38, ends: [true, false], over: 0.12 }) },
   villa: { zones: [2], roof: "Zeltdach", ...villa({ wide: 10.4, deep: 10.4, wall: 6.35, pitch: 22 }) },
   kubus: { zones: [2], roof: "Flachdach", ...cube({ wide: 11, deep: 9.6, top: 6.5 }) },
-  schmal: { zones: [2], roof: "Flachdach", ...cube({ wide: 8.8, deep: 11.4, top: 6.5 }) },
   klein: { zones: [2], roof: "Flachdach", ...cube({ wide: 10, deep: 8.4, top: 6.5 }) },
   pult: { zones: [2], roof: "Pultdach", ...shedRoof({ wide: 10.8, deep: 9.4, low: 6.1, pitch: 10 }) },
   reihe: { zones: [3], roof: "Pultdach", ...shedRoof({ wide: 7.5, deep: 9, low: 5.75, pitch: 8, slim: true, ends: [false, false] }) },
@@ -233,8 +228,7 @@ export const KINDS = {
   kette: { zones: [4], roof: "Pultdach", ...chain({ wide: 9.6, deep: 10.2, low: 3.3, pitch: 12, garage: [3.4, 2.2] }) },
   mfhSattel: { zones: [5, 6], roof: "Satteldach", ...flats({ wide: 14.8, deep: 13, pitch: 15 }) },
   mfhZelt: { zones: [5, 6], roof: "Zeltdach", ...flats({ wide: 14.8, deep: 13, pitch: 14, hipped: true }) },
-  garage: { zones: [1, 2], roof: "Flachdach", ...garage },
-  carport: { zones: [1, 2], roof: "Flachdach", ...carport },
+  garage, carport,
 };
 /** What a kind is made of, as rows for the map, and each of its extras under its name after a colon. */
 export const partsOf = () => Object.fromEntries(Object.entries(KINDS).flatMap(([name, { draw, extras, ahead }]) => [[name, made(draw, ahead)], ...Object.entries(extras).map(([extra, draw]) => [`${name}:${extra}`, made(draw, ahead)])]));

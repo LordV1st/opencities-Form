@@ -4,6 +4,7 @@ import { draftFragment, draftVertex, stemFragment, stemVertex } from "./draft-sh
 import { HEDGES } from "./hedge-kinds.ts";
 import { hedgesOf } from "./hedges.ts";
 import type { Ground } from "./hills.ts";
+import { pairs } from "./facades.ts";
 import type { Part } from "./parts.ts";
 
 type Host = {
@@ -21,7 +22,9 @@ const STEP = 8, FADE = 0.7, HEDGE = 420;
 const WALL = 1.2, HEAD = 2;
 
 /** How many square meters a section covers. */
-const areaOf = (p: Part) => { const ring = p.slice(10) as number[]; let sum = 0; for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; sum += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; } return Math.abs(sum) / 8; };
+const areaOf = (p: Part) => Math.abs(THREE.ShapeUtils.area(pairs(p.slice(10) as number[])));
+/** Where the houses stand, without their colors. */
+const placesOf = (houses: DraftHouse[]) => JSON.stringify(houses.map(({ kinds, at, turn, flip }) => [kinds, at, turn, flip]));
 
 /**
  * Houses with their gardens that a page stands on the map although nobody has built them, such as what a plan would allow. They look like the rest of the city and throw shadows as it does, and the real map lies under them unchanged.
@@ -29,9 +32,9 @@ const areaOf = (p: Part) => { const ring = p.slice(10) as number[]; let sum = 0;
 export function draftOf({ draft, ground, scene, uniforms, defines, small, spot, stand, shade, rest, still, wake }: Host) {
   const from = spot(draft.at), group = new THREE.Group(), uShown = { value: still ? 1 : 0 };
   scene.add(group);
-  const paint = new THREE.ShaderMaterial({ defines, vertexShader: draftVertex, fragmentShader: draftFragment, uniforms: { ...uniforms, uShown }, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shape = groundOfDraft(draft.floors, from, ground);
+  const paint = new THREE.ShaderMaterial({ defines, vertexShader: draftVertex, fragmentShader: draftFragment, uniforms: { ...uniforms, uShown }, transparent: true, depthWrite: false, side: THREE.DoubleSide }), soil = new THREE.Mesh(new THREE.BufferGeometry(), paint);
   // Over the photo and the painted streets, and under the shadows on the ground.
-  group.add(Object.assign(new THREE.Mesh(shape, paint), { renderOrder: 5.6 }));
+  soil.renderOrder = 5.6; soil.visible = false; group.add(soil);
   const spots = (flat: readonly number[]) => { const out: [number, number][] = []; for (let i = 0; i < flat.length; i += 2) out.push([from[0] + flat[i], from[1] - flat[i + 1]]); return out; }, kindOf = (name: string) => Object.keys(HEDGES).indexOf(name);
   const green = hedgesOf({
     hedges: draft.hedges.map(({ kind, wide, tall, line }) => ({ kind: kindOf(kind), wide, tall, line: spots(line) })),
@@ -44,31 +47,39 @@ export function draftOf({ draft, ground, scene, uniforms, defines, small, spot, 
   draft.trees.forEach(({ at, foot, tall }, i) => { const [[x, z]] = spots(at); stems.setMatrixAt(i, m.makeScale(1, foot + tall * 0.4 + 0.2, 1).setPosition(x, ground(x, z) - 0.2, z)); });
   stems.renderOrder = 11; stems.frustumCulled = false; group.add(stems);
 
-  let up: (() => void)[] = [], round = 0, standing = 0, wanted = draft.houses.length, walls: Part[] = [];
+  let up: (() => void)[] = [], round = 0, standing = 0, wanted = draft.houses.length, walls: Part[] = [], /** Where the houses of `walls` stand, and where those stand whose shadows are drawn. */ places = "", shaded = "";
   const own = {
-    draft,
     /** What stops a walk and a tap: the walls of the houses, without windows and everything else that is small. */
     get walls() { return walls; },
     /** Stands these houses up a few at a time, so that nothing stutters. Each of them takes the place of those that stood there before. */
     async build(houses: DraftHouse[]) {
-      const mine = ++round, old = up, first = !old.length, all = housesOf({ kinds: draft.kinds, houses }, from), next: (() => void)[] = [];
-      up = next; standing = 0; wanted = all.length; walls = all.flatMap((parts) => parts.filter((p) => p[1] < HEAD * 2 && areaOf(p) > WALL));
+      const mine = ++round, old = up, first = !old.length, all = housesOf({ kinds: draft.kinds, houses }, from), next: (() => void)[] = [], to = placesOf(houses);
+      up = next; standing = 0; wanted = all.length;
+      if (to !== places) { places = to; walls = all.flatMap((parts) => parts.filter((p) => p[1] < HEAD * 2 && areaOf(p) > WALL)); }
       for (let i = 0; i < all.length; i += STEP) {
         next.push(stand(all.slice(i, i + STEP).flat(), first && !still)); old.shift()?.();
         standing = Math.min(all.length, i + STEP); wake(); await rest();
         if (mine !== round) { for (const down of old.splice(0)) down(); return; }
       }
       for (const down of old.splice(0)) down();
-      shade(); wake();
+      // Other colors throw the same shadows.
+      if (shaded !== places) { shaded = places; shade(); }
+      wake();
+    },
+    /** Lays the ground, a piece at a time. */
+    async lay() {
+      const shape = await groundOfDraft(draft.floors, from, ground, rest);
+      if (!group.parent) return shape.dispose();
+      soil.geometry = shape; soil.visible = true; wake();
     },
     step(dt: number, x: number, z: number, eye: THREE.Vector3, sunUp: boolean) {
-      if (uShown.value < 1) { uShown.value = Math.min(1, uShown.value + dt / FADE); wake(); }
+      if (soil.visible && uShown.value < 1) { uShown.value = Math.min(1, uShown.value + dt / FADE); wake(); }
       green.step(x, z, eye, sunUp);
     },
     again() { green.again(); },
     /** How many houses stand so far, out of how many, and how much of the ground shows, from 0 to 1. */
-    status: () => ({ houses: standing, of: wanted, shown: uShown.value }),
-    dispose() { round++; for (const down of up.splice(0)) down(); green.dispose(); group.removeFromParent(); for (const it of [shape, paint, stem, bark, stems]) it.dispose(); shade(); wake(); },
+    status: () => ({ houses: standing, of: wanted, shown: soil.visible ? uShown.value : 0 }),
+    dispose() { round++; for (const down of up.splice(0)) down(); green.dispose(); group.removeFromParent(); for (const it of [soil.geometry, paint, stem, bark, stems]) it.dispose(); shade(); wake(); },
   };
   return own;
 }

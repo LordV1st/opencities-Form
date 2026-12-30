@@ -93,6 +93,7 @@ import { schoolsOf } from "./schulen.mjs";
 import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
+import { plotsOf } from "./seite/bauland.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
@@ -2113,8 +2114,8 @@ if (what === "einwohner") {
 }
 
 if (what === "bauland") {
-  const device = process.env.GERAET ?? "handy", asked = [], /** The middle of a plot. */ placeOf = (p) => { const s = p.ring.reduce(([x, y], v, i) => (i % 2 ? [x, y + (2 * v) / p.ring.length] : [x + (2 * v) / p.ring.length, y]), [0, 0]); return [at[0] + s[1] / 111320, at[1] + s[0] / (111320 * Math.cos((at[0] * Math.PI) / 180))]; }, { at, plots, houses, free: day } = JSON.parse(readFileSync(join(root, "eigene-seite/bauland.json"), "utf8")), free = plots.filter((p) => p.euro);
-  page.on("request", (r) => { if (/\/(bauland|draft)-[^/]*\.js$/.test(r.url())) asked.push(r.url().match(/(bauland|draft)-/)[1]); });
+  const device = process.env.GERAET ?? "handy", asked = [], read = (name) => JSON.parse(readFileSync(join(root, "eigene-seite", `${name}.json`), "utf8")), { at, free: day, ...rest } = read("bauland"), plots = plotsOf({ at, ...rest }), { houses } = read("bauland-haeuser"), free = plots.filter((p) => p.euro);
+  page.on("request", (r) => { const [, name] = r.url().match(/\/(bauland-haeuser|bauland|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
   const stand = (many) => page.waitForFunction((n) => { const s = window.oelde.draftStatus(); return n ? s?.houses === n && s.of === n && s.shown === 1 : !s; }, many, { timeout: 90_000 }).catch(async () => wrong.push(`The model houses stay at ${JSON.stringify(await page.evaluate(() => window.oelde.draftStatus()))} instead of ${many}`));
   const areas = (list, bars) => page.waitForFunction(([n, m]) => { const s = window.oelde.areaStatus(); return n ? s?.areas === n && s.bars.many === m && s.on === 1 : !s?.on; }, [list, bars], { timeout: 60_000 }).catch(async () => wrong.push(`The plots stay at ${JSON.stringify(await page.evaluate(() => window.oelde.areaStatus()))} instead of ${list}`));
   const find = async (text) => { await page.fill("#q", text); await page.waitForSelector("#hits li[id]"); await page.press("#q", "Enter"); };
@@ -2122,10 +2123,12 @@ if (what === "bauland") {
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
   expect(!asked.length, `The new quarter loads before anybody asks for it: ${asked}`);
+  await page.fill("#q", "Grundstück 6"); await page.waitForSelector("#hits li[id]");
+  expect(!asked.includes("bauland-haeuser"), "The search already loads all model houses");
   await find("Bauplatz");
   await says("So könnte das neue Viertel aussehen", "After a search for a plot to build on");
   await stand(houses.length); await areas(plots.length, 0);
-  expect(new Set(asked).size === 2, `The files of the new quarter have other names now (${asked}), so nothing says any more that they load too early`);
+  expect(new Set(asked).size === 3, `The files of the new quarter have other names now (${asked}), so nothing says any more that they load too early`);
   await says(`${free.length}`, "In the legend");
   expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors don't fit beside each other");
   await wait(1500); await arrived(); await shot(`${device}-viertel`);
@@ -2138,7 +2141,7 @@ if (what === "bauland") {
   await arrived(); await wait(1500); await shot(`${device}-grundstueck`);
   // The plot stands where people see it, and a tap on its house means the plot too.
   await press("#back"); await says("So könnte das neue Viertel aussehen", "Back on the page of the quarter");
-  await page.evaluate(([lat, lon]) => { const [a, b] = window.oelde.place.center, s = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 2); window.oelde.tap(s.x, s.y); }, placeOf(plots.find((p) => p.nr === nr)));
+  await page.evaluate(([lat, lon]) => { const [a, b] = window.oelde.place.center, s = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 2); window.oelde.tap(s.x, s.y); }, plots.find((p) => p.nr === nr).at);
   await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 20_000 }).catch(() => {});
   const tapped = await page.textContent("#title"); expect(tapped === `Grundstück ${nr}`, `A tap on plot ${nr} opens ${tapped}`);
   await press("#back");
@@ -2150,7 +2153,7 @@ if (what === "bauland") {
   await find("Grundstück 626"); await says("Zur Alten Eiche", "After a search for a plot"); expect(new Date(day) < new Date(), "The list of free plots is from tomorrow");
   // Someone who walks stops at the wall of a model house, although the map knows nothing of it.
   await press("#close"); await arrived();
-  const { at: [east, north], turn, flip } = houses.find((h) => h.nr === 626), door = 2.24 * (flip ? -1 : 1), a = (turn * Math.PI) / 180, [lat, lon] = at, flat = 111320 * Math.cos((lat * Math.PI) / 180);
+  const { kinds, at: [east, north], turn, flip } = houses.find((h) => h.nr === 626), { KINDS } = await import("../site/scripts/art/oelde-musterhaeuser.mjs"), door = KINDS[kinds[0]].door * (flip ? -1 : 1), a = (turn * Math.PI) / 180, [lat, lon] = at, flat = 111320 * Math.cos((lat * Math.PI) / 180);
   const before = (y) => [east + door * Math.cos(a) - y * Math.sin(a), north + door * Math.sin(a) + y * Math.cos(a)], [x, y] = before(-7);
   await page.evaluate((to) => window.oelde.setCamera(to), { at: [lat + y / 111320, lon + x / flat], facing: (360 - turn) % 360, distance: 60, rise: 0.6, lift: 2 }); await wait(1500);
   await press("#go"); await onFoot(); await wait(3000);

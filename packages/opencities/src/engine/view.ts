@@ -259,7 +259,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The colors that the page wants over the land, also while their code still loads. */
   let dyed: import("./wash.ts").Wash | null = null;
   /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
-  let drafting: import("./draft-shapes.ts").Draft | null = null, drafted: import("./draft.ts").Drafted | null = null;
+  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null;
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
@@ -433,11 +433,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   type Held = { rows: Rows; mounted: Mounted; solids?: Solid[]; walls?: Solid[] };
   const held = new Map<string, Held>();
   let heldVersion = 0, mapVersion = -1, mapSolids: Solid[] = [];
-  /** The walls of houses that a page stands on the map although nobody has built them, from `draft`. */
-  let draftWalls: Solid[] = [];
+  /** Walls that no square of the map holds, such as those of the houses from `draft`. */
+  let loose: Solid[] = [], looseParts: Rows["p"] | null = null;
   const residentWalls = (square: Held) => (square.walls ??= solidIn(square.rows, true));
   const mapWalls = () => {
-    if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = [...Array.from(held.values()).flatMap(residentWalls), ...draftWalls]; }
+    if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = [...Array.from(held.values()).flatMap(residentWalls), ...loose]; }
     return mapSolids;
   };
   const flat = flatten(place.center);
@@ -458,12 +458,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return streaming ? [...blocks, ...Array.from(held.values()).flatMap((square) => (square.solids ??= solidIn(square.rows)))] : known;
   };
   /** Street taps need unnamed walls too. A whole map keeps the same walls, except while its squares are still arriving. */
-  const wallsOf = (square: Square) => (square.walls ??= solidIn(square.rows, true)), walls = streaming ? mapWalls : () => (every ??= [...here.flatMap(wallsOf), ...draftWalls]);
+  const wallsOf = (square: Square) => (square.walls ??= solidIn(square.rows, true)), walls = streaming ? mapWalls : () => (every ??= [...here.flatMap(wallsOf), ...loose]);
   /** The walls around a spot, from the squares there alone, because this is asked with every move of a finger. */
   const wallsNear = (x: number, z: number) => {
     const close = ([west, south, east, north]: Spot["box"]) => x > west / 2 - NEARBY && x < east / 2 + NEARBY && -z > south / 2 - NEARBY && -z < north / 2 + NEARBY;
-    const drafted = draftWalls.filter(({ box: b }) => x > b.min.x - NEARBY && x < b.max.x + NEARBY && z > b.min.z - NEARBY && z < b.max.z + NEARBY);
-    return [...(streaming ? Array.from(held).flatMap(([key, square]) => (close(squareByKey.get(key)!.box) ? residentWalls(square) : [])) : here.flatMap((square) => (!square.box || close(square.box) ? wallsOf(square) : []))), ...drafted];
+    const beside = loose.filter(({ box: b }) => x > b.min.x - NEARBY && x < b.max.x + NEARBY && z > b.min.z - NEARBY && z < b.max.z + NEARBY);
+    return [...(streaming ? Array.from(held).flatMap(([key, square]) => (close(squareByKey.get(key)!.box) ? residentWalls(square) : [])) : here.flatMap((square) => (!square.box || close(square.box) ? wallsOf(square) : []))), ...beside];
   };
   type VehicleFrame = ReturnType<typeof vehicleFrame>;
   let vehicle: { frame: VehicleFrame | null; remove: () => void } | null = null, loadingVehicle = false;
@@ -1073,12 +1073,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let close: ReturnType<typeof import("./near.ts").nearby> | null = null;
   const sights: import("./near.ts").Spot[] = [];
   let looking = false, closeEpoch = 0;
+  /** Whoever asks for walls gets them anew. */
+  const wallsChanged = () => { every = null; collisionSquares = []; heldVersion++; if (!streaming) person?.resurface(walls()); };
   const rewall = (rows: Rows) => {
-    for (const square of here) if (square.rows === rows) square.walls = undefined;
-    every = null;
-    collisionSquares = [];
-    for (const square of held.values()) if (square.rows === rows) { square.walls = undefined; heldVersion++; }
-    if (!streaming) person?.resurface(walls());
+    for (const square of [...here, ...held.values()]) if (square.rows === rows) square.walls = undefined;
+    wallsChanged();
     wake();
   };
   const closeUp = (rows?: Rows) => {
@@ -1324,7 +1323,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const squares = streetKeys(demand, { x, z }, STREET_MARGIN).flatMap(({ key }) => { const live = held.get(key); return live ? [live] : []; });
     if (squares.length !== collisionSquares.length || squares.some((s, i) => s !== collisionSquares[i])) {
       collisionSquares = squares;
-      collisionSolids = [...squares.flatMap(residentWalls), ...draftWalls];
+      collisionSolids = [...squares.flatMap(residentWalls), ...loose];
     }
     return collisionSolids;
   };
@@ -1795,7 +1794,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   if (place.solar) void Promise.all([get<import("./solar.ts").SolarFile | null>("solar.json", null), import("./solar.ts"), complete()]).then(([file, { solarOf }]) => {
     if (!file || gone()) return;
     if (file.halls.length) {
-      city.closeUp.sections(-1, file.halls, 0);
+      city.closeUp.raise(file.halls);
       city.shade();
       if (!streaming) bring({ rows: { b: [], p: file.halls, t: [] } });
     }
@@ -2231,19 +2230,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.choose) { letGo(); wash.choose(next.choose); onWash?.(next.choose); }
     },
     washStatus: () => wash?.status() ?? null,
-    /** Stands houses with their gardens on the map although nobody has built them, such as what a plan would allow, or takes them away again with null. The real map stays as it is under them. A plan with the same `floors` as the one before only changes the houses, for other colors. It resolves once all of them stand. */
-    async draft({ plan }: { plan: import("./draft-shapes.ts").Draft | null }) {
-      drafting = plan;
-      const { draftOf } = plan ? await import("./draft.ts") : {};
-      if (gone() || drafting !== plan) return;
-      if (!plan || drafted?.draft.floors !== plan.floors) { drafted?.dispose(); drafted = null; }
-      if (plan) drafted ??= draftOf!({ draft: plan, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.sections(-2, parts, 0, fresh), shade: () => city.shade(), rest: breath, still, wake });
-      const up = drafted?.build(plan!.houses);
+    /** Stands houses with their gardens on the map although nobody has built them, such as what a plan would allow, or takes them away again with null. The real map stays as it is under them. `houses` alone changes only the houses on the plan that is there, such as their colors. It resolves once all of them stand. */
+    async draft({ plan, houses }: { plan?: import("./draft-shapes.ts").Draft | null; houses?: import("./draft-shapes.ts").DraftHouse[] }) {
+      if (plan !== undefined) {
+        drafting = plan; drafts = plan?.houses ?? [];
+        const { draftOf } = plan ? await import("./draft.ts") : {};
+        if (gone() || drafting !== plan) return;
+        drafted?.dispose();
+        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, wake });
+      }
+      // They may come while the plan is still on its way.
+      if (houses) drafts = houses;
+      const up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
       // Their walls stop walks and taps, as those of the map do.
-      draftWalls = drafted ? solidsOf({ ...data, buildings: [], parts: drafted.walls, models: [] }, city.ground, true) : [];
-      every = null; mapVersion = -1; collisionSquares = [];
-      if (!streaming) person?.resurface(walls());
-      await up;
+      if (parts !== looseParts) { looseParts = parts; loose = parts ? solidsOf({ ...data, buildings: [], parts, models: [] }, city.ground, true) : []; wallsChanged(); }
+      await Promise.all(up);
     },
     draftStatus: () => drafted?.status() ?? null,
     /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */

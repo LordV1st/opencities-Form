@@ -27,8 +27,8 @@ test("only plain walls become bricks, and every house has a number of its own", 
   assert.equal(second.length, 2); assert.equal(second[0][5], WINDOWS.none); assert.notEqual(first[0][8], second[0][8]); assert.equal(first[0][8], first[2][8]);
 });
 
-test("the ground covers its outline once and follows the hills", () => {
-  const hill = (x, z) => 80 + 0.1 * x - 0.05 * z, ring = [0, 0, 20, 0, 20, 8, 9, 8, 9, 15, 0, 15], shape = groundOfDraft([{ kind: "lawn", turn: 0, ring }, { kind: "slabs", turn: 45, ring: [1, 1, 4, 1, 4, 3, 1, 3] }], [500, 300], hill);
+test("the ground covers its outline once and follows the hills", async () => {
+  const hill = (x, z) => 80 + 0.1 * x - 0.05 * z, ring = [0, 0, 20, 0, 20, 8, 9, 8, 9, 15, 0, 15], shape = await groundOfDraft([{ kind: "lawn", turn: 0, ring }, { kind: "slabs", turn: 45, ring: [1, 1, 4, 1, 4, 3, 1, 3] }], [500, 300], hill);
   const at = shape.getAttribute("position"), what = shape.getAttribute("aFloor"), index = shape.getIndex(), sum = { 0: 0, 2: 0 };
   for (let i = 0; i < index.count; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => index.getX(i + k)), area = ((at.getX(b) - at.getX(a)) * (at.getZ(c) - at.getZ(a)) - (at.getX(c) - at.getX(a)) * (at.getZ(b) - at.getZ(a))) / 2;

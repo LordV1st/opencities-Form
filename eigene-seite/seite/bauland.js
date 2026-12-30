@@ -5,17 +5,25 @@ export const LINKS = {
   plan: "https://www.o-sp.de/oelde/plan?pid=44122",
   town: "https://www.oelde.de/de/bauen-wohnen-umwelt/bauen-mieten-wohnen/wohnbaugrundstuecke/weitkamp-ii/",
 };
-/** The rules of each zone, as the tables of the plan give them. `share` is how much of a plot the house itself may cover. `eaves` and `top` count in meters from the finished street. */
+const TWINS = ["Doppelhäuser", "Beide Hälften gleich in Höhe, Dach, Material und Farbe"], THIRD = ["Drittes Geschoss", "Muss zurückspringen, auf drei Seiten 1 m und auf einer 2 m"];
+/** The rules of each zone, as the tables of the plan give them. `share` is how much of a plot the house itself may cover. `eaves` and `top` count in meters from the finished street. `extras` are what only holds there, and `flats` stands for apartment houses. */
 export const ZONES = {
-  1: { name: "Häuser mit Satteldach", homes: "Einfamilien- oder Doppelhaus", storeys: 2, share: 0.3, roofs: ["Satteldach"], pitch: [35, 40], eaves: [0, 4.8], top: 9.5, units: 2, per: "je Haus oder Haushälfte", color: "#d55e00" },
-  2: { name: "Häuser mit flacherem Dach", homes: "Einfamilien- oder Doppelhaus", storeys: 2, share: 0.3, roofs: ["Flachdach", "Zeltdach", "Pultdach"], pitch: [0, 25], eaves: [6, 7], top: 10.5, units: 2, per: "je Haus oder Haushälfte", color: "#0072b2" },
+  1: { name: "Häuser mit Satteldach", homes: "Einfamilien- oder Doppelhaus", storeys: 2, share: 0.3, roofs: ["Satteldach"], pitch: [35, 40], eaves: [0, 4.8], top: 9.5, units: 2, per: "je Haus oder Haushälfte", color: "#d55e00", extras: [["Gauben und Giebel", "Zusammen höchstens zwei Fünftel der Firstlänge, einzeln ein Drittel. Auf zwei Fünfteln darf die Traufe 2 m höher liegen"], TWINS] },
+  2: { name: "Häuser mit flacherem Dach", homes: "Einfamilien- oder Doppelhaus", storeys: 2, share: 0.3, roofs: ["Flachdach", "Zeltdach", "Pultdach"], pitch: [0, 25], eaves: [6, 7], top: 10.5, units: 2, per: "je Haus oder Haushälfte", color: "#0072b2", extras: [["Flachdach", "Muss begrünt sein, bis 5 Grad Neigung"], TWINS] },
   3: { name: "Reihenhäuser", homes: "Reihenhaus", storeys: 2, share: 0.4, roofs: ["Pultdach"], pitch: [5, 15], top: 7.5, units: 2, per: "je Haus", color: "#e69f00" },
-  4: { name: "Kettenhäuser", homes: "Kettenhaus", storeys: 1, share: 0.4, roofs: ["Flachdach", "Pultdach"], pitch: [0, 15], top: 5.5, units: 2, per: "je Haus", color: "#cc79a7" },
-  5: { name: "Mehrfamilienhäuser", homes: "Mehrfamilienhaus", storeys: 3, share: 0.4, roofs: ["Satteldach", "Zeltdach"], pitch: [10, 20], eaves: [0, 10], top: 12.5, units: 6, per: "je Haus", color: "#6a5f8f" },
-  6: { name: "Mehrfamilienhäuser", homes: "Mehrfamilienhaus", storeys: 3, share: 0.4, roofs: ["Satteldach", "Zeltdach"], pitch: [10, 20], eaves: [0, 10], top: 12.5, units: 10, per: "je Haus", color: "#6a5f8f" },
+  4: { name: "Kettenhäuser", homes: "Kettenhaus", storeys: 1, share: 0.4, roofs: ["Flachdach", "Pultdach"], pitch: [0, 15], top: 5.5, units: 2, per: "je Haus", color: "#cc79a7", extras: [["Bauweise", "Haus und Garage wechseln sich ab. Die Garage reicht bis an das Nachbarhaus"]] },
+  5: { name: "Mehrfamilienhäuser", homes: "Mehrfamilienhaus", storeys: 3, share: 0.4, roofs: ["Satteldach", "Zeltdach"], pitch: [10, 20], eaves: [0, 10], top: 12.5, units: 6, per: "je Haus", color: "#6a5f8f", flats: true, extras: [THIRD] },
+  6: { name: "Mehrfamilienhäuser", homes: "Mehrfamilienhaus", storeys: 3, share: 0.4, roofs: ["Satteldach", "Zeltdach"], pitch: [10, 20], eaves: [0, 10], top: 12.5, units: 10, per: "je Haus", color: "#6a5f8f", flats: true, extras: [THIRD] },
 };
 /** Together with garages, parking and paths, buildings may cover half as much ground again. */
 export const EXTRA = 1.5;
+/** What holds for every plot, in meters. */
+export const LIMITS = {
+  /** From where to where the ground floor may lie above the street. */ floor: [0.2, 0.6], /** How wide a plain front may be. */ wide: 15, /** How far panels may stand out over a roof. */ panels: 0.8,
+  /** How far a garage stands back from the street. */ garage: 5, /** Hedges to the street, and to any other public way. */ hedge: 1, high: 2,
+  /** How deep the garden before a house is, and how much of it may be paved. */ front: 3, paved: 0.5, /** The part of the ridge that a second gable may take, and how much higher its walls may be. */ gable: 0.4, up: 2,
+  /** What stays free beside a neighbor, for an ordinary house and for one with many homes. The plan leaves this to the building law of the state. */ apart: 3, flatsApart: 4,
+};
 
 /** What a model house names a color of its own, for `paintOf` to fill in: its wall, what sets off a part of it, its tiles and its door. */
 export const PAINT = { wall: "#fe0001", accent: "#fe0002", tile: "#fe0003", door: "#fe0004" };
@@ -34,7 +42,7 @@ export const DOORS = ["#4a4f54", "#5d6f63", "#7a4a3c", "#3f5266"];
 /** What people call the model houses, and what else to know about each. */
 export const HOUSES = {
   sattel: "Haus mit Satteldach und Gaube", zwerch: "Haus mit Satteldach und Zwerchhaus", giebel: "Haus mit Giebel zur Straße", doppel: "Doppelhaushälfte mit Satteldach",
-  villa: "Stadtvilla mit Zeltdach", kubus: "Haus mit begrüntem Flachdach", klein: "Kleines Haus mit begrüntem Flachdach", schmal: "Schmales Haus mit begrüntem Flachdach", pult: "Haus mit Pultdach",
+  villa: "Stadtvilla mit Zeltdach", kubus: "Haus mit begrüntem Flachdach", klein: "Kleines Haus mit begrüntem Flachdach", pult: "Haus mit Pultdach",
   reihe: "Reihenhaus mit Pultdach", reiheEnde: "Reihenhaus mit Pultdach am Ende der Reihe", kette: "Kettenhaus mit Pultdach und Garage", mfhSattel: "Mehrfamilienhaus mit Satteldach", mfhZelt: "Mehrfamilienhaus mit Zeltdach",
 };
 
@@ -82,34 +90,26 @@ export function zoneRules(name) {
     ...(zone.eaves ? [row("Traufe", `${eavesOf(zone)} über der Straße`)] : []), row("First", `höchstens ${meters(zone.top)} über der Straße${zone.roofs.includes("Flachdach") && zone.eaves ? ". Beim Flachdach zählt nur die Traufe" : ""}`),
     row("Grundfläche", `Das Haus darf ${zone.share * 100} Prozent des Grundstücks bedecken, mit Garage und Wegen ${number(zone.share * EXTRA * 100)} Prozent`),
     row("Wohnungen", own.length > 1 ? own.map((z) => `höchstens ${z.units}`).join(" oder ") + ` ${zone.per}, je nach Baufeld` : `höchstens ${zone.units} ${zone.per}`),
-    ...EXTRAS[own[0] === ZONES[1] ? 1 : own[0] === ZONES[2] ? 2 : own[0] === ZONES[4] ? 4 : own[0] === ZONES[5] ? 5 : 0].map(([a, b]) => row(a, b)),
+    ...(zone.extras ?? []).map(([name, line]) => row(name, line)),
   ];
 }
-/** What only holds for one zone. */
-const EXTRAS = {
-  0: [],
-  1: [["Gauben und Giebel", "Zusammen höchstens zwei Fünftel der Firstlänge, einzeln ein Drittel. Auf zwei Fünfteln darf die Traufe 2 m höher liegen"], ["Doppelhäuser", "Beide Hälften gleich in Höhe, Dach, Material und Farbe"]],
-  2: [["Flachdach", "Muss begrünt sein, bis 5 Grad Neigung"], ["Doppelhäuser", "Beide Hälften gleich in Höhe, Dach, Material und Farbe"]],
-  4: [["Bauweise", "Haus und Garage wechseln sich ab. Die Garage reicht bis an das Nachbarhaus"]],
-  5: [["Drittes Geschoss", "Muss zurückspringen, auf drei Seiten 1 m und auf einer 2 m"]],
-};
 /** What holds for every plot, in the order in which people plan a house. */
 export const RULES = [
   { head: "Das Haus" },
   { name: "Außenwände", line: "Klinker in Rot bis Rotbraun, Rot-Blau-Bunt oder Hellbeige bis Hellgrau. Putz in Weiß oder Hellbeige bis Hellgrau. Anderes nur für kleinere Teile" },
   { name: "Dachziegel", line: "Rot bis Rotbraun oder Anthrazit bis Schwarz, nicht glänzend" },
-  { name: "Höhe des Erdgeschosses", line: "20 bis 60 cm über der fertigen Straße" },
-  { name: "Breite zur Straße", line: "Höchstens 15 m, breiter nur mit gegliederter Fassade" },
-  { name: "Solaranlage", line: "Pflicht auf jedem Haus. Sie darf 80 cm über das Dach ragen" },
+  { name: "Höhe des Erdgeschosses", line: `${LIMITS.floor.map((v) => v * 100).join(" bis ")} cm über der fertigen Straße` },
+  { name: "Breite zur Straße", line: `Höchstens ${LIMITS.wide} m, breiter nur mit gegliederter Fassade` },
+  { name: "Solaranlage", line: `Pflicht auf jedem Haus. Sie darf ${LIMITS.panels * 100} cm über das Dach ragen` },
   { name: "Schallschutz", line: "Fenster und Wände nach Lärmbereich, Schlafräume mit Lüftung, die ohne offenes Fenster auskommt" },
   { head: "Garage und Garten" },
-  { name: "Garage und Carport", line: "Mindestens 5 m Abstand zur Straße an der Einfahrt, Traufe höchstens 3 m, Dach begrünt" },
-  { name: "Hecken", line: "Zur Erschließungsstraße nur heimische Hecken bis 1 m Höhe, zu anderen öffentlichen Wegen bis 2 m. Ein Zaun steht innen und ist nicht höher" },
+  { name: "Garage und Carport", line: `Mindestens ${LIMITS.garage} m Abstand zur Straße an der Einfahrt, Traufe höchstens 3 m, Dach begrünt` },
+  { name: "Hecken", line: `Zur Erschließungsstraße nur heimische Hecken bis ${LIMITS.hedge} m Höhe, zu anderen öffentlichen Wegen bis ${LIMITS.high} m. Ein Zaun steht innen und ist nicht höher` },
   { name: "Vorgarten", line: "Bepflanzt und höchstens zur Hälfte befestigt. Schottergärten sind nicht erlaubt" },
   { head: "Was nicht im Bebauungsplan steht" },
   { name: "Preis und freie Grundstücke", line: "Stehen auf der Seite der Stadt und ändern sich" },
   { name: "Bauen und selbst wohnen", line: "Laut Infoabend der Stadt vom Mai 2024: innerhalb von 3 Jahren bauen und 5 Jahre selbst darin wohnen" },
   { name: "Heizung", line: "Die Stadtwerke Ostmünsterland bieten ein kaltes Nahwärmenetz an" },
-  { name: "Abstand zum Nachbarn", line: "Regelt die Landesbauordnung, meist mindestens 3 m und bei hohen Wänden mehr" },
+  { name: "Abstand zum Nachbarn", line: `Regelt die Landesbauordnung, meist mindestens ${LIMITS.apart} m und bei hohen Wänden mehr` },
   { name: "Boden und Keller", line: "Regen versickert kaum. Der Plan rät zu einer eigenen Untersuchung des Bodens" },
 ].map((rule) => (rule.head ? rule : { color: "#1f4f9e", ...rule }));

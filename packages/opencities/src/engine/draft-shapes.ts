@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CONTRIBUTED, ROOF, WINDOWS } from "./data.ts";
 import type { Ground } from "./hills.ts";
 import type { Part } from "./parts.ts";
+import { squared } from "./water-shapes.ts";
 
 /** One piece of a house, in meters on the grid of its house: x to the right along the front, as seen from the street, and y into the house. The way that a roof slopes is an angle in degrees from the y axis toward the x axis. */
 export type DraftPart = [top: number, base: number, roof: keyof typeof ROOF, rise: number, turn: number, windows: keyof typeof WINDOWS, wall: string, roofColor: string, ...ring: number[]];
@@ -34,39 +35,27 @@ export function housesOf({ kinds, houses }: Pick<Draft, "kinds" | "houses">, [x0
 
 /** How large the pieces are that the ground is cut into, in meters, so that they follow the hills. */
 const PIECE = 3;
-/** The part of an outline on one side of a line across it. `k` is 0 for x and 1 for y. */
-const cut = (ring: [number, number][], k: 0 | 1, at: number, side: 1 | -1) => ring.flatMap((p, i): [number, number][] => {
-  const q = ring[(i + 1) % ring.length], [a, b] = [side * (p[k] - at), side * (q[k] - at)], t = a / (a - b);
-  return [...(a >= 0 ? [p] : []), ...(a * b < 0 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] as [number, number]] : [])];
-});
+/** After how many pieces of ground the page may answer in between. */
+const STEP = 40;
 
 /** The ground of a draft as one shape on the hills, in the order of the list. `aFloor` is what it is made of, and which way its pattern runs, in radians. */
-export function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly [number, number], ground: Ground) {
-  const position: number[] = [], normal: number[] = [], floor: number[] = [], index: number[] = [], n = new THREE.Vector3();
-  for (const { kind, turn, ring } of floors) {
+export async function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly [number, number], ground: Ground, rest?: () => Promise<void>) {
+  const position: number[] = [], floor: number[] = [], index: number[] = [];
+  for (const [i, { kind, turn, ring }] of floors.entries()) {
+    if (i && i % STEP === 0) await rest?.();
     const all: THREE.Vector2[] = [];
     for (let i = 0; i < ring.length; i += 2) all.push(new THREE.Vector2(ring[i], ring[i + 1]));
     const own = [FLOORS.indexOf(kind), (turn * Math.PI) / 180];
     for (const t of THREE.ShapeUtils.triangulateShape(all, [])) {
-      const spots = t.map((i): [number, number] => [all[i].x, all[i].y]), [low, high] = [Math.min, Math.max].map((f) => [0, 1].map((k) => f(...spots.map((p) => p[k]))));
-      for (let i = Math.floor(low[0] / PIECE); i * PIECE < high[0]; i++) {
-        const strip = cut(cut(spots, 0, i * PIECE, 1), 0, (i + 1) * PIECE, -1);
-        for (let j = Math.floor(low[1] / PIECE); j * PIECE < high[1]; j++) {
-          const piece = cut(cut(strip, 1, j * PIECE, 1), 1, (j + 1) * PIECE, -1), first = position.length / 3;
-          if (piece.length < 3) continue;
-          for (const [east, north] of piece) {
-            const [x, z] = [x0 + east, z0 - north];
-            n.set(ground(x - 1, z) - ground(x + 1, z), 2, ground(x, z - 1) - ground(x, z + 1)).normalize();
-            position.push(x, ground(x, z) + 0.05, z); normal.push(n.x, n.y, n.z); floor.push(own[0], own[1]);
-          }
-          for (let k = 2; k < piece.length; k++) index.push(first, first + k - 1, first + k);
-        }
+      for (const piece of squared(t.map((k): [number, number] => [all[k].x, all[k].y]), PIECE)) {
+        const first = position.length / 3;
+        for (const [east, north] of piece) { const [x, z] = [x0 + east, z0 - north]; position.push(x, ground(x, z) + 0.05, z); floor.push(...own); }
+        for (let k = 2; k < piece.length; k++) index.push(first, first + k - 1, first + k);
       }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
   g.setAttribute("aFloor", new THREE.Float32BufferAttribute(floor, 2));
   g.setIndex(index);
   return g;

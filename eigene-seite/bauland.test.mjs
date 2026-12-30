@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { inside, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
+import { away, inside, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
 import { HEDGES } from "../packages/opencities/src/engine/hedge-kinds.ts";
 import { KINDS, FLOOR, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
-import { edgesOf, GARAGE_BACK, HIGH, LOW, within } from "./bauland.mjs";
-import { cardOf, coverOf, draftOf, EXTRA, HOUSES, PAINT, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
+import { edgesOf, HIGH, LOW, within } from "./bauland.mjs";
+import { cardOf, coverOf, draftOf, EXTRA, HOUSES, LIMITS, PAINT, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
 
-const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = json("bauland.json"), plan = json("bauland-plan.json");
+const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = { ...json("bauland.json"), ...json("bauland-haeuser.json") }, plan = json("bauland-plan.json");
 const pairs = (flat) => flat.flatMap((x, i) => (i % 2 ? [] : [[x, flat[i + 1]]])), area = (ring) => Math.abs(squareMeters(ring)), homes = Object.entries(KINDS).filter(([, k]) => k.storeys);
 /** The outline of a house on the map, without a garage that belongs to it. The file rounds, so everything here may be off by a few centimeters. */
 const boxOf = ({ kinds: [kind], at, turn, flip }, { whole = false, less = 0 } = {}) => {
@@ -25,14 +25,14 @@ test("every model house follows the rules of its zone", () => {
     const zone = ZONES[n], [low, high] = zone.eaves ?? [0, zone.top];
     assert.ok(zone.roofs.includes(roof), `${name}: ${roof}`); assert.ok(storeys <= zone.storeys, `${name}: ${storeys} storeys`);
     assert.ok(eaves >= low && eaves <= high, `${name}: eaves at ${eaves}`); assert.ok(top <= zone.top, `${name}: ${top} high`);
-    assert.ok(pitch >= zone.pitch[0] && pitch <= zone.pitch[1], `${name}: ${pitch} degrees`); assert.ok(wide <= 15, `${name}: ${wide} wide`);
+    assert.ok(pitch >= zone.pitch[0] && pitch <= zone.pitch[1], `${name}: ${pitch} degrees`); assert.ok(wide <= LIMITS.wide, `${name}: ${wide} wide`);
   }
-  assert.ok(FLOOR >= 0.2 && FLOOR <= 0.6);
+  const [low, high] = LIMITS.floor; assert.ok(FLOOR >= low && FLOOR <= high);
 });
 
 test("the model houses are as high and as steep as they say", () => {
   const all = partsOf();
-  for (const [name, { top, pitch, wide, deep, ahead = 0 }] of homes) {
+  for (const [name, { top, pitch, wide, deep }] of homes) {
     const tiled = all[name].filter((p) => p[7] === PAINT.tile), highest = Math.max(...tiled.map((p) => p[0]), ...(pitch ? [] : all[name].filter((p) => p[8] <= 0.2).map((p) => p[0])));
     assert.ok(Math.abs(highest - top) < 0.45, `${name}: ${highest} instead of ${top}`);
     // A slope rises by its height over how far it reaches along its way.
@@ -41,20 +41,20 @@ test("the model houses are as high and as steep as they say", () => {
       assert.ok(Math.abs(slope - pitch) < 2.5, `${name}: a roof with ${slope.toFixed(1)} instead of ${pitch} degrees`);
     }
     // Nothing but eaves, steps and little roofs over doors reaches past its outline.
-    for (const [z, base, , , , , wall, , ...ring] of all[name]) if (wall === PAINT.wall && z - base > 1) for (const [x, y] of pairs(ring)) assert.ok(x > -0.2 && x < wide + 0.2 && y > -0.2 && y < deep + 0.2 && ahead < 1, `${name}: a wall at ${x}, ${y}`);
+    for (const [z, base, , , , , wall, , ...ring] of all[name]) if (wall === PAINT.wall && z - base > 1) for (const [x, y] of pairs(ring)) assert.ok(x > -0.2 && x < wide + 0.2 && y > -0.2 && y < deep + 0.2, `${name}: a wall at ${x}, ${y}`);
   }
 });
 
 test("the third floor of the apartment houses stands back, and a second gable stays small", () => {
   for (const [name, { setBack }] of homes) if (setBack) { const [first, ...rest] = [...setBack].sort((a, b) => b - a); assert.ok(first >= 2 && rest.every((v) => v >= 1), `${name}: ${setBack}`); }
   const { wide, eaves } = KINDS.zwerch, front = partsOf().zwerch.filter((p) => p[6] === PAINT.wall && p[1] === 0 && p[0] > eaves + 0.5), xs = front.flatMap((p) => pairs(p.slice(8)).map(([x]) => x));
-  assert.ok(front.length && Math.max(...xs) - Math.min(...xs) <= wide * 0.4, "the gable is wider than two fifths"); assert.ok(front.every((p) => p[0] <= eaves + 2), "its walls are too high");
+  assert.ok(front.length && Math.max(...xs) - Math.min(...xs) <= wide * LIMITS.gable, "the gable is too wide"); assert.ok(front.every((p) => p[0] <= eaves + LIMITS.up), "its walls are too high");
 });
 
-test("flat roofs have plants on them, and panels stay below 0.8 m", () => {
+test("flat roofs have plants on them, and panels stay low", () => {
   const all = partsOf();
-  for (const name of ["kubus", "klein", "schmal", "garage", "carport", "kette"]) assert.ok(all[name].some((p) => p[7] === "#7f8a5c"), name);
-  for (const name of ["kubus", "klein", "schmal"]) assert.ok(Math.max(...all[name].map((p) => p[0])) - KINDS[name].top <= 0.8, name);
+  for (const name of ["kubus", "klein", "garage", "carport", "kette"]) assert.ok(all[name].some((p) => p[7] === "#7f8a5c"), name);
+  for (const name of ["kubus", "klein"]) assert.ok(Math.max(...all[name].map((p) => p[0])) - KINDS[name].top <= LIMITS.panels, name);
 });
 
 test("every plot has one house that its zone allows", () => {
@@ -65,33 +65,33 @@ test("every plot has one house that its zone allows", () => {
 test("every house stands in its building field, away from its neighbors", () => {
   for (const p of data.plots) assert.ok(within(boxOf(homeOf.get(p.nr), { less: 0.2 }), pairs(p.room)), `${p.nr}: ${p.kind}`);
   const joined = [...plan.twins, ...Object.values(plan.rows)], boxes = data.plots.map((p) => ({ ...p, box: boxOf(homeOf.get(p.nr)) }));
-  const far = (a, b) => Math.min(...[[a, b], [b, a]].flatMap(([a, b]) => a.flatMap((p) => edgesOf(b).map(({ a: q, u, long }) => { const t = Math.max(0, Math.min(long, (p[0] - q[0]) * u[0] + (p[1] - q[1]) * u[1])); return Math.hypot(p[0] - q[0] - u[0] * t, p[1] - q[1] - u[1] * t); }))));
-  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) if (!joined.some((j) => j.includes(a.nr) && j.includes(b.nr))) assert.ok(far(a.box, b.box) > 5.9, `${a.nr} and ${b.nr}: ${far(a.box, b.box).toFixed(2)} m`);
+  const far = (a, b) => Math.min(...a.map((p) => away(p, b)), ...b.map((p) => away(p, a)));
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) if (!joined.some((j) => j.includes(a.nr) && j.includes(b.nr))) assert.ok(far(a.box, b.box) > 2 * LIMITS.apart - 0.1, `${a.nr} and ${b.nr}: ${far(a.box, b.box).toFixed(2)} m`);
 });
 
 test("house, garage and everything paved cover no more of a plot than allowed", () => {
   for (const p of data.plots) {
     const [own, all] = coverOf(p), house = area(boxOf(homeOf.get(p.nr))), extra = extraOf.get(p.nr), { garage, wide } = KINDS[p.kind];
     assert.ok(house <= own + 1, `${p.nr}: a house of ${house.toFixed(0)} m² where ${own} are allowed`);
-    const paved = groundOf.get(p.nr).filter((f) => f.kind !== "bed").reduce((sum, f) => sum + area(pairs(f.ring)), 0), built = house + (extra ? area(boxOf(extra)) : 0) + (garage ? (wide - garage.x0) * 6.4 : 0);
+    const paved = groundOf.get(p.nr).filter((f) => f.kind !== "bed").reduce((sum, f) => sum + area(pairs(f.ring)), 0), built = house + (extra ? area(boxOf(extra)) : 0) + (garage ? (wide - garage.x0) * garage.deep : 0);
     assert.ok(built + paved <= all * 1.001, `${p.nr}, zone ${p.zone}: ${(built + paved).toFixed(0)} m² where ${all} are allowed`);
   }
 });
 
-test("a garage stands 5 m behind the street, and on the plot", () => {
+test("a garage stands far enough behind the street, and on the plot", () => {
   for (const [nr, extra] of extraOf) {
-    const [p, q] = pairs(groundOf.get(nr).find((f) => f.kind === "stones").ring), long = Math.hypot(q[0] - p[0], q[1] - p[1]), away = Math.abs((q[0] - p[0]) * (extra.at[1] - p[1]) - (q[1] - p[1]) * (extra.at[0] - p[0])) / long;
-    assert.ok(away >= GARAGE_BACK - 0.15, `${nr}: ${away.toFixed(2)} m`);
+    const [p, q] = pairs(groundOf.get(nr).find((f) => f.kind === "stones").ring), long = Math.hypot(q[0] - p[0], q[1] - p[1]), back = Math.abs((q[0] - p[0]) * (extra.at[1] - p[1]) - (q[1] - p[1]) * (extra.at[0] - p[0])) / long;
+    assert.ok(back >= LIMITS.garage - 0.05, `${nr}: ${back.toFixed(2)} m`);
     assert.ok(boxOf(extra, { less: 0.2 }).every((c) => inside(c, pairs(data.plots.find((d) => d.nr === nr).ring))), `${nr}: the garage leaves its plot`);
   }
 });
 
 test("everything on the ground of a plot stays on it", () => {
-  for (const p of data.plots) for (const f of groundOf.get(p.nr)) for (const q of pairs(f.ring)) assert.ok(inside(q, pairs(p.ring)) || edgesOf(pairs(p.ring)).some(({ a, u, long }) => { const t = Math.max(0, Math.min(long, (q[0] - a[0]) * u[0] + (q[1] - a[1]) * u[1])); return Math.hypot(q[0] - a[0] - u[0] * t, q[1] - a[1] - u[1] * t) < 0.4; }), `${p.nr}: ${f.kind} at ${q}`);
+  for (const p of data.plots) for (const f of groundOf.get(p.nr)) for (const q of pairs(f.ring)) assert.ok(away(q, pairs(p.ring)) < 0.4, `${p.nr}: ${f.kind} at ${q}`);
 });
 
 test("a walk to a house starts in its street", () => {
-  for (const p of data.plots) { assert.ok(!data.plots.some((q) => inside(p.walk, pairs(q.ring))), `${p.nr}`); assert.ok(Math.min(...edgesOf(pairs(p.ring)).map(({ a, u, long }) => { const t = Math.max(0, Math.min(long, (p.walk[0] - a[0]) * u[0] + (p.walk[1] - a[1]) * u[1])); return Math.hypot(p.walk[0] - a[0] - u[0] * t, p.walk[1] - a[1] - u[1] * t); })) < 4, `${p.nr}`); }
+  for (const p of data.plots) { assert.ok(!data.plots.some((q) => inside(p.walk, pairs(q.ring))), `${p.nr}`); assert.ok(away(p.walk, pairs(p.ring)) < 4, `${p.nr}`); }
 });
 
 test("the halves of a double house and the houses of a row match", () => {
@@ -113,24 +113,24 @@ test("every house has a terrace, and none of the loudest looks to the Wiedenbrü
   }
 });
 
-test("no more than half of a front garden is paved", () => {
+test("no more of a front garden is paved than allowed", () => {
   for (const p of data.plots) {
     const floors = groundOf.get(p.nr).filter((f) => f.kind !== "bed").map((f) => pairs(f.ring)), ring = pairs(p.ring), a = (homeOf.get(p.nr).turn * Math.PI) / 180, [u, v] = [[Math.cos(a), Math.sin(a)], [-Math.sin(a), Math.cos(a)]];
     const { at } = homeOf.get(p.nr), way = floors[0], line = Math.min(...way.map(([x, y]) => (x - at[0]) * v[0] + (y - at[1]) * v[1]));
     let all = 0, paved = 0;
-    for (let x = -40; x < 40; x += 0.2) for (let y = line + 0.1; y < line + 3; y += 0.2) { const q = [at[0] + u[0] * x + v[0] * y, at[1] + u[1] * x + v[1] * y]; if (inside(q, ring)) { all++; if (floors.some((f) => inside(q, f))) paved++; } }
+    for (let x = -40; x < 40; x += 0.2) for (let y = line + 0.1; y < line + LIMITS.front; y += 0.2) { const q = [at[0] + u[0] * x + v[0] * y, at[1] + u[1] * x + v[1] * y]; if (inside(q, ring)) { all++; if (floors.some((f) => inside(q, f))) paved++; } }
     // A narrow way to a plot in the second row has no room for a garden beside it.
     if (all * 0.04 < 15) continue;
-    assert.ok(paved <= all * 0.505, `${p.nr}, zone ${p.zone}: ${((100 * paved) / all).toFixed(0)} % of ${(all * 0.04).toFixed(0)} m²`);
+    assert.ok(paved <= all * (LIMITS.paved + 0.005), `${p.nr}, zone ${p.zone}: ${((100 * paved) / all).toFixed(0)} % of ${(all * 0.04).toFixed(0)} m²`);
   }
 });
 
 test("hedges are kinds that the map can draw, and as low as the plan asks", () => {
-  assert.ok(LOW <= 1 && HIGH <= 2);
+  assert.ok(LOW <= LIMITS.hedge && HIGH <= LIMITS.high);
   for (const { kind, tall, line } of data.hedges) { assert.ok(HEDGES[kind], kind); assert.ok(tall === LOW || tall === HIGH); assert.equal(line.length, 4); }
 });
 
-test("bauland.json was made after the last change to the houses, the plan and the rules", () => {
+test("bauland.json and bauland-haeuser.json were made after the last change to the houses, the plan and the rules", () => {
   assert.deepEqual(data.kinds, JSON.parse(JSON.stringify(partsOf())), "run node eigene-seite/bauland.mjs");
   assert.equal(data.free, plan.free.day); assert.deepEqual(Object.fromEntries(data.plots.filter((p) => p.euro).map((p) => [p.nr, p.euro])), plan.free.plots);
   for (const h of data.houses) for (const kind of h.kinds) assert.ok(data.kinds[kind], kind);
