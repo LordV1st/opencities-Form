@@ -143,11 +143,11 @@ const groupOf = (part: Part) => part[8];
 
 /** Everything on a square but its raised roads, in shapes that take a moment each. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
 export function housesOn(rows: Rows, { ground, glass, joinedFrom, stream }: Town): House[] {
-  const { b, p, t, m = [], x = [] } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
+  const { b, p, t, m = [], x = [], f } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
   const blocksOf = (some: Rows["b"]) => ({ stadiums: [], joinedFrom, buildings: some.map(([, ...rest]) => rest as SceneData["buildings"][number]) }), PAINT = 1;
   return [
     ...byWater(b, 3, ([n]) => n, ground).filter(({ some }) => some.length).map(({ some, dry }) => ({ make: () => buildingGeometry(blocksOf(some), ground, known, glass, some.map(([n]) => n), stream), defines: {}, dry })),
-    ...byWater(sections, 10, groupOf, ground).flatMap(({ some, dry }) => inTurn(some).map((few) => ({ make: () => partGeometry(few, known, ground, glass), defines: { PAINT }, dry }))),
+    ...byWater(sections, 10, groupOf, ground).flatMap(({ some, dry }) => inTurn(some).map((few) => ({ make: () => partGeometry(few, known, ground, glass, [], f), defines: { PAINT }, dry }))),
     // These stand alone, so their detailed version can take their place.
     ...Array.from(heavy, (model) => { const simple = p.filter((r) => r[8] === model); return { make: () => partGeometry(simple, known, ground, glass), defines: { PAINT }, model }; }),
     ...m.map(([index, model]) => ({ make: () => modelGeometry([model], known, [index]), defines: { PAINT, MODEL: 1 }, model: index })),

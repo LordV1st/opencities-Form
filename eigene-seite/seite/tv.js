@@ -5,8 +5,8 @@ import { $, badge, focusOn, loadAgain, make, refill, upright } from "./bau.js";
 import { buttons } from "./blatt.js";
 import { facingOf, wayTo } from "./blick.js";
 import { board, ridesOf } from "./fahrten.js";
-import { momentOf } from "./licht.js";
 import { DAY, flightOf, lightOf, PROGRAM, pullsOf, viewsOf } from "./programm.js";
+import { onDay } from "./sonnenbahn.js";
 
 /** How long the buttons stay after the last touch, key or move of the mouse, in milliseconds. */
 const AWAKE = 4000;
@@ -38,7 +38,7 @@ const shine = (share) => {
   const minutes = lightOf(stop, share);
   if (minutes === light) return;
   light = minutes;
-  page.sky({ when: momentOf(minutes, Date.UTC(new Date().getUTCFullYear(), DAY.month, DAY.day, 12)), air: null, name: "TV-Modus", icon: "i-tv", stays: true, taken() {} });
+  page.sky({ when: onDay(DAY.on, minutes, Date.now()), air: null, name: "TV-Modus", icon: "i-tv", stays: true, taken() {} });
 };
 /** Sets the view on its way to another one, for so many milliseconds. If nobody says how many, it flies there. */
 const set = (from, to, ms) => { way = wayTo(from, to); long = ms ?? (page.still ? 0 : flightOf(way.far)); spent = 0; };

@@ -15,7 +15,7 @@ import { bringIn, cut, listed, turnOf, type Rows, type Spot, type Squares } from
 import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
-import type { Daylight } from "./light.ts";
+import type { Daylight, Sun } from "./light.ts";
 import { AMONG, climbed, HIGHEST, LOWEST, type Pane, standAt, steady, windowOf } from "./pane.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
@@ -64,7 +64,7 @@ export type Options = {
   camera?: CameraPose;
   /** How close people may come to things, in meters, such as 2 to read a sign. With it, zooming goes toward what they point at, and what they looked at stays in sight when they move away. Two quick taps with a finger zoom too, so a single one counts a moment later. Without it people stay about 90 meters above the houses. */
   closest?: number;
-  /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb` too. Without it they are as fast as a car, to cross a whole city. */
+  /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb` and `clips/sprint.glb` too. Without it they are as fast as a car, to cross a whole city. */
   gentle?: boolean;
   /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
   preloaded?: boolean;
@@ -267,8 +267,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
+  /** The way of the sun, and the day of it that the page wants to see, also while its code still loads. */
+  let sunPath: import("./sunpath.ts").SunPath | null = null, sunDay: import("./sunpath.ts").SunDay | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
   let flights: import("./planes.ts").Plane[] | null = null;
+  let firmament: import("./firmament.ts").Firmament | null = null, /** How often a page has asked for the real sky, so that only the last chart counts. */ charted = 0;
   /** The streams of lights that the page wants to see, also while their code still loads, and whether they go the other way. */
   let flowing: Pick<import("./streams.ts").Host, "list" | "roads"> | null = null, backward = false;
   /** The same for the roofs that the page wants in colors. */
@@ -441,7 +444,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), lamps: Boolean(place.things), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
   const city = await buildCity(data, style, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
@@ -1263,6 +1266,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
     if (streams && !streams.step(dt, flow, away)) { streams.dispose(); streams = null; }
+    sunPath?.step(dt, camera, look, { width, height, roams: roams || Boolean(outlook) });
     if (roofPaint?.step(still ? 0 : dt, look.x, look.z)) wake();
     trails?.step(still ? 0 : dt, cam.distance, roams);
     if (rounds && !rounds.step(dt, flow, camera.position, look, away, roams)) { rounds.dispose(); rounds = null; }
@@ -1281,6 +1285,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         }
       }
     }
+    if (firmament?.step(dt, camera)) wake();
     city.pictures.update(renderer, dt, place.center[0], still, wake, flow);
     // Other traffic still moves, but not through the car that the view follows.
     city.avoid(steered());
@@ -1724,6 +1729,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wash?.dispose();
     pillars?.dispose();
     planes?.dispose();
+    sunPath?.dispose();
+    firmament?.dispose();
     streams?.dispose();
     fauna?.dispose();
     roofPaint?.dispose();
@@ -1778,7 +1785,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); sunPath?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -1813,12 +1820,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wake();
     onLayer?.("power");
   }, () => {});
+  /** Without the file, the lamps are the usual ones. */
+  const guess = () => { if (gone()) return; city.relight(); wake(); };
   if (place.things) void Promise.all([get<import("./street-things.ts").StreetThingsFile | null>("street-things.json", null), import("./street-things.ts")]).then(([file, { streetThingsOf }]) => {
-    if (!file || gone()) return;
+    if (gone()) return;
+    if (!file) return guess();
     things = streetThingsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, dense, wake });
     city.relight(things.lights.map(([x, up, z, wide]) => [x, city.ground(x, z) + up, z, wide]));
     wake();
-  }, () => {});
+  }, guess);
   if (place.cars) void Promise.all([get<import("./parked-cars.ts").ParkedCarsFile | null>("parked-cars.json", null), import("./parked-cars.ts")]).then(([file, { parkedCarsOf }]) => {
     if (!file || gone()) return;
     parked = parkedCarsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small });
@@ -2323,6 +2333,18 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       return found && animalFacts(found);
     },
     pillarStatus: () => pillars?.status() ?? null,
+    /** Shows where the sun goes over a `day` and where it stands at a moment of it, for whoever wants to know where the sun comes from, or no longer with null. On the map it is a dome over the ground in the middle of the free part, which the page describes with `middle` and `room` as shares of the height of the map. For whoever walks it is at the sky, and houses hide it as they hide the real sun. The light itself comes from `time()`, with `exact` for shadows as they really are. Give the same `day` again while only the moment changes. */
+    async sunpath(next: { day: import("./sunpath.ts").SunDay; sun: Sun; free?: { middle: number; room: number } } | null) {
+      sunDay = next?.day ?? null;
+      if (!next) { sunPath?.dispose(); sunPath = null; return; }
+      const { sunPathOf } = await import("./sunpath.ts");
+      // Another day or none may have been asked for meanwhile.
+      if (gone() || sunDay !== next.day) return;
+      sunPath ??= sunPathOf({ scene: city.scene, ground: city.surface, still, wake, scale: city.scale, dense });
+      sunPath.show(next.day, next.sun, next.free);
+    },
+    /** For tests: where the dome stands and how large it is, or null while nobody sees one. */
+    sunpathStatus: () => sunPath?.status() ?? null,
     /** Shows aircraft in the sky, the most important first, or none with null. The page gives a new list whenever it hears something new, and in between they fly on. A tap on one goes to `onPlane`, and `choose` does the same as a tap. `mark` lets one stand out and tells nobody, or none with null. On the map they fly at a fifth of their height, and over people who walk where they really are. */
     async planes(next: { list?: import("./planes.ts").Plane[] | null; choose?: string; mark?: string | null }) {
       if (next.list !== undefined) flights = next.list;
@@ -2336,6 +2358,23 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.list !== undefined && planes.set(flights)) onPlane?.(null);
       if (next.mark !== undefined) planes.choose(next.mark);
       if (next.choose) takePlane(next.choose);
+    },
+    /**
+     * The real sky at night, from a chart of the stars that the page brings along: see `Chart` in firmament.ts. What comes back takes where
+     * everything stands with `show` and how it looks with `dress`, so the page works out the moment, and the viewer knows nothing about the
+     * clock. Until the first `show`, and after null, the sky has stars of its own. For the light of the real moon, give it to `time()` too.
+     */
+    async firmament(chart: import("./firmament.ts").Chart | null) {
+      firmament?.dispose(); firmament = null;
+      const mine = ++charted;
+      if (!chart) return null;
+      const { firmamentOf } = await import("./firmament.ts");
+      if (gone() || mine !== charted) return null;
+      const next = await firmamentOf({ chart, renderer, camera, scene: city.scene, sky: city.pictures.uniforms, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, still, wake });
+      if (gone() || mine !== charted) { next.dispose(); return null; }
+      firmament = next;
+      const { show, dress } = next;
+      return { show, dress };
     },
     /** Where each of them is drawn right now, and which one is chosen, or null while nobody sees any. */
     planeStatus: () => { const now = planes?.status(); return now ? { ...now, all: now.all.map((p) => ({ ...p, at: latLon(p.x, p.z) })) } : null; },

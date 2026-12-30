@@ -61,6 +61,12 @@ test("a plain block comes back when its model goes, and models from a merge don'
   takeApart(folder, said);
   assert.equal(read("scene.json").models, undefined);
 });
+test("a building that was torn down goes from the map, and scene.json keeps it for the day the map agrees", () => {
+  const { folder } = place([hut("barn", { building: "w1" })], [{ id: "site", clear: { buildings: ["w2"] } }]);
+  takeApart(folder, said);
+  for (const scene of [sceneIn(folder), plainSceneIn(folder)]) assert.deepEqual([scene.parts, scene.models.map((m) => m.name)], [[], ["barn"]]);
+  assert.deepEqual(sceneIn(folder, []).parts.map((p) => p[9]), ["w2"]);
+});
 test("two models of one building both stay, and models without a file are never thrown away", () => {
   const { folder, put, read } = place([hut("east", { building: "w1" }), hut("west", { building: "w1" })]);
   put("place.json", { ...read("place.json"), apart: [] });
@@ -160,7 +166,7 @@ test("every kind of fence can be drawn, and the check knows wrong extras", () =>
   for (const k of Object.keys(FENCES)) assert.ok(SHAPES[k], k);
   const about = { center: CENTER, reach: 150 }, good = { id: "a", name: "A", by: "someone", checked: "2026-12-27", notes: "Seen in an own photo.", signs: [{ at: earth(1, 1), facing: 0, plates: ["250"] }], bins: [{ at: earth(2, 2) }], fences: [{ line: [earth(0, 0), earth(5, 5)] }] };
   assert.deepEqual(checkExtras(good, "a.json", about), []);
-  for (const [change, words] of [[{ id: "b" }, /name of the file/], [{ notes: undefined }, /sources/], [{ sources: ["https://www.google.com/maps/place/Oelde"] }, /can't be www\.google\.com/], [{ checked: "2099-01-01" }, /not in the future/], [{ name: "  " }, /"name"/], [{ sings: [] }, /isn't something/], [{ signs: [{ at: earth(1, 1), plates: ["250"] }] }, /facing/], [{ signs: [{ at: earth(1, 1), facing: 0, plates: ["999"] }] }, /can't be drawn yet/], [{ bins: [{ at: earth(900, 0) }] }, /on the map/], [{ fences: [{ line: [earth(0, 0), earth(5, 5)], kind: "gold" }] }, /kinds/], [{ trees: [{ at: earth(0, 0), tall: 6, shape: "blue" }] }, /shapes/], [{ ground: [{ outline: square(0, 0, 5) }] }, /"by"/], [{ ground: [{ outline: square(0, 0, 5), level: "12" }] }, /above the map's zero/], [{ clear: { houses: [] } }, /only hold/], [{ find: { kind: "Spielplatz" } }, /"find"/]]) assert.match(checkExtras({ ...good, ...change }, "a.json", about).join("\n"), words);
+  for (const [change, words] of [[{ id: "b" }, /name of the file/], [{ notes: undefined }, /sources/], [{ sources: ["https://www.google.com/maps/place/Oelde"] }, /can't be www\.google\.com/], [{ checked: "2099-01-01" }, /not in the future/], [{ name: "  " }, /"name"/], [{ sings: [] }, /isn't something/], [{ signs: [{ at: earth(1, 1), plates: ["250"] }] }, /facing/], [{ signs: [{ at: earth(1, 1), facing: 0, plates: ["999"] }] }, /can't be drawn yet/], [{ bins: [{ at: earth(900, 0) }] }, /on the map/], [{ fences: [{ line: [earth(0, 0), earth(5, 5)], kind: "gold" }] }, /kinds/], [{ trees: [{ at: earth(0, 0), tall: 6, shape: "blue" }] }, /shapes/], [{ ground: [{ outline: square(0, 0, 5) }] }, /"by"/], [{ ground: [{ outline: square(0, 0, 5), level: "12" }] }, /above the map's zero/], [{ clear: { houses: [] } }, /only hold/], [{ clear: { buildings: ["Old hall"] } }, /map id/], [{ find: { kind: "Spielplatz" } }, /"find"/]]) assert.match(checkExtras({ ...good, ...change }, "a.json", about).join("\n"), words);
   assert.deepEqual(metersFrom(CENTER)(earth(12, -7)).map(Math.round), [12, -7]);
   assert.deepEqual(thingsWith({ signs: [] }, [], CENTER), { signs: [] });
 });

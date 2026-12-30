@@ -14,11 +14,15 @@ export type { Scenery } from "./scenery.ts";
 /** Whether to draw less, as on a phone. */
 export const onPhone = () => matchMedia("(pointer: coarse)").matches || innerWidth < 700;
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
+export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** Only the place's own street lamps light the ground. They are in street-things.json, which loads later. */ lamps?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
+/** Exact shadows are fine on less ground, around what people look at: this share of how far away they are, and so many meters at least. */
+const EXACT = [1.1, 180] as const;
 /** The same for the wider map that hilly cities use. */
 const WIDE = 6300;
+/** How much deeper than the wider map a spot has to lie to be in a shadow, as a share of its depth. Finer maps take less, by how fine they are. */
+const SLACK = 0.0002;
 const CELL = 800;
 /** How many trees are sorted into those squares in one step. */
 const SORTED = 5000;
@@ -158,14 +162,19 @@ export function treeShapes(conifers = false) {
   };
 }
 
+/** The ground that a picture of shadows covers. */
+export type Shade = { middle: THREE.Vector3; reach: number };
+/** Whether fine shadows should move on to what people look at now. All houses there are drawn once more for that, so it waits until the view `rests`, or until the ones it has are nearly out of sight. */
+export const strays = (fine: Shade, seen: Shade, rests: boolean) => Math.hypot(seen.middle.x - fine.middle.x, seen.middle.z - fine.middle.z) > fine.reach * (rests ? 0.25 : 0.5) || Math.max(seen.reach / fine.reach, fine.reach / seen.reach) > (rests ? 1.5 : 2.5);
+
 /** Photos, trees and shadows between buildings. The plain city shows first, and this fades in when it arrives. */
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, lamps, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = onPhone();
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
-  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, uShaded: shaded, ...(hilly && { uWideMap: { value: null }, uWideView: { value: new THREE.Matrix4() } }) };
-  const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
+  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uLift: { value: 1.6 }, /** How much deeper than the picture of the shadows a spot has to lie to be in one, as a share of its depth. */ uSlack: { value: SLACK }, uShaded: shaded, ...(hilly && { uWideMap: { value: null }, uWideView: { value: new THREE.Matrix4() } }) };
+  const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }), ...(lamps && { LAMPS: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
 
@@ -174,15 +183,16 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   /** Kept for the next time, because the sun moves on several times a second while someone pulls it. */
   const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   owned.push(dark);
-  /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes. */
-  const castShadows = (renderer: THREE.WebGLRenderer, reach: number, mapName: string, viewName: string) => {
-    const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = reach * 2;
+  /** Draws every building from the sun's side. Nothing else moves, so this runs again only when the time of day changes, or for exact shadows when people look elsewhere. Gives the size of one dot of the picture on the ground, in meters. */
+  const castShadows = (renderer: THREE.WebGLRenderer, { middle, reach }: Shade, mapName: string, viewName: string) => {
+    // The sun stands far enough back for all the ground that a low one reaches in the picture, however little that is from side to side.
+    const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = WIDE * 2;
     const target = maps.get(mapName) ?? sunPicture(size, THREE.UnsignedIntType);
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 10, back * 2), only = new THREE.Scene();
-    camera.position.copy(light.uSun.value).multiplyScalar(back);
-    camera.lookAt(0, 0, 0);
+    camera.position.copy(light.uSun.value).multiplyScalar(back).add(middle);
+    camera.lookAt(middle);
     camera.updateMatrixWorld();
-    for (const g of [...blocks(), ...besides]) { const m = new THREE.Mesh(g, dark); m.frustumCulled = false; only.add(m); }
+    for (const g of [...blocks(), ...besides]) only.add(new THREE.Mesh(g, dark));
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.clear();
@@ -192,6 +202,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms[viewName].value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     shaded.value = 1;
     if (!maps.has(mapName)) { maps.set(mapName, target); owned.push(target); }
+    return (2 * reach) / size;
   };
 
   /** Which photos are the sharp ones by now, so a small one that comes late never takes their place. */
@@ -207,13 +218,17 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms[own].value = t;
   });
 
-  let besides: THREE.BufferGeometry[] = [];
-  /** Draws the shadows again. `more` is what casts one besides the buildings, such as the roofs over a platform. */
-  const shade = (more?: THREE.BufferGeometry[]) => {
+  let besides: THREE.BufferGeometry[] = [], /** Whether the finer shadows go along with what people look at. */ exact = false, /** Where they are now. */ crisp: Shade | null = null;
+  /** The ground whose shadows are fine otherwise, in the middle of the city, and the ground that people look at right now. */
+  const usual: Shade = { middle: new THREE.Vector3(), reach: hilly ? 1100 : SHADED }, seen: Shade = { middle: new THREE.Vector3(), reach: usual.reach };
+  const shadeNear = () => { crisp = exact ? { middle: seen.middle.clone(), reach: seen.reach } : usual; uniforms.uSlack.value = SLACK * (crisp.reach / WIDE); uniforms.uLift.value = Math.min(1.6, 3 * castShadows(drawer!, crisp, "uSunMap", "uSunView")); };
+  /** Draws the shadows again. `more` is what casts one besides the buildings, such as the roofs over a platform, and `truly` whether they are exact from now on. */
+  const shade = (more?: THREE.BufferGeometry[], truly = exact) => {
     if (more) besides = more;
+    exact = truly;
     if (!drawer || gone) return;
-    castShadows(drawer, hilly ? 1100 : SHADED, "uSunMap", "uSunView");
-    if (hilly) castShadows(drawer, WIDE, "uWideMap", "uWideView");
+    shadeNear();
+    if (hilly) castShadows(drawer, { middle: usual.middle, reach: WIDE }, "uWideMap", "uWideView");
   };
 
   /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
@@ -403,6 +418,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
         for (const m of c.shadow) m.visible = away < shade;
       }
       kit?.follow(eye, most, shade, worn > 0);
+      const reach = Math.min(usual.reach, Math.max(EXACT[1], distance * EXACT[0])), middle = new THREE.Vector3(target.x, ground(target.x, target.z), target.z), rests = middle.distanceTo(seen.middle) < reach / 200 && Math.abs(reach / seen.reach - 1) < 0.01;
+      Object.assign(seen, { middle, reach });
+      if (exact && crisp && !gone && strays(crisp, seen, rests)) shadeNear();
     },
     dispose() {
       gone = true;

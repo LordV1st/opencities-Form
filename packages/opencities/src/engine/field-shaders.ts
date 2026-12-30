@@ -1,5 +1,6 @@
 import { CUT, KIND, KINDS, STUBBLED } from "./field-shapes.ts";
 import { INSIDE } from "./field-edges.ts";
+import { lamplight } from "./lamplight.ts";
 import { fog, photo, sunlight } from "./shaders.ts";
 
 /**
@@ -82,6 +83,7 @@ const stubble = /* glsl */ `bool stubble(int kind, float bare) { return bare > 0
 export const fieldFragment = /* glsl */ `
   ${stubble}
   ${fog}
+  ${lamplight}
   ${photo}
   ${sunlight}
   uniform vec3 uMain[${KINDS.length}], uOther[${KINDS.length}], uTop[${KINDS.length}], uRows[${KINDS.length}]; uniform float uTime, uStorm, uSway; uniform vec2 uBreeze; uniform sampler2D uEdges; uniform vec4 uEdgeMap;
@@ -192,7 +194,7 @@ export const fieldFragment = /* glsl */ `
     #ifdef PHOTO
     if (vDist < 1600.0) c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, n)) * (1.0 - smoothstep(1200.0, 1600.0, vDist)));
     #endif
-    gl_FragColor = vec4(haze(c * uGround, vDist), 1.0);
+    gl_FragColor = vec4(haze(c * (uGround + lamplight(vPos)), vDist), 1.0);
   }
 `;
 
