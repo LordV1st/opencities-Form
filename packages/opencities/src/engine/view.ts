@@ -260,6 +260,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let sunk = false;
   /** The colors that the page wants over the land, also while their code still loads. */
   let dyed: import("./wash.ts").Wash | null = null;
+  /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
+  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null;
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
@@ -435,9 +437,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   type Held = { rows: Rows; mounted: Mounted; solids?: Solid[]; walls?: Solid[] };
   const held = new Map<string, Held>();
   let heldVersion = 0, mapVersion = -1, mapSolids: Solid[] = [];
+  /** Walls that no square of the map holds, such as those of the houses from `draft`. */
+  let loose: Solid[] = [], looseParts: Rows["p"] | null = null;
   const residentWalls = (square: Held) => (square.walls ??= solidIn(square.rows, true));
   const mapWalls = () => {
-    if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = Array.from(held.values()).flatMap(residentWalls); }
+    if (heldVersion !== mapVersion) { mapVersion = heldVersion; mapSolids = [...Array.from(held.values()).flatMap(residentWalls), ...loose]; }
     return mapSolids;
   };
   const flat = flatten(place.center);
@@ -458,11 +462,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return streaming ? [...blocks, ...Array.from(held.values()).flatMap((square) => (square.solids ??= solidIn(square.rows)))] : known;
   };
   /** Street taps need unnamed walls too. A whole map keeps the same walls, except while its squares are still arriving. */
-  const wallsOf = (square: Square) => (square.walls ??= solidIn(square.rows, true)), walls = streaming ? mapWalls : () => (every ??= here.flatMap(wallsOf));
+  const wallsOf = (square: Square) => (square.walls ??= solidIn(square.rows, true)), walls = streaming ? mapWalls : () => (every ??= [...here.flatMap(wallsOf), ...loose]);
   /** The walls around a spot, from the squares there alone, because this is asked with every move of a finger. */
   const wallsNear = (x: number, z: number) => {
     const close = ([west, south, east, north]: Spot["box"]) => x > west / 2 - NEARBY && x < east / 2 + NEARBY && -z > south / 2 - NEARBY && -z < north / 2 + NEARBY;
-    return streaming ? Array.from(held).flatMap(([key, square]) => (close(squareByKey.get(key)!.box) ? residentWalls(square) : [])) : here.flatMap((square) => (!square.box || close(square.box) ? wallsOf(square) : []));
+    const beside = loose.filter(({ box: b }) => x > b.min.x - NEARBY && x < b.max.x + NEARBY && z > b.min.z - NEARBY && z < b.max.z + NEARBY);
+    return [...(streaming ? Array.from(held).flatMap(([key, square]) => (close(squareByKey.get(key)!.box) ? residentWalls(square) : [])) : here.flatMap((square) => (!square.box || close(square.box) ? wallsOf(square) : []))), ...beside];
   };
   type VehicleFrame = ReturnType<typeof vehicleFrame>;
   let vehicle: { frame: VehicleFrame | null; remove: () => void } | null = null, loadingVehicle = false;
@@ -1095,12 +1100,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let close: ReturnType<typeof import("./near.ts").nearby> | null = null;
   const sights: import("./near.ts").Spot[] = [];
   let looking = false, closeEpoch = 0;
+  /** Whoever asks for walls gets them anew. */
+  const wallsChanged = () => { every = null; collisionSquares = []; heldVersion++; if (!streaming) person?.resurface(walls()); };
   const rewall = (rows: Rows) => {
-    for (const square of here) if (square.rows === rows) square.walls = undefined;
-    every = null;
-    collisionSquares = [];
-    for (const square of held.values()) if (square.rows === rows) { square.walls = undefined; heldVersion++; }
-    if (!streaming) person?.resurface(walls());
+    for (const square of [...here, ...held.values()]) if (square.rows === rows) square.walls = undefined;
+    wallsChanged();
     wake();
   };
   const closeUp = (rows?: Rows) => {
@@ -1221,6 +1225,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines?.step(still ? 0 : dt, flow, camera.position);
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
+    drafted?.step(dt, ...spotNear(0.3, 300), camera.position, city.light.uSun.value.y > 0.02);
     if (parked?.step(camera)) wake();
     const others = person ? [...carts, { ...person.at, r: 0.3, pace: person.speed() }] : carts;
     passers?.step(flow, camera.position, look, others, pillars?.feet ?? null);
@@ -1346,7 +1351,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const squares = streetKeys(demand, { x, z }, STREET_MARGIN).flatMap(({ key }) => { const live = held.get(key); return live ? [live] : []; });
     if (squares.length !== collisionSquares.length || squares.some((s, i) => s !== collisionSquares[i])) {
       collisionSquares = squares;
-      collisionSolids = squares.flatMap(residentWalls);
+      collisionSolids = [...squares.flatMap(residentWalls), ...loose];
     }
     return collisionSolids;
   };
@@ -1692,6 +1697,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines?.dispose();
     power?.dispose();
     things?.dispose();
+    drafted?.dispose();
     parked?.dispose();
     passers?.dispose();
     solar?.dispose();
@@ -1757,7 +1763,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); pillars?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -1817,7 +1823,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   if (place.solar) void Promise.all([get<import("./solar.ts").SolarFile | null>("solar.json", null), import("./solar.ts"), complete()]).then(([file, { solarOf }]) => {
     if (!file || gone()) return;
     if (file.halls.length) {
-      city.closeUp.sections(-1, file.halls, 0);
+      city.closeUp.raise(file.halls);
       city.shade();
       if (!streaming) bring({ rows: { b: [], p: file.halls, t: [] } });
     }
@@ -2253,6 +2259,25 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.choose) { letGo(); wash.choose(next.choose); onWash?.(next.choose); }
     },
     washStatus: () => wash?.status() ?? null,
+    /** Stands houses with their gardens on the map although nobody has built them, such as what a plan would allow, or takes them away again with null. The real map stays as it is under them. `houses` alone changes only the houses on the plan that is there, such as their colors. It resolves once all of them stand. */
+    async draft({ plan, houses }: { plan?: import("./draft-shapes.ts").Draft | null; houses?: import("./draft-shapes.ts").DraftHouse[] }) {
+      if (plan !== undefined) {
+        drafting = plan; drafts = plan?.houses ?? [];
+        const { draftOf } = plan ? await import("./draft.ts") : {};
+        if (gone() || drafting !== plan) return;
+        drafted?.dispose();
+        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, wake });
+      }
+      // They may come while the plan is still on its way.
+      if (houses) drafts = houses;
+      const up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
+      // Their walls stop walks and taps, as those of the map do.
+      if (parts !== looseParts) { looseParts = parts; loose = parts ? solidsOf({ ...data, buildings: [], parts, models: [] }, city.ground, true) : []; wallsChanged(); }
+      await Promise.all(up);
+      // Whoever roams meanwhile learns where the roofs are now that all of them stand.
+      if (!gone()) wallsChanged();
+    },
+    draftStatus: () => drafted?.status() ?? null,
     /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
     async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
       if (next.list !== undefined) {
@@ -2566,12 +2591,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (cancelled()) return null;
         const own = !at && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
         select(null);
-        const high = stop && approach(stop);
-        const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), street: streaming ? streetLoading : undefined, cancelled, gentle, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
+        const high = stop && approach(stop), solid = streaming ? [] : walls();
+        const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: solid, street: streaming ? streetLoading : undefined, cancelled, gentle, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
         if (shaft?.inside) shaft.up(paint);
         person = next;
+        // More walls may have come while the figure was loading.
+        if (!streaming && walls() !== solid) person.resurface(walls());
         city.close(true);
         resize(); wake();
         return person;

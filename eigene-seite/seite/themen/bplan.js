@@ -19,7 +19,7 @@ const listed = (plan, visit) => { const twin = by(plan.twin), one = line({ plan 
 /** Where the town has made land-use plans, and where it makes new ones. */
 export const bplan = {
   id: "bplan", name: "Bauleitpläne", group: "alltag", icon: "i-plan", color: "#1f4f9e",
-  line: "Was wo gebaut werden darf", words: ["Baupläne", "Bebauungsplan", "Bebauungspläne", "B-Plan", "Flächennutzungsplan", "Baugebiet", "Neubaugebiet", "Bauplatz", "Bauland", "Bauleitplanung", "Stadtplanung"], layer: "city", taps: "onArea",
+  line: "Was wo gebaut werden darf", words: ["Baupläne", "Bebauungsplan", "Bebauungspläne", "B-Plan", "Flächennutzungsplan", "Bauleitplanung", "Stadtplanung"], layer: "city", taps: "onArea",
   async on(city) { on = true; await wanted(); if (on) await lay(city); },
   off(city) { on = false; void city.areas({ list: null }); },
   near: ({ within, distance }) => (distance > 250 && distance < 4000 ? within("Straße") / 30 : 0),

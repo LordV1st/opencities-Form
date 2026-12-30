@@ -8,11 +8,11 @@ import { haze } from "./trail-shaders.ts";
 /** A spot in meters east and south of the middle of the map. */
 type Flat = { x: number; z: number };
 /** A column over an area that bulges outward everywhere. */
-export type Bar = { /** The corners of the area. */ flat: Flat[]; middle: Flat; /** How many meters it rises over the ground. */ tall: number; color: string; /** The place of the area in the list. */ area: number; /** The number by which it is chosen, together with others that have the same. */ of: number };
+export type Bar = { /** The corners of the area. */ flat: Flat[]; middle: Flat; /** How many meters it rises over the ground. */ tall: number; color: string; /** How many meters stay free around it inside its area. */ free: number; /** The place of the area in the list. */ area: number; /** The number by which it is chosen, together with others that have the same. */ of: number };
 type Host = { ground: Ground; dense: THREE.IUniform<number> } & Record<"uFar" | "uNight" | "uOn" | "uChosen", THREE.IUniform>;
 
-/** How many meters stay free around each column inside its area, so that neighbors don't look like one wall, and how deep it stands in the ground, where the land is uneven between its corners. */
-const FREE = 4, DEEP = 6;
+/** How deep a column stands in the ground, where the land is uneven between its corners. */
+const DEEP = 6;
 /** How many seconds a column takes to rise, and by how many more the last one starts after the first. */
 const RISE = 1.1, LATER = 0.9;
 /** How strongly the color covers what is behind it: close by, where people want to find their street, and from so many meters away. */
@@ -54,11 +54,11 @@ export function barsOf({ ground, dense, ...shared }: Host) {
   /** The shape of all columns together. */
   const shapeOf = (bars: Bar[]) => {
     const position: number[] = [], edge: number[] = [], tint: number[] = [], about: number[] = [], index: number[] = [], ink = new THREE.Color(), last = Math.max(1, ...bars.map(({ middle: m }) => Math.hypot(m.x, m.z)));
-    solids = bars.map(({ flat, middle, tall, color, area, of }) => {
+    solids = bars.map(({ flat, middle, tall, free, color, area, of }) => {
       // Its corners run the same way for every column, so that all sides face out.
       const out = flat.map((p) => new THREE.Vector2(p.x, -p.z));
       if (THREE.ShapeUtils.isClockWise(out)) out.reverse();
-      const ring = setBack(out, out.map(() => true), FREE) ?? out, feet = ring.map((p) => ground(p.x, -p.y)), later = Math.hypot(middle.x, middle.z) / last;
+      const ring = (free ? setBack(out, out.map(() => true), free) : null) ?? out, feet = ring.map((p) => ground(p.x, -p.y)), later = Math.hypot(middle.x, middle.z) / last;
       ink.setStyle(color, THREE.LinearSRGBColorSpace);
       const put = (x: number, y: number, z: number, light: number, left: number, right: number, top: number, up: number) => { position.push(x, y, z); edge.push(left, right, top, up); tint.push(ink.r * light, ink.g * light, ink.b * light); about.push(of, later); return position.length / 3 - 1; };
       /** How far the middle is from the nearest side. */

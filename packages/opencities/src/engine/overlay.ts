@@ -16,8 +16,11 @@ export type Area = {
   /** Areas with the same number are parts of one thing, which is chosen as a whole. One without any color or line is only there for taps, and counts for the first of them. */ of?: number;
   /** Light stands on its outline and rises to so many meters, for what is flat or lies under trees. */ glow?: number;
   /** A see-through column stands on it, so many meters high, for a number that should show as a height. It takes the place of the frame, so `much` can be 0. Only for an area that bulges outward everywhere. */ tall?: number;
+  /** Its line shows without a color too, and not only while it is chosen. */ outlined?: boolean;
+  /** How many meters stay free around the column inside the area, so that neighbors don't look like one wall. Without this, it is 4. */ free?: number;
   /** Its marks give way to whoever comes close to it or chooses it, so that they don't hide what is there. The color of a large one is gone everywhere in it then, and not only near its middle. */ yields?: boolean;
   /** Something small stands in the middle of it, such as a wayside cross. A tap on that or on its light counts for the area. */ holds?: boolean;
+  /** A tap never means it, only what lies in it, for a frame around other areas. */ through?: boolean;
   /** A dot over it while it is too small to see from there, with so many pixels across. It has the color of the line. */ dot?: number;
 };
 export type Overlay = ReturnType<typeof overlayOf>;
@@ -31,6 +34,8 @@ type Host = {
 };
 /** How far a column reaches below and above the ground of its area, in meters, so it holds stream beds, trees and church towers. */
 const BELOW = 25, ABOVE = 90;
+/** How many meters stay free around a column. */
+const FREE = 4;
 /** How wide the white frame of the chosen area is, and how far it reaches above the ground, in meters. Houses stand on it instead of turning white. */
 const FRAME = 4.5, RAISED = 1.2;
 /** How wide the line around an area is, in points of the screen and at least in meters, and how high above the ground. So it may leave the ground a little. */
@@ -113,12 +118,12 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   };
   const draw = () => {
     bare();
-    const strips = areas.flatMap((a, i) => (a.line && (a.much || whole(i) === uChosen.value) ? [{ ...lay(a), color: a.line, yields: a.yields, of: whole(i) }] : []));
+    const strips = areas.flatMap((a, i) => (a.line && (a.much || a.outlined || whole(i) === uChosen.value) ? [{ ...lay(a), color: a.line, yields: a.yields, of: whole(i) }] : []));
     if (!strips.length) return;
     const shape = letGo(shapeOf(strips));
     inks.forEach((ink, i) => { const mesh = new THREE.Mesh(shape, ink); mesh.frustumCulled = false; mesh.renderOrder = ORDER + 0.5 + i * 0.001; lines.add(mesh); });
   };
-  const stand = () => bars.show(areas.flatMap(({ flat, middle: [x, , z], tall, color }, i) => (tall ? [{ flat, middle: { x, z }, tall, color, area: i, of: whole(i) }] : [])), ORDER + 0.3);
+  const stand = () => bars.show(areas.flatMap(({ flat, middle: [x, , z], tall, free = FREE, color }, i) => (tall ? [{ flat, middle: { x, z }, tall, free, color, area: i, of: whole(i) }] : [])), ORDER + 0.3);
   /** What stands over the areas: their columns, their light and their dots. */
   const raise = () => {
     stand();
@@ -141,7 +146,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
   const meant = (i: number) => { const { much, line, of } = areas[i]; return much || line || of === undefined ? i : areas.findIndex((a) => a.of === of); };
   const choose = (i: number | null) => {
     drop(frame);
-    const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much), had = chosen !== null && unseen(areas[chosen]);
+    const a = i === null ? undefined : areas[i], unseen = (a?: Area) => Boolean(a?.line && !a.much && !a.outlined), had = chosen !== null && unseen(areas[chosen]);
     chosen = a ? i : null;
     uChosen.value = a ? whole(i!) : -1;
     dots?.choose(uChosen.value);
@@ -158,7 +163,7 @@ export function overlayOf({ ground, surface, scene, uniforms, scale, dense, spot
     wake();
   };
   /** The numbers of all areas at a spot in meters east and south of the middle, in the order of the list. A tap into the gap between two areas counts for the nearer one. */
-  const at = (x: number, z: number) => { const far = areas.map((a) => apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? [...new Set(far.flatMap((d, i) => (d === near ? [meant(i)] : [])))] : []; };
+  const at = (x: number, z: number) => { const far = areas.map((a) => a.through ? Infinity : apart(a.flat.map((p) => ({ x: p.x, y: -p.z })), x, -z)), near = Math.min(GAP, ...far); return near < GAP ? [...new Set(far.flatMap((d, i) => (d === near ? [meant(i)] : [])))] : []; };
   /** The area whose dot is at a spot on the screen, in pixels from the top left, and where on the ground its middle is. */
   const under = (px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number) => { const hit = on ? dots?.under(camera, [px, py, width, height]) : null; return hit ? { area: dotted[hit.i], dot: new THREE.Vector3(...areas[dotted[hit.i]].middle) } : null; };
   return {
