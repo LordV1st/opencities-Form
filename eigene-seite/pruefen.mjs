@@ -2170,9 +2170,11 @@ if (what === "bauland") {
   await press("#go"); await page.evaluate((plan) => { void window.oelde.draft({ plan }); }, draftOf(built)); await onFoot(); await stand(houses.length); await wait(3000);
   const [a0, b0] = await page.evaluate(() => window.oelde.place.center), [doorX, doorZ] = [(door[1] - b0) * 111320 * Math.cos((a0 * Math.PI) / 180), (a0 - door[0]) * 111320], away = ({ x, z }) => Math.hypot(x - doorX, z - doorZ), first = away(await walker());
   expect(first < 12, `Whoever sets out in the new quarter starts ${first.toFixed(0)} m from the door of the house in the middle of the map`);
-  // Straight toward the door, and for longer than it takes.
+  // Straight toward the door, until something stops them. A slow computer needs its time for that.
   await page.evaluate(([x, z]) => { const w = window.oelde.walker(), off = Math.atan2(w.at.x - x, w.at.z - z) - w.facing(); w.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }, [doorX, doorZ]); await wait(1500);
-  await page.evaluate(() => window.oelde.walker().push(0, 0.9)); await wait(9000); await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1000);
+  await page.evaluate(() => { window.oelde.walker().push(0, 0.9); window.last = null; });
+  await page.waitForFunction(() => { const { x, z } = window.oelde.walker().at, last = window.last; window.last = { x, z, still: last && Math.hypot(x - last.x, z - last.z) < 0.03 ? last.still + 1 : 0 }; return window.last.still > 2; }, null, { timeout: 90_000, polling: 1500 });
+  await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1000);
   const last = away(await walker()); expect(last < 3, `Someone who walks to the door of a model house stops ${last.toFixed(1)} m before it, or behind it`);
   await shot(`${device}-fuss`);
   await finish();
