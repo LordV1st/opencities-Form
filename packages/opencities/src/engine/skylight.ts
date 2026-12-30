@@ -19,7 +19,7 @@ const ROWS = 128;
 /** With darker corners, a stronger sun keeps the whole picture as bright as before. */
 const DEEP: Deep = { sun: 1.1, shade: 0.95, ground: 1.04, dark: 1.25 };
 /** The same under a low sun with exact shadows, where nearly all ground lies in the shade and walls get the sun straight on. */
-const LOW: Deep = { sun: 0.92, shade: 1.05, ground: 1.35, dark: 0.85 };
+const LOW: Deep = { sun: 0.92, shade: 1.05, ground: 1.22, dark: 0.85 };
 
 /** From how high over the ground light is gathered that comes back, in meters. */
 const EYE = "3.0", levels = `vec3(${HEIGHTS.map((h) => h.toFixed(1)).join(", ")})`;
