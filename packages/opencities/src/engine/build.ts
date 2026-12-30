@@ -4,7 +4,7 @@ import { joined, type Road } from "./traffic.ts";
 import { buildLight, type Daylight } from "./light.ts";
 import { skyPictures } from "./sky.ts";
 import { pairs } from "./facades.ts";
-import { compactOf, letGo } from "./corners.ts";
+import { bytesOf, compactOf, letGo } from "./corners.ts";
 import { CONTRIBUTED, flatten } from "./data.ts";
 import { buildingGeometry, type Defines, fieldOf, type House, housesOn, isBowl, piecesOn } from "./houses.ts";
 import { type Part, partGeometry } from "./parts.ts";
@@ -273,8 +273,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     let fade: THREE.ShaderMaterial | undefined;
     try {
       if (!made) compactOf(geometry);
-      const bytes = measure ? (geometry.index?.array.byteLength ?? 0)
-        + Object.values(geometry.attributes).reduce((total, a) => total + a.array.byteLength, 0) : 0;
+      const bytes = measure ? bytesOf(geometry) : 0;
       letGo(geometry);
       const show = { value: 0 }, settled = paintFor(defines);
       if (fresh) fade = paintOf(defines, show);
