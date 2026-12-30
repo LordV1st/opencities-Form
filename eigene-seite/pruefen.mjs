@@ -1059,6 +1059,8 @@ if (what === "foto") {
   await onFoot();
   // The paving stones come only now. If they came after the page's picture and before the photo, the two would differ.
   for (let i = 0; i < 600 && !paved; i++) await wait(200);
+  // The paving arrives a while after the first step. On its way between the page and the photo, it would count as a difference.
+  await page.waitForFunction(() => { const { floor } = window.oelde.groundStatus(); return floor?.on && floor.whole; }, null, { timeout: 90_000 }).catch(() => console.log("The paving is still on its way"));
   await wait(5000);
   await shot(name("fuss-vorher"));
   await press("#snap");
