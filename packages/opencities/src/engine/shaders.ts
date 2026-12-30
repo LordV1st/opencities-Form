@@ -1,5 +1,5 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
-import { floorShader } from "./floor-shader.ts";
+import { clouds, floorShader } from "./floor-shader.ts";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
 
@@ -108,14 +108,14 @@ export const sunlight = /* glsl */ `
 `;
 
 export const buildingVertex = /* glsl */ `
-  attribute vec2 aWall; // window bays along the wall, meters up (up is -1 on roofs)
+  attribute vec2 aWall; // window bays along the wall, meters up (up is -1 on roofs). A glass pane in a gable counts its one bay from -1 to 0, so that it gets a frame
   attribute vec4 aTurn; attribute vec2 aLow; // which way it faces, with what is known (0 to 3) and the facade in one number, then seed and height in meters
   #ifdef PAINT
   attribute vec4 aPaint; flat varying vec3 vPaint; // its real color, or below 0 when nobody recorded one, which the fourth number of aPaint says
   #endif
-  varying vec2 vWall; flat varying vec4 vBuild; varying vec3 vNormal2; varying vec3 vPos; varying float vDist;
+  varying vec2 vWall; flat varying vec4 vBuild; varying vec3 vNormal2; varying vec3 vPos; varying vec3 vAway; varying float vDist;
   void main() {
-    vWall = aWall; vPos = position;
+    vWall = aWall; vPos = position; vAway = position - cameraPosition;
     float both = floor(aTurn.w * 32767.0 + 0.5), known = floor(both / 8.0);
     vBuild = vec4(aLow.x, known, both - known * 8.0, aLow.y); vNormal2 = aTurn.xyz;
     #ifdef PAINT
@@ -140,7 +140,7 @@ export const buildingFragment = /* glsl */ `
   ${photo}
   ${sunlight}
   uniform vec3 uTone[4]; uniform float uHelp; uniform float uShow; uniform vec3 uWalls[6]; uniform vec3 uRoofs[3]; uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid;
-  varying vec2 vWall; flat varying vec4 vBuild; varying vec3 vNormal2; varying vec3 vPos; varying float vDist;
+  varying vec2 vWall; flat varying vec4 vBuild; varying vec3 vNormal2; varying vec3 vPos; varying vec3 vAway; varying float vDist;
   #ifdef PAINT
   flat varying vec3 vPaint;
   #endif
@@ -148,9 +148,21 @@ export const buildingFragment = /* glsl */ `
   // How much of a pixel this wide falls between a and b in each repeat. Far away it settles on the average, so walls never shimmer.
   float upTo(float x, float a, float b) { return floor(x) * (b - a) + clamp(fract(x) - a, 0.0, b - a); }
   float band(float x, float a, float b, float w) { w = max(w, 0.001); return (upTo(x + w * 0.5, a, b) - upTo(x - w * 0.5, a, b)) / w; }
+  // 1 inside a rectangle and 0 outside, with a soft edge, for a spot counted from its lower left corner.
+  float inside(vec2 spot, vec2 size, vec2 blur) { vec2 on = smoothstep(-blur, blur, spot) * smoothstep(-blur, blur, size - spot); return on.x * on.y; }
+  // Bricks of 24 by 7 centimeters, each row half a brick farther along. Every one is a little different, and pale joints lie between them. From far away only their mean is left. A pixel is this many meters wide and high.
+  vec3 bricks(vec3 paint, vec2 meters, vec2 pixel, float seed) {
+    const vec2 ONE = vec2(0.25, 0.0833);
+    vec2 at = meters / ONE, px = pixel / ONE;
+    at.x += 0.5 * mod(floor(at.y), 2.0);
+    float size = max(px.x, px.y), joint = 1.0 - (1.0 - band(at.x, 0.0, 0.045, px.x)) * (1.0 - band(at.y, 0.0, 0.14, px.y));
+    paint *= 1.0 + (0.42 * (hash(vec3(floor(at), seed)) - 0.5) * (1.0 - smoothstep(0.35, 1.1, size)) + 0.1 * (hash(vec3(floor(at / vec2(3.0, 5.0)), seed + 2.0)) - 0.5) * (1.0 - smoothstep(1.2, 3.5, size)));
+    return mix(paint * 0.94, vec3(0.64, 0.61, 0.57), 0.42 * joint);
+  }
+  ${clouds}
   void main() {
     float seed = vBuild.x, kind = vBuild.y, facade = vBuild.z, tall = vBuild.w;
-    vec3 n = normalize(vNormal2), eye = normalize(cameraPosition - vPos);
+    vec3 n = normalize(vNormal2), eye = normalize(-vAway);
     bool roof = vWall.y < 0.0;
     // The back of a parapet, seen across the roof.
     bool inner = !roof && dot(n, eye) < 0.0;
@@ -210,14 +222,7 @@ export const buildingFragment = /* glsl */ `
     else if (facade > 3.5) {
       float w = fwidth(vWall.y / 0.6);
       if (facade < 4.5) paint *= 1.0 - 0.3 * band(vWall.y / 0.6, 0.0, 0.45, w);
-      if (facade > 6.5) {
-        // Bricks of 24 by 7 centimeters, each row half a brick farther along. Every one is a little different, and pale joints lie between them. From far away only their mean is left.
-        vec2 at = vec2(dot(vPos.xz, normalize(vec2(-n.z, n.x))) / 0.25, vWall.y / 0.0833), px = fwidth(at);
-        at.x += 0.5 * mod(floor(at.y), 2.0);
-        float size = max(px.x, px.y), joint = 1.0 - (1.0 - band(at.x, 0.0, 0.045, px.x)) * (1.0 - band(at.y, 0.0, 0.14, px.y));
-        paint *= 1.0 + (0.42 * (hash(vec3(floor(at), seed)) - 0.5) * (1.0 - smoothstep(0.35, 1.1, size)) + 0.1 * (hash(vec3(floor(at / vec2(3.0, 5.0)), seed + 2.0)) - 0.5) * (1.0 - smoothstep(1.2, 3.5, size)));
-        paint = mix(paint * 0.94, vec3(0.64, 0.61, 0.57), 0.42 * joint);
-      }
+      if (facade > 6.5) { vec2 meters = vec2(dot(vPos.xz, normalize(vec2(-n.z, n.x))), vWall.y); paint = bricks(paint, meters, fwidth(meters), seed); }
     } else {
       // Taller buildings have a higher ground floor. The rest divides into whole floors under the parapet.
       float base = tall > 12.0 ? 4.6 : 0.0, top = tall > 7.0 ? 1.2 : 0.3;
@@ -245,7 +250,8 @@ export const buildingFragment = /* glsl */ `
       if (facade > 2.5) glass = mix(glass, paint * 0.62, band(at.y, 0.0, 0.32, px.y));
       // Blinds drawn in some windows, and a lamp on in a few.
       vec2 within = fract(at);
-      if (hash(vec3(cell.yx, seed + 6.0)) > 0.72) glass = mix(glass, vec3(0.70, 0.68, 0.63), near * (facade > 0.5 && facade < 1.5 ? 0.2 : 0.45) * smoothstep(0.5, 0.54, within.y));
+      bool blind = hash(vec3(cell.yx, seed + 6.0)) > 0.72;
+      if (blind) glass = mix(glass, vec3(0.70, 0.68, 0.63), near * (facade > 0.5 && facade < 1.5 ? 0.2 : 0.45) * smoothstep(0.5, 0.54, within.y));
       if (hash(vec3(cell.yx, seed + 3.0)) > 0.982) glass = mix(glass, vec3(0.93, 0.80, 0.60), near * 0.6);
       // After dark, some buildings are busier than others, and some floors are empty. Further away, windows join into larger patches, so a tower always sparkles instead of blurring.
       if (uNight > 0.0) {
@@ -256,10 +262,76 @@ export const buildingFragment = /* glsl */ `
           lamp += (i == 0 ? 1.0 - fract(lod) : fract(lod)) * mix(busy * 0.45, one, 1.0 / (1.0 + 0.3 * (step0 + float(i))));
         }
       }
+      // Up close, an ordinary wall shows what it is made of, and each window gets a frame, a depth, a sill and a shutter. All of it lies inside the same hole and keeps the wall's own mean color, so nothing changes from afar. Models are left out, because their walls count from the center of the map.
+      float close = 0.0;
+      #ifndef MODEL
+      // The way along the wall in which its bays count up, and how many meters a pixel covers along it and up.
+      vec2 side = vec2(n.z, -n.x), run = vec2(dot(vAway.xz, side), at.x), dx = dFdx(run), dy = dFdy(run), pm = vec2(abs(dx.x) + abs(dy.x), fwidth(vWall.y));
+      if (dx.x * dx.y + dy.x * dy.y < 0.0) side = -side;
+      // Only a pane in a gable counts its bay below 0 on an upright wall.
+      bool attic = facade > 0.5 && facade < 1.5 && at.x < 0.0 && at.x > -1.0 && abs(n.y) < 0.02;
+      if ((facade < 0.5 || attic) && tall < 26.0) close = 1.0 - smoothstep(0.09, 0.22, max(pm.x, pm.y));
+      #endif
       // Windows sit back from the wall, so its edge shades them.
-      if (facade < 0.5 || facade > 1.5) glass *= 1.0 - near * 0.45 * max(smoothstep(hole.w - 0.13, hole.w, within.y) * step(hole.w, 0.95), 1.0 - smoothstep(hole.x, hole.x + 0.09, within.x));
+      if (facade < 0.5 || facade > 1.5) glass *= 1.0 - (near - close) * 0.45 * max(smoothstep(hole.w - 0.13, hole.w, within.y) * step(hole.w, 0.95), 1.0 - smoothstep(hole.x, hole.x + 0.09, within.x));
       // A sill or slab line catches the light under each row.
-      if (facade < 0.5 || (facade > 1.5 && facade < 2.5)) paint *= 1.0 + 0.12 * band(at.y, hole.z - 0.09, hole.z, px.y) - 0.10 * band(at.y, 0.0, 0.06, px.y);
+      if (facade < 0.5 || (facade > 1.5 && facade < 2.5)) paint *= 1.0 + (1.0 - close) * (0.12 * band(at.y, hole.z - 0.09, hole.z, px.y) - 0.10 * band(at.y, 0.0, 0.06, px.y));
+      #ifndef MODEL
+      if (close > 0.0) {
+        // A pane in a gable is all hole, and its upper edge lies under the parapet of its own height.
+        if (attic) { hole = vec4(0.0, 1.0, 0.0, 1.0); within.y = 1.0 - (tall - top - vWall.y) / 1.2; }
+        // One bay and floor in meters, the hole in them, and where this spot lies from the hole's lower left corner. Measured from the camera, because numbers from the center of the map are too coarse and would fray the edges.
+        vec2 one = vec2(pm.x / max(px.x, 1e-6), attic ? 1.2 : span / floors), size = (hole.yw - hole.xz) * one, spot = (within - hole.xz) * one, blur = max(pm, vec2(0.004));
+        float house = hash(vec3(seed, 4.4, 1.9));
+        vec3 wall = paint;
+        if (!attic && pane < 0.999 && abs(n.y) < 0.02) {
+          vec2 meters = vec2(dot(vPos.xz, side), vWall.y);
+          // The material isn't known, only the color. Where that was recorded, a dark red or brown wall counts as brick.
+          if (known && paint.b < 0.68 * paint.r && dot(paint, vec3(0.3, 0.59, 0.11)) < 0.42) wall = bricks(paint, meters, pm, seed);
+          else {
+            // Plaster: faint stains, a darker foot where rain splashes up, and a fine grain.
+            wall *= (1.0 + 0.07 * (cloud(meters * vec2(1.3, 0.35) + seed) - 0.5)) * (1.0 - 0.22 * (1.0 - smoothstep(0.32 - pm.y, 0.36 + pm.y, vWall.y)));
+            float fine = 1.0 - smoothstep(0.02, 0.06, pm.x + pm.y);
+            if (fine > 0.0) wall *= 1.0 + 0.07 * fine * (cloud(meters * 26.0) - 0.5);
+          }
+        }
+        if (pane > 0.001) {
+          // Glass and frame stand back from the wall, and beside them the sides of the hole show. How far a spot moves with each meter of depth depends on where you look from, and how far its shadow does on the sun.
+          const float DEEP = 0.13;
+          float own = hash(vec3(cell, seed + 8.0)), facing = dot(uSun, n);
+          vec2 slant = vec2(dot(eye.xz, side), eye.y) / max(dot(eye, n), 0.06), on = spot - slant * DEEP, rim = min(on, size - on);
+          float back = inside(on, size, blur);
+          vec3 frame = house < 0.7 ? vec3(0.86, 0.87, 0.87) : house < 0.88 ? vec3(0.25, 0.27, 0.29) : vec3(0.36, 0.24, 0.16), seen = glass;
+          // Curtains hang a hand behind most windows.
+          if (own > 0.35) {
+            float deep = on.x - slant.x * 0.16, cloth = 1.0 - smoothstep(-0.02, 0.02, abs(abs(deep / size.x - 0.5) - 0.5) - 0.12 - 0.12 * own);
+            seen = mix(seen, vec3(0.74, 0.73, 0.70) * (0.8 + 0.2 * sin(deep * 70.0)), 0.5 * cloth);
+          }
+          // The upper edge and one side of the hole shade the glass, as much as the sun reaches this wall at all.
+          if (facing > 0.02) seen *= 1.0 - 0.38 * sun / facing * smoothstep(0.0, 0.5, uBeam.g) * (1.0 - inside(on + vec2(dot(uSun.xz, side), uSun.y) / facing * DEEP, size, vec2(0.02)));
+          // The frame, with a post in a wide window.
+          float wood = 1.0 - inside(on - 0.075, size - 0.15, blur);
+          if (size.x > 1.15) wood = max(wood, 1.0 - smoothstep(0.06 - blur.x, 0.06 + blur.x, abs(on.x - size.x * (own > 0.8 ? 0.33 : 0.5))));
+          seen = mix(seen, frame * (0.9 + 0.1 * smoothstep(0.03, 0.05, min(rim.x, rim.y))), wood);
+          // Shutters, let down over the same part as the blinds that show from afar, or a little.
+          float down = attic ? 0.0 : blind ? (hole.w - 0.5) / (hole.w - hole.z) : own < 0.18 ? 0.16 : 0.0;
+          float shut = step(0.001, down) * smoothstep(-blur.y, blur.y, on.y - size.y * (1.0 - down));
+          float slats = mix(0.93, 0.8 + 0.24 * smoothstep(0.0, 0.35, fract(on.y / 0.055)), 1.0 - smoothstep(0.012, 0.04, pm.y));
+          seen = mix(seen, mix(vec3(0.72, 0.71, 0.68), frame, 0.4) * slats, shut);
+          // After dark only the glass is lit.
+          lamp *= mix(1.0, back * (1.0 - wood) * (1.0 - 0.9 * shut), close);
+          // Sides of the hole: dark above, bright on the sill, and beside brighter where it faces the sun.
+          vec3 cheek = wall * (on.y > size.y ? 0.5 : on.y < 0.0 ? 1.12 : on.x < 0.0 == dot(uSun.xz, side) > 0.0 ? 0.92 : 0.66);
+          glass = mix(glass, mix(cheek, seen, back), close);
+        }
+        // A sill of stone or metal under the window, a little wider than it, and its shadow.
+        if (!attic && spot.y < blur.y && spot.y > -0.17 - blur.y) {
+          float under = inside(vec2(spot.x + 0.07, 1.0), vec2(size.x + 0.14, 2.0), blur) * smoothstep(-0.17, -0.06, spot.y) * (1.0 - smoothstep(-0.06, -0.05, spot.y));
+          wall = mix(wall * (1.0 - 0.34 * under * body), house < 0.6 ? vec3(0.62, 0.62, 0.61) : vec3(0.34, 0.34, 0.35), body * inside(spot + vec2(0.07, 0.055), vec2(size.x + 0.14, 0.055), blur));
+        }
+        paint = mix(paint, wall, close);
+      }
+      #endif
       if (facade > 0.5 && facade < 1.5) paint = mix(paint, vec3(0.55, 0.60, 0.64), known ? 0.2 : 0.75);
 
       // Shopfronts and lobbies along the street.

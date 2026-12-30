@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { cornersOf } from "./corners.ts";
 import { CONTRIBUTED, isBare, ROOFS as ROOF } from "./data.ts";
-import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
+import { areaOf, BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import { FACADE } from "./shaders.ts";
 
@@ -27,7 +27,7 @@ const LOOKS = [null, FACADE.glass, FACADE.ribbon, FACADE.plain, FACADE.punched, 
 export function pitched(buildings: [id: string | 0, height: number, ...ring: number[]][], tiles: string[]) {
   const flat: typeof buildings = [], tiled: Part[] = [];
   buildings.forEach((b, index) => {
-    const [id, height, ...numbers] = b, ring = pairs(numbers), area = Math.abs(THREE.ShapeUtils.area(ring));
+    const [id, height, ...numbers] = b, ring = pairs(numbers), area = areaOf(ring);
     let long = 0, along = new THREE.Vector2(1, 0);
     ring.forEach((a, i) => { const d = ring[(i + 1) % ring.length].clone().sub(a), l = d.length(); if (l > long) [long, along] = [l, d.divideScalar(l)]; });
     const span = (axis: THREE.Vector2) => { const at = ring.map((p) => p.dot(axis)); return Math.max(...at) - Math.min(...at); };
@@ -54,10 +54,12 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
   for (const p of whole) tops.set(p[8], Math.max(tops.get(p[8]) ?? 0, p[0] / 2));
 
   // Sections of one building share its footing, or they would step apart on a slope.
-  const outlines = new Map<number, THREE.Vector2[]>(), feet = new Map<number, ReturnType<typeof footing>>();
+  const outlines = new Map<number, THREE.Vector2[]>(), feet = new Map<number, ReturnType<typeof footing>>(), areas = new Map<number, number>();
+  // Adds the ground a section stands on to its building, and its square meters.
+  const stand = (p: Part) => { const ring = pairs(p.slice(10) as number[]); outlines.set(p[8], [...(outlines.get(p[8]) ?? []), ...ring]); areas.set(p[8], (areas.get(p[8]) ?? 0) + areaOf(ring)); };
   // Contributed towers don't count, so adding one never moves the building.
-  for (const p of whole) if (p[8] < CONTRIBUTED || !p[1]) outlines.set(p[8], [...(outlines.get(p[8]) ?? []), ...pairs(p.slice(10) as number[])]);
-  for (const p of whole) if (!outlines.has(p[8])) outlines.set(p[8], pairs(p.slice(10) as number[]));
+  for (const p of whole) if (p[8] < CONTRIBUTED || !p[1]) stand(p);
+  for (const p of whole) if (!outlines.has(p[8])) stand(p);
   for (const [group, ring] of outlines) feet.set(group, footing(ground, ring));
   // The other sections of a house, where a roof has no room to reach past its wall.
   const beside = new Map<number, { ring: THREE.Vector2[]; top: number }[]>();
@@ -67,7 +69,7 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     const { foot, rise: lift } = feet.get(group)!;
     const ring = pairs(flat), top = top2 / 2 + lift, base = base2 ? base2 / 2 + lift : 0, rise = rise2 / 2, eaves = top - rise;
     // Nobody recorded glass, so anything short of a tower, or with a wall color, gets windows in a wall. Pyramid towers have tall piers.
-    const guess = facadeOf(tops.get(group)!, rollOf(group, 5), glass), likely = rise > 60 ? FACADE.piers : guess !== FACADE.glass ? guess : tops.get(group)! < 80 ? FACADE.punched : wallColor ? FACADE.piers : guess;
+    const guess = facadeOf(tops.get(group)!, areas.get(group)!, rollOf(group, 5), glass), likely = rise > 60 ? FACADE.piers : guess !== FACADE.glass ? guess : tops.get(group)! < 80 ? FACADE.punched : wallColor ? FACADE.piers : guess;
     const facade = LOOKS[look] ?? likely, bare = isBare(look);
     const kind = known(id);
     // A single window pane is glass up to its top edge, and has its own lights after dark instead of sharing them with its whole floor.
@@ -194,7 +196,7 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
       const at = (d: number) => crest.clone().lerp(side, d / len).add(new THREE.Vector2(nx, -nz).multiplyScalar(0.04)), room = up - fall * 1.5 - 1.5 - foot2;
       for (let sill = foot2 + Math.min(1.1, room); room >= 0.3 && up - fall * 1.5 >= sill + 1.49; sill += 3) for (let d = 0.6; d + 1.2 < len && up - fall * (d + 0.9) >= sill + 1.49; d += 2.8) {
         const [p, q] = [at(d), at(d + 0.9)], pane = [seed, kind, FACADE.glass, sill + 1.2 + (sill > 4.6 ? 1.2 : 0.3)];
-        for (const [s, z, u] of [[p, sill, 0], [q, sill, 1], [q, sill + 1.2, 1], [p, sill, 0], [q, sill + 1.2, 1], [p, sill + 1.2, 0]] as const) put([s.x, s.y, z], [nx, 0, nz], u, z, wallPaint, undefined, pane);
+        for (const [s, z, u] of [[p, sill, -1], [q, sill, 0], [q, sill + 1.2, 0], [p, sill, -1], [q, sill + 1.2, 0], [p, sill + 1.2, -1]] as const) put([s.x, s.y, z], [nx, 0, nz], u, z, wallPaint, undefined, pane);
       }
     });
   }

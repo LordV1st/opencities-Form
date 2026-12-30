@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { SceneData } from "./build.ts";
 import { cornersOf } from "./corners.ts";
-import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
+import { areaOf, BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import { modelGeometry } from "./models.ts";
 import { type Part, partGeometry } from "./parts.ts";
@@ -59,7 +59,7 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
     foot = under.foot;
     const k = known(id);
     const s = (index * 7.31) % 97;
-    const facade = facadeOf(height / 2, rollOf(index, 1), glass), about = [s, k, facade, h] as const;
+    const area = areaOf(ring), facade = facadeOf(height / 2, area, rollOf(index, 1), glass), about = [s, k, facade, h] as const;
     // Each long wall holds a whole number of windows. Short pieces of a curve share them.
     let bays = 0;
     ring.forEach((a, i) => {
@@ -75,7 +75,6 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
     all.cover(THREE.ShapeUtils.triangulateShape(ring, []), (i) => put(ring[i].x, deck, -ring[i].y, UP, 0, -1, about, ring.length));
 
     // Lift housings and air handlers, sized to the roof and kept inside its edge.
-    const area = Math.abs(THREE.ShapeUtils.area(ring));
     if (h <= 7 || area < 260 || index >= (data.joinedFrom ?? Infinity)) return;
     let along = new THREE.Vector2(1, 0), longest = 0;
     ring.forEach((a, i) => { const d = ring[(i + 1) % ring.length].clone().sub(a); if (d.length() > longest) { longest = d.length(); along = d.normalize(); } });
