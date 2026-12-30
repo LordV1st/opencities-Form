@@ -12,15 +12,16 @@ export type BusRoute = { line: number; to: string; path: number; long: number; /
 export type BusFile = { source: string[]; license: string; read: string; day: string; timeZone: string; lines: BusLine[]; stops: BusStop[]; shelters: [number, number][][]; /** The ground of the bus station. `signs` are the posts that say that only buses may drive in, with the way they drive. */ yard?: { lanes: [number, number][][]; fills: [number, number][][]; crossings: { line: [number, number][]; dashed?: true; red?: true }[]; signs: [number, number, number][]; /** Streets, squares and more around it. `wide` is in meters. */ beside: { kind: "street" | "path" | "square" | "parking" | "green"; line: [number, number][]; wide?: number; red?: true }[] }; paths: number[][]; routes: BusRoute[] };
 
 export type Way = { /** East, in meters. */ x: Float32Array; /** North, in meters. */ y: Float32Array; at: Float32Array; long: number };
-export function wayOf(path: number[]): Way {
-  const n = path.length / 2, x = new Float32Array(n), y = new Float32Array(n), at = new Float32Array(n);
-  let e = 0, s = 0;
-  for (let i = 0; i < n; i++) {
-    e += path[i * 2]; s += path[i * 2 + 1];
-    x[i] = e / 10; y[i] = s / 10;
-    if (i) at[i] = at[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
-  }
+/** The way through some spots, each in meters east and north. */
+export function wayThrough(spots: readonly (readonly [east: number, north: number])[]): Way {
+  const n = spots.length, x = new Float32Array(n), y = new Float32Array(n), at = new Float32Array(n);
+  spots.forEach(([e, s], i) => { x[i] = e; y[i] = s; if (i) at[i] = at[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); });
   return { x, y, at, long: at[n - 1] };
+}
+/** The same from tenths of a meter, each counted from the spot before it. */
+export function wayOf(path: number[]): Way {
+  let e = 0, s = 0;
+  return wayThrough(Array.from({ length: path.length / 2 }, (_, i) => [(e += path[i * 2]) / 10, (s += path[i * 2 + 1]) / 10] as const));
 }
 /** The first place in a sorted list that is above a value. */
 const above = (list: ArrayLike<number>, v: number) => { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m] <= v) a = m + 1; else b = m; } return a; };

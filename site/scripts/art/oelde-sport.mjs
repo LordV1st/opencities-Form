@@ -5,15 +5,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { bodyOf } from "../../../packages/opencities/src/engine/people-pose.ts";
 import { FIGURES } from "../../../packages/opencities/src/engine/people/passers.ts";
 import * as sports from "../../../packages/opencities/src/engine/people/sports.ts";
-import { athleteAt, laid, legsOf, movesOf } from "../../../packages/opencities/src/engine/sports-plan.ts";
-import { SPORTPARK } from "./oelde-sportpark-lette.mjs";
+import { wayThrough } from "../../../packages/opencities/src/engine/bus-times.ts";
+import { athleteAt, keysAt, laid, legsOf, movesOf, secondsFor } from "../../../packages/opencities/src/engine/sports-plan.ts";
+import { PITCH, SPORTPARK } from "./oelde-sportpark-lette.mjs";
 
 const { atan2, cos, hypot, max, min, PI, round, sin } = Math, RAD = PI / 180;
 const BALLS = JSON.parse(readFileSync(new URL("people/sports-balls.json", import.meta.url), "utf8")), MOVES = movesOf(sports), RATE = BALLS.rate;
-/** Meters on the pitch: x across it and y along it, toward the goal in the northeast. Its lines and goals are those of oelde-sportpark-platz.mjs. */
-const [ZERO, NORTH] = [[0, 0], [0, 50]].map(SPORTPARK.earth), FACING = (atan2((NORTH[1] - ZERO[1]) * cos(ZERO[0] * RAD), NORTH[0] - ZERO[0]) / RAD + 360) % 360, [LEFT, RIGHT, MIDDLE, GOAL] = [-31.2, 32.8, 0.8, 50.05];
+/** Meters on the pitch: x across it and y along it, toward the goal in the northeast. */
+const [ZERO, NORTH] = [[0, 0], [0, 50]].map(SPORTPARK.earth), FACING = (atan2((NORTH[1] - ZERO[1]) * cos(ZERO[0] * RAD), NORTH[0] - ZERO[0]) / RAD + 360) % 360, { left: LEFT, right: RIGHT, middle: MIDDLE, goal: GOAL } = PITCH;
 /** With the place at 0, the scene's x and z are the pitch's when it faces north. */
-const LAID = laid({ at: ZERO, facing: 0 }, [0, 0]);
+const LAID = laid({ facing: 0 }, [0, 0]);
 const short = (v, n = 2) => round(v * 10 ** n) / 10 ** n, spot = ([x, y]) => [short(x), short(y)];
 
 const GREEN = "#1f7a4d", ORANGE = "#d9662b", BLACK = "#26292e", GRAY = "#8f969b", YELLOW = "#d8c23a", NAVY = "#2b3447";
@@ -31,7 +32,7 @@ const legs = (p) => legsOf(selfOf(p).body) * p.size;
 /** A spot that is so far to the left of and ahead of someone who stands at `at`, in lengths of their legs or in meters. */
 const beside = ([x, y, facing], [left, ahead], k = 1) => { const c = cos(facing * RAD), s = sin(facing * RAD); return [x + (ahead * s - left * c) * k, y + (ahead * c + left * s) * k]; };
 /** Where the ball of a movement is, `t` seconds into it, in lengths of a leg from where the movement starts. */
-const ballIn = (move, t) => { const list = BALLS[move], { loops, long } = sports.MOVES[move], n = list.length, k = loops ? ((t / long) % 1) * n : min(n - 1, t * RATE), i = Math.floor(k); return list[i].map((v, j) => v + (list[loops ? (i + 1) % n : min(n - 1, i + 1)][j] - v) * (k - i)); };
+const ballIn = (move, t) => { const list = BALLS[move], [i, next, share] = keysAt(sports.MOVES[move], list.length, t); return list[i].map((v, j) => v + (list[next][j] - v) * share); };
 /** Where the ball is that someone has at their feet, `t` seconds into a movement at `at`. */
 const ballAt = (move, t, at, p) => { const [left, high, ahead] = ballIn(move, t), k = legs(p); return [...beside(at, [left, ahead], k), max(0, high * k)]; };
 /** Where someone's hips are at a moment of a movement, seen from where it starts, in meters. */
@@ -45,9 +46,8 @@ function curve(spots) {
   }
   return [...out, spots.at(-1)].map(spot);
 }
-const longOf = (way) => way.slice(1).reduce((sum, [x, y], i) => sum + hypot(x - way[i][0], y - way[i][1]), 0);
 /** Seconds that someone takes for a way with a movement that repeats, starting and stopping softly. */
-const takes = (way, move, p) => longOf(way) / (sports.MOVES[move].speed * legs(p)) + 0.8;
+const takes = (way, move, p) => secondsFor(wayThrough(way).long, sports.MOVES[move], legs(p));
 /** The moments of a ball without those that lie on a straight line between their neighbors, give or take 6 mm. */
 function plain(list) {
   const out = [list[0]];
@@ -112,12 +112,12 @@ function shooting(takes_, spots) {
 /** Four who run around the pitch, two and two. */
 function laps() {
   const lap = (out, r) => { const [w, e, s, n] = [LEFT - 1 - out, RIGHT + 0.9 + out, -GOAL - 2.6 - out, GOAL + 2.6 + out], bend = (x, y, from) => Array.from({ length: 7 }, (_, i) => { const a = (from + i * 15) * RAD; return [x + r * cos(a), y + r * sin(a)]; }); return [[e, 0], ...bend(e - r, n - r, 0), ...bend(w + r, n - r, 90), ...bend(w + r, s + r, 180), ...bend(e - r, s + r, 270), [e, 0]].map(spot); };
-  const ways = [lap(0, 2.2), lap(-0.7, 1.5)], takes = short(longOf(ways[0]) / 2.65);
-  return { id: "runden", takes, rank: 0.12, people: PEOPLE.runners.map((p, i) => ({ ...p, late: [40, 39.7, 38.9, 38.4][i], does: [{ from: 0, move: "jog", way: ways[i % 2] }] })) };
+  const ways = [lap(0, 2.2), lap(-0.7, 1.5)], takes = short(wayThrough(ways[0]).long / 2.65);
+  return { id: "runden", takes, rank: 0.12, people: PEOPLE.runners.map((p, i) => ({ ...p, does: [{ from: short(takes - [40, 39.7, 38.9, 38.4][i]), move: "jog", way: ways[i % 2] }] })) };
 }
 
 const file = {
-  source: "https://github.com/marcohildebrandmh-ops/booca-all-sports", license: "CC BY 4.0", read: "2026-12-30",
+  source: "Booca All Sports", license: "CC BY 4.0", read: "2026-12-30",
   notes: "Everybody here is made up, and so is when they train. The movements are from Booca All Sports, and the pitch with its lines and goals is the real one.",
   places: [{ id: "sportpark-lette", name: "Training im Letter Sportpark", at: ZERO.map((v) => short(v, 7)), facing: short(FACING, 3), high: 0.04, sessions: [
     laps(), shooting(22, [[-1, 33], [4.4, 32.4]]), passing(PEOPLE.passers, [-9, -26], [5, -23], 3.8), juggles("jonglieren", "juggle", PEOPLE.juggler, [15, -12, -140], 0.25), juggles("oberschenkel", "thighs", PEOPLE.kid, [11, -16, 40], 0.6),

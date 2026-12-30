@@ -7,12 +7,12 @@ import { FIGURES } from "../src/engine/people/passers.ts";
 import * as sports from "../src/engine/people/sports.ts";
 import { athleteAt, BALL, ballAt, comeBy, laid, legsOf, movesOf } from "../src/engine/sports-plan.ts";
 
-const file = JSON.parse(readFileSync(new URL("../../../places/de/oelde/sports.json", import.meta.url), "utf8")), moves = movesOf(sports), FEET = [18, 22], TOES = [19, 23];
+const [file, place] = ["sports", "place"].map((name) => JSON.parse(readFileSync(new URL(`../../../places/de/oelde/${name}.json`, import.meta.url), "utf8"))), moves = movesOf(sports), FEET = [18, 22], TOES = [19, 23];
 const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), bodies = Object.fromEntries(FIGURES.map((f) => [f.name, bodyOf(f)]));
 /** Where the joints of someone are at a second, in the scene's meters. */
 const jointsAt = (place, session, person, clock) => {
-  const body = bodies[person.who], { x, z, turn, held, move } = athleteAt(laid(place, [0, 0]).steps(person, session.takes), session.takes, clock + (person.late ?? 0), moves, { body, ...person }), c = Math.cos(turn), s = Math.sin(turn);
-  return { move, spots: holdOf(body, held, new Float32Array(NUMBERS)).map(([a, b, d]) => [x + (a * c + d * s) * person.size, b * person.size, z + (d * c - a * s) * person.size]) };
+  const body = bodies[person.who], { x, z, turn, held, move } = athleteAt(laid(place, [0, 0]).steps(person, session.takes), session.takes, clock, moves, { body, ...person }), c = Math.cos(turn), s = Math.sin(turn);
+  return { move, spots: holdOf(body, held(), new Float32Array(NUMBERS)).map(([a, b, d]) => [x + (a * c + d * s) * person.size, b * person.size, z + (d * c - a * s) * person.size]) };
 };
 
 test("every movement can be read, and puts someone's soles on the ground", () => {
@@ -82,8 +82,9 @@ test("a ball that changes its way does so at somebody's foot or thigh", () => {
 });
 
 test("the check says what is wrong with a plan", () => {
-  assert.deepEqual(checkSports(file), []);
-  const broken = (change) => { const copy = structuredClone(file); change(copy.places[0].sessions[1]); return checkSports(copy).join(); };
+  assert.deepEqual(checkSports(file, place), []);
+  assert.match(checkSports(file, { sources: [] }).join(), /credit it/);
+  const broken = (change) => { const copy = structuredClone(file); change(copy.places[0].sessions[1]); return checkSports(copy, place).join(); };
   assert.match(broken((s) => { s.people[0].who = "nobody"; }), /figure that doesn't exist/);
   assert.match(broken((s) => { s.people[0].does[1].move = "fly"; }), /movement that doesn't exist: fly/);
   assert.match(broken((s) => { delete s.people[0].does[0].at; }), /"at" which there is the movement shot/);

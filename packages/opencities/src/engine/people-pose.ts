@@ -44,7 +44,7 @@ const after = (a: Turn, b: Turn): Turn => [a[3] * b[0] + a[0] * b[3] + a[1] * b[
 const turned = (q: Turn, v: Vec): Vec => { const u: Vec = [q[0], q[1], q[2]], t = times(cross(u, v), 2); return add(add(v, times(t, q[3])), cross(u, t)); };
 /** The shortest turn from one direction to another. */
 const toward = (a: Vec, b: Vec): Turn => { const [x, y, z] = cross(a, b), w = 1 + dot(a, b), l = hypot(x, y, z, w); return l < 1e-6 ? [1, 0, 0, 0] : [x / l, y / l, z / l, w / l]; };
-const blend = (a: Turn, b: Turn, t: number): Turn => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, q = a.map((v, i) => mix(v, b[i] * s, t)), l = hypot(...q); return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+const blend = (a: Turn, b: Turn, t: number): Turn => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, x = mix(a[0], b[0] * s, t), y = mix(a[1], b[1] * s, t), z = mix(a[2], b[2] * s, t), w = mix(a[3], b[3] * s, t), l = Math.sqrt(x * x + y * y + z * z + w * w); return [x / l, y / l, z / l, w / l]; };
 /** The turn that brings one pair of directions onto another. */
 const pair = (a: Vec, b: Vec, to: Vec, up: Vec): Turn => { const first = toward(a, to), now = turned(first, b), flat = unit(sub(up, times(to, dot(up, to)))); return after(around(to, Math.atan2(dot(cross(now, flat), to), dot(now, flat))), first); };
 const pitch = (a: number) => around([1, 0, 0], a), yaw = (a: number) => around([0, 1, 0], a), roll = (a: number) => around([0, 0, 1], a);
@@ -86,11 +86,13 @@ function bend(from: Vec, to: Vec, upper: number, lower: number, pole: Vec): [Vec
   return [first, unit(sub(add(from, times(d, l)), add(from, times(first, upper))))];
 }
 
+/** Where a joint is, once the one that carries it has its place and its turn. */
+const hung = ({ joints, rest }: Body, turns: readonly Turn[], spots: readonly Vec[], j: number) => { const c = CARRIES[j]; return add(spots[c], turned(after(turns[c], rest[c]), sub(joints[j], joints[c]))); };
 /** The turns and the spots of the joints of someone who stands, walks or holds something. */
-function posed({ joints, rest, sides, tall }: Body, act: Act) {
-  const { gone, walk, lean = 0, look = [0, 0], time, seed } = act, stride = STRIDE * tall, phase = (((gone / stride + seed) % 1) + 1) % 1, still = 1 - walk, swing = 2 * PI * phase, breath = sin(time * 1.5 + seed * 40), sway = sin(time * 0.45 + seed * 17) * still;
+function posed(body: Body, act: Act) {
+  const { joints, sides, tall } = body, { gone, walk, lean = 0, look = [0, 0], time, seed } = act, stride = STRIDE * tall, phase = (((gone / stride + seed) % 1) + 1) % 1, still = 1 - walk, swing = 2 * PI * phase, breath = sin(time * 1.5 + seed * 40), sway = sin(time * 0.45 + seed * 17) * still;
   const turns: Turn[] = Array(CARRIES.length).fill(NONE), spots: Vec[] = Array(CARRIES.length).fill(joints[PELVIS]);
-  const carry = (j: number) => { const c = CARRIES[j]; spots[j] = add(spots[c], turned(after(turns[c], rest[c]), sub(joints[j], joints[c]))); };
+  const carry = (j: number) => { spots[j] = hung(body, turns, spots, j); };
   // Feet first. Someone who stands has them a little apart, one of them a bit ahead.
   const feet = sides.map((s, i) => {
     const w = step(s, (phase + i * 0.5) % 1, stride), stand = (i ? 1 : -1) * (0.03 + 0.05 * seed);
@@ -145,10 +147,10 @@ export function poseOf(body: Body, act: Act, out: Float32Array, offset = 0) {
 }
 /** The same for someone who holds themselves in a certain way. Whatever the figure, its lowest sole is as far off the ground as it should be. */
 export function holdOf(body: Body, { turns, hips, low }: Held, out: Float32Array, offset = 0) {
-  const { joints, rest, sides } = body, spots: Vec[] = Array(CARRIES.length).fill([hips[0], 0, hips[1]]);
-  for (let j = 1; j < CARRIES.length; j++) { const c = CARRIES[j]; spots[j] = add(spots[c], turned(after(turns[c], rest[c]), sub(joints[j], joints[c]))); }
+  const spots: Vec[] = Array(CARRIES.length).fill([hips[0], 0, hips[1]]);
+  for (let j = 1; j < CARRIES.length; j++) spots[j] = hung(body, turns, spots, j);
   // The heel and the ball of each foot, which are the first to touch the ground.
-  const rise = low - min(...sides.flatMap(({ foot, ankle, front, heel }) => [-heel, front].map((z) => spots[foot][1] + turned(turns[foot], [0, -ankle, z])[1])));
+  const rise = low - min(...body.sides.flatMap(({ foot, ankle, front, heel }) => [-heel, front].map((z) => spots[foot][1] + turned(turns[foot], [0, -ankle, z])[1])));
   const up = spots.map(([x, y, z]): Vec => [x, y + rise, z]);
   write(body, turns, up, out, offset);
   return up;
@@ -160,13 +162,13 @@ export const between = (a: Held, b: Held, t: number): Held => ({ turns: a.turns.
 /** The same way to hold oneself for someone who looks another way, `by` radians to the left. */
 export const facing = ({ turns, hips: [x, z], low }: Held, by: number): Held => { const q = yaw(by), [left, , ahead] = turned(q, [x, 0, z]); return { turns: turns.map((t) => after(q, t)), hips: [left, ahead], low }; };
 /** The turns of all joints from those that a recording has: the pelvis, the chest, the head, and for each side the collar, the arm, the forearm, the hand, the thigh, the calf and the foot, with how far the toes bend up. */
-export function joined([pelvis, chest, head, ...limbs]: readonly Turn[], toes: readonly [number, number], curl = 0.5) {
+export function joined([pelvis, chest, head, ...limbs]: readonly Turn[], toes: readonly [number, number]) {
   const turns: Turn[] = Array(CARRIES.length).fill(NONE);
   turns[PELVIS] = pelvis; for (let j = SPINE; j <= CHEST; j++) turns[j] = blend(pelvis, chest, (j - SPINE + 1) / 3);
   turns[NECK] = blend(chest, head, 0.5); turns[HEAD] = head;
   for (const [i, e] of [1, -1].entries()) {
     const [arm, leg] = [ARM[i], LEG[i]], [collar, upper, fore, hand, thigh, calf, foot] = limbs.slice(i * 7, i * 7 + 7);
-    turns[arm] = collar; turns[arm + 1] = upper; turns[arm + 2] = fore; turns[arm + 3] = hand; turns[arm + 4] = after(hand, roll(-e * curl));
+    turns[arm] = collar; turns[arm + 1] = upper; turns[arm + 2] = fore; turns[arm + 3] = hand; turns[arm + 4] = after(hand, roll(-e * 0.5));
     turns[leg] = thigh; turns[leg + 1] = calf; turns[leg + 2] = foot; turns[leg + 3] = after(foot, pitch(-toes[i]));
   }
   return turns;

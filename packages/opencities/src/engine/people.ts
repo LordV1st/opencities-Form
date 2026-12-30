@@ -10,7 +10,7 @@ type Triple = readonly [number, number, number];
 /** People made by `site/scripts/art/people`: their shapes, all but the most detailed ones, and a picture of the skin and clothes of each. */
 export type People = { FIGURES: readonly Figure[]; BYTES: string; SHEETS: readonly string[] };
 /** Someone on the map, in the scene's meters. `y` is what they stand on, and `turn` the way they look, as for vehicles. */
-export type Person = (Act | { /** How they hold themselves, instead of what they do. */ held: Held }) & {
+export type Person = (Act | { /** How they hold themselves, instead of what they do. It is asked only of someone who is in the picture. */ held: () => Held }) & {
   /** Their place in the list of figures. */ who: number; x: number; y: number; z: number; turn: number; size: number; /** How much of them shows. */ show: number;
   /** The colors of tops, trousers and hair. Work clothes keep their own. */ top?: Triple; legs?: Triple; hair?: Triple;
   /** Whoever stands on something throws no shadow on the ground. */ shade?: boolean;
@@ -55,7 +55,7 @@ export function peopleOf({ FIGURES, BYTES, SHEETS }: People, { renderer, group, 
       const row = drawer.next();
       if (row < 0) return;
       const at = row * WIDE * 4, set = (column: number, a: number, b: number, c: number, d = 0) => { const i = at + column * 4; rows[i] = a; rows[i + 1] = b; rows[i + 2] = c; rows[i + 3] = d; }, sin = Math.sin(p.turn), cos = Math.cos(p.turn);
-      const spots = "held" in p ? holdOf(f.body, p.held, rows, at) : poseOf(f.body, p, rows, at);
+      const spots = "held" in p ? holdOf(f.body, p.held(), rows, at) : poseOf(f.body, p, rows, at);
       set(COLUMNS, p.x, p.y, p.z, p.turn); set(COLUMNS + 1, p.size, show, 0);
       for (const [i, color] of [p.top, p.legs, p.hair].entries()) set(COLUMNS + 2 + i, ...(color ?? GRAY));
       const seen = tall * (small ? 0.6 : 1), level = seen > PIXELS[0] ? 0 : seen > PIXELS[1] ? 1 : 2;

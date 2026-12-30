@@ -521,9 +521,10 @@ export function checkStrolls(b, { reach, sources = [] }) {
 }
 
 /** `sports.json` holds the made-up people who play and train on sports grounds, and what each of them does at every second. */
-export function checkSports(b) {
-  const bad = ["source", "license", "notes"].filter((k) => !b[k]).map((k) => `needs its "${k}"`), number = Number.isFinite, spots = (list) => Array.isArray(list) && list.length > 1 && list.every((p) => p.length === 2 && p.every(number));
+export function checkSports(b, { sources = [] }) {
+  const bad = credited(b, sources), number = Number.isFinite, spots = (list) => Array.isArray(list) && list.length > 1 && list.every((p) => p.length === 2 && p.every(number));
   if (day(b.read)) bad.push('needs the day the movements were "read"');
+  if (!text(b.notes, 400)) bad.push('needs "notes" that say what is made up');
   if (!Array.isArray(b.places) || !b.places.length) return [...bad, 'needs "places"'];
   for (const place of b.places) {
     if (!(number(place.at?.[0]) && number(place.at?.[1]) && number(place.facing) && number(place.high))) bad.push(`${place.id} needs the spot it is "at", the direction it is "facing", and how "high" its floor lies`);

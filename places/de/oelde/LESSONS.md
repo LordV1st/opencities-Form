@@ -158,7 +158,7 @@ The map began as a square of 6 km around the market square, and the villages of 
 - **Cut flat ground into larger squares.** The map is flat under the pitch in squares of 8 m, so `squares: 4` in `putYard` made its file a third smaller, and on phones the turf kept its picture. Check first that the ground is flat there: under the tennis courts it isn't.
 - **Look at a detailed house from far away too.** Above 5,000 triangles the site joins small pieces, and the fine steps of the white gable became large ones. With fewer, wider strips the clubhouse stays whole, and `trim` lays smooth boards over them up close.
 - **Give a pitch no id of its own.** A model with an id is solid up to its highest point, so people could neither walk on the pitch nor tap the stand behind its floodlights. Only the hut has one, in `eigene-seite/korrekturen.json`.
-- **Whoever trains there is made up,** and so is when. `site/scripts/art/oelde-sport.mjs` plans them in the pitch's own meters, with the lines and goals of `oelde-sportpark-platz.mjs`, and writes `sports.json`. Run it again after `people/sports.py`, or when a goal moves.
+- **Whoever trains there is made up.** `oelde-sport.mjs` plans it. Run it again when a goal moves.
 
 ## The town hall
 
