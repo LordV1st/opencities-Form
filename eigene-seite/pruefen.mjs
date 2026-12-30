@@ -154,6 +154,8 @@ const arrived = () => page.waitForFunction(() => { const { cam, goal } = window.
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
+/** Presses the first button of the sheet whose words begin like this. */
+const begins = (text) => page.evaluate((t) => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith(t)).click(), text);
 /** What the sheet says, and the button of the weather. */
 const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
 /** The slider of the wind turbines goes from today to what somebody only applied for, and back. */
@@ -2140,12 +2142,14 @@ if (what === "bauland") {
   await says(`${free.length}`, "In the legend");
   expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors don't fit beside each other");
   await wait(1500); await arrived(); await shot(`${device}-viertel`);
-  // Other walls stand in the same places.
-  await press("#page .swatches > :nth-child(4)"); await wait(300); await stand(houses.length); await shot(`${device}-rot`);
+  // Other walls stand in the same places. From far above only roofs show, so the view goes down to them.
+  const goal = () => page.evaluate(() => window.oelde.gaze().goal), overview = await goal();
+  await press("#page .swatches > :nth-child(4)"); await wait(300); await stand(houses.length); await arrived(); const low = await goal(); await wait(1500); await shot(`${device}-rot`);
+  expect(overview.distance > 500 && low.distance < 300 && low.rise < 0.5, `Whoever picks a color looks from ${low.distance.toFixed(0)} m and with ${low.rise.toFixed(2)}, from where roofs hide the walls`);
   await named("Nächstes freies Grundstück");
   await page.waitForFunction(() => /^Grundstück \d+$/.test(document.querySelector("#title").textContent), null, { timeout: 30_000 });
   const nr = Number((await page.textContent("#title")).match(/\d+/)[0]); expect(free.some((p) => p.nr === nr), `Plot ${nr} isn't free, but the button leads there`);
-  await says("€ je m²", "On the card of a free plot"); await says("Beispiel", "On the card of a plot with a model house"); await says("nicht verbindlich", "On the card of a plot");
+  await says("€ je m²", "On the card of a free plot"); await says("Beispiel", "On the card of a plot with a model house"); await says("nicht verbindlich", "On the card of a plot"); await says("nachdem der Mutterboden weg ist", "On the card of a free plot");
   await arrived(); await wait(1500); await shot(`${device}-grundstueck`);
   // The plot stands where people see it, and a tap on its house means the plot too.
   await press("#back"); await says("So könnte das neue Viertel aussehen", "Back on the page of the quarter");
@@ -2156,10 +2160,14 @@ if (what === "bauland") {
   await page.evaluate((to) => window.oelde.setCamera(to), { at: steep.at, facing: steep.facing, distance: 60, rise: 0.3, lift: 2 }); await wait(1500);
   const roof = await tapAt(onHouse(steep.nr, ({ wide, deep }) => [wide / 2, deep / 2]), 7); expect(roof === `Grundstück ${steep.nr}`, `A tap on the roof of plot ${steep.nr} opens ${roof}`);
   await press("#back");
+  const near = await goal(); await press("#page .swatches > :nth-child(2)"); await wait(300); expect((await goal()).distance === near.distance, "Another color moves the view of someone who sees the walls already");
+  await page.evaluate((to) => window.oelde.setCamera(to), { at: steep.at, facing: 0, distance: 200, rise: 1.4, lift: 2 }); await press("#page .swatches > :nth-child(3)"); await wait(300); expect((await goal()).rise < 0.9, "Someone who looks at roofs from straight above picks a color and still sees only roofs");
   await named("Baufelder"); await says("Jeder Kasten zeigt", "With the room for houses"); await stand(0); await areas(plots.length * 2, plots.length);
   await wait(1500); await shot(`${device}-baufelder`);
-  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Häuser mit Satteldach")).click());
+  await begins("Häuser mit Satteldach");
   await says("35 bis 40 Grad", "On the page with the rules of a zone"); await shot(`${device}-regeln`); await press("#back");
+  await begins("Für alle Grundstücke");
+  await says("Merkblatt der Stadt", "On the page with the rules for every plot"); await says("drückendes Wasser", "On the page with the rules for every plot"); await shot(`${device}-alle`); await press("#back");
   await named("Musterhäuser"); await stand(houses.length);
   await find("Grundstück 626"); await says("Zur Alten Eiche", "After a search for a plot"); expect(new Date(day) < new Date(), "The list of free plots is from tomorrow");
   // Someone who walks stops at the wall of a model house, although the map knows nothing of it. The houses come while the figure is still loading, as for whoever sets out at once.
@@ -3068,7 +3076,7 @@ if (what !== "quer") {
   await press("#back");
   await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Flächennutzung").click());
   await areas(() => window.oelde.areaStatus().areas < 100, "The changes of the land-use plan don't appear");
-  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("57. Änderung")).click());
+  await begins("57. Änderung");
   await areas(() => /57. Änderung/.test(document.querySelector("#sheet.card #title")?.textContent), "The list of the land-use plans doesn't open one");
   await wait(3000);
   await shot("plan-liste");
@@ -3089,7 +3097,7 @@ if (what !== "quer") {
   await press("#back");
   await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent === "Landwehr").click());
   await areas(() => window.oelde.areaStatus().areas === 15 && window.oelde.areaStatus().glow.risen === 1, "The old border wall doesn't stand alone");
-  await page.evaluate(() => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith("Landwehr im Sundern")).click());
+  await begins("Landwehr im Sundern");
   await areas(() => /verboten/.test(document.querySelector("#sheet.card #page")?.textContent), "The card of the old border wall doesn't say that nobody may dig there");
   await wait(5000);
   await shot("landwehr");

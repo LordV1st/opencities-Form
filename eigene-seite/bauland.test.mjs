@@ -7,7 +7,7 @@ import { HEDGES } from "../packages/opencities/src/engine/hedge-kinds.ts";
 import { KINDS, FLOOR, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
 import { edgesOf, HIGH, LOW, within } from "./bauland.mjs";
 import { bauland } from "./seite/themen/bauland.js";
-import { cardOf, coverOf, draftOf, EXTRA, HOUSES, LIMITS, PAINT, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
+import { cardOf, coverOf, draftOf, EXTRA, HOUSES, LIMITS, PAINT, PLANTS, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
 
 const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = { ...json("bauland.json"), ...json("bauland-haeuser.json") }, plan = json("bauland-plan.json");
 const pairs = (flat) => flat.flatMap((x, i) => (i % 2 ? [] : [[x, flat[i + 1]]])), area = (ring) => Math.abs(squareMeters(ring)), homes = Object.entries(KINDS).filter(([, k]) => k.storeys);
@@ -46,10 +46,18 @@ test("the model houses are as high and as steep as they say", () => {
   }
 });
 
-test("the third floor of the apartment houses stands back, and a second gable stays small", () => {
+test("the third floor of the apartment houses stands back, and dormers and second gables stay small", () => {
   for (const [name, { setBack }] of homes) if (setBack) { const [first, ...rest] = [...setBack].sort((a, b) => b - a); assert.ok(first >= 2 && rest.every((v) => v >= 1), `${name}: ${setBack}`); }
-  const { wide, eaves } = KINDS.zwerch, front = partsOf().zwerch.filter((p) => p[6] === PAINT.wall && p[1] === 0 && p[0] > eaves + 0.5), xs = front.flatMap((p) => pairs(p.slice(8)).map(([x]) => x));
-  assert.ok(front.length && Math.max(...xs) - Math.min(...xs) <= wide * LIMITS.gable, "the gable is too wide"); assert.ok(front.every((p) => p[0] <= eaves + LIMITS.up), "its walls are too high");
+  const all = partsOf();
+  /** What stands out of a roof, after its measures were held against the plan. */
+  const narrow = (name, is) => {
+    const { wide } = KINDS[name], out = all[name].filter(is), xs = out.flatMap((p) => pairs(p.slice(8)).map(([x]) => x)), [from, to] = [Math.min(...xs), Math.max(...xs)];
+    assert.ok(out.length, name); assert.ok(to - from <= wide * LIMITS.gable, `${name}: ${(to - from).toFixed(2)} of ${wide} m`); assert.ok(from >= LIMITS.verge && wide - to >= LIMITS.verge, `${name}: from ${from} to ${to}, too close to the end of the roof`);
+    return out;
+  };
+  // A dormer starts on the roof, and a second gable on the ground.
+  for (const name of ["sattel", "doppel"]) narrow(name, (p) => p[6] === PAINT.accent && p[1] > 1);
+  const { eaves } = KINDS.zwerch; assert.ok(narrow("zwerch", (p) => p[6] === PAINT.wall && p[1] === 0 && p[0] > eaves + 0.5).every((p) => p[0] <= eaves + LIMITS.up), "its walls are too high");
 });
 
 test("flat roofs have plants on them, and panels stay low", () => {
@@ -68,6 +76,15 @@ test("every house stands in its building field, away from its neighbors", () => 
   const joined = [...plan.twins, ...Object.values(plan.rows)], boxes = data.plots.map((p) => ({ ...p, box: boxOf(homeOf.get(p.nr)) }));
   const far = (a, b) => Math.min(...a.map((p) => away(p, b)), ...b.map((p) => away(p, a)));
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) if (!joined.some((j) => j.includes(a.nr) && j.includes(b.nr))) assert.ok(far(a.box, b.box) > 2 * LIMITS.apart - 0.1, `${a.nr} and ${b.nr}: ${far(a.box, b.box).toFixed(2)} m`);
+});
+
+test("a building field starts 3 m behind the street of its plot, so the two drawings lie on each other", () => {
+  for (const { nr, ring, room, walk } of data.plots) {
+    // One plot in the second row has only a way to its street.
+    if (nr === 691) continue;
+    const { a, b } = edgesOf(pairs(ring)).sort((e, f) => away(walk, [e.a, e.b]) - away(walk, [f.a, f.b]))[0], back = Math.min(...pairs(room).map((q) => away(q, [a, b])));
+    assert.ok(Math.abs(back - LIMITS.front) < 0.25, `${nr}: ${back.toFixed(2)} m`);
+  }
 });
 
 test("house, garage and everything paved cover no more of a plot than allowed", () => {
@@ -126,9 +143,10 @@ test("no more of a front garden is paved than allowed", () => {
   }
 });
 
-test("hedges are kinds that the map can draw, and as low as the plan asks", () => {
+test("hedges are of plants that the plan names and the map can draw, and as low as the plan asks", () => {
   assert.ok(LOW <= LIMITS.hedge && HIGH <= LIMITS.high);
-  for (const { kind, tall, line } of data.hedges) { assert.ok(HEDGES[kind], kind); assert.ok(tall === LOW || tall === HIGH); assert.equal(line.length, 4); }
+  for (const { kind } of [...data.hedges, ...data.trees]) assert.ok(HEDGES[kind] && PLANTS[kind], kind);
+  for (const { tall, line } of data.hedges) { assert.ok(tall === LOW || tall === HIGH); assert.equal(line.length, 4); }
 });
 
 test("bauland.json and bauland-haeuser.json were made after the last change to the houses, the plan and the rules", () => {
@@ -150,8 +168,10 @@ test("a house is painted in the colors that the plan allows", () => {
 
 test("the card of a plot says what it costs, what is allowed, and that it isn't binding", () => {
   const plots = plotsOf(data), text = (c) => JSON.stringify(c), free = plots.find((p) => p.nr === 626), card = cardOf(free, data.free, true);
-  assert.match(text(card), /Am 4\. August 2026 frei/); assert.match(text(card), /240 € je m², zusammen 105\.120/); assert.match(text(card), /Satteldach, 35 bis 40 Grad/); assert.match(text(card), /Traufe höchstens 4,80 m, First höchstens 9,50 m/);
+  assert.match(text(card), /Am 4\. August 2026 frei/); assert.match(text(card), /240 € je m², zusammen 105\.120/); assert.match(text(card), /Satteldach, 35 bis 40 Grad/); assert.match(text(card), /Traufe höchstens 4,80 m, First höchstens 9,50 m/); assert.match(text(card), /etwa 1 bis 1,2 m, nachdem/);
   assert.match(text(card), /Beispiel/); assert.doesNotMatch(text(cardOf(free, data.free, false)), /Beispiel/);
   for (const p of plots) { const c = cardOf(p, data.free, true); assert.match(c.foot, /nicht verbindlich/); assert.doesNotMatch(text(c), /undefined|null|NaN/); assert.ok(p.euro || !/Preis/.test(text(c))); }
   for (const { name } of Object.values(ZONES)) assert.doesNotMatch(text(zoneRules(name)), /undefined|NaN|\d\.\d{3}\d/); assert.ok(RULES.every((r) => r.head || r.line)); assert.equal(EXTRA, 1.5);
+  const by = plan.fill.flatMap((f) => f.by), say = (n) => String(n).replace(".", ","); assert.match(text(RULES), new RegExp(`etwa ${say(Math.min(...by))} bis ${say(Math.max(...by))} m auf`));
+  const known = new Set(plots.map((p) => p.nr)); for (const nr of [...plan.fill.flatMap((f) => f.plots), ...plan.strip, ...plan.funded]) assert.ok(known.has(nr), `There is no plot ${nr}`);
 });

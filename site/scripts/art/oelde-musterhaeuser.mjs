@@ -53,6 +53,8 @@ const OUT = 0.6;
  */
 const saddle = ({ wide, deep, eaves, pitch, gable, ends = [true, true], over = 0.3 }) => {
   const top = [deep / 2, eaves + (deep / 2) * slope(pitch)], door = gable ? (gable[0] + gable[1]) / 2 - 0.2 : wide * 0.36;
+  // The dormer takes nearly as much of the roof as the plan allows, and keeps away from its end. Its own eaves count too.
+  const dormerTo = wide - LIMITS.verge - 0.15, dormerFrom = dormerTo - min(3, wide * LIMITS.gable - 0.3);
   const draw = (b) => {
     const { block, eave, ridge, roof, sides, wall, shed, pane } = b;
     block(0, wide, 0, deep, 0, eaves - 0.1, WALL);
@@ -69,13 +71,13 @@ const saddle = ({ wide, deep, eaves, pitch, gable, ends = [true, true], over = 0
       f.verge([[-0.25, at(-0.25)], [w / 2, peak], [w + 0.25, at(w + 0.25)]], 0.3, ANTHRACITE, TILE);
       eave("y", [-OUT, 2.2], x0, -0.25, g.L, ANTHRACITE, TILE, { gutter: null }); eave("y", [-OUT, 2.2], x1, 0.25, g.R, ANTHRACITE, TILE, { gutter: null });
       window(f, w / 2, 2.3, 3.6, 5.6); entry(f, door - x0);
-    } else { const f = shed({ at: r.atF, x0: wide * 0.62, x1: wide * 0.62 + min(3, wide * 0.32), y: 1.1, eaves: eaves + 2.1, top: eaves + 2.45, wall: ACCENT, tile: ANTHRACITE }); window(f, f.long / 2, f.long - 0.7, eaves + 0.95, eaves + 1.95); pane(wide * 0.22, wide * 0.22 + 0.8, 1.5, 2.6, ([, y]) => r.F(y)); }
+    } else { const f = shed({ at: r.atF, x0: dormerFrom, x1: dormerTo, y: 1.1, eaves: eaves + 2.1, top: eaves + 2.45, wall: ACCENT, tile: ANTHRACITE }); window(f, f.long / 2, f.long - 0.7, eaves + 0.95, eaves + 1.95); pane(wide * 0.22, wide * 0.22 + 0.8, 1.5, 2.6, ([, y]) => r.F(y)); }
     pane(wide * 0.12, wide * 0.12 + 0.8, deep - 2.6, deep - 1.5, ([, y]) => r.B(y)); pane(wide * 0.88 - 0.8, wide * 0.88, deep - 2.6, deep - 1.5, ([, y]) => r.B(y));
     b.add(b.ring(wide * 0.7, deep / 2 + 0.7, 0.16, 8), top[1] - 0.8, top[1] + 0.55, STEEL);
   };
   const run = deep / 2, high = (y) => (y < run ? eaves + y * slope(pitch) : eaves + (deep - y) * slope(pitch)), rows = 3;
   // Beside a second gable there is room for upright panels only.
-  const solar = (front) => (b) => { for (const [from, to] of !front ? [[wide * 0.22, wide * 0.78]] : gable ? [[0.4, gable[0] - 0.5], [gable[1] + 0.5, wide - 0.4]] : [[wide * 0.06, wide * 0.58]]) cells(b, ([, y]) => high(y), "x", [from, to], front ? [run - 0.35 - rows, run - 0.35] : [run + 0.35, run + 0.35 + rows], front && gable ? 2 : rows, front ? (gable ? 2 : 3) : 4); };
+  const solar = (front) => (b) => { for (const [from, to] of !front ? [[wide * 0.22, wide * 0.78]] : gable ? [[0.4, gable[0] - 0.5], [gable[1] + 0.5, wide - 0.4]] : [[0.4, dormerFrom - 0.3]]) cells(b, ([, y]) => high(y), "x", [from, to], front ? [run - 0.35 - rows, run - 0.35] : [run + 0.35, run + 0.35 + rows], front && gable ? 2 : rows, front ? round((to - from) / 1.65) : 4); };
   return { wide, deep: deep + (gable ? OUT : 0), ahead: gable ? OUT : 0, door, eaves, top: top[1], pitch, storeys: 2, draw, extras: { front: solar(true), back: solar(false) } };
 };
 
@@ -216,7 +218,7 @@ const flats = ({ wide, deep, pitch, hipped }) => {
 /** Every kind of house: which zone of the plan it is for, its size, its measures as the plan counts them, and how it is drawn. `extras` are what isn't on every one of them: panels, by the side of the house that they look to. */
 export const KINDS = {
   sattel: { zones: [1], roof: "Satteldach", ...saddle({ wide: 11, deep: 9.4, eaves: 4.5, pitch: 38 }) },
-  zwerch: { zones: [1], roof: "Satteldach", ...saddle({ wide: 11, deep: 9.2, eaves: 4.4, pitch: 38, gable: [3.4, 7.6, 6.2] }) },
+  zwerch: { zones: [1], roof: "Satteldach", ...saddle({ wide: 11, deep: 9.2, eaves: 4.4, pitch: 38, gable: [3.7, 7.3, 6.2] }) },
   giebel: { zones: [1], roof: "Satteldach", ...gabled({ wide: 8.6, deep: 12, eaves: 4.6, pitch: 40 }) },
   doppel: { zones: [1], roof: "Satteldach", ...saddle({ wide: 6.9, deep: 11, eaves: 4.5, pitch: 38, ends: [true, false], over: 0.12 }) },
   villa: { zones: [2], roof: "Zeltdach", ...villa({ wide: 10.4, deep: 10.4, wall: 6.35, pitch: 22 }) },

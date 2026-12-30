@@ -3,6 +3,10 @@ import { nearest } from "./naechste.js";
 
 /** What the town still sells stands out from everything else on the map. */
 const FREE = "#12a06e", seen = nearest();
+/** The middle of the quarter, and a view down some of its streets, where people see walls and not only roofs. */
+const MIDDLE = [51.82862, 8.16858], wallsView = () => ({ at: [51.8285, 8.1665], facing: 300, distance: upright() ? 230 : 190, rise: 0.35, lift: 3 });
+/** Whether someone who looks from there can tell the color of the walls: close enough, not from straight above, and in the quarter. */
+const seesWalls = ({ at: [lat, lon], distance, rise }) => distance < 400 && rise < 0.9 && Math.hypot((lat - MIDDLE[0]) * 111_320, (lon - MIDDLE[1]) * 68_800) < 400;
 let /** The file with the plots, once it is here, and `../bauland.js`, which knows the rules. */ data = null, code = null, plots = [], on = false, /** Whether the model houses stand, or only the room for them. */ houses = true, /** The wall that all houses have, or null for a mix. */ wall = null;
 const wanted = lazy(() => Promise.all([import("../../bauland.json", { with: { type: "json" } }), import("../bauland.js")]).then(([{ default: all }, made]) => { data = all; code = made; plots = made.plotsOf(all); }));
 /** The houses with their gardens, which are seven times as large and which the search doesn't need. */
@@ -31,11 +35,14 @@ export const bauland = {
   // The map knows no streets here yet, so a walk would start in the next quarter.
   front: (from) => { const [p] = [...plots].sort((a, b) => from(a.at) - from(b.at)); return p && { walk: p.walk, at: p.at }; },
   // The whole quarter, a little from the side, so that roofs and heights can be told apart.
-  over: () => ({ at: [51.82862, 8.16858], facing: 340, distance: upright() ? 780 : 620, rise: 0.72, lift: 5 }),
+  over: () => ({ at: MIDDLE, facing: 340, distance: upright() ? 780 : 620, rise: 0.72, lift: 5 }),
   onPhoto: () => ({ theme: houses ? "Neubaugebiet Weitkamp II, Musterhäuser" : "Neubaugebiet Weitkamp II, Baufelder", credit: "Musterhäuser nach Bebauungsplan Nr. 143 der Stadt Oelde, nicht gebaut" }),
-  panel(city, { refresh, open }) {
+  panel(city, { refresh, open, look }) {
     const show = (to) => { if (houses === to) return; houses = to; city.select(null); void lay(city); refresh(); };
-    const paint = (to) => { wall = to; void drawn().then((all) => city.draft({ houses: code.draftOf(all, wall).houses })); refresh(); };
+    const paint = (to) => {
+      if (wall !== to) { wall = to; void drawn().then((all) => city.draft({ houses: code.draftOf(all, wall).houses })); refresh(); }
+      if (!seesWalls(city.gaze().goal)) look(wallsView());
+    };
     if (!data) return { none: true, text: "Die Grundstücke werden geladen …" };
     const { LINKS, RULES, WALLS, zoneRules } = code;
     const page = (id, title, items, note) => () => open({ id: `bauland-${id}`, title, note, items: () => items }), count = free().length;
@@ -46,7 +53,7 @@ export const bauland = {
       text: houses ? `So könnte das neue Viertel aussehen, wenn sich alle an den Bebauungsplan halten. Die Häuser sind Beispiele, gebaut wird dort anderes. Für Größe, Dach und Höhen ein Grundstück ${TAP}.` : `Jeder Kasten zeigt, wo auf dem Grundstück ein Haus stehen darf und wie hoch es höchstens wird. Für die Regeln ein Grundstück ${TAP}.`,
       legend: [{ color: FREE, name: `Frei am ${inWords(data.free)}`, value: String(count) }],
       items: [
-        { head: "Regeln im Bebauungsplan" }, { color: "#1f4f9e", name: "Für alle Grundstücke", line: "Farben, Garage, Garten, Solaranlage", press: page("alle", "Regeln für alle Grundstücke", RULES, "Kurz gefasst und nicht verbindlich. Es gilt der Bebauungsplan Nr. 143.") },
+        { head: "Regeln im Bebauungsplan" }, { color: "#1f4f9e", name: "Für alle Grundstücke", line: "Farben, Garage, Garten, Boden und Keller", press: page("alle", "Regeln für alle Grundstücke", RULES, ["Kurz gefasst und nicht verbindlich. Es gilt der ", link("Bebauungsplan Nr. 143", LINKS.plan), ". Boden und Wasser stehen im ", link("Merkblatt der Stadt für Bauherren", LINKS.soil), " vom Juli 2024."]) },
         ...groups().map(({ name, color, many }) => ({ color, name, line: `${many} Grundstücke`, press: page(name, name, zoneRules(name), `Gilt für ${many} Grundstücke. Kurz gefasst und nicht verbindlich.`) })),
       ],
       note: ["Nicht verbindlich, Auskunft gibt die Stadt Oelde. ", link("Bebauungsplan Nr. 143", LINKS.plan), " und ", link("Preise und freie Grundstücke", LINKS.town), "."],

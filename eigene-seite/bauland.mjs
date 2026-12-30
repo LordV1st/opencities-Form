@@ -8,7 +8,7 @@ import { away, dice, inside, metersFrom, simplify, squareMeters, tidy } from "..
 import { getJson, RECENT } from "../packages/opencities/src/builder/net.mjs";
 import { fromGrid } from "../packages/opencities/src/builder/nrw.mjs";
 import { KINDS, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
-import { coverOf, DOORS, LIMITS, TILES, WALLS, ZONES } from "./seite/bauland.js";
+import { coverOf, DOORS, LIMITS, PLANTS, TILES, WALLS, ZONES } from "./seite/bauland.js";
 
 const here = dirname(fileURLToPath(import.meta.url)), plan = JSON.parse(readFileSync(join(here, "bauland-plan.json"), "utf8"));
 /** The spot that every meter in the file is counted from. */
@@ -21,7 +21,7 @@ const apartOf = (zone) => (ZONES[zone].flats ? LIMITS.flatsApart : LIMITS.apart)
 const GARAGE = KINDS.garage, SET_BACK = LIMITS.garage + 0.1;
 /** Hedges beside a street and beside any other public way, a little lower than they may be, and how wide they are. */
 export const LOW = LIMITS.hedge - 0.1, HIGH = LIMITS.high - 0.4;
-const WIDE = 0.6;
+const WIDE = 0.6, CLIPPED = Object.keys(PLANTS).slice(0, 2);
 
 // ---- Flat geometry in meters. Every outline runs against the clock, so the inside is to the left of each edge.
 const sub = ([a, b], [c, d]) => [a - c, b - d], go = ([a, b], [u, v], k) => [a + u * k, b + v * k], dot = ([a, b], [c, d]) => a * c + b * d;
@@ -74,7 +74,7 @@ function plotsOf(list) {
   const windows = plan.windows.map(({ zone, ring }) => ({ zone, ring: ring.map(onGrid) })), loud = Object.fromEntries(Object.entries(plan.loud).map(([name, rings]) => [name, rings.map((r) => tidy(r.map(onGrid)))])), plots = [];
   for (const p of list) {
     if (p.use !== "plot") continue;
-    // The corner of a neighboring field may reach in by a few centimeters, because the plan was read by eye.
+    // The corner of a neighboring field may reach in by a few centimeters, because two drawings lie on each other.
     const [{ zone, part }] = windows.map(({ zone, ring }) => ({ zone, part: clip(ring, p.ring) })).sort((a, b) => areaOf(b.part) - areaOf(a.part)), size = areaOf(part);
     if (size < 20) continue;
     const field = straight(part), share = (rings) => rings.reduce((sum, r) => sum + areaOf(clip(r, field)), 0) / size, four = share(loud.four);
@@ -223,7 +223,7 @@ function settled({ plot, front, kind, flip = false, x, y, car }, random) {
   }
   // One small tree behind the house, where it has room.
   const [from, to] = spanOn(front, ring), corners = [from + 3, to - 3, (from + to) / 2].flatMap((a) => [6.5, 5, 3.6].map((b) => at(a, y + deep + b))).filter((p) => inside(p, ring) && edges.every((e) => off(p, e) > 1.8) && built.every((b) => away(p, b) > 2.4));
-  if (zone !== 3 && corners.length) trees.push(corners[floor(random() * corners.length)]);
+  if (zone !== 3 && !plan.strip.includes(plot.nr) && corners.length) trees.push(corners[floor(random() * corners.length)]);
   // Whoever wants to walk here starts in the street, on the way to the door.
   const walk = at(gaps.at(-1) === straightOn ? step : (drive.way ? dot(sub(drive.way[0], front.a), front.u) + 1.5 : (drive.x0 + drive.x1) / 2), -2.5);
   return { houses, floors, trees, built, gaps, walk };
@@ -236,7 +236,7 @@ function hedgesOf(plots, random) {
     const low = r.to === "street", green = r.to === "green", chance = random();
     // Between two gardens stands one hedge at most, and not everywhere.
     if (!low && !green && ((r.nr && plots.some((q) => q.nr === r.nr) && r.nr < p.nr) || chance > 0.6)) continue;
-    const kind = ["privet", "privet", "yew"][floor(random() * 3)], inset = low ? 0.55 : 0.45, spots = [];
+    const kind = CLIPPED[floor(random() * CLIPPED.length)], inset = low ? 0.55 : 0.45, spots = [];
     const close = () => { if (spots.length > 6) out.push({ kind, wide: WIDE, tall: low ? LOW : HIGH, line: flat([spots[0], spots.at(-1)]) }); spots.length = 0; };
     for (let t = r.from + 0.5; t <= r.till - 0.4; t += 0.25) {
       const q = go(go(e.a, e.u, t), e.v, inset);
@@ -263,11 +263,11 @@ function quarter(list) {
     // Whoever looks at a plot stands in its street.
     Object.assign(plot, { built: made.built, gaps: made.gaps, walk: made.walk, kind: spot.kind, facing: (round(-angleOf(spot.front)) + 360) % 360 });
     houses.push(...made.houses.map((h) => ({ nr: plot.nr, ...h, ...looks.get(plot.nr) }))); floors.push(...made.floors);
-    trees.push(...made.trees.map((at) => ({ kind: "privet", at: at.map(tenth), wide: 2.2, tall: 2.4, foot: 1.7 })));
+    trees.push(...made.trees.map((at) => ({ kind: CLIPPED[0], at: at.map(tenth), wide: 2.2, tall: 2.4, foot: 1.7 })));
   }
-  const free = plan.free.plots;
+  const free = plan.free.plots, fill = new Map(plan.fill.flatMap(({ by, plots }) => plots.map((nr) => [nr, by])));
   return {
-    plots: { read: plan.read, free: plan.free.day, at: AT, plots: plots.map(({ nr, street, zone, area, noise, sixty, kind, facing, walk, ring, field, edges }) => ({ nr, street, zone, area, noise, ...(sixty && { sixty }), ...(free[nr] && { euro: free[nr] }), kind, facing, walk: walk.map(tenth), ring: flat(ring), room: flat(roomOf({ nr, zone, ring, field, edges })) })) },
+    plots: { read: plan.read, free: plan.free.day, at: AT, plots: plots.map(({ nr, street, zone, area, noise, sixty, kind, facing, walk, ring, field, edges }) => ({ nr, street, zone, area, noise, ...(sixty && { sixty }), ...(free[nr] && { euro: free[nr] }), ...(fill.has(nr) && { fill: fill.get(nr) }), ...(plan.strip.includes(nr) && { strip: true }), ...(plan.funded.includes(nr) && { funded: true }), kind, facing, walk: walk.map(tenth), ring: flat(ring), room: flat(roomOf({ nr, zone, ring, field, edges })) })) },
     built: { at: AT, kinds: partsOf(), houses, floors, hedges: hedgesOf(plots, random), trees },
   };
 }

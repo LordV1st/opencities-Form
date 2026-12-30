@@ -136,11 +136,11 @@ const showTheme = (theme, still = false) => {
   showChips();
   if (anew && !still) overlook(theme, goal);
 };
-/** Shows what a theme lays on the map, near where people looked before. */
-const overlook = (theme, goal) => {
+/** Shows what a theme lays on the map, near where people looked before, or from where the theme asks for. */
+const overlook = (theme, goal, asked) => {
   // Every theme shows itself: from the side, houses and trees hide most of what it lays on the map. How much room there is for it shows only now.
   const room = frame(), all = (spots, least, rise) => (spots.length ? over(spots, room, least, rise) : null), near = (spots, least, many, rise) => all(closest(spots, (spot) => apart(goal.at, spot), many), least, rise);
-  const pose = theme.over({ ...goal, above: (least) => above(goal, least), near, all }, city), { lift } = city.gaze();
+  const pose = asked ?? theme.over({ ...goal, above: (least) => above(goal, least), near, all }, city), { lift } = city.gaze();
   // A theme that is content with where they looked before gets exactly that view back, and not the one of the last theme.
   const to = pose ? raised({ down: room.down, ...pose }) : goal === bound?.from ? { ...goal, facing: facingOf(goal) } : null;
   if (to) { glide(to, () => { bound.landed = city.gaze().goal; }); mark(-1); bound.from = { lift, ...goal }; }
@@ -204,7 +204,7 @@ const visitIn = async (theme, id) => { showTheme(theme, true); await laying; con
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what changes the map, what its colors mean, what there is to know, and where the data comes from. A phone shows only the first lines, and whoever sees colors on the map needs those first. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
-  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: () => overlook(theme, looksAt()), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
+  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: (pose) => overlook(theme, looksAt(), pose), sky, pour, middle, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
   const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...raises(theme), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
