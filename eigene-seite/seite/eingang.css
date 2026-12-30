@@ -1,21 +1,21 @@
 button,input{font:inherit}
-button,.button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--fill);color:var(--ink);font-weight:600;cursor:pointer}
+button,.button{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:0;border-radius:var(--round);background:var(--fill);color:var(--ink);font-weight:600;cursor:pointer}
 #enter button,.lead{background:var(--accent);color:var(--on-accent)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 button:disabled{opacity:.55;cursor:default}
 label{font-weight:600}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
-#key{flex:1 1 220px;min-height:44px;padding:0 14px;border:1px solid var(--soft);border-radius:22px;background:#fff;color:var(--ink)}
+#key{flex:1 1 220px;min-height:44px;padding:0 14px;border:1px solid var(--soft);border-radius:var(--round);background:#fff;color:var(--ink)}
 #told{font-weight:600}
 #letters{max-width:none;padding:0;list-style:none}
-#letters>li{margin:0 0 12px;padding:14px 16px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+#letters>li{margin:0 0 12px;padding:14px 16px;border-radius:var(--card);background:#fff;box-shadow:0 0 0 1px var(--line)}
 #letters h2{margin:0;font-size:18px}
 #letters p{margin:4px 0 10px}
 .when{color:var(--soft);font-size:15px}
 .text{white-space:pre-wrap;max-width:66ch}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}
-.shots button{display:block;padding:0;border-radius:14px;background:none}
+.shots button{display:block;padding:0;border-radius:var(--card);background:none}
 .shots [aria-pressed=true]{grid-column:1/-1}
-.shots img{display:block;width:100%;height:auto;border-radius:14px}
+.shots img{display:block;width:100%;height:auto;border-radius:var(--card)}
 #bell{margin:0 0 20px}
 #bell p{margin:0 0 8px}

@@ -6,7 +6,7 @@
   "short_name": "Eingang",
   "lang": "de",
   "display": "standalone",
-  "background_color": "#fff6e6",
-  "theme_color": "#8f2f23",
+  "background_color": "#fffdfb",
+  "theme_color": "#fffdfb",
   "icons": [{ "src": "/eingang.png", "sizes": "180x180", "type": "image/png" }]
 }

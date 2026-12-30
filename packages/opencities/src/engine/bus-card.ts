@@ -12,10 +12,11 @@ export type BusRide = { name: string; press: (trip: string) => void };
  * needs no translation. Tapping a line's number shows only the way of that line. `note` is a line of the page's own words at the
  * bottom, such as that these times aren't live, and `shut` what screen readers call its ×. With `aboard`, the card
  * of a bus has a button with that name to ride in it. A page can give the card its own look with the CSS variables
- * `--card-back`, `--card-ink`, `--card-soft`, `--card-line`, `--card-button`, `--card-on-button` and `--card-round`.
+ * `--card-back`, `--card-ink`, `--card-soft`, `--card-line`, `--card-button`, `--card-on-button`, `--card-round`,
+ * `--card-shade` and `--card-wide`.
  */
 export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: () => void, note = "", shut = "×", aboard?: BusRide & { /** Whether they could get in, which nobody can who walks. */ free: () => boolean }) {
-  const { file } = buses, card = node("div", "position:absolute;left:0;top:0;width:264px;max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px 8px;border-radius:var(--card-round,12px);background:var(--card-back,rgba(255,255,255,.96));color:var(--card-ink,#17211c);font:500 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.32);visibility:hidden;z-index:3;user-select:none;-webkit-user-select:none;outline:none");
+  const { file } = buses, card = node("div", "position:absolute;left:0;top:0;width:var(--card-wide,264px);max-width:calc(100% - 16px);box-sizing:border-box;padding:10px 12px 8px;border-radius:var(--card-round,12px);background:var(--card-back,rgba(255,255,255,.96));color:var(--card-ink,#17211c);font:500 13px/1.4 system-ui,sans-serif;box-shadow:var(--card-shade,0 6px 24px rgba(0,0,0,.32));visibility:hidden;z-index:3;user-select:none;-webkit-user-select:none;outline:none");
   card.setAttribute("role", "dialog");
   card.tabIndex = -1;
   box.append(card);

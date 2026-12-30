@@ -1,5 +1,5 @@
 /* The same colors as by day in karte.css. */
-:root{--page:#fffdfb;--ink:#211a18;--soft:#6a5e59;--line:#211a1826;--fill:#f3eeea;--hover:#e9e1db;--accent:#a03427;--on-accent:#fff;color-scheme:light}
+:root{--page:#fffdfb;--ink:#211a18;--soft:#6a5e59;--line:#211a1826;--fill:#f3eeea;--accent:#a03427;--on-accent:#fff;--round:22px;--card:14px;color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -17,6 +17,6 @@ li{margin-bottom:6px}
 a{color:var(--accent);text-underline-offset:2px}
 a:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
 mark{background:#ffd978;color:inherit;padding:1px 5px;border-radius:4px}
-.draft{background:#ffd978;border-radius:14px;padding:12px 14px;max-width:none}
+.draft{background:#ffd978;border-radius:var(--card);padding:12px 14px;max-width:none}
 footer{padding-bottom:40px}
 footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}

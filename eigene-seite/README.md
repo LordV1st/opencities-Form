@@ -246,17 +246,17 @@ Alle Farben, Rundungen und Schatten stehen oben in `karte.css` als Variablen, ei
 | Variable | Wofür |
 | --- | --- |
 | `--page`, `--ink`, `--soft` | Fläche von Blatt, Menü und Karten, Schrift darauf und Schrift für Nebensachen |
-| `--glass`, `--blur` | Die halb durchsichtige Fläche kleiner Knöpfe über der Karte, mit der Klasse `float`. Für Blätter und Text ist sie nicht gedacht |
+| `--glass` | Die fast deckende Fläche kleiner Knöpfe über der Karte, mit der Klasse `float`. Weichgezeichnet wird dahinter nichts, denn das müsste ein Handy für jedes Bild der Karte neu rechnen |
 | `--fill`, `--hover`, `--line` | Knöpfe und Kacheln in einem Blatt, dasselbe unter dem Mauszeiger, feine Linien |
 | `--accent`, `--on-accent` | Rot mit Schrift darauf: was gerade gewählt ist, und der eine wichtigste Knopf. Sonst nichts |
 | `--accent-ink` | Rote Schrift und Ringe auf `--page`. Nachts ist das ein helleres Rot, damit es zu lesen ist |
 | `--on` | Eine gewählte Zeile, mit einem Rand oder Haken dazu, denn Farbe allein reicht nicht |
 | `--round`, `--inner`, `--card`, `--sheet` | Rundungen: Knöpfe, Knöpfe in einer Gruppe, Kacheln und Zeilen, Blätter |
 
-- **Die dunkle Fassung** kommt mit dem Licht der Karte: Steht es auf „Nacht“, setzt `darken()` in `karte.js` die Klasse `night`. Der Fotomodus ist immer dunkel. Die Einstellung des Geräts zählt nicht, damit Karte und Knöpfe zusammenpassen.
+- **Die dunkle Fassung** kommt mit dem Licht der Karte: Steht es auf „Nacht“, setzt `darken()` in `karte.js` die Klasse `night`, und im Fotomodus immer. Die Einstellung des Geräts zählt nicht, damit Karte und Knöpfe zusammenpassen.
 - **Knöpfe über der Karte** stehen in Gruppen nach ihrem Zweck (`class="group float"`). Was die Ansicht verändert, gehört hinter „Ansicht“ in eine der beiden Reihen von `#looks`. Am Computer stehen alle Gruppen untereinander.
 - **Mindestens 44 Pixel** hoch und breit ist alles, was ein Finger treffen soll, auch bei 320 Pixeln Breite.
-- **Alte Namen beim Mischen:** Bis zum 30. Dezember 2026 hießen die Farben anders. `--cream` ist jetzt `--page` (oder auf Rot `--on-accent`), `--brick` ist `--accent` (oder für Schrift `--accent-ink`), `#6b4a43` ist `--soft`, `#f3e3cb` ist `--fill`, `#ffe3a1` ist `--hover`. Der Test nennt übersehene Stellen.
+- **Alte Namen beim Mischen:** Bis zum 30. Dezember 2026 hießen die Farben anders. Kommt aus einem älteren Zweig eine davon zurück, nennt der Test die Stelle und den neuen Namen.
 
 ## Texte auf der Karte
 

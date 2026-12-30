@@ -211,7 +211,7 @@ export const gauge = ({ title, shown, foot, columns, unit = "mm", most, tint, li
   const box = make("div", "", { className: "gauge", id: "gauge" }), glasses = make("ul"), said = make("div"), limit = make("p");
   for (const { name } of columns) { const li = make("li"), glass = make("i"); glass.append(make("b")); li.append(glass, make("span", name), make("small")); glasses.append(li); }
   limit.append(make("b", `${number(line.at)} ${unit}`), ` ${line.name}`);
-  box.style.setProperty("--line", line.at / most);
+  box.style.setProperty("--mark", line.at / most);
   if (tint) box.style.setProperty("--tint", tint);
   said.append(make("strong", shown), make("span", title), buttons([button]), limit, ...(foot ? [make("b")] : []));
   box.append(glasses, said);

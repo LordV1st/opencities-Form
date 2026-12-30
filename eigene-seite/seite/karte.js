@@ -580,11 +580,13 @@ $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
 $("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
-/** The buttons and pages are dark while the map is, or they would dazzle. The bars of the browser take the color of the sky. */
+/** The buttons and pages are dark while the map is, or they would dazzle, and in the photo mode, as in a camera. The bars of the browser take the color of the sky. */
 const darken = () => {
-  document.documentElement.classList.toggle("night", daytime.word === "Nacht");
-  document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--sky");
-  $("light").querySelector("use").setAttribute("href", daytime.word === "Nacht" ? "#i-moon" : "#i-light");
+  const root = document.documentElement, dark = daytime.word === "Nacht" || document.body.classList.contains("shoots");
+  if (root.classList.contains("night") === dark) return;
+  root.classList.toggle("night", dark);
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--sky");
+  $("light").querySelector("use").setAttribute("href", dark ? "#i-moon" : "#i-light");
 };
 const shine = () => { darken(); $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); };
 $("light").onclick = () => daytime.turn();
@@ -605,7 +607,8 @@ const snap = async () => {
   // Whoever looks through the phone while they walk keeps that view, and turns it with a finger from now on.
   const through = Boolean(stroll?.on);
   if (through) { me.eyes(true); stroll.stop(); }
-  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && wide.matches) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), $("t-mehr")] });
+  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { darken(); hint(); if (active && !me && wide.matches) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), $("t-mehr")] });
+  darken();
 };
 $("photos").onclick = $("snap").onclick = snap;
 
