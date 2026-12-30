@@ -671,7 +671,7 @@ dd{margin:0}
 @media (hover:hover) and (pointer:fine){#pad{display:none!important}.touch{order:2}:is(button,.list>a,.pair>a):not([aria-pressed=true],.main,.lead,.quiet,:disabled):hover,#menu button:not([aria-expanded=true]):hover svg,:is(#close,#pull):hover svg{background:var(--hover)}}
 /* The small map leaves no room there for both buttons in a row. */
 /* The theme that is on fits beside the buttons of the map there without its picture, which its sheet shows too. */
-@media (max-width:359px){#chips .on{max-width:100%}#chips .on button:first-child{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}#chips .on button:first-child svg{display:none}}
+@media (max-width:359px){#chips .on{max-width:100%}#chips .on button:first-child{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;letter-spacing:-.02em}#chips .on button:first-child svg{display:none}}
 @media (max-width:359px){#leave{flex-direction:column;align-items:flex-start}#street{top:calc(114px + env(safe-area-inset-top))}}
 @media (max-width:389px){.tiles button{font-size:14px;gap:8px;padding-inline:8px}}
 @media (max-width:360px){#sheet:has(.picks~.swatches){--least:208px}.step b{font-size:20px}.tiles button{font-size:13px;gap:5px;padding-inline:5px}.tiles .badge{width:26px;height:26px}.pair{gap:4px}.pair>:not(.slim){padding-inline:6px;font-size:14px}.swatches>*{font-size:12px;letter-spacing:-.02em}}
