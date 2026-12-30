@@ -3093,9 +3093,10 @@ if (what === "standort") {
   await page.waitForFunction(() => document.body.classList.contains("skies") && !/Südosten/.test(document.querySelector("#seen").textContent), null, { timeout: 15_000 }).catch(() => wrong.push("A finger doesn't put the direction right"));
   // Higher and lower, with a tap, a long press and the keyboard, which only clicks.
   const height = async () => Number((await page.textContent("#above")).replace(/[^\d,]/g, "").replace(",", "."));
-  const hold = async (id, ms) => { const { x, y, width, height } = await page.locator(id).boundingBox(), go = (type) => page.evaluate(([id, type, x, y]) => { const b = document.querySelector(id); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); }, [id, type, x + width / 2, y + height / 2]); await go("pointerdown"); await wait(ms); await go("pointerup"); };
+  const hold = async (id, ms) => { const { x, y, width, height } = await page.locator(id).boundingBox(), go = (...types) => page.evaluate(([id, types, x, y]) => { const b = document.querySelector(id); b.setPointerCapture = () => {}; for (const type of types) b.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); }, [id, types, x + width / 2, y + height / 2]); if (!ms) return go("pointerdown", "pointerup"); await go("pointerdown"); await wait(ms); await go("pointerup"); };
   expect((await height()) === 28, `Looking around starts ${await height()} meters over the ground`);
-  await hold("#higher", 50);
+  // Down and up at once: between two calls, a slow computer would make a long press of it.
+  await hold("#higher", 0);
   expect((await height()) === 42, `A tap goes up to ${await height()} meters`);
   await hold("#higher", 6000);
   const up = await height();
