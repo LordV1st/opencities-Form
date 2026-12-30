@@ -755,7 +755,7 @@ What we learned:
 - **Keep only the detail, not the color.** Half means as bright as all stones together, as with the scans in `floors/`. So a wall keeps the color that a plan allows, and one picture serves every color.
 - **A picture made by AI has its light in it, a scan doesn't.** A scan of roof tiles was flat without its second picture of heights. The AI's tiles show their curve and their shadow, and look right without any of that. The light always comes from above, which suits a roof but would not suit a floor.
 - **Try it before you keep it.** Paving stones from a picture looked like the calculated ones from every height, so we left them out.
-- **It costs little:** 27 KB that load with the first houses of a draft, and 3 MB on the graphics chip. With it, the paint of these houses reads 9 pictures, and phones allow 16.
+- **It costs little:** 27 KB that load with the first houses of a draft, and 3 MB on the graphics chip. With it and the light between the houses, their paint reads 10 pictures, and phones allow 16.
 - **Say that a picture was made by AI,** in `SOURCES.md` of the place and on the page about sources. Google's terms ask for it too.
 
 ## Cars on parking lots
