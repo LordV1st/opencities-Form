@@ -140,7 +140,9 @@ const shot = async (name) => {
   await snap({ path: join(pictures, `${what}-${name}.png`) }).catch((error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}`); });
   console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`);
 };
-const start = performance.now(), wait = (ms) => page.waitForTimeout(ms * PATIENCE), expect = (ok, text) => { if (!ok) wrong.push(text); };
+const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(text); };
+/** Waits so long. The map moves on with every picture and not with the clock, so on a slow computer it waits for some of those too. After twelve, the view is where it was going. */
+const wait = async (ms) => { await page.waitForTimeout(ms * PATIENCE); if (PATIENCE > 1) await drawn(Math.min(12, Math.ceil(ms / 100))).catch(() => {}); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
@@ -2369,8 +2371,6 @@ if (what === "himmel") {
       }
     }, [from, held]);
     await wait(1500);
-    // The next push goes by what is drawn.
-    await drawn(3);
   };
   /** The way from the square to one of them, in degrees. */
   const way = async (id) => page.evaluate(([id, lat, lon]) => { const { y, at } = window.oelde.planeStatus().all.find((p) => p.id === id), east = (at[1] - lon) * 68800, north = (at[0] - lat) * 111320; return [(Math.atan2(east, north) * 180) / Math.PI, (Math.atan2(y - 110, Math.hypot(east, north)) * 180) / Math.PI]; }, [id, SQUARE.latitude, SQUARE.longitude]);
@@ -2536,7 +2536,7 @@ if (what === "standort") {
   await page.waitForFunction(() => document.body.classList.contains("skies") && !/Südosten/.test(document.querySelector("#seen").textContent), null, { timeout: 15_000 }).catch(() => wrong.push("A finger doesn't put the direction right"));
   // Higher and lower, with a tap, a long press and the keyboard, which only clicks.
   const height = async () => Number((await page.textContent("#above")).replace(/[^\d,]/g, "").replace(",", "."));
-  const hold = async (id, ms) => { const { x, y, width, height } = await page.locator(id).boundingBox(), go = (type) => page.evaluate(([id, type, x, y]) => { const b = document.querySelector(id); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); }, [id, type, x + width / 2, y + height / 2]); await go("pointerdown"); await wait(ms); if (ms > 1000) await drawn(12); await go("pointerup"); };
+  const hold = async (id, ms) => { const { x, y, width, height } = await page.locator(id).boundingBox(), go = (type) => page.evaluate(([id, type, x, y]) => { const b = document.querySelector(id); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); }, [id, type, x + width / 2, y + height / 2]); await go("pointerdown"); await wait(ms); await go("pointerup"); };
   expect((await height()) === 28, `Looking around starts ${await height()} meters over the ground`);
   await hold("#higher", 50);
   expect((await height()) === 42, `A tap goes up to ${await height()} meters`);
