@@ -223,7 +223,7 @@ export const KINDS = {
   doppel: { zones: [1], roof: "Satteldach", ...saddle({ wide: 6.9, deep: 11, eaves: 4.5, pitch: 38, ends: [true, false], over: 0.12 }) },
   villa: { zones: [2], roof: "Zeltdach", ...villa({ wide: 10.4, deep: 10.4, wall: 6.35, pitch: 22 }) },
   kubus: { zones: [2], roof: "Flachdach", ...cube({ wide: 11, deep: 9.6, top: 6.5 }) },
-  klein: { zones: [2], roof: "Flachdach", ...cube({ wide: 10, deep: 8.4, top: 6.5 }) },
+  klein: { zones: [2], roof: "Flachdach", ...cube({ wide: 9.6, deep: 8.8, top: 6.5 }) },
   pult: { zones: [2], roof: "Pultdach", ...shedRoof({ wide: 10.8, deep: 9.4, low: 6.1, pitch: 10 }) },
   reihe: { zones: [3], roof: "Pultdach", ...shedRoof({ wide: 7.5, deep: 9, low: 5.75, pitch: 8, slim: true, ends: [false, false] }) },
   reiheEnde: { zones: [3], roof: "Pultdach", ...shedRoof({ wide: 5, deep: 9, low: 5.75, pitch: 8, slim: true, ends: [true, false] }) },

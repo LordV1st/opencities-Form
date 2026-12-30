@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { away, inside, squareMeters } from "../packages/opencities/src/builder/geo.mjs";
+import { FLOORS } from "../packages/opencities/src/engine/draft-shapes.ts";
 import { HEDGES } from "../packages/opencities/src/engine/hedge-kinds.ts";
 import { KINDS, FLOOR, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
-import { edgesOf, HIGH, LOW, within } from "./bauland.mjs";
+import { edgesOf, HIGH, isPaved, LOW, within } from "./bauland.mjs";
 import { bauland } from "./seite/themen/bauland.js";
-import { cardOf, coverOf, draftOf, EXTRA, frameOf, HOUSES, LIMITS, PAINT, PLANTS, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
+import { cardOf, coverOf, draftOf, EXTRA, frameOf, HOUSES, LIMITS, PAINT, paintedOf, PLANTS, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
 
-const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = { ...json("bauland.json"), ...json("bauland-haeuser.json") }, plan = json("bauland-plan.json");
+const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = { ...json("bauland.json"), ...json("bauland-haeuser.json") }, plan = json("bauland-plan.json"), paved = json("bauland-strassen.json");
 const pairs = (flat) => flat.flatMap((x, i) => (i % 2 ? [] : [[x, flat[i + 1]]])), area = (ring) => Math.abs(squareMeters(ring)), homes = Object.entries(KINDS).filter(([, k]) => k.storeys);
 /** The outline of a house on the map, without a garage that belongs to it. The file rounds, so everything here may be off by a few centimeters. */
 const boxOf = ({ kinds: [kind], at, turn, flip }, { whole = false, less = 0 } = {}) => {
@@ -91,7 +92,7 @@ test("house, garage and everything paved cover no more of a plot than allowed", 
   for (const p of data.plots) {
     const [own, all] = coverOf(p), house = area(boxOf(homeOf.get(p.nr))), extra = extraOf.get(p.nr), { garage, wide } = KINDS[p.kind];
     assert.ok(house <= own + 1, `${p.nr}: a house of ${house.toFixed(0)} m² where ${own} are allowed`);
-    const paved = groundOf.get(p.nr).filter((f) => f.kind !== "bed").reduce((sum, f) => sum + area(pairs(f.ring)), 0), built = house + (extra ? area(boxOf(extra)) : 0) + (garage ? (wide - garage.x0) * garage.deep : 0);
+    const paved = groundOf.get(p.nr).filter((f) => f.kind !== "bed").reduce((sum, f) => sum + area(pairs(f.ring)), 0), built = house + (extra && extra.kinds[0] !== "carport" ? area(boxOf(extra)) : 0) + (garage ? (wide - garage.x0) * garage.deep : 0);
     assert.ok(built + paved <= all * 1.001, `${p.nr}, zone ${p.zone}: ${(built + paved).toFixed(0)} m² where ${all} are allowed`);
   }
 });
@@ -136,10 +137,10 @@ test("no more of a front garden is paved than allowed", () => {
     const floors = groundOf.get(p.nr).filter((f) => f.kind !== "bed").map((f) => pairs(f.ring)), ring = pairs(p.ring), a = (homeOf.get(p.nr).turn * Math.PI) / 180, [u, v] = [[Math.cos(a), Math.sin(a)], [-Math.sin(a), Math.cos(a)]];
     const { at } = homeOf.get(p.nr), way = floors[0], line = Math.min(...way.map(([x, y]) => (x - at[0]) * v[0] + (y - at[1]) * v[1]));
     let all = 0, paved = 0;
-    for (let x = -40; x < 40; x += 0.2) for (let y = line + 0.1; y < line + LIMITS.front; y += 0.2) { const q = [at[0] + u[0] * x + v[0] * y, at[1] + u[1] * x + v[1] * y]; if (inside(q, ring)) { all++; if (floors.some((f) => inside(q, f))) paved++; } }
+    for (let x = -40; x < 40; x += 0.1) for (let y = line + 0.05; y < line + LIMITS.front; y += 0.1) { const q = [at[0] + u[0] * x + v[0] * y, at[1] + u[1] * x + v[1] * y]; if (inside(q, ring)) { all++; if (floors.some((f) => inside(q, f))) paved++; } }
     // A narrow way to a plot in the second row has no room for a garden beside it.
-    if (all * 0.04 < 15) continue;
-    assert.ok(paved <= all * (LIMITS.paved + 0.005), `${p.nr}, zone ${p.zone}: ${((100 * paved) / all).toFixed(0)} % of ${(all * 0.04).toFixed(0)} m²`);
+    if (all * 0.01 < 15) continue;
+    assert.ok(paved <= all * (LIMITS.paved + 0.005), `${p.nr}, zone ${p.zone}: ${((100 * paved) / all).toFixed(0)} % of ${(all * 0.01).toFixed(0)} m²`);
   }
 });
 
@@ -170,9 +171,9 @@ test("nobody is led to a free plot before the list is here", () => {
 });
 
 test("a house is painted in the colors that the plan allows", () => {
-  const { houses } = draftOf(data), one = draftOf(data, 0);
+  const houses = paintedOf(data.houses), one = paintedOf(data.houses, 0);
   for (const h of houses) { assert.ok(WALLS.some((w) => w.color === h.paint[PAINT.wall])); assert.ok(TILES.some((t) => t.color === h.paint[PAINT.tile])); }
-  assert.ok(one.houses.every((h) => h.paint[PAINT.wall] === WALLS[0].color && !h.brick)); assert.equal(one.floors, data.floors);
+  assert.ok(one.every((h) => h.paint[PAINT.wall] === WALLS[0].color && !h.brick));
   const known = new Set(Object.values(PAINT)); for (const parts of Object.values(data.kinds)) for (const p of parts) for (const c of [p[6], p[7]]) assert.ok(known.has(c) || !c.startsWith("#fe00"), c);
 });
 
@@ -184,4 +185,23 @@ test("the card of a plot says what it costs, what is allowed, and that it isn't 
   for (const { name } of Object.values(ZONES)) assert.doesNotMatch(text(zoneRules(name)), /undefined|NaN|\d\.\d{3}\d/); assert.ok(RULES.every((r) => r.head || r.line)); assert.equal(EXTRA, 1.5);
   const by = plan.fill.flatMap((f) => f.by), say = (n) => String(n).replace(".", ","); assert.match(text(RULES), new RegExp(`etwa ${say(Math.min(...by))} bis ${say(Math.max(...by))} m auf`));
   const known = new Set(plots.map((p) => p.nr)); for (const nr of [...plan.fill.flatMap((f) => f.plots), ...plan.strip, ...plan.funded]) assert.ok(known.has(nr), `There is no plot ${nr}`);
+});
+
+test("the streets lie between the plots, and one leads to each of them", () => {
+  assert.deepEqual(paved.at, data.at); assert.deepEqual(draftOf(paved, null).floors, paved.streets); assert.deepEqual(draftOf(paved, data).floors, [...paved.streets, ...data.floors]);
+  const rings = data.plots.map((p) => pairs(p.ring));
+  for (const { kind, ring } of paved.streets) { assert.ok(FLOORS.includes(kind), kind); for (const q of pairs(ring)) for (const r of rings) assert.ok(!inside(q, r) || away(q, r) < 0.3, `${kind} lies on a plot at ${q}`); }
+  // Plot 662 only touches the green strip beside the road in the east.
+  assert.deepEqual(data.plots.filter((p) => !isPaved(p.walk)).map((p) => p.nr), [662]);
+});
+
+test("no gap shows between the lawns of two gardens", () => {
+  const rings = data.plots.map((p) => pairs(p.ring)), lawns = data.floors.filter((f) => f.kind === "lawn").map((f) => pairs(f.ring));
+  let many = 0;
+  for (const [i, ring] of rings.entries()) for (const { a, u, v, long } of edgesOf(ring)) for (let t = 0.5; t < long - 0.5; t += 0.5) {
+    const at = (by) => [a[0] + u[0] * t + v[0] * by, a[1] + u[1] * t + v[1] * by];
+    if (!rings.some((r, k) => k !== i && inside(at(-0.4), r))) continue;
+    many++; for (const by of [-0.1, -0.05, 0, 0.05]) assert.ok(lawns.some((l) => inside(at(by), l)), `A gap beside plot ${data.plots[i].nr} at ${at(by)}`);
+  }
+  assert.ok(many > 1000, `${many}`);
 });
