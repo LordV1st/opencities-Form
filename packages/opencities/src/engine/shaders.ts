@@ -110,6 +110,8 @@ export const sunlight = /* glsl */ `
     #endif
     return mix(sunOn(uSunMap, vec3(s.xy, min(s.z, 1.0) - uSlack)), past, smoothstep(0.42, 0.495, edge));
   }
+  /** The same for the ground \`away\` meters off. From 1,600 m on nobody sees a shadow there. */
+  float unblocked(vec3 p, vec3 n, float away) { return away < 1600.0 ? mix(unblocked(p, n), 1.0, smoothstep(1200.0, 1600.0, away)) : 1.0; }
   /** The same with the shadows of trees. Call \`lookAround\` first. */
   float reached(vec3 p, vec3 n) { return unblocked(p, n) * leafy(); }
   #endif
@@ -175,7 +177,7 @@ export const buildingFragment = /* glsl */ `
     // The back of a parapet, seen across the roof.
     bool inner = !roof && dot(n, eye) < 0.0;
     if (inner) n = -n;
-    lookAround(vPos, n, vPos);
+    lookAround(vPos, n);
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vPos, n);
@@ -857,13 +859,13 @@ export const treeVertex = /* glsl */ `
   ${tree}
   attribute float aLeaf;
   uniform float uSimple;
-  varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying float vLeaf; varying float vUp; varying float vSeed; varying float vShape;
+  varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying float vLeaf; varying float vUp; varying float vOver; varying float vSeed; varying float vShape;
   void main() {
     mat2 turn;
     vec3 p = uSimple > 0.5 ? shaped(position) : position;
     vPos = stand(p, turn);
     vNormal2 = normal; vNormal2.xz = turn * normal.xz;
-    vLeaf = aLeaf; vUp = p.y; vShape = shapeOf(); vSeed = fract(aTree.w * 91.7);
+    vLeaf = aLeaf; vUp = p.y; vOver = vPos.y - aGround.x; vShape = shapeOf(); vSeed = fract(aTree.w * 91.7);
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
     gl_Position = projectionMatrix * mv;
@@ -877,7 +879,7 @@ export const treeFragment = /* glsl */ `
   #ifdef FESTIVE
   uniform float uFestive; uniform float uTime; uniform vec3 uMiddle;
   #endif
-  varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying float vLeaf; varying float vUp; varying float vSeed; varying float vShape;
+  varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying float vLeaf; varying float vUp; varying float vOver; varying float vSeed; varying float vShape;
   bool is(float shape) { return abs(vShape - shape) < 0.5; }
   float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float noise(vec3 p) {
@@ -902,7 +904,7 @@ export const treeFragment = /* glsl */ `
     else if (is(10.0)) green = mix(vec3(0.27, 0.12, 0.14), vec3(0.36, 0.16, 0.18), vSeed);
     vec3 c = vLeaf > 0.5 ? green * (1.0 + close * (clump - 0.5) * 0.75) : bark;
     c = mix(c, vec3(0.93, 0.95, 0.98), uSnow * smoothstep(-0.1, 0.6, n.y + (clump - 0.5) * 0.6) * 0.85);
-    lookAround(vPos, vec3(0.0), vPos + uSun * 5.0);
+    lookAround(vPos, vPos + uSun * 5.0, vOver);
     float sun = max(dot(n, uSun) * 0.75 + 0.25, 0.0) * (1.0 - uStorm * 0.75);
     if (sun > 0.0) sun *= reached(vPos, n);
     c *= uShade * overcast(mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * n.y), uStorm) * crowned() + uBeam * sun * 0.72;
@@ -1052,7 +1054,8 @@ export const streetFragment = /* glsl */ `
     #ifndef LAMPS
     lamps = uNight * vec3(0.62, 0.42, 0.22) * (0.6 + 0.4 * cos(along * 0.2417));
     #endif
-    c = grounded(c * uGround, vPos, sunny * (1.0 - uStorm)) + c * lamps;
+    lookAround(vPos, vec3(0.0));
+    c *= uGround * grounded(sunny * (1.0 - uStorm)) + lamps;
     gl_FragColor = vec4(haze(c, vDist), 1.0 - smoothstep(210.0, 270.0, vDist));
   }
 `;

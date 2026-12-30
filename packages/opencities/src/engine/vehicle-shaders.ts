@@ -83,7 +83,7 @@ export const vehicleFragment = /* glsl */ `
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = vColor, glow = vec3(0.0);
     if (dot(n, eye) < 0.0) n = -n;
     float awake = step(-0.5, vBrake);
-    lookAround(vWorld, n, vWorld);
+    lookAround(vWorld, n);
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0 && vDist < 1600.0) sun *= reached(vWorld, n);

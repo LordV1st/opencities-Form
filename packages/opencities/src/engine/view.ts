@@ -317,8 +317,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([urgent<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
-  // The counts say how many cars the city starts with. Without them, cars are spread evenly.
   const skylightHere = skylight && !place.beside?.length ? import("./skylight.ts").catch(() => null) : null;
+  // The counts say how many cars the city starts with. Without them, cars are spread evenly.
   const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code, find: code.streetFinder(file) })).catch(() => null) : null;
   // So do its finer heights. Without them, the ground keeps its own squares.
   const reliefHere = place.finer ? urgent<import("./relief.ts").ReliefFile>("relief.json").catch(() => null) : null;

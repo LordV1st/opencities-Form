@@ -138,7 +138,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   let yard: ReturnType<typeof yardOf> | null = null;
   if (file.yard) {
     // Over the sidewalks that roaming draws, and under its streets.
-    yard = keep(yardOf(file.yard, ground, uniforms, 5.15));
+    yard = keep(yardOf(file.yard, ground, uniforms, defines, 5.15));
     const only = copies(onlyBusesShape(), onStreet, yard.signs.length || 1);
     group.add(yard.mesh);
     for (const g of yard.signs) { place(g.x, ground(g.x, g.z), g.z, g.turn); only.put(-1, 0, 0, 1); solid.push({ x: g.x, z: g.z, r: 0.06, tall: 2.7 }); }

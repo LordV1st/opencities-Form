@@ -15,17 +15,13 @@ const look = /* glsl */ `
     return c * (uShade * sunny.y * (0.74 + 0.2 * n.y) * mix(0.55, 1.0, smoothstep(0.0, 0.55, over)) + uBeam * 0.62 * sun + uNight * vec3(0.10, 0.075, 0.045));
   }`;
 const sunny = /* glsl */ `
-  #ifdef PHOTO
-    #define SUNNY(p, n) reached(p, n)
-  #else
-    #define SUNNY(p, n) 1.0
-  #endif`;
+  vec2 sunnyAt(vec3 p, vec3 n) { lookAround(p, n); return vec2(reached(p, n), crowned()); }`;
 
 export const hedgeVertex = /* glsl */ `
   ${fog} ${sunlight} ${sunny}
   attribute float aFoot; varying vec3 vWorld, vOut; varying vec2 vOn; varying vec2 vSunny; varying float vDist, vOver;
   void main() {
-    vWorld = position; vOut = normal; vOn = uv; vOver = position.y - aFoot; lookAround(position, normal, position); vSunny = vec2(SUNNY(position, normal), crowned());
+    vWorld = position; vOut = normal; vOn = uv; vOver = position.y - aFoot; vSunny = sunnyAt(position, normal);
     vec4 mv = viewMatrix * vec4(position, 1.0);
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;
@@ -54,7 +50,7 @@ export const shootVertex = /* glsl */ `
     float away = distance(cameraPosition, aSpot.xyz), size = aSpot.w * (1.0 - smoothstep(uReach * 0.55, uReach, away));
     if (size <= 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     vec3 up = aUp.xyz, side = normalize(aSide.xyz - up * dot(aSide.xyz, up)), out1 = cross(up, side), p = aSpot.xyz + size * (side * position.x + up * position.y + out1 * 0.18 * position.y * position.y);
-    vOn = (vec2(mod(aUp.w, ${SHOOTS}.0), floor(aUp.w / ${SHOOTS}.0)) + clamp(uv, 0.01, 0.99)) / ${SHOOTS}.0; vAlong = position.y; vTint = aSide.w; vOut = normalize(out1 + 0.35 * up); lookAround(aSpot.xyz, vOut, aSpot.xyz); vSunny = vec2(SUNNY(aSpot.xyz, vOut), crowned());
+    vOn = (vec2(mod(aUp.w, ${SHOOTS}.0), floor(aUp.w / ${SHOOTS}.0)) + clamp(uv, 0.01, 0.99)) / ${SHOOTS}.0; vAlong = position.y; vTint = aSide.w; vOut = normalize(out1 + 0.35 * up); vSunny = sunnyAt(aSpot.xyz, vOut);
     vec4 mv = viewMatrix * vec4(p, 1.0);
     vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;

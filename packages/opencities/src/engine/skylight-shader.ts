@@ -13,7 +13,7 @@ const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
 /**
  * Light that doesn't come straight from the sun, and the shadows of trees. `lookAround` finds out what is known about a spot, once for each pixel or corner, and the others only work with that. Without
  * `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
- * with the light that sunny ground and walls throw back. `leafy` says how much sun gets past the trees. `onGround` looks by itself and lights the ground, where `sunny` says how much of the sun
+ * with the light that sunny ground and walls throw back. `leafy` says how much sun gets past the trees. `onGround` looks by itself and lights the ground, and `lying` what may lie on a bridge instead. For both, `sunny` says how much of the sun
  * reaches it, `storm` how much of the sun the clouds take, and `lamps` what street lamps give it.
  *
  * For each square, `sky` keeps how much of the sky is open at three heights and right above the ground or a roof. `below` is the light that comes back from below, with the height of the ground,
@@ -26,23 +26,27 @@ export const skylight = /* glsl */ `
   vec4 hereSky, hereBeside; vec3 hereBelow; float hereOver, hereToSun, hereKnown;
   /** How much a square counts for a spot. It ends softly. */
   float covers(vec4 box, vec2 p) { vec2 at = abs(p - box.xy); return box.w > 0.0 ? 1.0 - smoothstep(0.84, 0.98, max(at.x, at.y) / box.z) : 0.0; }
-  void readAround(int i, vec3 p, vec3 n, vec3 q, float part) {
-    // The sky is read a little way out from a wall, or its own house would shade it.
+  /** Reads one square. The sky is read a little way out from a wall, or its own house would shade it. Whatever knows how high it is over the ground saves one of three pictures. */
+  void readAround(int i, vec3 p, vec3 n, vec3 q, float part, bool known) {
     vec4 box = uAroundBox[i]; vec2 at = (p.xz - box.xy) / box.z * 0.5 + 0.5 + n.xz * box.w * 1.6, on = (q.xz - box.xy) / box.z * 0.5 + 0.5;
+    hereSky += part * textureLod(uAround, vec3(at, uAroundSlot[i].x), 0.0); hereBeside += part * textureLod(uAround, vec3(on, uAroundSlot[i].y + 1.0), 0.0);
+    if (known) return;
     vec4 below = textureLod(uAround, vec3(at, uAroundSlot[i].y), 0.0);
-    hereSky += part * textureLod(uAround, vec3(at, uAroundSlot[i].x), 0.0); hereBeside += part * textureLod(uAround, vec3(on, uAroundSlot[i].y + 1.0), 0.0); hereBelow += part * below.rgb;
-    hereOver += part * (p.y - uAroundLow[i].x - below.a * uAroundLow[i].y);
+    hereBelow += part * below.rgb; hereOver += part * (p.y - uAroundLow[i].x - below.a * uAroundLow[i].y);
   }
-  /** Finds out what is known about a spot \`p\` that faces \`n\`. Trees read their shadows at another spot \`q\`, on the way to the sun, or each would shade itself. */
-  void lookAround(vec3 p, vec3 n, vec3 q) {
-    hereSky = hereBeside = vec4(0.0); hereBelow = vec3(0.0); hereOver = hereToSun = hereKnown = 0.0;
+  void lookAround(vec3 p, vec3 n, vec3 q, float over, bool known) {
+    hereSky = hereBeside = vec4(0.0); hereBelow = vec3(0.0); hereOver = over; hereToSun = hereKnown = 0.0;
     if (uAroundOn.x <= 0.0) return;
     float fine = covers(uAroundBox[0], p.xz), coarse = (1.0 - fine) * covers(uAroundBox[1], p.xz), all = fine + coarse;
     if (all <= 0.0) return;
-    if (fine > 0.0) readAround(0, p, n, q, fine / all);
-    if (coarse > 0.0) readAround(1, p, n, q, coarse / all);
+    if (fine > 0.0) readAround(0, p, n, q, fine / all, known);
+    if (coarse > 0.0) readAround(1, p, n, q, coarse / all, known);
     hereToSun = hereOver + q.y - p.y; hereKnown = all * uAroundOn.x;
   }
+  /** Finds out what is known about a spot \`p\` that faces \`n\`. */
+  void lookAround(vec3 p, vec3 n) { lookAround(p, n, p, 0.0, false); }
+  /** The same for the ground and for plants, which know how high they are \`over\` it. Trees read their shadows at another spot \`q\`, on the way to the sun, or each would shade itself. */
+  void lookAround(vec3 p, vec3 q, float over) { lookAround(p, vec3(0.0), q, over, true); }
   /** How much of the sky is open to a wall or a tree, up to \`top\` far above. */
   float rising(float top) {
     return hereOver < ${num(MIDDLE)} ? mix(hereSky.r, hereSky.g, clamp((hereOver - ${num(LOW)}) / ${num(MIDDLE - LOW)}, 0.0, 1.0)) : mix(mix(hereSky.g, hereSky.b, min((hereOver - ${num(MIDDLE)}) / ${num(HIGH - MIDDLE)}, 1.0)), top, smoothstep(${num(HIGH)}, 40.0, hereOver));
@@ -59,13 +63,10 @@ export const skylight = /* glsl */ `
     return mix(before, ambient * mix(mix(0.2, 0.36, up), 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, hereKnown);
   }
   vec3 skylit(vec3 ambient, vec3 n) { return skylit(ambient, ambient, 1.0, n); }
-  /** The same for ground, whose light is one number: the sun is most of it where it shines, and the sky is all of it in the shade. */
-  vec3 grounded(vec3 c, vec3 p, float sunny) {
-    lookAround(p, vec3(0.0), p);
-    return hereKnown > 0.0 ? c * mix(vec3(1.0), mix(mix(0.32, 0.66, sunny), 1.04, overhead()) + uBeam * hereBeside.rgb * uAroundOn.y * 0.8, hereKnown) : c;
-  }
+  /** The same for ground, as a share of \`uGround\`: the sun is most of it where it shines, and the sky is all of it in the shade. */
+  vec3 grounded(float sunny) { return mix(vec3(1.0), mix(mix(0.32, 0.66, sunny), 1.04, overhead()) + uBeam * hereBeside.rgb * uAroundOn.y * 0.8, hereKnown); }
   /** How dark something is close to the street, where nothing better is known than how high it is. */
-  float footed(float guess) { return mix(guess, 1.0, 0.8 * uAroundOn.x); }
+  float footed(float guess) { return mix(guess, 1.0, 0.8 * hereKnown); }
   /** How much of the sky the leaves of a tree see. */
   float crowned() { return mix(1.0, mix(0.45, 1.08, rising(1.0)), hereKnown); }
   /** How much of the sun gets past the trees. A fifth of it does, or a roof beside a lit one would look black. Right above the ground it is 1, because trees lay their shadows there themselves. */
@@ -74,13 +75,17 @@ export const skylight = /* glsl */ `
     return mix(1.0, smoothstep(top - 1.0, top + 0.6, hereToSun), smoothstep(0.3, 1.3, hereToSun) * smoothstep(0.2, 1.2, top) * 0.8 * hereKnown);
   }
   #else
-  void lookAround(vec3 p, vec3 n, vec3 q) {}
+  void lookAround(vec3 p, vec3 n) {}
+  void lookAround(vec3 p, vec3 q, float over) {}
   vec3 skylit(vec3 ambient, vec3 before, float own, vec3 n) { return before; }
   vec3 skylit(vec3 ambient, vec3 n) { return ambient; }
-  vec3 grounded(vec3 c, vec3 p, float sunny) { return c; }
+  vec3 grounded(float sunny) { return vec3(1.0); }
   float footed(float guess) { return guess; }
   float crowned() { return 1.0; }
   float leafy() { return 1.0; }
   #endif
-  vec3 onGround(vec3 c, vec3 p, float sunny, float storm, vec3 lamps) { c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)); return grounded(c * uGround, p, sunny * (1.0 - storm)) + c * lamps; }
+  /** Lights what lies on the ground and may lie on a bridge instead. Call \`lookAround\` first. */
+  vec3 lying(vec3 c, float sunny, float storm, vec3 lamps) { return mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)) * (uGround * grounded(sunny * (1.0 - storm)) + lamps); }
+  /** Lights the ground itself. */
+  vec3 onGround(vec3 c, vec3 p, float sunny, float storm, vec3 lamps) { lookAround(p, p, 0.0); return lying(c, sunny, storm, lamps); }
 `;

@@ -129,7 +129,7 @@ export const pillarFragment = /* glsl */ `
     }
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
-    if (sun > 0.0) { lookAround(vWorld, n, vWorld); sun *= reached(vWorld, n); }
+    if (sun > 0.0) { lookAround(vWorld, n); sun *= reached(vWorld, n); }
     #endif
     vec3 light = uShade * overcast(mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y), uStorm) + uBeam * sun * 0.6;
     // Close to the ground less of the sky gets there.

@@ -154,7 +154,7 @@ const closeness = /* glsl */ `
 const sunny = /* glsl */ `
   vec2 sunnyAt(vec3 p, vec3 middle) {
     vec3 q = mix(p, middle, 0.4);
-    lookAround(p, vec3(0.0), q + uSun * aTree.z * 0.6);
+    lookAround(p, q + uSun * aTree.z * 0.6, p.y - aGround.x);
     return vec2(reached(q, vec3(0.0)), crowned());
   }
 `;

@@ -18,13 +18,18 @@ test("the light between the houses is worked out around the spot people look at"
     assert.equal(wide.half, near.half * WIDER);
   }
   assert.ok(squareFor(0, 0, 0, 2, 1024).half < squareFor(0, 0, 0, 900, 1024).half, "from far away it covers more");
+  for (const level of [0, 1]) {
+    const { half } = squareFor(level, 0, 0, 210, 1024), after = (distance) => squareFor(level, 0, 0, distance, 1024, half).half;
+    assert.ok(squareFor(level, 0, 0, 220, 1024).half > half); assert.deepEqual([after(220), after(110)], [half, half], "a small zoom back and forth makes nothing again");
+    assert.ok(after(260) > half, "farther away it covers more all the same");
+  }
   assert.equal(squareFor(0, 0, 0, 1e5, 1024).half, squareFor(0, 0, 0, 5000, 1024).half, "but never more than the city needs");
 });
 
 test("a shader can call the same functions with and without the light between the houses", () => {
   const [on, off] = skylight.split("#endif")[0].split("#else"), names = (part) => [...new Set([...part.matchAll(/^ {2}(?:float|vec3|void) (\w+)\((.*?)\) \{/gm)].map(([, name, given]) => `${name} ${given.split(",").map((g) => g.trim().split(" ").slice(0, -1).join(" ")).join(",")}`))].sort();
   const plain = names(off), all = names(on);
-  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "lookAround", "skylit", "skylit"]);
+  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "lookAround", "lookAround", "skylit", "skylit"]);
   for (const name of plain) assert.ok(all.includes(name), `${name} is missing with SKYLIGHT`);
 });
 

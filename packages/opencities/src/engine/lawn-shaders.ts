@@ -32,11 +32,7 @@ export const weathered = /* glsl */ `
   vec3 weathered(vec3 c, vec3 spot, float away, float snow) {
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * snow);
     c *= 1.0 - 0.14 * uWet * (1.0 - uSnow);
-    #ifdef PHOTO
-    return onGround(c, spot, away < 1600.0 ? mix(unblocked(spot, vec3(0.0, 1.0, 0.0)), 1.0, smoothstep(1200.0, 1600.0, away)) : 1.0, uStorm, lamplight(spot));
-    #else
-    return c * (uGround + lamplight(spot));
-    #endif
+    return onGround(c, spot, unblocked(spot, vec3(0.0, 1.0, 0.0), away), uStorm, lamplight(spot));
   }`;
 
 /** Draws the lawns from straight above into the map that the blades read: what grows at a spot, the number of its lawn, and in two numbers how high the ground is. */

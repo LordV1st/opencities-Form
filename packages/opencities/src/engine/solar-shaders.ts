@@ -38,7 +38,7 @@ export const panelFragment = /* glsl */ `
     bool back = dot(n, eye) < 0.0, metal = vLook.w > 0.5;
     if (back && vLook.y > 0.5) discard;
     vec3 face = back ? -n : n;
-    lookAround(vPos, face, vPos);
+    lookAround(vPos, face);
     float sun = max(dot(face, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
     if (sun > 0.0 && !back) sun *= reached(vPos, face);
@@ -155,11 +155,7 @@ export const lawnFragment = /* glsl */ `
     vec3 c = mix(vec3(0.385, 0.440, 0.265), vec3(0.535, 0.510, 0.365), smoothstep(0.35, 0.85, large * 0.6 + mid * 0.4));
     c *= 0.72 + 0.56 * tuft;
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8);
-    #ifdef PHOTO
-    c = onGround(c, vPos, vDist < 1600.0 ? mix(unblocked(vPos, normalize(vOut)), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0, uStorm, vec3(0.0));
-    #else
-    c *= uGround;
-    #endif
+    c = onGround(c, vPos, unblocked(vPos, normalize(vOut), vDist), uStorm, vec3(0.0));
     gl_FragColor = vec4(haze(c, vDist), 1.0);
   }`;
 

@@ -179,7 +179,9 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
 
   let besides: THREE.BufferGeometry[] = [];
-  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: () => [...blocks(), ...besides], trees: () => known, year: () => year, conifers, ground, small, uniforms, sun: light.uSun as THREE.IUniform<THREE.Vector3> }) : null;
+  /** Everything that throws a shadow. */
+  const solids = () => [...blocks(), ...besides];
+  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, year: () => year, conifers, ground, small, uniforms, sun: light.uSun as THREE.IUniform<THREE.Vector3> }) : null;
   if (around) { defines.SKYLIGHT = 1; Object.assign(uniforms, around.uniforms); owned.push(around); }
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
@@ -196,7 +198,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     camera.position.copy(light.uSun.value).multiplyScalar(back).add(middle);
     camera.lookAt(middle);
     camera.updateMatrixWorld();
-    for (const g of [...blocks(), ...besides]) only.add(new THREE.Mesh(g, dark));
+    for (const g of solids()) only.add(new THREE.Mesh(g, dark));
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
     renderer.clear();
@@ -402,7 +404,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (streaming) { streaming.restore(); done(); }
       else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(() => { around?.again(); done(); }, () => {}); }
     },
-    settle(step: number, storm = 0) {
+    settle(step: number, storm: number) {
       around?.settle(step, storm);
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;

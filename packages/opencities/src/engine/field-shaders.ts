@@ -181,7 +181,7 @@ export const fieldFragment = /* glsl */ `
       float ears = smoothstep(0.72, 0.86, vHigh + 0.12 * (stalk - 0.5)) * step(0.5, grow.z);
       vec3 side = mix(c * (0.5 + 0.5 * vHigh), mix(c, uTop[vKind], 0.6) * 1.04, ears);
       if (vKind == ${KIND.maize}) side = c * (0.42 + 0.5 * vHigh) * (0.7 + 0.65 * soft(vec2(run * 4.0 + 2.0 * sin(vHigh * 9.0), vHigh * 9.0)));
-      if (vKind == ${KIND.rape}&& grow.z < 1.5) side = mix(vec3(0.36, 0.50, 0.24) * (0.6 + 0.5 * vHigh), c, smoothstep(0.5, 0.7, vHigh + 0.2 * (stalk - 0.5)));
+      if (vKind == ${KIND.rape} && grow.z < 1.5) side = mix(vec3(0.36, 0.50, 0.24) * (0.6 + 0.5 * vHigh), c, smoothstep(0.5, 0.7, vHigh + 0.2 * (stalk - 0.5)));
       c = mix(c * (0.62 + 0.38 * vHigh), side * (0.8 + 0.42 * stalk), 0.35 + 0.65 * near);
     }
     #ifdef PHOTO
@@ -191,11 +191,7 @@ export const fieldFragment = /* glsl */ `
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8);
     vec3 n = normalize(vUp);
     c *= mix(1.0, clamp(dot(n, uSun) / uSun.y, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
-    #ifdef PHOTO
-    c = onGround(c, vPos, vDist < 1600.0 ? mix(unblocked(vPos, n), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0, uStorm, lamplight(vPos));
-    #else
-    c *= uGround + lamplight(vPos);
-    #endif
+    c = onGround(c, vPos, unblocked(vPos, n, vDist), uStorm, lamplight(vPos));
     gl_FragColor = vec4(haze(c, vDist), 1.0);
   }
 `;

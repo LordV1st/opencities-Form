@@ -56,8 +56,8 @@ export const personFragment = /* glsl */ `
     if (vCut > 0.5 && seen.a < 0.38) discard;
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = seen.rgb * vTint;
     if (dot(n, eye) < 0.0 && !gl_FrontFacing) n = -n;
+    lookAround(vWorld, n);
     // Light creeps a little around skin and cloth.
-    lookAround(vWorld, n, vWorld);
     float sun = max((dot(n, uSun) + 0.12) / 1.12, 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vWorld, n);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { aside } from "./aside.ts";
-import { crownAt } from "./closer.ts";
+import { aside, early } from "./aside.ts";
+import { CROWN, crownAt } from "./closer.ts";
 import type { Ground } from "./hills.ts";
 import type { Deep } from "./light.ts";
 import { HEIGHTS, LEVELS, SHADE, WIDER } from "./skylight-shader.ts";
@@ -13,13 +13,15 @@ const SLOTS = LEVELS + 1;
 const LEAST = 160, MOST = 1280;
 /** From this many meters away on, the light between the houses fades, and at the second number it is gone. A yard is a few pixels wide then, and the chip saves reading all of it. */
 const FADES = [1100, 1900] as const;
+/** How far the sun moves on until its light is worked out again, half a degree. That takes it two minutes. */
+const TURN = Math.PI / 360;
 /** The graphics chip works on this many rows of a square in one picture, so nobody sees it stop. */
 const ROWS = 128;
 
 /** With darker corners, a stronger sun keeps the whole picture as bright as before. */
 const DEEP: Deep = { sun: 1.1, shade: 0.95, ground: 1.04, dark: 1.25 };
-/** The same under a low sun with exact shadows, where nearly all ground lies in the shade and walls get the sun straight on. */
-const LOW: Deep = { sun: 0.92, shade: 1.05, ground: 1.22, dark: 0.85 };
+/** The same under a low sun with exact shadows, where nearly all ground lies in the shade and walls get the sun straight on. It comes on top of `USED` and `CLEAR` in light.ts. */
+const LOW_SUN: Deep = { sun: 0.92, shade: 1.05, ground: 1.22, dark: 0.85 };
 
 /** From how high over the ground light is gathered that comes back, in meters. */
 const EYE = "3.0", levels = `vec3(${HEIGHTS.map((h) => h.toFixed(1)).join(", ")})`;
@@ -32,10 +34,9 @@ const turned = /* glsl */ `
 
 /** Whether the sun reaches a spot, with one look at the finer picture of its shadows, or at the wide one where that ends. `reached` in shaders.ts takes four for a smooth edge, which nobody would see here. */
 const reached = /* glsl */ `
-  uniform sampler2DShadow uSunMap, uWideMap; uniform mat4 uSunView, uWideView; uniform float uShaded, uSlack;
+  uniform sampler2DShadow uSunMap, uWideMap; uniform mat4 uSunView, uWideView; uniform float uSlack;
   bool within(vec3 s) { return max(abs(s.x - 0.5), abs(s.y - 0.5)) < 0.495; }
   float reached(vec3 p) {
-    if (uShaded < 0.5) return 1.0;
     vec3 s = (uSunView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
     if (within(s)) return textureLod(uSunMap, vec3(s.xy, min(s.z, 1.0) - 2.0 * uSlack), 0.0);
     s = (uWideView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
@@ -160,9 +161,9 @@ const smoothFragment = /* glsl */ `
 type Square = { x: number; z: number; half: number };
 type Host = { /** Whether the photos and trees are there. Before that, all of it would be done twice. */ ready: () => boolean; /** Everything that stands: houses, bridges and roofs. */ blocks: () => THREE.BufferGeometry[]; /** Trees as they come in trees.bin. */ trees: () => Int16Array | null; /** The day of the year that shows, when trees may have no leaves. */ year: () => Year | null; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; ground: Ground; small: boolean; uniforms: Record<string, THREE.IUniform>; sun: THREE.IUniform<THREE.Vector3> };
 
-/** The square that a level should show when people look at `x` and `z` from `distance` away. It moves in steps of whole pixels, so that what is worked out again looks the same. */
-export function squareFor(level: number, x: number, z: number, distance: number, size: number): Square {
-  const half = Math.min(MOST, LEAST * 2 ** Math.max(0, Math.ceil(Math.log2((distance * 0.75) / LEAST)))) * WIDER ** level, unit = ((2 * half) / size) * 16;
+/** The square that a level should show when people look at `x` and `z` from `distance` away. It moves in steps of whole pixels, so that what is worked out again looks the same, and keeps the width that it `was` for a little longer, or a small zoom back and forth would make all of it again. */
+export function squareFor(level: number, x: number, z: number, distance: number, size: number, was = 0): Square {
+  const need = distance * 0.75 * WIDER ** level, half = need > was * 0.4 && need < was * 1.1 ? was : Math.min(MOST, LEAST * 2 ** Math.max(0, Math.ceil(Math.log2((distance * 0.75) / LEAST)))) * WIDER ** level, unit = ((2 * half) / size) * 16;
   return { x: Math.round(x / unit) * unit, z: Math.round(z / unit) * unit, half };
 }
 
@@ -180,7 +181,7 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
 
   const triangle = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), screen = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(triangle), page = new THREE.Scene(), eye = new THREE.Camera();
   screen.frustumCulled = false; page.add(screen);
-  const box = { value: new THREE.Vector4() }, part = { value: 0 }, shared = { uTops: { value: tops.texture }, uBox: box, uLow: { value: 0 }, uSpan: { value: 1 }, uPart: part, uRaw: { value: raw.texture }, uSunny: { value: sunny.texture }, uSun: sun, uSunMap: city.uSunMap, uSunView: city.uSunView, uSlack: city.uSlack, uWideMap: city.uWideMap, uWideView: city.uWideView, uShaded: city.uShaded, uPhotoFar: city.uPhotoFar, uWidth: city.uWidth };
+  const box = { value: new THREE.Vector4() }, part = { value: 0 }, shared = { uTops: { value: tops.texture }, uBox: box, uLow: { value: 0 }, uSpan: { value: 1 }, uPart: part, uRaw: { value: raw.texture }, uSunny: { value: sunny.texture }, uSun: sun, uSunMap: city.uSunMap, uSunView: city.uSunView, uSlack: city.uSlack, uWideMap: city.uWideMap, uWideView: city.uWideView, uPhotoFar: city.uPhotoFar, uWidth: city.uWidth };
   const pass = (fragmentShader: string) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: whole, fragmentShader, uniforms: shared, depthTest: false, depthWrite: false });
   const passes = { open: pass(openFragment), sunny: pass(sunnyFragment), back: pass(backFragment), smooth: pass(smoothFragment) };
 
@@ -188,23 +189,23 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
   const most = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true } as const;
   const above = (color: string, more: THREE.ShaderMaterialParameters = {}, vertex = "vUp = position.y - uLow; gl_Position = above(position.xz);") => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: shared, vertexShader: `${area} varying float vUp; vec4 above(vec2 at) { return vec4((at - uBox.xy) / uBox.z, 0.0, 1.0); } attribute vec2 aCrown; void main() { ${vertex} }`, fragmentShader: `varying float vUp; void main() { ${color} }`, ...more });
   const earth = above("gl_FragColor = vec4(vUp, -900.0, vUp, 1.0);"), solid = above("gl_FragColor = vec4(vUp, -900.0, -900.0, 1.0);", most);
-  const crowns = above("vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(-900.0, vUp * (0.6 + 0.42 * sqrt(1.0 - r)), -900.0, 1.0);", most, "vUp = aCrown.x; gl_Position = above(position.xy); gl_PointSize = clamp(aCrown.y / (uBox.z * uBox.w), 1.0, 255.0);");
-  const GRID = 192, field = new THREE.PlaneGeometry(2, 2, GRID, GRID), stage = new THREE.Scene();
-  let forest: THREE.Points | null = null, planted: Int16Array | null = null, leafless = "";
+  const crowns = above(`vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(-900.0, vUp * (${CROWN.middle} + ${CROWN.high} * sqrt(1.0 - r)), -900.0, 1.0);`, most, "vUp = aCrown.x; gl_Position = above(position.xy); gl_PointSize = clamp(aCrown.y / (uBox.z * uBox.w), 1.0, 255.0);");
+  const GRID = 192, field = new THREE.PlaneGeometry(2, 2, GRID, GRID).deleteAttribute("normal").deleteAttribute("uv"), stage = new THREE.Scene();
+  let forest: THREE.Points | null = null, leafless = "";
   const plant = function* () {
     const list = trees(), bare = bareOn(year()), without = bare.join(" ");
-    if (!list || (list === planted && without === leafless)) return;
+    if (!list || (forest && without === leafless)) return;
     const at: number[] = [], crown: number[] = [], flat = () => 0;
     for (let i = 0; i < list.length; i += 3) {
       if (i % 30000 === 29997) yield;
       // Without leaves, a tree takes little of the sun and the sky.
-      const name = bare.length ? nameOf(shapeIn(list[i + 2]), tallOf(list[i + 2]) / 10, conifers) : null;
+      const tall = tallOf(list[i + 2]) / 10, name = bare.length ? nameOf(shapeIn(list[i + 2]), tall, conifers) : null;
       if (name && bare.includes(name)) continue;
       const c = crownAt(list, i, flat);
-      at.push(c.x, c.z, 0); crown.push(c.high / 0.42, c.wide);
+      at.push(c.x, c.z, 0); crown.push(tall, c.wide);
     }
     forest?.geometry.dispose();
-    planted = list; leafless = without;
+    leafless = without;
     forest = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)).setAttribute("aCrown", new THREE.Float32BufferAttribute(crown, 2)), crowns);
     forest.frustumCulled = false;
   };
@@ -253,26 +254,27 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
   };
 
   /** What each level shows: the square, and which houses, trees and sun it was made with. */
-  const shown: { square: Square; shape: string; lit: string }[] = [], dirty = new Set<number>();
+  const shown: { square: Square; shape: string; lit: THREE.Vector3 }[] = [], dirty = new Set<number>();
   let job: { steps: Generator<unknown>; done: () => void } | null = null, gone = false, wanted = true, hurry = false, turn = 0, warm = 0, /** How much of the light has come in, and from how far away people look. */ grown = 0, away = 0;
   /** Whether the graphics chip knows the passes. The first call asks for that, and nobody waits. */
   const warmed = (renderer: THREE.WebGLRenderer) => {
     if (!warm) {
       warm = 1;
-      const before = renderer.getRenderTarget(), all = [...Object.values(passes), earth, solid, crowns].map((m) => { const one = new THREE.Mesh(triangle, m); renderer.setRenderTarget(raw); return renderer.compileAsync(one, eye, page); });
+      const before = renderer.getRenderTarget(), all = new THREE.Group().add(...[...Object.values(passes), earth, solid, crowns].map((m) => new THREE.Mesh(triangle, m)));
+      renderer.setRenderTarget(raw);
+      early(renderer, all, page).catch(() => {}).then(() => { warm = 2; });
       renderer.setRenderTarget(before);
-      Promise.all(all).catch(() => {}).then(() => { warm = 2; });
     }
     return warm > 1;
   };
   /** The next square that needs work, or null when all of them are fine. */
   const next = (renderer: THREE.WebGLRenderer, x: number, z: number, distance: number) => {
     for (let k = 0; k < LEVELS; k++) {
-      const level = (turn + k) % LEVELS, now = shown[level], wish = squareFor(level, x, z, distance, size), stays = now && now.square.half === wish.half && Math.max(Math.abs(now.square.x - wish.x), Math.abs(now.square.z - wish.z)) < wish.half * 0.22;
+      const level = (turn + k) % LEVELS, now = shown[level], wish = squareFor(level, x, z, distance, size, now?.square.half), stays = now && now.square.half === wish.half && Math.max(Math.abs(now.square.x - wish.x), Math.abs(now.square.z - wish.z)) < wish.half * 0.22;
       if (stays && !dirty.has(level)) continue;
       dirty.delete(level);
-      const square = stays ? now.square : wish, list = standing(square), shape = `${list.length} ${list.reduce((sum, g) => sum + g.id, 0)} ${bareOn(year())}`, lit = sun.value.toArray().join(), sky = !stays || now.shape !== shape;
-      if (!sky && now.lit === lit) continue;
+      const square = stays ? now.square : wish, list = standing(square), shape = `${list.length} ${list.reduce((sum, g) => sum + g.id, 0)} ${bareOn(year())}`, lit = sun.value.clone(), sky = !stays || now.shape !== shape;
+      if (!sky && now.lit.angleTo(lit) < TURN) continue;
       turn = level + 1;
       const done = () => {
         const was = layers[level].clone();
@@ -312,7 +314,7 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
       } while (hurry);
     },
     /** What `settle` in light.ts makes of the light meanwhile. `used` is how much eyes have got used to a low sun. */
-    deep(used: number): Deep { const part = (name: keyof Deep) => THREE.MathUtils.lerp(1, THREE.MathUtils.lerp(DEEP[name], LOW[name], used), on.x); return { sun: part("sun"), shade: part("shade"), ground: part("ground"), dark: part("dark") }; },
+    deep(used: number): Deep { const part = (name: keyof Deep) => THREE.MathUtils.lerp(1, THREE.MathUtils.lerp(DEEP[name], LOW_SUN[name], used), on.x); return { sun: part("sun"), shade: part("shade"), ground: part("ground"), dark: part("dark") }; },
     /** How far it is, for tests. */
     status: () => ({ on: grown, busy: Boolean(job) || (wanted && hurry), squares: shown.map(({ square }) => square) }),
     /** Makes all of it again, because the graphics chip has lost it. */
