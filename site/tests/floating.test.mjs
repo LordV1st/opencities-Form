@@ -48,6 +48,16 @@ test("a model that isn't on the map yet", async () => {
     const found = await floating(file);
     assert.equal(found.length, 1, "a pebble doesn't count");
     assert.match(found[0], /^box\.glb: a piece of 0\.50 by 0\.30 by 0\.50 m is 50 cm away from everything, in the model at x 0\.00, y 2\.65, z 0\.00$/);
+
+    // What runs around a house has its middle inside of it, and what is really inside can't be seen.
+    const house = shape(), corners = [[-1.5, -1.5], [1.5, -1.5], [1.5, 1.5], [-1.5, 1.5]];
+    house.skin(wall, [0, 2].map((y) => rect(0, 0, 2, 2, y)), { cap: true, base: true });
+    house.box(wall, 0, 0, 0.5, 0.5, 0.8, 1.2);
+    corners.forEach((a, i) => { const b = corners[(i + 1) % 4]; house.box(wall, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(a[0] - b[0]) + 0.1, Math.abs(a[1] - b[1]) + 0.1, 1.2, 1.3); });
+    await writeFile(file, glb(house));
+    const around = await floating(file);
+    assert.equal(around.length, 1, "a rail around a house, and not the stone inside");
+    assert.match(around[0], /a piece of 3\.10 by 0\.10 by 3\.10 m is 45 cm away/);
   } finally { await rm(folder, { recursive: true }); }
 });
 
@@ -67,5 +77,14 @@ test("a sign beside a house of a place", async () => {
     await house({ roof: "gable", roofHeight: 3 }, { outline: outline(0.2e-4, 0.1e-4, 0.1e-4), base: 5.5, top: 5.8 });
     assert.equal((await floating(folder)).length, 1, "a lid over a sloping roof");
     await assert.rejects(floating(folder, ["w0"]), /w0 is neither/);
+
+    // A model that has only a light version: a table of two triangles without its leg, in decimeters from the map's middle.
+    const table = (up) => ({ name: "table", foot: 0, corners: [-100, up, -100, 20, 0, 0, 0, 0, 20, -20, 0, 0], faces: [["#cdc3b1", "stone", 0, 1, 2, 0, 2, 3]] }), scene = (up) => writeFile(join(folder, "scene.json"), JSON.stringify({ buildings: [], parts: [], models: [table(up)] }));
+    await scene(8);
+    const [first, ...rest] = await floating(folder, ["table"]);
+    assert.equal(rest.length, 0);
+    assert.match(first, /^table: a piece of 2\.00 by 0\.00 by 2\.00 m is more than 1\.5 m away from everything, 0\.80 m above the ground, at 51\.8199\d+, 8\.1398\d+$/);
+    await scene(1);
+    assert.deepEqual(await floating(folder, ["table"]), [], "a slab on the ground");
   } finally { await rm(folder, { recursive: true }); }
 });

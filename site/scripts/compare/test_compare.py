@@ -124,10 +124,11 @@ class Measures(unittest.TestCase):
 
 
 class Rounds(unittest.TestCase):
-    def rounds(self, model, *more):
+    def rounds(self, model, *more, keep=None):
         """Runs the program, and reads its log."""
-        ran = subprocess.run([sys.executable, Path(__file__).with_name("compare.py"), model, "--keep", model.parent / "rounds", *more], capture_output=True, text=True)
-        log = model.parent / "rounds" / "log.jsonl"
+        keep = keep or model.parent / "rounds"
+        ran = subprocess.run([sys.executable, Path(__file__).with_name("compare.py"), model, "--keep", keep, *more], capture_output=True, text=True)
+        log = keep / "log.jsonl"
         return ran.stdout + ran.stderr, [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
     def test_four_rounds(self):
@@ -183,6 +184,28 @@ class Rounds(unittest.TestCase):
             box(old, 0.1, loose="loose")
             self.assertIn("Hangs in the air", self.rounds(old)[0])
             self.assertIn("say nothing against it", self.rounds(old, "--accept")[0])
+
+            # Rounds from before anybody looked don't say what hung there, and then somebody has to look.
+            keep = Path(folder) / "older"
+            self.rounds(old, keep=keep)
+            entry = json.loads((keep / "log.jsonl").read_text())
+            del entry["loose"]
+            (keep / "log.jsonl").write_text(json.dumps(entry) + "\n")
+            said = self.rounds(old, "--accept", keep=keep)[0]
+            self.assertNotIn("NOT ACCEPTED", said)
+            self.assertIn("look at that yourself", said)
+
+    def test_a_place_that_is_broken_elsewhere(self):
+        with tempfile.TemporaryDirectory() as folder:
+            place = Path(folder) / "place"
+            (place / "buildings").mkdir(parents=True)
+            (place / "place.json").write_text(json.dumps({"center": [51.82, 8.14]}))
+            model = place / "buildings" / "w1.json"
+            model.write_text(json.dumps({"id": "w1", "sections": [{"outline": [[51.82, 8.14], [51.82, 8.1402], [51.8201, 8.1402], [51.8201, 8.14]], "top": 8}]}))
+            said, log = self.rounds(model)
+            self.assertIn("Can't tell whether something hangs in the air", said)
+            self.assertIsNone(log[0]["loose"])
+            self.assertIn("look at that yourself", self.rounds(model, "--accept")[0])
 
     def test_a_building_that_moves_on_the_map(self):
         with tempfile.TemporaryDirectory() as folder:

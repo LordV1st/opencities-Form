@@ -21,7 +21,7 @@ import { readNear } from "../../packages/opencities/src/engine/near.ts";
 import { partGeometry } from "../../packages/opencities/src/engine/parts.ts";
 
 const { floor, max, min, sqrt } = Math;
-/** Meters. What is closer than this touches: a sign on its wall, or a post on its ground. Sections are drawn to the centimeter. The corners of a model move a little when it is packed, and more in its version for phones. */
+/** Meters. What is closer than this touches: a sign on its wall, or a post on its ground. Sections are drawn to the centimeter. The corners of a model move a little when it is packed, and more in its version for phones and in a light one, which counts in decimeters. */
 const TOUCH = { sections: 0.05, full: 0.1, small: 0.15 };
 /** Nobody misses what holds a piece smaller than this, in meters, such as a chip of wood on the ground or a letter on a wall. */
 const TINY = 0.3;
@@ -130,12 +130,12 @@ function gapTo(shape, piece, all) {
   }
   return gap;
 }
-/** Whether something lies between a piece and everybody who could look at it, such as a roof around it. */
+/** Whether something lies between a piece and everybody who could look at it, such as a roof around it. Each look goes to the corner that reaches out farthest that way, so a gutter around a house isn't taken for something inside. */
 function hidden(shape, piece, all) {
-  const own = new Set(piece), [x, y, z, x1, y1, z1] = boxOf(shape, piece), middle = new THREE.Vector3(x + x1, y + y1, z + z1).divideScalar(2), ways = [[0, 1, 0]];
+  const own = new Set(piece), spots = piece.flatMap((i) => corners(shape.triangle(i))), ways = [[0, 1, 0]];
   for (let k = 0; k < 16; k++) for (const up of [0.1, 0.8]) ways.push([Math.cos((k * Math.PI) / 8), up, Math.sin((k * Math.PI) / 8)]);
   return ways.every((way) => {
-    const ray = new THREE.Ray(middle, new THREE.Vector3(...way).normalize());
+    const to = new THREE.Vector3(...way).normalize(), ray = new THREE.Ray(spots.reduce((far, v) => (v.dot(to) > far.dot(to) ? v : far)), to);
     return all.some((other) => { for (let i = 0; i < other.many; i++) { if (other === shape && own.has(i)) continue; const { a, b, c } = other.triangle(i); if (ray.intersectTriangle(a, b, c, false, SPOT)) return true; } return false; });
   });
 }
@@ -161,20 +161,29 @@ function nearShape(file, at) {
   return shape;
 }
 
+/** The triangles of a model that has only its light version. Each corner is written as the difference from the one before it, in decimeters. */
+function lightOf({ corners, faces }) {
+  const at = corners.map((v) => v / 10);
+  for (let i = 3; i < at.length; i++) at[i] += at[i - 3];
+  return faces.flatMap(([, , ...list]) => list.flatMap((i) => [at[i * 3], at[i * 3 + 1], -at[i * 3 + 2]]));
+}
+
 /** What people added to a place, by name: where it is, and how to get its shapes where they stand. For a model, "-small" gives the version for phones. `beside` gives the shapes of all buildings and models around a box. */
 function placed(folder) {
   const { center, scene, hills, buildings } = mapOf(folder), ground = groundOf(hills), all = new Map(), plain = [];
   // A simple building is one block from its lowest ground up.
   for (const [id, height, ...ring] of scene.buildings) plain.push({ parts: [[height, 0, 0, 0, 0, 0, "", "", 0, id, ...ring]] });
   for (const [id, parts] of Map.groupBy(scene.parts ?? [], (p) => p[9] || p[8])) if (buildings[id]?.sections?.length) all.set(id, { title: buildings[id].name, parts }); else plain.push({ parts });
-  for (const m of scene.models ?? []) if (m.near) all.set(m.name, { at: [m.near[0] / 10, m.foot / 10, -m.near[1] / 10], file: join(folder, "near", m.name) });
+  for (const m of scene.models ?? []) all.set(m.name, m.near ? { at: [m.near[0] / 10, m.foot / 10, -m.near[1] / 10], file: join(folder, "near", m.name) } : { shape: new Shape(lightOf(m), TOUCH.small) });
   const things = [...all.values(), ...plain], around = (t, [x0, , z0], [x1, , z1]) => { t.box = [x0 - AROUND, z0 - AROUND, x1 + AROUND, z1 + AROUND]; };
   for (const t of things) {
     if (t.parts) { const { min: a, max: b } = new THREE.Box2().setFromPoints(t.parts.flatMap((p) => pairs(p.slice(10)))); around(t, [a.x, 0, -b.y], [b.x, 0, -a.y]); }
+    else if (t.shape) around(t, t.shape.low, t.shape.high);
     else around(t, t.at.map((v) => v - WIDE), t.at.map((v) => v + WIDE));
   }
   const shapeOf = (t, end) => {
     if (t.parts) return blocks(t.parts, ground);
+    if (t.shape) return t.shape;
     const shape = nearShape(`${t.file}${end}.bin`, t.at);
     // Now it is known how far it really reaches. The version for phones may be a little wider.
     around(t, shape.low.map((v) => v - 1), shape.high.map((v) => v + 1));

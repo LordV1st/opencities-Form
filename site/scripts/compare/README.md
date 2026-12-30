@@ -31,7 +31,7 @@ It takes `.glb` files, and `buildings/*.json`, `models/*.json` and `near/*.bin` 
 
 ## Does something hang in the air?
 
-A sign without its arm, or a hatch above the roof, is easy to miss in a picture. So every round also looks for pieces that touch neither the ground nor anything that stands on it, and names them with their size, how far they are from the nearest thing, and where to change them. `--accept` doesn't accept when there are more of them than before the work began. For a file of a place, the ground, the houses and the other models around it count too. A `.glb` file stands on its lowest spot.
+A sign without its arm, or a hatch above the roof, is easy to miss in a picture. So every round also looks for pieces that touch neither the ground nor anything that stands on it, and names them with their size, how far they are from the nearest thing, and where to change them. `--accept` doesn't accept when there are more of them than before the work began. For a file of a place, the ground, the houses and the other models around it count too. A `.glb` file stands on its lowest spot. While the place can't be put together, for example because `relief.json` waits to be made again, a round says so and goes on without this check, and `--accept` asks you to look yourself.
 
 ```sh
 npm run floating -- places/de/oelde                       # everything that people added, both versions of every model, in a quarter of a minute

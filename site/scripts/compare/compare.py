@@ -80,15 +80,17 @@ def origin_of(model):
 
 
 def hanging(model):
-    """A line for each piece of a model that hangs in the air. A file of a place is looked at where it stands. Any other .json file doesn't say where the ground is, so nothing is known about it."""
+    """A line for each piece of a model that hangs in the air. A file of a place is looked at where it stands. None if nobody can tell: any other .json file doesn't say where the ground is."""
     place = model.resolve().parent.parent
     what = [model] if model.suffix == ".glb" else [place, model.name] if (place / "place.json").is_file() else None
     if not what:
-        return []
+        return None
     ran = subprocess.run(["node", ROOT / "site/scripts/floating.mjs", *what], capture_output=True, text=True)
-    if not ran.stdout:
-        raise SystemExit(f"Can't tell whether something hangs in the air:\n{ran.stderr.strip()}")
-    return ran.stdout.splitlines()[:-1]
+    if ran.stdout:
+        return ran.stdout.splitlines()[:-1]
+    # A place that can't be put together right now, such as one whose ground was changed, says nothing against this model.
+    print(f"Can't tell whether something hangs in the air:\n{ran.stderr.strip()}")
+    return None
 
 
 def photos_of(job, folder, corners, held, pool):
@@ -164,9 +166,9 @@ def look_at_photos(shots, photos):
 
 
 def worse_in(entry, start):
-    """What speaks against the new version. What hung in the air when the work began is no reason, or some models could never be accepted."""
-    before, now = len(start.get("loose", [])) if start else 0, len(entry["loose"])
-    loose = [f"{now} instead of {before} pieces hang in the air"] if now > before else []
+    """What speaks against the new version. What hung in the air when the work began is no reason, or some models could never be accepted. Neither is it when nobody knows, as with rounds from before anybody looked."""
+    before, now = (start or {}).get("loose"), entry["loose"]
+    loose = [f"{len(now)} instead of {len(before)} pieces hang in the air"] if None not in (before, now) and len(now) > len(before) else []
     photos = [f"photo {n} fits less well" for n, p in entry["photos"].items() if p["shared"][-1] < p["shared"][0] - 0.005]
     return loose + photos + [f"{n} shows more of the inside" for n, v in entry["views"].items() if v["inside_seen"][1] > v["inside_seen"][0] + 0.0005]
 
@@ -239,10 +241,11 @@ def tell(now, log, start, into):
     for i, p in enumerate(now["places"], 1):
         x, y, z = p["at"]
         print(f"{i}. {p['view']}: {p['what']}, {' by '.join(map(size, p['size']))}, at x {x}, y {y}, z {z}{on_map(x, z) if on_map else ''}")
-    for line in now["loose"][:FEW]:
+    loose, known = now["loose"] or [], None not in (now["loose"], (start or {}).get("loose"))
+    for line in loose[:FEW]:
         print(f"Hangs in the air: {line}")
-    if len(now["loose"]) > FEW:
-        print(f"... and {len(now['loose']) - FEW} more. `npm run floating` names them all.")
+    if len(loose) > FEW:
+        print(f"... and {len(loose) - FEW} more. `npm run floating` names them all.")
     first = {p["name"]: p for p in start["entries"]} if start else {}
     for name, p in now["photos"].items():
         so_far = [r["photos"][name]["shared"][-1] for r in log if name in r["photos"]] + p["shared"][-1:]
@@ -251,6 +254,8 @@ def tell(now, log, start, into):
             print(f"  Its entry in the job isn't the one from round {start['round']}, so these numbers can't be compared with the ones before.")
     if now["accept"]:
         print("NOT ACCEPTED: " + ", and ".join(now["worse"]) if now["worse"] else "The numbers say nothing against it. Whether it looks better, only the sheet can say.")
+        if not known:
+            print("Nobody could compare what hangs in the air with the start of the work, so look at that yourself.")
     else:
         print("Held back until --accept: " + ", ".join(["two views", *(f"photo {p['name']}" for p in now["entries"] if p.get("hold"))]))
     print("Look at " + " and ".join(str(p) for p in sorted(into.glob("*.jpg"), reverse=True)))
