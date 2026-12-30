@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Deck, Ground } from "./hills.ts";
 import { tallOf } from "./tree-shapes.mjs";
-import { beside, type Bridge, type Cut, DEEP, holds, ISLE, type Lake, LAKE, profile, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
+import { beside, type Bridge, type Cut, DEEP, holds, ISLE, type Lake, LAKE, profile, shared, squared, type Spot, type Stream, type Water } from "./water-shapes.ts";
 
 /** Meters along the squares it is drawn in: the water itself, and the banks, ditches and plants, which are small and only drawn close by. */
 export const WIDE = 2000;
@@ -109,8 +109,6 @@ function fillStream(out: Shape, land: Ground, { kind, cuts }: Stream, { speed, w
   }
 }
 
-/** Squares that touch share their corners. */
-const shared = (add: (x: number, z: number) => number) => { const known = new Map<string, number>(); return ([x, z]: Spot) => { const k = `${Math.round(x * 100)},${Math.round(z * 100)}`; let at = known.get(k); if (at === undefined) known.set(k, (at = add(x, z))); return at; }; };
 /** Where the ground's own squares start, how wide they are in meters, and how often each is cut into finer ones. */
 export type Grid = { from: number; size: number; cuts?: (i: number, j: number) => number };
 /** The opening lies exactly on the ground's triangles. */
