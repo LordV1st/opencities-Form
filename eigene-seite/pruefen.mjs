@@ -77,7 +77,7 @@
 //                                           each. With "fuss", someone starts walking at each of them. GERAET=computer does it on a computer
 // SEITE=vorher takes another finished page beside the newest one, to compare the two.
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
-// For a slow computer, SCHARF=0.5 draws a quarter of the pixels, and GEDULD=2 waits twice as long for whatever moves.
+// For a slow computer, SCHARF=0.5 draws a quarter of the pixels, and GEDULD=2 waits twice as long for everything.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -96,6 +96,7 @@ import { PASSWORD, serve } from "./zeigen.mjs";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
+const PATIENCE = Number(process.env.GEDULD ?? 1);
 const PORTS = { eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), blick: 4800 + (process.pid % 700) }, port = PORTS[what], home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
 const SCREENS = { eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, stelle: { viewport: { width: 480, height: 560 } } };
@@ -106,7 +107,7 @@ const channel = process.env.CHANNEL ?? (what === "eingang" ? "chromium" : null);
 const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "tageszeit", "tastatur", "naeher", "nah", "regen", "hitze", "einwohner", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -115,10 +116,17 @@ page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.tes
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 // Playwright gives up after 30 seconds. The computers of GitHub have no graphics card and can be busy for longer while the map opens.
 page.setDefaultTimeout(120_000);
+for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
 await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, what === "tageszeit");
-const shot = async (name) => { await page.screenshot({ path: join(pictures, `${what}-${name}.png`), timeout: 120_000 }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
-const start = performance.now(), wait = (ms) => page.waitForTimeout(ms * (process.env.GEDULD ?? 1)), expect = (ok, text) => { if (!ok) wrong.push(text); };
+// Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
+await page.addInitScript(() => { const next = window.requestAnimationFrame.bind(window), held = []; window.requestAnimationFrame = (f) => (window.poses ? held.push(f) : next(f)); window.pose = (on) => { window.poses = on; if (!on) for (const f of held.splice(0)) next(f); }; });
+/** Waits until the map has been drawn so many times. */
+const drawn = (times) => page.evaluate((n) => new Promise((done) => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), times);
+/** Takes a picture of what shows. */
+const snap = async (options) => { await page.evaluate(() => window.pose(true)); const taken = await page.screenshot({ timeout: 120_000, ...options }); await page.evaluate(() => window.pose(false)); return taken; };
+const shot = async (name) => { await snap({ path: join(pictures, `${what}-${name}.png`) }); console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`); };
+const start = performance.now(), wait = (ms) => page.waitForTimeout(ms * PATIENCE), expect = (ok, text) => { if (!ok) wrong.push(text); };
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
@@ -637,9 +645,9 @@ if (what === "anhalten") {
   const clocks = () => page.evaluate(() => [window.oelde.buses().clock, window.oelde.trains().clock]);
   /** Looks whether the picture changes within some seconds, and whether buses and trains go on. A slow computer still lays the last trees and streets for a while, so a picture that should stand has a few tries. Cars and clouds never pass one. */
   const is = async (should, text, tries = should ? 1 : 10) => {
-    const was = await clocks(), before = await page.screenshot({ timeout: 120_000 });
+    const was = await clocks(), before = await snap();
     await wait(3000);
-    const after = await page.screenshot({ timeout: 120_000 }), now = await clocks(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    const after = await snap(), now = await clocks(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
     // While everything stands, buses and trains catch up with the clock every half minute, which may fall into these seconds.
     if (tries > 1 && Object.values(moves).some(Boolean)) return is(should, text, tries - 1);
     expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
@@ -656,8 +664,8 @@ if (what === "anhalten") {
   await press("#go");
   await onFoot();
   await wait(4000);
-  /** What a tap on an arrow does: how many meters they go, and how many degrees they turn to the left. */
-  const tap = async (way, click) => { const a = await walker(); await click(`#pad [data-way=${way}]`); await wait(1500); const b = await walker(); return { went: Math.hypot(b.x - a.x, b.z - a.z), turned: Math.round(apart(b.facing, a.facing)) }; };
+  /** What a tap on an arrow does: how many meters they go, and how many degrees they turn to the left. With each picture they move on by 0.05 seconds at most, so it waits for some of them too. */
+  const tap = async (way, click) => { const a = await walker(); await click(`#pad [data-way=${way}]`); await wait(1500); await drawn(20); const b = await walker(); return { went: Math.hypot(b.x - a.x, b.z - a.z), turned: Math.round(apart(b.facing, a.facing)) }; };
   for (const [name, click] of [["A finger", (s) => page.tap(s)], ["A screen reader", press]]) {
     const ahead = await tap("up", click), left = await tap("left", click), right = await tap("right", click);
     console.log(name, JSON.stringify({ ahead, left, right }));
@@ -687,7 +695,7 @@ if (what === "foto") {
     // What lies over the frame isn't on the photo.
     const clip = await frame(), began = performance.now(), cover = (how) => page.evaluate((v) => { for (const id of ["tools", "hint"]) document.getElementById(id).style.visibility = v; }, how);
     await cover("hidden");
-    const shown = (await page.screenshot({ clip, timeout: 120_000 })).toString("base64");
+    const shown = (await snap({ clip })).toString("base64");
     await cover("");
     await press("#shoot");
     await page.waitForSelector("#shot[open]", { timeout: 200_000 });
@@ -2365,6 +2373,8 @@ if (what === "himmel") {
   await hold();
   await page.waitForFunction(() => /außerhalb der Karte/.test(document.querySelector("#toast").textContent) && !document.body.classList.contains("skies"), null, { timeout: 30_000 }).catch(() => wrong.push("Nobody hears that Münster isn't on the map"));
   await context.setGeolocation(SQUARE);
+  // The page is content with a spot from the last five seconds, which would still be Münster.
+  await page.waitForTimeout(5500);
   // The button beside the map says which aircraft is there too, as long as their theme is on.
   await press("#here");
   await page.waitForFunction(() => !document.querySelector("#peek").hidden, null, { timeout: 30_000 });
@@ -2457,8 +2467,7 @@ if (what === "standort") {
   await wait(3000);
   await shot("umsehen");
   await swipe(150);
-  await wait(500);
-  expect(await outside() && !/Südosten/.test(await page.textContent("#seen")), "A finger doesn't put the direction right");
+  await page.waitForFunction(() => document.body.classList.contains("skies") && !/Südosten/.test(document.querySelector("#seen").textContent), null, { timeout: 15_000 }).catch(() => wrong.push("A finger doesn't put the direction right"));
   // Higher and lower, with a tap, a long press and the keyboard, which only clicks.
   const height = async () => Number((await page.textContent("#above")).replace(/[^\d,]/g, "").replace(",", "."));
   const hold = async (id, ms) => { const { x, y, width, height } = await page.locator(id).boundingBox(), go = (type) => page.evaluate(([id, type, x, y]) => { const b = document.querySelector(id); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, clientX: x, clientY: y })); }, [id, type, x + width / 2, y + height / 2]); await go("pointerdown"); await wait(ms); await go("pointerup"); };

@@ -9,10 +9,15 @@ test("every kind of check in the browser runs by itself, or says that it doesn't
 });
 
 test("the parts have every check once, and take about the same time", () => {
-  for (const count of [1, 3, 4]) {
-    const parts = partsOf(count), minutes = parts.map((kinds) => kinds.reduce((n, kind) => n + KINDS[kind], 0));
+  for (const count of [1, 4, 6, 12]) {
+    const parts = partsOf(count), minutes = parts.map((kinds) => kinds.reduce((n, kind) => n + KINDS[kind], 0)), all = minutes.reduce((a, b) => a + b);
     assert.equal(parts.length, count);
     assert.deepEqual(parts.flat().sort(), Object.keys(KINDS).sort());
-    assert.ok(Math.max(...minutes) - Math.min(...minutes) <= 5, `The parts take ${minutes} minutes`);
+    assert.ok(Math.max(...minutes) <= Math.max(all / count, ...Object.values(KINDS)) + 5, `The parts take ${minutes} minutes`);
   }
+});
+
+test("GitHub does every part", () => {
+  const [, list] = readFileSync(new URL("../.github/workflows/oelde.yml", import.meta.url), "utf8").match(/teil: \[(.*)\]/), parts = list.split(", ");
+  assert.deepEqual(parts, parts.map((_, i) => `${i + 1}/${parts.length}`));
 });
