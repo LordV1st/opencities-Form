@@ -1,11 +1,10 @@
 // When a shop is open today, in words, and the link that shows the way there. Works without the page, so it can be tested.
 import { nowIn, openNow, readHours } from "opencities/hours";
-import { dayOf } from "./bau.js";
+import { dayAfter, dayOf } from "./bau.js";
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"], FULL = 24 * 60;
 // As shops write it, "8:00" and not "08:00".
 const clock = (minute) => { const m = minute > FULL ? minute - FULL : minute; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
-const DAY = 86_400_000, noon = (day) => Date.parse(`${day}T12:00:00Z`), later = (day, by) => new Date(noon(day) + by * DAY).toISOString().slice(0, 10);
 
 /** Easter Sunday of a year, after Gauss, Meeus and Jones. */
 const easter = (year) => {
@@ -16,7 +15,7 @@ const easter = (year) => {
 const FIXED = { "01-01": "Neujahr", "05-01": "der 1. Mai", "10-03": "Tag der Deutschen Einheit", "11-01": "Allerheiligen", "12-25": "erster Weihnachtstag", "12-26": "zweiter Weihnachtstag" };
 const MOVING = [[-2, "Karfreitag"], [1, "Ostermontag"], [39, "Christi Himmelfahrt"], [50, "Pfingstmontag"], [60, "Fronleichnam"]];
 /** The name of a public holiday in North Rhine-Westphalia, or nothing. */
-export const holiday = (day) => { const year = Number(day.slice(0, 4)), first = easter(year); return FIXED[day.slice(5)] ?? MOVING.find(([by]) => later(first, by) === day)?.[1]; };
+export const holiday = (day) => { const year = Number(day.slice(0, 4)), first = easter(year); return FIXED[day.slice(5)] ?? MOVING.find(([by]) => dayAfter(first, by) === day)?.[1]; };
 /** Days on which many shops close early. */
 const SHORT = { "12-24": "Heiligabend", "12-31": "Silvester" };
 
@@ -30,10 +29,10 @@ export function hoursNow(text, now = Date.now()) {
   if (open && at === undefined) return "Rund um die Uhr geöffnet";
   if (feast) return `Heute ist ${feast}. Dann gelten oft andere Zeiten.`;
   // Still open since yesterday evening.
-  if (open && !holiday(later(day, -1)) && !week[today].some(([from, shut]) => from <= minute && shut > minute)) return `Noch bis ${clock(at)} Uhr geöffnet`;
+  if (open && !holiday(dayAfter(day, -1)) && !week[today].some(([from, shut]) => from <= minute && shut > minute)) return `Noch bis ${clock(at)} Uhr geöffnet`;
   if (week[today].some(([, shut]) => shut > minute)) return `${DAYS[today]} ${week[today].map(([open, shut]) => `${clock(open)} bis ${clock(shut)}`).join(" und ")} Uhr${SHORT[day.slice(5)] ? `. An ${SHORT[day.slice(5)]} schließen viele früher.` : ""}`;
   // A week without any holiday always has a next day. Around Christmas it may be the one after.
-  const next = Array.from({ length: 13 }, (_, i) => i + 1).find((by) => week[(today + by) % 7].length && !holiday(later(day, by))), then = (today + (next ?? 0)) % 7;
+  const next = Array.from({ length: 13 }, (_, i) => i + 1).find((by) => week[(today + by) % 7].length && !holiday(dayAfter(day, by))), then = (today + (next ?? 0)) % 7;
   return `${week[today].length ? "Jetzt" : "Heute"} geschlossen${next ? `, ${next === 1 ? "morgen" : `${next > 6 ? "nächsten " : ""}${DAYS[then]}`} ab ${clock(week[then][0][0])} Uhr` : ""}`;
 }
 /** What a card says about opening hours: a line, and the small print on where they come from. `from` is a site if it isn't OpenStreetMap. */

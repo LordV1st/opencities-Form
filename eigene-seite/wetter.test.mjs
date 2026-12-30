@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { measured, wetter } from "./live/wetter.js";
-import { airOf, symbolOf, wordsOf } from "./seite/wetter.js";
+import { airOf, gusty, symbolOf, wordsOf } from "./seite/wetter.js";
 
 const at = Date.parse("2026-12-27T17:00:00Z"), minutes = 60_000;
 /** What Bright Sky answered on December 27, 2026, with changes. */
@@ -41,8 +41,15 @@ test("the words name the time of the measurement, in Oelde's time", () => {
 });
 
 test("the map gets the weather in its own units", () => {
-  assert.deepEqual(airOf(now({ wind_speed_10: 36 })), { clouds: 1, sight: 45829, wind: { from: 220, speed: 10 } });
-  assert.deepEqual(airOf(now({ precipitation_10: 0.5, condition: "rain", cloud_cover: 75 })), { clouds: 0.75, sight: 45829, rain: 3, snow: 0, white: false, wind: { from: 220, speed: 14.8 / 3.6 } });
+  assert.deepEqual(airOf(now({ wind_speed_10: 36, wind_gust_speed_10: 54 })), { clouds: 1, sight: 45829, wind: { from: 220, speed: 10, gusts: 15 } });
+  assert.deepEqual(airOf(now({ precipitation_10: 0.5, condition: "rain", cloud_cover: 75 })), { clouds: 0.75, sight: 45829, rain: 3, snow: 0, white: false, wind: { from: 220, speed: 14.8 / 3.6, gusts: 22 / 3.6 } });
+});
+
+test("the gusts of a warning count when they are stronger, and without a station too", () => {
+  const air = airOf(now({ wind_gust_speed_10: 54 }));
+  assert.deepEqual(gusty(air, 90), { ...air, wind: { ...air.wind, gusts: 25 } }); assert.deepEqual(gusty(air, 36), air, "it blows harder already");
+  assert.equal(gusty(air, 0), air); assert.equal(gusty(null, 0), null);
+  assert.deepEqual(gusty(null, 72), { wind: { from: 225, speed: 10, gusts: 20 } }); assert.deepEqual(gusty({ clouds: 1 }, 72), { clouds: 1, wind: { from: 225, speed: 10, gusts: 20 } });
 });
 
 test("the gauge close by says whether it falls, and the word or the cold what it is", () => {

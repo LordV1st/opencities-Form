@@ -2,7 +2,7 @@
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
-//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter" and "flug". Goes together with the others
+//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung" and "flug". Goes together with the others
 //   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";

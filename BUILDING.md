@@ -723,6 +723,15 @@ What we learned:
 - **Never trust a single observer.** At first the dates came from the one station near Oelde. More than a third of them, 53 of 138, lay outside what nine in ten stations within 60 km had written down: rape was said to bloom on 20 May 1976, and the harvest came 41 days later. The weather service marks such dates as right. So each date is now the middle of all stations within 60 km, and at least five of them must have one.
 - **A station can lead to a person.** Volunteers watch at home, so leave out the number, name and spot of a station.
 
+### Trees in a storm
+
+`city.weather({ wind: { from: 240, speed: 14, gusts: 24 } })` bends the trees with the gusts, in meters a second. `bow` in `engine/air.ts` says how far: not at all below 11 m/s, where only branches move, and as far as it goes at 29 m/s, where trees fall. `eigene-seite/seite/wetter.js` is the example, with the gusts that a station measured or that an official warning expects.
+
+- **Everything that draws a tree must bend it the same way:** the pictures from far away, the leaves up close and the shadows. All three call `bent` in `tree-shaders.ts`. Otherwise a tree jumps where one takes over from the other. Palms, trees whose pictures are missing and mirrors in the water are drawn in other ways and stay straight.
+- **Nothing may jump when the wind turns.** At first the gusts were waves along the direction of the wind. A report that turned it by 30 degrees moved the waves by many lengths a few kilometers from the center, and every tree snapped over at once. Now the pattern of the gusts lies still in the air, and the wind carries it along.
+- **It costs nothing in calm weather.** `bent` gives the spot back as it was, so the pictures stay the same to the pixel.
+- **What is estimated:** how far a crown leans. All kinds and sizes lean by the same share of their height, and trees in the woods as far as those that stand alone.
+
 ## Kinds of trees in the woods
 
 `npm run woods` gives the trees in `trees.bin` their kind, where a state has mapped its woods. `places/de/oelde` is the example: of its 88,306 trees, 38,101 have one. Only North Rhine-Westphalia so far.

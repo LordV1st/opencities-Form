@@ -1,9 +1,8 @@
 // Says in words what `live/laden.js` heard about each charging point. Works without the page, so it can be tested.
 // A report is only as good as it is new, so every one of them comes with its age, and an old one never makes a point green or red.
 
-import { dayOf, number } from "./bau.js";
+import { dayAfter, dayOf, number } from "./bau.js";
 
-const DAY = 86_400_000;
 /** Only what still counts, as the map wants it. `reports` is a map from a point's number to its last report. */
 export const statesOf = (reports) => new Map([...reports].filter(([, r]) => !r.old).map(([id, r]) => [id, r.said]));
 
@@ -11,11 +10,13 @@ const WORDS = { free: "frei", busy: "belegt", off: "außer Betrieb" };
 const zone = { timeZone: "Europe/Berlin" };
 const CLOCK = new Intl.DateTimeFormat("de-DE", { ...zone, hour: "2-digit", minute: "2-digit" });
 export const clock = (t) => CLOCK.format(t);
+/** "23. Dezember", and the year too if it is another one than now. */
+export const dateOf = (t, now) => new Intl.DateTimeFormat("de-DE", { ...zone, day: "numeric", month: "long", ...(dayOf(t).slice(0, 4) !== dayOf(now).slice(0, 4) && { year: "numeric" }) }).format(t);
 /** "von 16:24 Uhr", "von gestern, 17:29 Uhr" or "vom 23. Dezember". */
 export function age(t, now = Date.now()) {
   if (dayOf(t) === dayOf(now)) return `von ${clock(t)} Uhr`;
-  if (dayOf(t) === dayOf(now - DAY)) return `von gestern, ${clock(t)} Uhr`;
-  return `vom ${new Intl.DateTimeFormat("de-DE", { ...zone, day: "numeric", month: "long", ...(dayOf(t).slice(0, 4) !== dayOf(now).slice(0, 4) && { year: "numeric" }) }).format(t)}`;
+  if (dayOf(t) === dayAfter(dayOf(now), -1)) return `von gestern, ${clock(t)} Uhr`;
+  return `vom ${dateOf(t, now)}`;
 }
 
 const power = (kw) => `${number(kw, 1)} kW`;

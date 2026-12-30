@@ -34,8 +34,11 @@ const POINTS = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West",
 export const wayOf = (direction) => POINTS[Math.round(direction / 45) % 8];
 /** A day in words, such as "30. Dezember 2026". */
 export const inWords = (day) => new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const DAYS = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" });
 /** The day in Oelde, such as "2026-12-30", wherever the visitor's own clock is. */
-export const dayOf = (time) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(time);
+export const dayOf = (time) => DAYS.format(time);
+/** The day that is so many days after another. Those on which the clocks change don't have 24 hours, so never add them to a time. */
+export const dayAfter = (day, by) => new Date(Date.parse(`${day}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
 /** A distance the way people say it. */
 export const farOf = (meters) => (meters < 950 ? `${number(Math.max(50, Math.round(meters / 50) * 50))} m` : `${number(meters / 1000, 1)} km`);
 /** Since when a plant runs, or that it is only planned. The month that the register names for some of those may be over by now, so this never says that a plant doesn't run yet. */

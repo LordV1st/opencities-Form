@@ -31,6 +31,7 @@
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 18.500z"/></symbol>
   <symbol id="i-fair" viewBox="0 0 24 24"><path d="M9 19.500a3.400 3.400 0 0 1-.3-6.800 4.700 4.700 0 0 1 9 1A3 3 0 0 1 17.500 19.500z"/><path d="M5.200 11.800a4 4 0 1 1 6.900-3.900M8.500 1.800v1.600M2.400 4.300l1.200 1.100M1.600 10.400h1.700M14.600 4.300l-1.200 1.100"/></symbol>
   <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 14.500zM8.500 18l-1 2.800M12.500 18l-1 2.800M16.500 18l-1 2.800"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4L2.800 20h18.400zM12 10v4.500M12 17.200v.01"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500l10.500 6.500L8 18.500z"/></symbol>
   <symbol id="i-flood" viewBox="0 0 24 24"><path d="M12 2.500c2.400 3 3.700 5 3.700 6.800a3.700 3.700 0 0 1-7.400 0C8.300 7.500 9.600 5.500 12 2.500zM2.500 17c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0M2.500 21c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/></symbol>
@@ -136,6 +137,7 @@
   <div id="msg" role="status"><p class="hello"><strong>Oelde erkunden</strong>Die Stadt als 3D-Karte, von oben und zu Fuß.</p><span class="wheel" aria-hidden="true"></span><p>Oelde wird geladen …</p></div>
   <noscript><div class="stop">Die 3D-Karte braucht JavaScript. Bitte im Browser einschalten und die Seite neu laden.</div></noscript>
 </main>
+<!--nur warnung--><div id="warn" role="status"></div><!--/nur-->
 
 <section id="tv" aria-label="TV-Modus" hidden>
   <p id="brand" data-covers><strong>Oelde erkunden</strong><span id="host"></span></p>
@@ -369,7 +371,10 @@
   <p>Der Regler stellt nur das Licht ein. Die Sonne steht dann dort, wo sie heute um diese Uhrzeit über Oelde steht, berechnet auf etwa ein halbes Grad. Bei tiefer Sonne sind die Schatten auf der Karte kürzer als in Wirklichkeit, damit die Straßen zu erkennen bleiben. Wann die Laternen angehen, ist angenommen, und der Mond steht immer an derselben Stelle. Wetter, Busse, Züge und Autos richten sich nicht nach dem Regler.</p>
 </template>
 <!--nur wetter--><template id="about-weather">
-  <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Für Warnungen bitte die <a href="https://www.dwd.de/DE/wetter/warnungen/warnWetter_node.html" target="_blank" rel="noopener">Seite des Wetterdienstes</a> nutzen.</p>
+  <p>Wolken, Regen, Schnee und Wind auf der Karte folgen den letzten Messwerten des <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutschen Wetterdienstes</a>. Die Stationen melden sich jede halbe Stunde. In Oelde selbst steht keine, deshalb kommen die Werte aus der Umgebung, und ein Schauer kann hier fehlen oder dort schon vorbei sein. Wie viel vom Himmel bedeckt ist, wird gemessen, die Form der Wolken nicht. Nebel ist abgeschwächt, damit die Stadt zu sehen bleibt. Weiß wird der Boden, wenn es bei Frost schneit, denn wo wirklich Schnee liegt, meldet keine Station. Bei starken Böen biegen sich die Bäume. Wie weit, ist geschätzt.</p>
+</template><!--/nur-->
+<!--nur warnung--><template id="about-warning">
+  <p>Die Warnungen gibt der <a href="https://www.dwd.de/" target="_blank" rel="noopener">Deutsche Wetterdienst</a> für die Stadt Oelde heraus. Hier stehen sie im Wortlaut. Die Karte fragt etwa alle fünf Minuten nach neuen. Eine Warnung kann deshalb hier etwas später erscheinen, und bei einer Störung kann sie fehlen. Warnt der Wetterdienst vor Wind, biegen sich die Bäume auf der Karte so weit wie bei den angekündigten Böen, auch wenn die nächste Station noch schwächere misst. Stufe 1 ist eine Wetterwarnung, ab Stufe 3 gilt sie einem Unwetter. Die Farben sind die des Wetterdienstes. Diese Seite ersetzt keine Warn-App: Im Ernstfall gelten die Angaben des Wetterdienstes, der Warn-App NINA und der Behörden.</p>
 </template><!--/nur-->
 <template id="about-grenze">
     <p>Die Linie stammt aus OpenStreetMap, hier mit Stand vom {{GRENZSTAND}}. Sie ist leicht vereinfacht und nicht amtlich vermessen. Wo ein Grundstück liegt, sagt nur das Liegenschaftskataster. Hinter der Grenze zeigt die Karte noch 500 Meter mit Häusern und Bäumen, danach nur Gelände und Luftbild.</p>

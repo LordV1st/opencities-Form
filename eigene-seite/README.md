@@ -79,6 +79,14 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 - **Handy zum Himmel halten:** Der Knopf steht nur auf Geräten, die man mit dem Finger bedient. Die Richtung kommt vom Kompass und kann um 10 Grad und mehr danebenliegen, die Neigung stimmt fast genau. Deshalb zählt ein Flugzeug bis 14 Grad neben der Mitte als getroffen, und ein Finger schiebt das Bild zur Seite.
 - `node eigene-seite/pruefen.mjs flug` geht das Thema mit erfundenen Flügen durch, und `himmel` den Blick mit dem Handy. Ob Kompass und Neigung stimmen, zeigt nur ein echtes Handy draußen.
 
+**Wetterwarnungen** kommen vom Kartendienst des Deutschen Wetterdienstes (CC BY 4.0, ohne Schlüssel, gelesen am 30. Dezember 2026). Er kennt Oelde unter der Nummer 805570028.
+
+- **Wortlaut:** Überschrift, Beschreibung und Verhaltenshinweise stehen auf der Seite, wie der Wetterdienst sie schreibt. Die Seite sagt nur dazu, wie lange eine Warnung gilt. Auch Farbe und Stufe kommen vom Wetterdienst.
+- **Nie zu Unrecht Entwarnung:** „Keine amtliche Wetterwarnung“ steht nur da, wenn die letzte Antwort höchstens 30 Minuten alt ist. Sonst sagt die Seite, dass sie es nicht weiß. Eine bekannte Warnung bleibt bei einer Störung noch bis zu zwei Stunden stehen, höchstens bis zu ihrem Ende.
+- **Testwarnungen,** etwa am bundesweiten Warntag, und aufgehobene Warnungen erscheinen nicht.
+- **Bäume:** Bei einer Warnung vor Wind biegen sie sich so weit wie bei den angekündigten Böen, sonst wie bei den gemessenen. Bei Gewittern zählen nur die gemessenen, weil deren Böen nur kurz und örtlich auftreten.
+- `node eigene-seite/pruefen.mjs warnung` geht alles mit erfundenen Warnungen durch. Der Streifen fehlt beim Loslaufen, im TV-Modus, im Fotomodus und beim Blick in den Himmel.
+
 ## Der Eingang für Nachrichten
 
 Unter „Mehr“ steht „Rückmeldung und Fotos“. Dort meldet jemand einen Fehler, schickt eine Idee oder reicht Fotos ein, nach denen ein Gebäude nachgebaut werden soll. Die Stelle zeigt man mit einer Nadel auf der Karte, und die Seite macht das Bild davon selbst. Alles zusammen geht als ein Paket an `live/post.js` bei Cloudflare und liegt dort, bis es jemand löscht, höchstens sechs Monate.
@@ -166,6 +174,8 @@ Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, d
 | `seite/melden.js`, `wecker.js` | Der Schalter für Mitteilungen im Eingang, und was im Browser wartet und die Mitteilung zeigt |
 | `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt: oben der Regler für die Tageszeit, darunter die Messwerte |
+| `seite/warnung.js` | Wie lange eine Wetterwarnung gilt, in Worten, und welche Böen sie ankündigt |
+| `seite/warnstreifen.js` | Der Streifen unter der Karte und das Blatt mit dem Wortlaut der Warnungen. Ohne Warnung gibt es keinen Streifen |
 | `seite/foto.js` | Der Fotomodus: Rahmen über der Karte, Format, Licht, Auslöser und das fertige Bild. Er lädt erst, wenn ihn jemand öffnet |
 | `seite/tv.js`, `programm.js` | Der TV-Modus: Die Karte fliegt von selbst von Halt zu Halt. `programm.js` ist die Liste der Halte mit Blick, Dauer, Thema und Licht. Siehe „TV-Modus“ |
 | `seite/fahrten.js` | Womit man mitfahren kann, also die nächsten Züge und Busse ab Bahnhof und Autos auf der A2, und wie die Seite sie nennt. Das Thema „Mitfahren“ und der TV-Modus nehmen dieselbe Liste |
@@ -236,7 +246,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 
 Am Handy öffnet das Blatt eines Themas nur mit seinen ersten Zeilen, damit die Karte zu sehen bleibt. Deshalb steht zuerst, was die Karte ändert (`slider`, `pick`, `choices` mit `pressed`), dann, was ihre Farben bedeuten (`swatches`), und erst danach `text`. Neben einem Regler kommen weitere Auswahlen und Farben zum Antippen erst nach dem Text. Kann der Text einen Fehler nennen, darf in dem Fall keine Farbskala vor ihm stehen, wie in `regen.js`. Der Pfeil oder ein Wischen zieht es auf. Eine Liste aus „Orte“ verhält sich wie ein Thema: Sie löst das vorige ab, und ihre Orte stehen mit Nummern auf der Karte.
 
-`--ohne=a2` lässt die A2 ganz weg, `--ohne=flug` die Flugzeuge und `--ohne=wetter` das Wetter: das Thema oder die Messwerte, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
+`--ohne=a2` lässt die A2 ganz weg, `--ohne=flug` die Flugzeuge, `--ohne=warnung` die Wetterwarnungen und `--ohne=wetter` das Wetter: das Thema oder die Messwerte, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`, nie ineinander. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
 
 ## Texte auf der Karte
 
