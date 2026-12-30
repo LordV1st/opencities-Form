@@ -7,7 +7,11 @@ import { weathered } from "./weathered.ts";
 /** Days from the one when half of a tree's leaves have fallen: when leaves begin to lie under it, when all of them do, when they begin to go and when the last ones are gone. Then the same for leaves in the air. */
 export const LIE = [-18, 22, 35, 150] as const, FALL = [-20, -4, 5, 20] as const;
 /** How far leaves lie around a tree, in its height. */
-const ROUND = 0.62;
+export const ROUND = 0.62;
+/** The spots where what lies under a tree up close knows how high the ground is, besides its foot: two rings of eight, in that distance. */
+export const RINGS = Array.from({ length: 16 }, (_, i) => { const a = ((i % 8) * Math.PI) / 4, r = i < 8 ? 0.45 : 1.06; return [Math.cos(a) * r, Math.sin(a) * r] as const; });
+/** How many of them are 1 m. */
+export const RISE = 10;
 /** How many leaves of one tree are in the air or have just come down, and how tall such a leaf is, in meters. A real one is about 10 cm, which nobody would see from the other side of the street. */
 export const FLYING = 90;
 const LEAF = 0.14;
@@ -32,10 +36,16 @@ const days = /* glsl */ `
 
 const days4 = (days: readonly number[]) => `vec4(${days.map((d) => d.toFixed(1)).join(", ")})`;
 
-/** The leaves that lie under a tree, on a flat square that follows its ground. */
+/** The leaves that lie under a tree. With `CLOSE` they follow the ground and show one by one, and otherwise they are a color on a flat square that leans like the ground at its foot. */
 export const litterVertex = /* glsl */ `
   ${fog} ${place} ${shadowOnGround} ${yearOf} ${days} ${leaf}
   varying vec3 vPos; varying vec2 vOff; varying float vDist; flat varying vec3 vForm; flat varying vec3 vLeaf; flat varying float vLies;
+  #ifdef CLOSE
+  attribute mat4 aRise; // how much higher the ground is at each of those spots than at the foot
+  float rise(vec2 off) { int n = int(position.z) - 1; return n < 0 ? 0.0 : aRise[n / 4][n % 4] / ${RISE}.0; }
+  #else
+  float rise(vec2 off) { return dot(aGround.yz, off); }
+  #endif
   void main() {
     float ago = since();
     vForm = uForm[int(aGround.w)]; vOff = position.xy;
@@ -44,7 +54,7 @@ export const litterVertex = /* glsl */ `
     // They turn brown in a few weeks.
     vLeaf = mix(0.23 * uAutumn[int(aGround.w)], vec3(0.37, 0.255, 0.155), smoothstep(-10.0, 45.0, ago));
     vec2 off = position.xy * aTree.z * ${ROUND};
-    vPos = vec3(aTree.x + off.x, aGround.x + dot(aGround.yz, off), aTree.y + off.y);
+    vPos = vec3(aTree.x + off.x, aGround.x + rise(off), aTree.y + off.y);
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
     // From high above and far away more of them win against a bump in the ground. Whatever stands there comes later and covers them. For someone who walks they would show through a bank.
@@ -54,26 +64,32 @@ export const litterVertex = /* glsl */ `
 export const litterFragment = /* glsl */ `
   ${fog} ${lamplight} ${sunlight} ${weathered} ${clouds} ${leaf}
   varying vec3 vPos; varying vec2 vOff; varying float vDist; flat varying vec3 vForm; flat varying vec3 vLeaf; flat varying float vLies;
+  #ifdef CLOSE
   /** One leaf in most squares of a grid. They belong to the ground and not to the tree, so where two trees meet they don't lie there twice. */
   void layer(vec2 at, float wide, float much, float px, inout vec3 c, inout float cover) {
     vec2 cell = floor(at / wide);
     if (speck(cell) > much) return;
-    vec2 more = vec2(speck(cell + 41.0), speck(cell.yx + 71.7)); float turn = speck(cell.yx + 7.3) * 6.2832; vec2 q = (fract(at / wide) - 0.5 - 0.4 * (more - 0.5)) * 2.5; q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
-    float there = clamp(inLeaf(q, vForm) / max(px / wide * 2.5, 0.02) + 0.5, 0.0, 1.0);
+    // The smaller ones lie farther off the middle, up to the edge of their square.
+    vec2 more = vec2(speck(cell + 41.0), speck(cell.yx + 71.7)); float turn = speck(cell.yx + 7.3) * 6.2832, small = mix(2.2, 3.6, speck(cell + 17.9)); vec2 q = (fract(at / wide) - 0.5) * small - (more - 0.5) * (small - 2.0); q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+    float there = clamp(inLeaf(q, vForm) / max(px / wide * small, 0.02) + 0.5, 0.0, 1.0);
     c = mix(c, vLeaf * (0.62 + 0.75 * more.x) * mix(vec3(1.0), vec3(1.12, 0.9, 0.8), more.y) * veined(q), there); cover = max(cover, there);
   }
+  #endif
   void main() {
     vec2 at = vPos.xz; float px = max(length(dFdx(at)), length(dFdy(at)));
     float much = vLies * (1.0 - smoothstep(0.35, 1.0, length(vOff)));
     if (much < 0.01) discard;
     // The wind heaps them up in some spots and sweeps others clean.
     much = min(much * (0.35 + 1.9 * cloud(at * 0.9) * cloud(at * 0.31 + 7.0)), 0.92);
-    vec3 c = vLeaf, near = vLeaf; float cover = much * 0.8, single = 0.0, far = smoothstep(0.035, 0.09, px);
+    vec3 c = vLeaf; float cover = much * 0.8;
+    #ifdef CLOSE
+    vec3 near = vLeaf; float single = 0.0, far = smoothstep(0.035, 0.09, px);
     if (far < 1.0) {
       // Turned, or people would see their rows along a street.
       layer(mat2(0.88, 0.475, -0.475, 0.88) * at, 0.16, much, px, near, single); layer(mat2(0.36, -0.933, 0.933, 0.36) * at, 0.13, much, px, near, single);
       c = mix(near, c, far); cover = mix(single, cover, far);
     }
+    #endif
     if (cover < 0.02) discard;
     gl_FragColor = vec4(haze(weathered(c, vPos, vDist, 0.8), vDist), cover);
   }

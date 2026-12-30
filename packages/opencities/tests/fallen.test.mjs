@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { FLYING, LONGEST } from "../src/engine/fallen-shaders.ts";
+import { FLYING, LONGEST, RINGS, RISE, ROUND } from "../src/engine/fallen-shaders.ts";
 import { fallenOf, fallingOn, lyingOn } from "../src/engine/fallen.ts";
 import { leavesOn } from "../src/engine/seasons.ts";
 import { KINDS } from "../src/engine/tree-shaders.ts";
 import { LITTER, NEW_LAND } from "../src/engine/turns.ts";
 
 const NAMES = ["oak", "lime", "maple", "young", "beech", "birch", "alder", "poplar", "larch"], on = (day) => leavesOn({ day });
-const kit = (small = false) => {
-  const crowns = new THREE.Group(), fallen = fallenOf({ crowns, defines: {}, small }), own = { uBreeze: { value: new THREE.Vector2(0.1, 0) }, uSway: { value: 2 } };
+const kit = (small = false, heights) => {
+  const crowns = new THREE.Group(), fallen = fallenOf({ crowns, defines: {}, small, heights }), own = { uBreeze: { value: new THREE.Vector2(0.1, 0) }, uSway: { value: 2 } };
   return { crowns, fallen, own, air: crowns.children[0], join: (...names) => fallen.join({ own, names }) };
 };
 /** So many trees of one family, all of one kind, the nearest first. */
@@ -73,4 +73,23 @@ test("leaves on the ground belong to the shadows of their square, and show only 
   fallen.show(on(320)); assert.ok(litter.material.visible);
   fallen.show(on(200)); assert.ok(!litter.material.visible);
   assert.ok(litter.renderOrder === LITTER && LITTER > 5.5 && LITTER < 5.65 && LITTER < NEW_LAND.first[2], "after the ground and water, before standing crops and new ground");
+});
+
+test("up close the leaves on the ground follow it, a few trees in each picture", () => {
+  const slope = (x, z) => 40 + 0.1 * x + (z > 0 ? 2 : 0), { fallen, join } = kit(false, slope), square = new THREE.InstancedBufferGeometry(), many = 200, shadow = new THREE.Mesh(square), scene = new THREE.Scene().add(shadow);
+  square.setAttribute("aTree", new THREE.InstancedBufferAttribute(Float32Array.from({ length: many * 4 }, (_, i) => [i / 4, -5, 10, 0.5][i % 4]), 4)); square.setAttribute("aGround", new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4));
+  square.instanceCount = many; square.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 500);
+  join("oak"); fallen.show(on(320)); fallen.under(0, shadow);
+  const [litter] = shadow.children, near = new THREE.Vector3(0, 60, 0), far = new THREE.Vector3(0, 60, 2000), afar = litter.material;
+  assert.ok(!fallen.lay(far) && litter.geometry === square, "nothing is worked out for what is far away");
+  let pictures = 0; while (fallen.lay(near)) { pictures++; assert.ok(pictures < 9); }
+  assert.ok(pictures > 1 && litter.geometry !== square && litter.material !== afar);
+  const { aRise, aTree, position } = litter.geometry.attributes;
+  assert.ok(aTree === square.attributes.aTree && position.count === RINGS.length + 1 && aRise.count === many);
+  for (const k of [0, many - 1]) RINGS.forEach(([east, south], i) => assert.ok(Math.abs(aRise.array[k * 16 + i] / RISE - (0.1 * east * 10 * ROUND + (-5 + south * 10 * ROUND > 0 ? 2 : 0))) <= 0.5 / RISE + 1e-6));
+  assert.ok(!fallen.lay(far) && litter.geometry === square && litter.material === afar);
+  fallen.show(on(200)); assert.ok(!fallen.lay(near), "in summer there is nothing to do");
+  fallen.show(on(320)); fallen.lay(near); assert.ok(litter.geometry !== square, "what was worked out stays");
+  let freed = 0; litter.geometry.addEventListener("dispose", () => freed++);
+  scene.remove(shadow); fallen.show(null); assert.ok(!fallen.lay(near) && freed === 1, "until its trees are gone");
 });

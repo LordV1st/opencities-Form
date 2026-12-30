@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { early } from "./aside.ts";
+import type { Ground } from "./hills.ts";
 import { later } from "./later.ts";
 import { bytesOf, handOver, picture } from "./pictures.ts";
 import { SOFT_EDGES } from "./soft-edges.ts";
@@ -121,7 +122,7 @@ function unpack(shapes: readonly Shape[], text: string) {
 }
 
 /** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `grown` is how far they have grown in, from 0 to 1. */
-export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, astc, scale, shadowOf, wake }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** Whether the graphics chip `readsAstc`. */ astc: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh; /** Asks for a new picture when something arrived late. */ wake: () => void }) {
+export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, astc, scale, shadowOf, heights, wake }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** Whether the graphics chip `readsAstc`. */ astc: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh; /** How high the ground is at a spot, or nothing where all of it is flat. */ heights?: Ground; /** Asks for a new picture when something arrived late. */ wake: () => void }) {
   const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
   const card = new THREE.PlaneGeometry(2, 2), day = { value: 0 };
   let year: Year | null = null, warmed: Promise<unknown> | null = null;
@@ -176,7 +177,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     return made.pictures;
   };
   /** The leaves on the ground and in the air, which only a day of the year needs. */
-  const fallen = later(async () => (await import("./fallen.ts")).fallenOf({ crowns, defines, small }), () => {
+  const fallen = later(async () => (await import("./fallen.ts")).fallenOf({ crowns, defines, small, heights }), () => {
     for (const f of families) fallen.here!.join(f);
     for (const { family, shadow } of stands) fallen.here!.under(family, shadow);
     fallen.here!.show(year); drawn.from.setX(NaN); wake();
@@ -346,6 +347,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       close.value = Math.min(end, close.value ? close.value + (goal - close.value) * (1 - Math.exp(-passed / 500)) : goal);
       for (const s of stands) { const away = eye.distanceTo(s.middle); s.cards.visible = away < far; s.shadow.visible = away < shade; }
       if (year) void fallen.call();
+      if (fallen.here?.lay(eye)) wake();
       fallen.here?.blow();
     },
     dispose() {

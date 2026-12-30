@@ -247,7 +247,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const grove = async (renderer: THREE.WebGLRenderer, wake: () => void) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
-    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, shadowOf, wake });
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, shadowOf, heights: fine ?? (hilly ? ground : undefined), wake });
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;
