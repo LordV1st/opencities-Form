@@ -148,19 +148,26 @@ const closeness = /* glsl */ `
   uniform float uClose; // how many times its own height away a tree gets its first real leaves
   float nearness(float away) { return away / max(aTree.z * uClose, 0.01); }
 `;
+/** How much sun and sky a spot of a tree gets past the houses and the other trees. Its own crown is left out, because the pictures and the grid of light inside it already know that. */
+const sunny = /* glsl */ `
+  vec2 sunnyAt(vec3 p, vec3 middle) {
+    vec3 q = mix(p, middle, 0.4); float sun = unblocked(q, vec3(0.0));
+    return vec2(sun > 0.0 ? sun * leafy(q + uSun * aTree.z * 0.45) : 0.0, crowned(p));
+  }
+`;
 const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
 
-/** How leaves and bark look in the light: their own color, from where light reaches a spot, how open that spot is, a number that varies the tree, and how much sun the houses around leave it. */
+/** How leaves and bark look in the light: their own color, from where light reaches a spot, how open that spot is, a number that varies the tree, and how much sun and sky the houses and trees around leave it. */
 const look = /* glsl */ `
   uniform float uStorm;
-  vec3 lit(vec3 paint, vec3 from, float open, float seed, float sunny, vec3 eye) {
+  vec3 lit(vec3 paint, vec3 from, float open, float seed, vec2 sunny, vec3 eye) {
     paint *= mix(vec3(0.90, 0.94, 0.96), vec3(1.10, 1.05, 0.98), seed);
     paint = mix(paint, vec3(0.93, 0.95, 0.98), uSnow * smoothstep(0.1, 0.8, from.y) * 0.85);
     // Light comes in through a cone. The sun reaches a leaf when it stands inside that cone, and shines through a little from behind.
     float at = dot(from, uSun), rim = sqrt(max(1.0 - open * open, 0.0));
     float sun = smoothstep(-0.42, 0.34, at - rim) * (0.45 + 0.55 * max(at, 0.0)) + 0.34 * open * pow(max(dot(-eye, uSun), 0.0), 2.0);
-    vec3 sky = uShade * mix(vec3(0.11, 0.13, 0.155), vec3(0.98, 1.05, 1.12), open * sqrt(open)) * (0.84 + 0.16 * from.y);
-    vec3 c = paint * 1.1 * (sky + uBeam * sun * sunny * (1.0 - uStorm * 0.75) * 1.2);
+    vec3 sky = uShade * mix(vec3(0.11, 0.13, 0.155), vec3(0.98, 1.05, 1.12), open * sqrt(open)) * (0.84 + 0.16 * from.y) * sunny.y;
+    vec3 c = paint * 1.1 * (sky + uBeam * sun * sunny.x * (1.0 - uStorm * 0.75) * 1.2);
     // With the sun behind the viewer a whole crown is lit and would look bleached, so the brightest leaves are held back.
     return c / (1.0 + 0.5 * max(dot(c, vec3(0.21, 0.72, 0.07)) - 0.15, 0.0) * (1.0 - uSnow));
   }
@@ -184,6 +191,7 @@ export const closeTreeVertex = /* glsl */ `
   ${fog}
   ${sunlight}
   ${place}
+  ${sunny}
   ${closeness}
   ${pictures}
   ${toPicture}
@@ -191,7 +199,7 @@ export const closeTreeVertex = /* glsl */ `
   attribute vec3 aLeaf; // where on the sheet of boughs, and 0 for wood or 1 to 2 for leaves, in the order they grow
   attribute vec3 aFoot; // where a bough grows from
   ${yearOf}
-  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
+  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying vec2 vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
   void main() {
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), cam = inside(cameraPosition - middle, turn, size), d = normalize(cam);
     float away = distance(cameraPosition, middle), at = nearness(away), here = 1.0 - smoothstep(0.76, 1.0, at), first = max(aLeaf.z - 1.0, 0.0) * 0.65;
@@ -204,7 +212,7 @@ export const closeTreeVertex = /* glsl */ `
     season(); vAutumn = uAutumn[int(aGround.w)];
     #endif
     vLeaf = aLeaf; vBark = vec4(uBark[int(aGround.w)], size.y); vTurn = vec4(turn[0], fract(aTree.w * 91.7), aLeaf.z > 0.5 ? 1.0 : smoothstep(0.6, 1.0, here));
-    vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
+    vSunny = sunnyAt(vPos, middle);
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
     gl_Position = at < 1.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
@@ -221,7 +229,7 @@ export const closeTreeFragment = /* glsl */ `
   ${fromPicture}
   ${inYear}
   uniform sampler2D uBoughs; uniform sampler2D uBarkPicture; uniform sampler3D uInside; uniform float uKinds;
-  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying float vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
+  varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying vec2 vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying float vOwn; flat varying vec3 vTint;
   void main() {
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
     vec3 eye = normalize(cameraPosition - vPos), face = normalize(cross(dFdx(vPos), dFdy(vPos))), paint; float cover = 1.0;
@@ -275,11 +283,12 @@ export const cardVertex = /* glsl */ `
   ${fog}
   ${sunlight}
   ${place}
+  ${sunny}
   ${closeness}
   ${pictures}
   ${toPicture}
   uniform float uWide[${KINDS}]; uniform vec3 uTint[${KINDS}];
-  varying vec3 vPos; varying float vDist; varying float vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
+  varying vec3 vPos; varying float vDist; varying vec2 vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
   ${yearOf}
   #ifdef YEAR
   varying vec3 vCard; // where a spot of the card is, and how much of its trunk a tree shows from there
@@ -293,7 +302,7 @@ export const cardVertex = /* glsl */ `
     vPos = bent(stand(p + MIDDLE, turn, size));
     picture(cam, ray, seen, uScale * ${(2 * HALF).toFixed(2)} * aTree.z / away);
     vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown); vTint = uTint[int(aGround.w)];
-    vSunny = reached(mix(vPos, middle, 0.4), vec3(0.0));
+    vSunny = sunnyAt(vPos, middle);
     #ifdef YEAR
     season(); vAutumn = uAutumn[int(aGround.w)]; vCard = vec3(position.x * uWide[int(aGround.w)], position.y * ${(HALF * 0.97).toFixed(3)}, length(d.xz));
     #endif
@@ -314,7 +323,7 @@ export const cardFragment = /* glsl */ `
   #ifdef YEAR
   varying vec3 vCard;
   #endif
-  varying vec3 vPos; varying float vDist; varying float vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
+  varying vec3 vPos; varying float vDist; varying vec2 vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
     vec3 l; vec4 s = seen(l); float cover = covered(s.a, vLevel.y);

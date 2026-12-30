@@ -190,9 +190,11 @@ export const fieldFragment = /* glsl */ `
     vec3 n = normalize(vUp);
     c *= mix(1.0, clamp(dot(n, uSun) / uSun.y, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
     #ifdef PHOTO
-    if (vDist < 1600.0) c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, n)) * (1.0 - smoothstep(1200.0, 1600.0, vDist)));
+    c = onGround(c, vPos, vDist < 1600.0 ? mix(unblocked(vPos, n), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0, uStorm);
+    #else
+    c *= uGround;
     #endif
-    gl_FragColor = vec4(haze(c * uGround, vDist), 1.0);
+    gl_FragColor = vec4(haze(c, vDist), 1.0);
   }
 `;
 

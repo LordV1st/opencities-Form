@@ -39,6 +39,13 @@ const TURNS: Record<keyof typeof SHEETS, readonly ([name: TreeName, color: reado
 };
 /** Leaves that were always there and never turn. */
 const EVERGREEN: Leafing = { leaf: -1e4, color: 1e4, fall: 1e4 };
+/** What the usual tree of a shape is called in a year, or null when it stays green. */
+export function nameOf(shape: number, tall: number, conifers = false): TreeName | null {
+  const [family, kind] = kindOf(shape, tall, 0, conifers);
+  return TURNS[family ? "woods" : conifers ? "conifers" : "broadleaf"][kind]?.[0] ?? null;
+}
+/** The trees that have few leaves or none on a day. */
+export const bareOn = (year: Year | null): TreeName[] => (year ? (Object.keys(year.trees) as TreeName[]).filter((name) => year.day < year.trees[name].leaf + 10 || year.day > year.trees[name].fall) : []);
 /** The shapes that every place has pictures for, and the ones that need the pictures of a wood. */
 export const PICTURED = { broadleaf: [USUAL, ROUND, SPREADING, OVAL, RED], conifers: [USUAL, CONE], woods: [OAK, BEECH, HARDWOOD, SOFTWOOD, POPLAR, PINE, LARCH, SPRUCE] } as const;
 

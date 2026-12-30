@@ -74,6 +74,7 @@ export const JUMP = 15;
 /** Drawing all shadows again is a lot of work, so while the sun moves on, it waits for this much of a full step in between, which is about 0.15 seconds. */
 const APART = 0.4;
 
+export type Deep = { sun: number; shade: number; ground: number; dark: number };
 /** One city's light. Every material shares these uniforms, so a new time of day reaches all of them at once. */
 export function buildLight() {
   const start = HOURS.afternoon;
@@ -88,8 +89,8 @@ export function buildLight() {
   return {
     uniforms,
     set: (time: Daylight) => (hour = hourOf(time)),
-    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `turn` runs once, when the light has moved to its new place. */
-    settle(step: number, storm: number, turn: () => void, lift = 0, soft = 0) {
+    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `deep` makes the sun, the shade, the light on the ground or its shadows this many times as strong. `turn` runs once, when the light has moved to its new place. */
+    settle(step: number, storm: number, turn: () => void, lift = 0, soft = 0, deep: Deep = { sun: 1, shade: 1, ground: 1, dark: 1 }) {
       const u = uniforms;
       const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
       waited += step;
@@ -105,11 +106,11 @@ export function buildLight() {
       }
       if (!far || shines === hour) up = Math.min(1, up + step);
       beam.lerp(at(shines.beam), step); glare.lerp(at(shines.glare), step); dark += (shines.dark * (1 - soft) - dark) * step;
-      u.uBeam.value.copy(beam).multiplyScalar(up); u.uGlare.value.copy(glare).multiplyScalar(up); u.uDark.value = dark * up;
+      u.uBeam.value.copy(beam).multiplyScalar(up * deep.sun); u.uGlare.value.copy(glare).multiplyScalar(up); u.uDark.value = Math.min(1, dark * up * deep.dark);
       u.uSky.value.lerp(color(hour.sky), step); u.uMid.value.lerp(color(hour.mid), step);
       clear.lerp(color(hour.horizon), step); stormy.lerp(color(hour.storm), step);
       u.uHorizon.value.copy(clear).lerp(stormy, storm);
-      u.uShade.value.lerp(at(hour.shade).multiplyScalar(1 + 0.16 * lift), step); u.uGround.value.lerp(at(hour.ground), step);
+      u.uShade.value.lerp(at(hour.shade).multiplyScalar((1 + 0.16 * lift) * deep.shade), step); u.uGround.value.lerp(at(hour.ground).multiplyScalar(deep.ground), step);
       u.uNight.value += (hour.night - u.uNight.value) * step;
     },
   };

@@ -34,9 +34,11 @@ export const draftFragment = /* glsl */ `
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * (vFloor.x > 0.5 && vFloor.x < 2.5 ? 0.6 : 0.85));
     c *= 1.0 - 0.14 * uWet * (1.0 - uSnow);
     #ifdef PHOTO
-    if (vDist < 1600.0) c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, vec3(0.0, 1.0, 0.0))) * (1.0 - smoothstep(1200.0, 1600.0, vDist)));
+    c = onGround(c, vPos, vDist < 1600.0 ? mix(unblocked(vPos, vec3(0.0, 1.0, 0.0)), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0, uStorm);
+    #else
+    c *= uGround;
     #endif
-    gl_FragColor = vec4(haze(c * uGround, vDist), uShown);
+    gl_FragColor = vec4(haze(c, vDist), uShown);
   }`;
 
 /** The stems of small trees. */

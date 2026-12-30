@@ -66,6 +66,8 @@ export type Options = {
   closest?: number;
   /** Whoever roams goes at the speed of people, from a stroll to a run, by how far they push the stick, and flies slowly close to the ground. Their figure then needs `clips/walk.glb` too. Without it they are as fast as a car, to cross a whole city. */
   gentle?: boolean;
+  /** Works out how much of the sky each spot between houses and trees sees, and lets sunny ground and walls throw light back. Only for places with ground heights and without neighboring maps, which wouldn't have it. See "Light between the houses" in BUILDING.md. */
+  skylight?: boolean;
   /** What screen readers call the map. */
   label?: string;
   /** A line at the bottom of the card of a stop or a bus, in the page's own words, such as that the times aren't live. */
@@ -243,7 +245,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -302,6 +304,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([get<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
   // The counts say how many cars the city starts with. Without them, cars are spread evenly.
+  const skylightHere = skylight && !place.beside?.length ? import("./skylight.ts").catch(() => null) : null;
   const countsHere = place.traffic ? Promise.all([get<import("./flows.ts").TrafficFile>("traffic.json"), import("./flows.ts")]).then(([file, code]) => ({ file, code, find: code.streetFinder(file) })).catch(() => null) : null;
   // So do its finer heights. Without them, the ground keeps its own squares.
   const reliefHere = place.finer ? get<import("./relief.ts").ReliefFile>("relief.json").catch(() => null) : null;
@@ -426,7 +429,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
   const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
   const counts = await countsHere;
-  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), skylight: await skylightHere, water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
   const city = await buildCity(data, style, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });
@@ -2127,6 +2130,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Tints every building by how much is known about it. */
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
+    /** Turns the light between the houses on or off, to compare. With `now` the next picture has all of it. */
+    deepen(on: boolean, now?: boolean) { city.deepen(on, now); wake(); },
+    /** How far that light is, or null in a city without it. */
+    depth: () => city.depth(),
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
     time(t: Daylight) { city.setTime(t); next?.setTime(t); wake(); },
     /** Shows the fields in spring or in summer, or with null only the photo of the ground. It gives what grows on the map and the season that the page asked for, or null where there are no fields. */

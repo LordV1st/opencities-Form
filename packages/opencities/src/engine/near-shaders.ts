@@ -201,8 +201,9 @@ export const nearFragment = /* glsl */ `
       if (sun > 0.0) sun *= reached(vPos + uSun * 6.0, n);
       #endif
     }
-    float sky = mix(0.5, 1.24, sqrt(open));
-    vec3 ambient = uShade * mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y) * sky;
+    float bare = sqrt(open);
+    vec3 ambient = uShade * mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y);
+    ambient = skylit(ambient * 1.24, ambient * mix(0.5, 1.24, bare), bare, vPos, n);
     // Light the ground sends back up warms the underside of ledges.
     ambient += uBeam * vec3(0.10, 0.085, 0.06) * (0.5 - 0.5 * n.y) * open;
     vec3 lit = paint * (ambient + uBeam * sun * 0.68);
@@ -216,7 +217,7 @@ export const nearFragment = /* glsl */ `
       lit += uGlare * (metal ? paint : vec3(1.0)) * pow(max(dot(r, normalize(uDisc)), 0.0), mix(160.0, 12.0, rough)) * step(0.001, sun) * shine * 1.3 * (1.0 - uStorm);
     }
     float over = vPos.y - uFoot;
-    lit *= mix(0.82, 1.0, smoothstep(0.0, 8.0, over));
+    lit *= footed(mix(0.82, 1.0, smoothstep(0.0, 8.0, over)));
     // After dark: lit windows and lamps, and floodlights from below.
     if (uNight > 0.0) {
       vec3 warm = vec3(1.0, 0.76, 0.46);

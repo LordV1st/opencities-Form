@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { LEVELS, skylight, WIDER } from "../src/engine/skylight-shader.ts";
+import { squareFor } from "../src/engine/skylight.ts";
+import { leavesOn } from "../src/engine/seasons.ts";
+import { CONE, OAK, USUAL } from "../src/engine/tree-shapes.mjs";
+import { bareOn, nameOf } from "../src/engine/trees.ts";
+
+test("the light between the houses is worked out around the spot people look at", () => {
+  for (const size of [512, 1024]) for (const distance of [2, 60, 400, 3000]) for (const [x, z] of [[0, 0], [-1130.4, 835.2], [4211, -3077]]) {
+    const [near, wide] = Array.from({ length: LEVELS }, (_, level) => squareFor(level, x, z, distance, size));
+    for (const s of [near, wide]) {
+      assert.ok(Math.abs(s.x - x) < s.half * 0.2 && Math.abs(s.z - z) < s.half * 0.2, `${distance} m away, the square at ${s.x}, ${s.z} is beside the spot`);
+      const pixel = (2 * s.half) / size;
+      assert.equal(Math.round(s.x / pixel), s.x / pixel, "a square that moves would shimmer unless it moves by whole pixels");
+    }
+    assert.equal(wide.half, near.half * WIDER);
+  }
+  assert.ok(squareFor(0, 0, 0, 2, 1024).half < squareFor(0, 0, 0, 900, 1024).half, "from far away it covers more");
+  assert.equal(squareFor(0, 0, 0, 1e5, 1024).half, squareFor(0, 0, 0, 5000, 1024).half, "but never more than the city needs");
+});
+
+test("a shader can call the same functions with and without the light between the houses", () => {
+  const [on, off] = skylight.split("#endif")[0].split("#else"), names = (part) => [...new Set([...part.matchAll(/^ {2}(?:float|vec3) (\w+)\((.*?)\) \{/gm)].map(([, name, given]) => `${name} ${given.split(",").map((g) => g.trim().split(" ").slice(0, -1).join(" ")).join(",")}`))].sort();
+  const plain = names(off), all = names(on);
+  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "skylit", "skylit"]);
+  for (const name of plain) assert.ok(all.includes(name), `${name} is missing with SKYLIGHT`);
+});
+
+test("trees without leaves shade nothing, and the ones that stay green always do", () => {
+  const bare = (day, shape, tall = 14, conifers = false) => bareOn(leavesOn({ day })).includes(nameOf(shape, tall, conifers));
+  for (const shape of [USUAL, OAK]) for (const tall of [4, 14]) assert.deepEqual([20, 80, 200, 350].map((day) => bare(day, shape, tall)), [true, true, false, true]);
+  assert.equal(nameOf(CONE, 14, true), null);
+  assert.ok(![20, 200].some((day) => bare(day, CONE, 14, true)));
+  assert.deepEqual(bareOn(null), [], "a map that shows no day has all its leaves");
+});

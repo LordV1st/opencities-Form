@@ -536,6 +536,19 @@ What we learned:
 - **`rise` lifts the colors over the ground like a blanket,** the higher the more there is of something, with waves that run down its slopes. `eigene-seite/seite/themen/laerm.js` shows noise that way. From far away the height says more than the colors, and close by it would hide the houses, so it lies flat within 300 m. A mark that is drawn on the blanket can hide behind its ridge, so a ring for the middle of the view belongs on the page. `city.aimsAt()` says what lies there.
 - **Never put two different things into one scale.** How hot it feels in the sun and how warm the air is are both in degrees, and their difference means nothing.
 
+## Light between the houses
+
+With `skylight: true`, the map works out how much of the sky each spot sees. Yards, narrow lanes and the ground under trees get darker, sunny walls and paving light up what is beside them, and trees cast shadows on walls. Without it, all of the shade is equally bright, and trees shade only the ground. So far only Oelde's own page turns it on, in `eigene-seite/seite/karte.js`. It needs a place with ground heights, and does nothing where other maps lie beside it, because those would keep the old light. `skylight.ts` works it out, and `skylight-shader.ts` is what every surface reads.
+
+- **It follows rays once, not in every picture.** From straight above, the graphics chip writes down how high everything is. From each spot of that picture it follows lines outward and sees what stands in the way. This is done again only when people go to another part of the city, or when the sun moves. A surface then just reads three numbers, so it also works on phones.
+- **One bounce of light is enough.** Sunny ground gives back the color of its photo, and sunny walls a warm gray.
+- **There are two squares,** a fine one around the spot people look at and one that is four times as wide. The work is cut into about 50 small steps for each, one in every picture, and the old square shows until the new one is ready. When only the sun moves, the open sky stays as it is.
+- **Nothing under a roof is known.** From above, a bridge or a carport looks like a solid block, so the ground below is as dark as a closed room. Only along its edge, a roof takes over what is known right beside it. Without that, walls below the eaves had dark stripes.
+- **Trees shade everything below the line from their top to the sun,** as if they were solid down to the ground. They still lay their shadows on the ground themselves, because those pictures show leaves. A tree without leaves is left out, so walls are sunnier in winter.
+- **A new material** takes part when it has the uniforms and defines of `buildDetail`, and wraps the light it gets from the sky in `skylit()`. Whatever lies flat on the ground gets its light from `onGround()`, or it glows between dark houses. Shadows of trees come with `reached()`.
+- **To compare,** `oelde.deepen(false)` in the browser's console turns it off, and `oelde.deepen(true)` on. `depth()` says when it is done.
+- **What didn't fit:** browsers have no hardware ray tracing yet. Light worked out from the finished picture (SSAO, SSGI) costs time in every picture and needs its own smoothing of edges, and SSGI also needs WebGPU, for which every shader here would have to be written again. Path tracing takes seconds to minutes for one picture. It is good for comparing: Blender's Cycles showed how dark lanes and crowns should be.
+
 ## Numbers as pillars
 
 `city.pillars({ list })` puts up one upright block for each number, and people can walk along them. `eigene-seite/seite/themen/klima.js` is the example: 145 years on a market square, each as tall and as red as it was warm.

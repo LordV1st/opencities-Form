@@ -14,7 +14,7 @@ export type { Scenery } from "./scenery.ts";
 /** Whether to draw less, as on a phone. */
 export const onPhone = () => matchMedia("(pointer: coarse)").matches || innerWidth < 700;
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean };
+export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean; /** The code for the light between the houses, where a page wants that. */ skylight?: typeof import("./skylight.ts") | null };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** The same for the wider map that hilly cities use. */
@@ -159,7 +159,7 @@ export function treeShapes(conifers = false) {
 }
 
 /** Photos, trees and shadows between buildings. The plain city shows first, and this fades in when it arrives. */
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
+export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, skylight, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = onPhone();
@@ -168,6 +168,10 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
+
+  let besides: THREE.BufferGeometry[] = [];
+  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: () => [...blocks(), ...besides], trees: () => known, year: () => year, conifers, ground, small, uniforms, sun: light.uSun as THREE.IUniform<THREE.Vector3> }) : null;
+  if (around) { defines.SKYLIGHT = 1; Object.assign(uniforms, around.uniforms); owned.push(around); }
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
   let drawer: THREE.WebGLRenderer | null = null;
@@ -188,6 +192,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     renderer.clear();
     aside(renderer, () => renderer.render(only, camera));
     renderer.setRenderTarget(before);
+    around?.changed();
     uniforms[mapName].value = target.depthTexture;
     uniforms[viewName].value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     shaded.value = 1;
@@ -207,7 +212,6 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms[own].value = t;
   });
 
-  let besides: THREE.BufferGeometry[] = [];
   /** Draws the shadows again. `more` is what casts one besides the buildings, such as the roofs over a platform. */
   const shade = (more?: THREE.BufferGeometry[]) => {
     if (more) besides = more;
@@ -316,6 +320,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     uniforms,
     defines,
     small,
+    /** The light between the houses. */
+    around,
     trees: () => streaming ? streaming.trees() : grown ? known : null,
     /** Where trees stand or are about to, for whoever only wants to know what is in the way. */
     treesKnown: () => streaming ? streaming.trees() : known,
@@ -352,6 +358,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
         await fill(forested ? "town" : undefined);
         if (gone) return;
         grown = true;
+        around?.changed();
         done();
         if (!forested) return;
         // If the pictures don't come, the usual trees stand there.
@@ -374,17 +381,19 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {
+      around?.again();
       void kit?.again(renderer).then(done, () => {});
       if (streaming) { streaming.restore(); done(); }
-      else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(done, () => {}); }
+      else if (loaded) { closer?.restore(); void Promise.all(photosFrom(renderer, bands)).then(() => { around?.again(); done(); }, () => {}); }
     },
-    settle(step: number) {
+    settle(step: number, storm = 0) {
+      around?.settle(step, storm);
       if (photos && loaded) ready.value += (1 - ready.value) * step;
       if (grown) trees.value += (1 - trees.value) * step;
       if (wooded) woods.value += (1 - woods.value) * step;
     },
     /** Shows the trees on a day of the year, or with null as they always are. */
-    year(next: Year | null) { year = next; kit?.year(next); },
+    year(next: Year | null) { year = next; kit?.year(next); around?.changed(); },
     /** Lets the trees sink where the ground opens. */
     sink(next: Gap) { gap = next; kit?.sink(next); },
     /** Builds the shaders for that ahead. Trees that come later build their own. */
@@ -396,6 +405,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       const [full, most, shade] = worn ? [180, worn * 0.6, 450] : small ? [700, 3000, 1500] : [1300, 5200, 3000];
       streaming?.follow(eye, target, distance);
       closer?.follow(eye, target, Math.max(distance, eye.distanceTo(target)));
+      if (drawer && around) { const way = distance > 80 ? 1 : 0.5; around.follow(drawer, eye.x + (target.x - eye.x) * way, eye.z + (target.z - eye.z) * way, distance); }
       for (const c of cells) {
         const away = eye.distanceTo(c.middle), close = away < full;
         for (const m of c.near) m.visible = close;
