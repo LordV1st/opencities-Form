@@ -624,6 +624,7 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 - **A light starts or ends at a spot that the page names.** Take spots where many people live or work, and never the home of one.
 - **Each light is one draw of the same small shape,** and the shader moves it, so 15,000 of them cost a single draw call and no work between two pictures.
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees, as it does for aircraft.
+- **Their signs stay readable at the edge.** A sign that would be cut off there moves inward, and beside the buttons that the page named with `city.covered(list)`.
 - **Nothing glows against bright ground.** At night the lights add up, so a busy stream is brighter. By day they cover the ground instead. Dusk suits them best, so the example brings the light of a November morning.
 
 ## Water after heavy rain

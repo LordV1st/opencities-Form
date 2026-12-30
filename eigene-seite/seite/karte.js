@@ -421,11 +421,11 @@ const freeze = (on) => { frozen = on; city?.pause(on); if (!on) daytime.tick(); 
 let named = false;
 /** What of the page lies over the map. */
 const COVERS = [...document.querySelectorAll("[data-covers]")];
-/** Tells the map about it, so that no street name hides there. A photo shows none of it. */
+/** Tells the map about it, so that no street name hides there and the signs of the commuters move beside it. A photo shows none of it. */
 const coverMap = () => city?.covered(document.body.classList.contains("shoots") ? [] : COVERS.filter((part) => { const { visibility, opacity } = getComputedStyle(part); return visibility !== "hidden" && opacity > 0; }).map((part) => part.getBoundingClientRect()));
 let uncovered = 0;
 /** Waits until a panel has slid into its place. */
-const uncover = () => { if (!named) return; clearTimeout(uncovered); uncovered = setTimeout(coverMap, 300); }, covering = new ResizeObserver(uncover);
+const uncover = () => { clearTimeout(uncovered); uncovered = setTimeout(coverMap, 300); }, covering = new ResizeObserver(uncover);
 // The card of the TV mode comes, goes and moves without another size.
 $("tells").addEventListener("transitionend", uncover);
 const nameStreets = async (on = !named) => {
@@ -435,8 +435,7 @@ const nameStreets = async (on = !named) => {
   const { year = null } = on ? (await city.past()) ?? {} : {};
   // Almost from the side, houses hide the streets, so the view goes up a little.
   if (on && !year && !me && $("ride").hidden && city.gaze().goal.rise < 0.5) { hurry(); city.tilt(); }
-  covering.disconnect();
-  if (on) { coverMap(); for (const part of [$("city"), ...COVERS]) covering.observe(part); }
+  if (on) coverMap();
   let there = null;
   try { there = await city.streetNames({ on }); } catch (error) { console.error(error); }
   if (on && !there) { show(false); return toast("Die Straßennamen konnten nicht geladen werden. Bitte noch einmal versuchen."); }
@@ -953,6 +952,7 @@ else {
     onReady: (view) => {
       city = window.oelde = view;
       city.pause(frozen);
+      for (const part of [$("city"), ...COVERS]) covering.observe(part);
       say();
       arrived("city");
       city.names(TEILE);

@@ -8,7 +8,7 @@ export type Flow = { color: string; into: boolean; spots: Spot[] };
 /** Lights that go to and fro between the city and a place around it, one for each person or whatever else they count. Around the place they spread over `wide` meters to each side. */
 export type Stream = { id: string; at: Spot; wide: number; /** What to write over the place. */ name: string; flows: Flow[] };
 export type Streams = ReturnType<typeof streamsOf>;
-type Tag = { node: HTMLElement; at: THREE.Vector3; from?: number; fame?: number };
+type Tag = { node: HTMLElement; at: THREE.Vector3; from?: number; fame?: number; whole?: boolean };
 type Host = {
   list: Stream[]; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; scale: THREE.IUniform<number>; /** Pixels of the screen for each pixel of the page. */ dense: () => number;
   /** From latitude and longitude to meters east and south of the middle of the map. */ spot: (at: Spot) => [x: number, z: number]; still: boolean; wake: () => void;
@@ -66,7 +66,7 @@ export function streamsOf({ list, ground, scene, uniforms, scale, dense, spot, s
       // They start one after another, so a stream never has gaps, and only by chance a little earlier or later.
       trips.setXYZW(next, (j + random()) / spots.length, trip, i, Number(into)); next++;
     } }
-    const sign: Tag = Object.assign(tag(stream.name, at.clone().setY(at.y + 60), () => tap(stream.id)), { from: 90_000 });
+    const sign: Tag = Object.assign(tag(stream.name, at.clone().setY(at.y + 60), () => tap(stream.id)), { from: 90_000, whole: true });
     return { id: stream.id, at, long, half, sign, /** How much it shows beside the others, from 0 to 1. */ seen: 1 };
   });
   shape.instanceCount = many;

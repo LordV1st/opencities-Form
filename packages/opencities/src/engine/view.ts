@@ -504,7 +504,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   city.scene.add(glow);
   // They belong to a building, so they show wherever it does.
   edge.userData.house = glow.userData.house = true;
-  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels. */ wide?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** A part of the city, named only on a view from far away. */ part?: boolean };
+  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels. */ wide?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** A part of the city, named only on a view from far away. */ part?: boolean; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
   /** Behind the names that the page puts on the map. */
   const GOLD = "#f5c044";
   let pointed: Tag | null = null, /** What stands over the marked pillar. */ title: Tag | null = null;
@@ -1052,6 +1052,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Turning on the spot shouldn't load the ground of a whole circle, so it is sharp below the eye.
     city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), far);
   };
+  /** The spot nearest to `x` where a tag of this width can be read as a whole, beside the panels and buttons at its height. What lies across the middle of the map, such as a sheet, leaves no side to move to. */
+  const asideOf = (x: number, y: number, wide: number) => {
+    let from = wide / 2 + 8, to = width - wide / 2 - 8;
+    for (const c of covers) {
+      const left = (c.left + 1) / 2 * width, right = (c.right + 1) / 2 * width, top = (1 - c.top) / 2 * height, bottom = (1 - c.bottom) / 2 * height;
+      if (y < top || y - 44 > bottom) continue;
+      if (left > width / 2) to = Math.min(to, left - wide / 2 - 8); else if (right < width / 2) from = Math.max(from, right + wide / 2 + 8);
+    }
+    return Math.min(to, Math.max(from, x));
+  };
   const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; };
   const placeTags = () => {
     let named = 0;
@@ -1064,7 +1074,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       v.copy(t.at).project(camera);
       const across = (v.x * 0.5 + 0.5) * width, above = (-v.y * 0.5 + 0.5) * height, w = (t.wide ||= t.node.offsetWidth);
       // From the street, or beside a tower, the top is out of view, so the pin of a tour waits at the edge, below the buttons and the small map.
-      const waits = t.pin && own === null, x = waits && across > 0 && across < width ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : across, y = waits ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : above;
+      const waits = t.pin && own === null, x = across <= 0 || across >= width ? across : waits ? Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, across)) : t.whole ? asideOf(across, above, w) : across, y = waits ? Math.max(above, !person ? 80 : width < 1024 ? 240 : 150) : above;
       const show = !(t.pin && t.pin === hidden) && !(olden?.year && t !== chosen && t !== lit) && !(t.sight && pins.has(t.sight) && t !== lit) && v.z < (t.from ? behind : 1) && x > 0 && x < width && y > 30 && y < height && (t === chosen || t === lit || t.pin !== undefined || (t.part ? true : t.from ? camera.position.distanceTo(t.at) < t.from : cam.distance < 1400)) && !used.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 + 6 && Math.abs(b - y) < 34) && (!t.from || t === lit || (named < (width < 640 ? 4 : 8) && inView(t.at, t.low)));
       t.node.style.visibility = show ? "visible" : "hidden";
       if (!show) continue;
@@ -2159,7 +2169,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       return { on: namesOn, shown: streetNames?.shown() ?? [] };
     },
-    /** What of the page lies over the map right now, such as its buttons and panels, as `getBoundingClientRect` gives it. The names of the streets stay out from below it. A page tells it again whenever that changes. */
+    /** What of the page lies over the map right now, such as its buttons and panels, as `getBoundingClientRect` gives it. The names of the streets stay out from below it, and the signs of `streams` move beside it. A page tells it again whenever that changes. */
     covered(list: { left: number; top: number; right: number; bottom: number }[]) {
       const r = box.getBoundingClientRect(), x = (v: number) => ((v - r.left) / width) * 2 - 1, y = (v: number) => 1 - ((v - r.top) / height) * 2;
       covers = list.map((c) => ({ left: x(c.left), right: x(c.right), top: y(c.top), bottom: y(c.bottom) }));

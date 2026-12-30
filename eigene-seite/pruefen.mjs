@@ -1955,6 +1955,11 @@ if (what === "pendler") {
   expect(/^Novembertag · 07:00 Uhr$/.test(await sky()), `The button of the weather says ${await sky()}`);
   await wait(2500);
   await shot(`${device}-morgens`);
+  const cut = await page.evaluate(() => {
+    const box = document.querySelector("#city").getBoundingClientRect(), tools = document.querySelector("#tools").getBoundingClientRect(), signs = [...document.querySelectorAll("#city button")].filter((b) => b.style.transform && b.style.visibility === "visible").map((b) => [b.textContent, b.getBoundingClientRect()]);
+    return { many: signs.length, names: signs.filter(([, r]) => r.left < box.left || r.right > box.right || (r.right > tools.left && r.left < tools.right && r.bottom > tools.top && r.top < tools.bottom)).map(([name]) => name) };
+  });
+  expect(cut.many > 2 && !cut.names.length, `Signs of places are cut off or lie under the buttons: ${JSON.stringify(cut)}`);
   // Halfway to a place its stream is high up in the air, a little above the middle of the picture.
   await page.evaluate((at) => window.oelde.setCamera({ at, facing: 312, distance: 6000, rise: 1.2, lift: 0 }), center.map((v, k) => (v + beckum.at[k]) / 2));
   await wait(2000);
