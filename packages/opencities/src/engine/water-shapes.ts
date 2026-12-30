@@ -146,7 +146,7 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
     const down = beside(l.shore, px, pz), up = beside(l.top, px, pz), t = down / (down + up || 1);
     return l.level + (Math.max(land(px, pz), l.level) - l.level) * (t * (1.45 - 0.45 * t));
   });
-  return (x, z) => {
+  const ground: Ground = (x, z) => {
     const plain = land(x, z), k = key(Math.floor(x / CELL), Math.floor(z / CELL)), l = cells.get(k);
     if (!l) return plain;
     for (const b of over.get(k) ?? []) if (onBridge(b, x, z)) return plain;
@@ -155,6 +155,12 @@ export function dug(land: Ground, { streams, lakes, bridges }: Water): Ground {
     for (const on of l) low = Math.min(low, on());
     return low;
   };
+  return Object.assign(ground, {
+    wet: (west: number, north: number, east: number, south: number) => {
+      for (let i = Math.floor(west / CELL) - 1; i <= Math.floor(east / CELL) + 1; i++) for (let j = Math.floor(north / CELL) - 1; j <= Math.floor(south / CELL) + 1; j++) if (cells.has(key(i, j))) return true;
+      return false;
+    },
+  });
 }
 /** How wide the bank of an island is, in meters. */
 export const ISLE = 1.3;

@@ -3,10 +3,7 @@ import { quad } from "./bus-shapes.ts";
 
 const CELL = [512, 64] as const, COLS = 2;
 
-/** For a material whose lettering has soft edges. The canvas itself stays solid there, so the page never shines through. */
-export const SOFT_EDGES = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-
-/** For the shader of such a material: how much of a spot a letter covers, with an edge as wide as a pixel. */
+/** For the shader of a material with `SOFT_EDGES`: how much of a spot a letter covers, with an edge as wide as a pixel. */
 export const inked = /* glsl */ `float inked(sampler2D words, vec2 uv) { float a = texture2D(words, uv).a; return clamp((a - 0.5) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0); }`;
 
 /** Words for things that stand on the map, on one picture. Each has its width for a height of 1, and the font it is drawn in: an ordinary typeface, and never anyone's logo. `part` tells the shader that a piece is lettering. `signs` are drawn instead of written, around the middle of a field 64 high. */

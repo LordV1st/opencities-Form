@@ -1,11 +1,15 @@
 import * as THREE from "three";
+import { early } from "./aside.ts";
 import { bytesOf, handOver, picture } from "./pictures.ts";
-import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, HALF, KINDS } from "./tree-shaders.ts";
+import { SOFT_EDGES } from "./soft-edges.ts";
+import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, GROWN, HALF, KINDS } from "./tree-shaders.ts";
 import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, RED, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
 
 type Uniforms = Record<string, THREE.IUniform>;
 /** Trees of one square, sorted into smaller squares so the ones near a person are found quickly. */
 type Stand = { family: number; spots: Float32Array; under: Float32Array; /** Where each smaller square starts in the list. */ starts: Uint32Array; west: number; north: number; middle: THREE.Vector3; cards: THREE.Mesh; shadow: THREE.Mesh; /** The trees where the ground opens, with the height of their feet. */ sinks?: [k: number, foot: number][] };
+/** A tree close by: how many times its own height it is away, and where it stands. */
+type Found = [times: number, stand: Stand, k: number];
 /** Where the ground opens, how far that reaches to each side, and how far the trees there have sunk into it, from 0 to 1. */
 export type Gap = { x: number; z: number; half: number; by: number };
 /** `numbers` holds five for each tree: east, south, how tall it is, a number that varies it, and its shape in tree-shapes.mjs. */
@@ -74,6 +78,13 @@ const FINE = 16;
 /** How far the camera may move before the nearest trees are looked up again, in meters. */
 const SLACK = 5;
 
+/** How far the camera may move and turn before it is looked up again which of them are in the picture, in meters and radians. */
+const STEP = 1, TURN = 0.05;
+/** Whether trees have grown in. Each frame adds a share of what is missing, so they never get to exactly 1. */
+export const fullSize = (grown: number) => grown > 0.99;
+/** How far a tree reaches from its middle, in its own height, also while a gust bends it. */
+const REACH = 1.15;
+
 /** How many spots in each direction know how much light reaches them, inside a tree that is 1 tall. */
 const LIT = 16;
 
@@ -100,7 +111,7 @@ function unpack(shapes: readonly Shape[], text: string) {
     for (let i = 0; i < corners; i++, from += 9, v += 3) for (let k = 0; k < 3; k++) { position[v + k] = feet[v + k] = short(from + k * 2); normal[v + k] = tiny(from + 6 + k); }
     for (let i = 0; i < index; i++, from += 2) faces[f++] = base + view.getUint16(from, true);
     inside.set(bytes.subarray(from, (from += LIT ** 3 * 4)), kind * LIT ** 3 * 4);
-    return { position: new THREE.BufferAttribute(position, 3), normal: new THREE.BufferAttribute(normal, 3), aLeaf: new THREE.BufferAttribute(sheet, 3), aFoot: new THREE.BufferAttribute(feet, 3), index: new THREE.BufferAttribute(faces, 1) };
+    return { position: new THREE.BufferAttribute(position, 3), normal: new THREE.BufferAttribute(normal, 3), aLeaf: new THREE.BufferAttribute(sheet, 3), aFoot: new THREE.BufferAttribute(feet, 3), index: new THREE.BufferAttribute(faces, 1), /** Where its wood starts in the list. The leaves come before. */ wood: cards * 6 };
   });
   // The grids of all shapes stand one above the other.
   return { trees, inside: Object.assign(new THREE.Data3DTexture(inside, LIT, LIT, LIT * shapes.length), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }) };
@@ -109,8 +120,6 @@ function unpack(shapes: readonly Shape[], text: string) {
 /** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `grown` is how far they have grown in, from 0 to 1. */
 export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, astc, scale, shadowOf }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** Whether the graphics chip `readsAstc`. */ astc: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh }) {
   const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
-  // Edges of leaves are shared out over a pixel's samples. The picture itself stays opaque.
-  const solid = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
   const card = new THREE.PlaneGeometry(2, 2), day = { value: 0 };
   let year: Year | null = null, warmed: Promise<unknown> | null = null;
   const spares: THREE.Material[] = [];
@@ -131,28 +140,33 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       uDay: day, uLeafing: { value: Array.from({ length: KINDS }, () => new THREE.Vector3()) }, uAutumn: { value: fill(TURNS[name].map((t) => new THREE.Vector3(...(t?.[1] ?? [1, 1, 1]))), new THREE.Vector3(1, 1, 1)) },
       uWide: { value: fill(of((s) => s.wide), 0) }, uBark: { value: fill(of((s) => new THREE.Vector3(...s.bark)), new THREE.Vector3()) },
     };
-    const cardPaint = new THREE.ShaderMaterial({ defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...solid });
-    const closePaint = new THREE.ShaderMaterial({ defines, vertexShader: closeTreeVertex, fragmentShader: closeTreeFragment, uniforms: own, side: THREE.DoubleSide, ...solid });
-    const near = kinds.map(({ picture }) => {
+    // What people see first of a tree is drawn first, so that most of what it hides is skipped.
+    const paint = (more: Record<string, unknown>, edges = true) => new THREE.ShaderMaterial({ defines: { ...defines, ...more }, vertexShader: closeTreeVertex, fragmentShader: closeTreeFragment, uniforms: own, side: THREE.DoubleSide, ...(edges && SOFT_EDGES) });
+    const woodPaint = paint({ GROWN: 1, LEAF: "false" }, false), leafPaint = paint({ GROWN: 1, LEAF: "true" }), growingPaint = paint({ LEAF: "vLeaf.z > 0.5" });
+    const cardPaint = new THREE.ShaderMaterial({ defines, vertexShader: cardVertex, fragmentShader: cardFragment, uniforms: own, ...SOFT_EDGES });
+    /** Trees of one kind up close: those with all of their own leaves, and those that still get them. */
+    const near = kinds.map(({ picture }) => [[woodPaint, leafPaint], growingPaint].map((paint) => {
       const shape = shapes[picture], g = new THREE.InstancedBufferGeometry(), tree = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), ground = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
       for (const name of ["position", "normal", "aLeaf", "aFoot"] as const) g.setAttribute(name, shape[name]);
       g.setIndex(shape.index);
+      if (Array.isArray(paint)) { g.addGroup(shape.wood, shape.index.count - shape.wood, 0); g.addGroup(0, shape.wood, 1); }
       for (const a of [tree, ground]) a.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute("aTree", tree); g.setAttribute("aGround", ground);
       g.instanceCount = 0;
-      const m = new THREE.Mesh(g, closePaint);
+      const m = new THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>(g, paint);
       m.frustumCulled = false; m.visible = false; m.renderOrder = 11;
       return { g, m, tree, ground };
-    });
-    return { name, side, own, pictures, cardPaint, closePaint, near };
+    }));
+    return { name, side, own, pictures, cardPaint, paints: [woodPaint, leafPaint, growingPaint, cardPaint], near, meshes: near.flat() };
   };
-  const families: Awaited<ReturnType<typeof family>>[] = [], shapes = new Set<number>();
+  const families: Awaited<ReturnType<typeof family>>[] = [], shapes = new Set<number>(), /** The trees up close. Whoever hides what belongs to today hides this group. Which of them show is decided inside it. */ crowns = new THREE.Group();
+  scene.add(crowns);
   let side = Infinity;
   const add = async (name: keyof typeof SHEETS, grown: THREE.IUniform<number>) => {
     const made = await family(name, grown);
     families.push(made);
-    if (year) { turn(made); dated([made.cardPaint, made.closePaint]); }
-    scene.add(...made.near.map(({ m }) => m));
+    if (year) { turn(made); dated(made.paints); }
+    crowns.add(...made.meshes.map(({ m }) => m));
     side = Math.min(side, made.side);
     for (const shape of PICTURED[name]) shapes.add(shape);
     return made.pictures;
@@ -202,14 +216,17 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     return () => { for (const c of clear) c(); last.set(NaN, NaN, NaN); };
   };
 
-  const last = new THREE.Vector3(NaN, NaN, NaN);
+  const last = new THREE.Vector3(NaN, NaN, NaN), view = new THREE.Frustum(), sight = new THREE.Matrix4(), from = new THREE.Vector3(), way = new THREE.Quaternion(), ball = new THREE.Sphere();
+  /** What the close trees were last put in for: where the camera stood, which way it looked and through which lens, how far leaves reach, and which families have grown up. */
+  const drawn = { from: new THREE.Vector3(NaN, NaN, NaN), way: new THREE.Quaternion(), lens: new THREE.Matrix4(), close: 0, grown: 0 };
+  let /** The trees with real leaves, the nearest first, as `gather` finds them. */ chosen: Found[] = [];
   let lastMost = 0, goal = 0, end = 0, then = 0, /** How often the pictures were lost, and the last time that they came back. */ lost = 0, back = 0;
   /** Finds the trees that get real leaves, whenever the camera has moved a few steps. */
   const gather = (eye: THREE.Vector3, limit: number) => {
     if (limit === lastMost && last.distanceTo(eye) < SLACK) return;
     last.copy(eye); lastMost = limit;
     // A picture may be drawn a little larger than it was taken. Closer than that, a tree needs its leaves.
-    const want = Math.min(small ? 11 : 12, scale.value / (side * 0.95)), reach = want * 40 + SLACK, found: [number, Stand, number][] = [];
+    const want = Math.min(small ? 11 : 12, scale.value / (side * 0.95)), reach = want * 40 + SLACK, found: Found[] = [];
     for (const s of stands) {
       const step = (s.middle.x - s.west) * 2 / FINE;
       if (eye.x < s.west - reach || eye.z < s.north - reach || eye.x > s.west + step * FINE + reach || eye.z > s.north + step * FINE + reach) continue;
@@ -223,21 +240,40 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     found.sort((a, b) => a[0] - b[0]);
     // In a wood, more or fewer trees fit in from step to step. The border between leaves and pictures follows slowly, and never beyond the last tree that has leaves.
     end = found.length > limit ? found[limit][0] : want; goal = found.length > limit * 0.85 ? Math.min(end, found[Math.floor(limit * 0.85)][0]) : want;
-    const counts = families.map(({ near }) => near.map(() => 0));
-    for (const [, s, k] of found.slice(0, limit)) {
-      const kind = s.under[k * 4 + 3], { tree, ground } = families[s.family].near[kind], to = counts[s.family][kind]++ * 4;
-      tree.array.set(s.spots.subarray(k * 4, k * 4 + 4), to);
-      ground.array.set(s.under.subarray(k * 4, k * 4 + 4), to);
-    }
-    families.forEach(({ near }, f) => near.forEach(({ g, m, tree, ground }, i) => {
-      g.instanceCount = counts[f][i]; m.visible = counts[f][i] > 0;
-      for (const a of [tree, ground]) { a.clearUpdateRanges(); a.addUpdateRange(0, counts[f][i] * 4); a.needsUpdate = true; }
-    }));
+    chosen = found.slice(0, limit);
+    drawn.from.setX(NaN);
   };
+  /** The trees with real leaves that are in the picture, and a few beside it, so that a small move changes nothing. It runs before each picture, because a photo is drawn in tiles, and two cities beside each other are seen by different cameras. */
+  const show = (camera: THREE.Camera) => {
+    if (back < lost) return;
+    const grown = families.reduce((n, { own }, i) => n + (fullSize(own.uGrown.value) ? 1 << i : 0), 0);
+    from.setFromMatrixPosition(camera.matrixWorld); way.setFromRotationMatrix(camera.matrixWorld);
+    if (from.distanceTo(drawn.from) < STEP && way.angleTo(drawn.way) < TURN && camera.projectionMatrix.equals(drawn.lens) && Math.abs(close.value - drawn.close) < 0.01 * drawn.close && grown === drawn.grown) return;
+    drawn.from.copy(from); drawn.way.copy(way); drawn.lens.copy(camera.projectionMatrix); drawn.close = close.value; drawn.grown = grown;
+    view.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const { meshes } of families) for (const { g } of meshes) g.instanceCount = 0;
+    for (const [, { family, spots, under }, k] of chosen) {
+      const tall = spots[k * 4 + 2], away = from.distanceTo(ball.center.set(spots[k * 4], under[k * 4] + tall / 2, spots[k * 4 + 1]));
+      ball.radius = tall * REACH + STEP + away * TURN;
+      if (away > tall * (close.value + 1) + STEP || !view.intersectsSphere(ball)) continue;
+      // A little earlier than the shader would, because it knows the spot only roughly. Until then a tree looks the same with either.
+      const { g, tree, ground } = families[family].near[under[k * 4 + 3]][grown >> family & 1 && away + STEP < tall * close.value * GROWN * 0.98 ? 0 : 1], to = g.instanceCount++ * 4;
+      for (let i = 0; i < 4; i++) { tree.array[to + i] = spots[k * 4 + i]; ground.array[to + i] = under[k * 4 + i]; }
+    }
+    for (const { meshes } of families) for (const { g, m, tree, ground } of meshes) {
+      m.visible = g.instanceCount > 0;
+      if (m.visible) for (const a of [tree, ground]) { a.clearUpdateRanges(); a.addUpdateRange(0, g.instanceCount * 4); a.needsUpdate = true; }
+    }
+  };
+  scene.onBeforeRender = (_, __, camera) => show(camera);
 
   return {
-    /** Hands the pictures to the graphics chip before the first tree is drawn. */
-    ready: (renderer: THREE.WebGLRenderer) => everywhere.forEach((p) => handOver(renderer, p)),
+    /** Hands the pictures to the graphics chip before the first tree is drawn, and builds the shaders. */
+    ready(renderer: THREE.WebGLRenderer) {
+      everywhere.forEach((p) => handOver(renderer, p));
+      // Trees with all of their leaves come only once someone is close, and the map must not stand still then.
+      void early(renderer, crowns, scene).catch(() => {});
+    },
     /** Gets the pictures again after the graphics chip lost them. Until then no tree is drawn, because without its picture each one is a black square. */
     async again(renderer: THREE.WebGLRenderer) {
       const time = ++lost;
@@ -259,7 +295,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     warm: (renderer: THREE.WebGLRenderer) => (warmed ??= (() => {
       const scene = new THREE.Scene(), [stand] = stands, [family] = families;
       // With the shapes that they paint, because three.js builds other shaders for shapes with other data.
-      if (family && stand) for (const [m, shape] of [[family.cardPaint, stand.cards.geometry], ...[stand.shadow.material].flat().map((m) => [m, stand.shadow.geometry]), ...family.near.slice(0, 1).map(({ g }) => [family.closePaint, g])] as [THREE.ShaderMaterial, THREE.BufferGeometry][]) {
+      if (family && stand) for (const [m, shape] of [[family.cardPaint, stand.cards.geometry], ...[stand.shadow.material].flat().map((m) => [m, stand.shadow.geometry]), ...family.meshes.slice(0, 2).flatMap(({ g, m }) => [m.material].flat().map((paint) => [paint, g]))] as [THREE.ShaderMaterial, THREE.BufferGeometry][]) {
         const spare = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: { ...m.defines, YEAR: 1 } });
         THREE.Material.prototype.copy.call(spare, m);
         // three.js throws a shader away with the last material that uses it, so these stay as long as the trees do.
@@ -273,7 +309,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       year = next;
       if (next) day.value = next.day;
       families.forEach(turn);
-      if (other) { for (const { cardPaint, closePaint } of families) dated([cardPaint, closePaint]); for (const { shadow } of stands) dated(shadow.material); }
+      if (other) { for (const { paints } of families) dated(paints); for (const { shadow } of stands) dated(shadow.material); }
     },
     /** Lets the trees sink where the ground opens, or come back with `by` at 0. */
     sink(next: Gap) { gap = next; for (const s of stands) sinkIn(s, next); last.set(NaN, NaN, NaN); },
@@ -283,11 +319,11 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     shapes,
     plant,
     /** How many trees have real leaves now. */
-    status: () => ({ close: families.reduce((n, { near }) => near.reduce((m, { g }) => m + g.instanceCount, n), 0), squares: stands.size }),
+    status: () => ({ close: chosen.length, squares: stands.size }),
     follow(eye: THREE.Vector3, far: number, shade: number, worn: boolean) {
       if (back < lost) {
         for (const { cards, shadow } of stands) cards.visible = shadow.visible = false;
-        for (const { near } of families) for (const { m } of near) m.visible = false;
+        for (const { meshes } of families) for (const { m } of meshes) m.visible = false;
         return;
       }
       gather(eye, worn ? 60 : most);
@@ -296,7 +332,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       for (const s of stands) { const away = eye.distanceTo(s.middle); s.cards.visible = away < far; s.shadow.visible = away < shade; }
     },
     dispose() {
-      for (const { pictures, cardPaint, closePaint, near } of families) for (const o of [...pictures, cardPaint, closePaint, ...near.map(({ g }) => g)]) o.dispose();
+      crowns.removeFromParent();
+      for (const { pictures, paints, meshes } of families) for (const o of [...pictures, ...paints, ...meshes.map(({ g }) => g)]) o.dispose();
       card.dispose();
       for (const m of spares) m.dispose();
     },

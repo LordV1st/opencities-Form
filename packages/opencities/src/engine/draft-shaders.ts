@@ -12,7 +12,13 @@ export const draftVertex = /* glsl */ `
   void main() {
     vFloor = aFloor; vPos = position;
     vec4 mv = viewMatrix * vec4(position, 1.0);
-    vDist = -mv.z; pull(mv, 0.25 + 0.003 * vDist);
+    vDist = -mv.z;
+    #ifdef COLORED
+    // Its own depth is there already, and is drawn as if nearer too. So its colors come twice as far, and pieces that overlap don't flicker.
+    pull(mv, 0.5 + 0.006 * vDist);
+    #else
+    pull(mv, 0.25 + 0.003 * vDist);
+    #endif
   }`;
 const is = (...names: (typeof FLOORS)[number][]) => names.map((name) => `kind == ${FLOORS.indexOf(name)}`).join(" || ");
 type Color = [red: number, green: number, blue: number];

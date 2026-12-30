@@ -125,6 +125,12 @@ test("people stand on banks, in beds and on bridges", () => {
   for (const s of w.streams) s.cuts.forEach((c, i) => assert.ok(!i || c.level <= s.cuts[i - 1].level));
 });
 
+test("the ground knows which houses stand close to water", () => {
+  const { wet } = dug(groundOf(flat), readWater(file(), groundOf(flat)));
+  assert.ok(wet(-5, 10, 5, 20), "beside the stream"); assert.ok(wet(-300, -300, 300, 300), "all around it");
+  assert.ok(!wet(-5, 60, 5, 70)); assert.ok(!wet(250, 100, 260, 110));
+});
+
 test("a shore is cut along the squares and folds of the ground", () => {
   const ring = [[1, 1], [39, 3], [35, 30], [4, 36]], area = (r) => Math.abs(r.reduce((s, [x, z], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * z; }, 0) / 2), parts = squared(ring, 16, -640, true);
   near(parts.reduce((s, p) => s + area(p), 0), area(ring), 1e-6);

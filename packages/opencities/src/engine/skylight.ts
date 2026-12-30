@@ -30,16 +30,16 @@ const turned = /* glsl */ `
   float turned(ivec2 at) { int x = at.x & 3, y = at.y & 3, v = x ^ y; return (float(((v & 1) << 3) | ((y & 1) << 2) | (v & 2) | ((y & 2) >> 1)) + 0.5) / 16.0; }
 `;
 
-/** Whether the sun reaches a spot, with one look at the finer picture of its shadows, or at the wide one where that ends. `reached` in shaders.ts takes 16 for a smooth edge, which nobody would see here. */
+/** Whether the sun reaches a spot, with one look at the finer picture of its shadows, or at the wide one where that ends. `reached` in shaders.ts takes four for a smooth edge, which nobody would see here. */
 const reached = /* glsl */ `
-  uniform sampler2D uSunMap, uWideMap; uniform mat4 uSunView, uWideView; uniform float uShaded, uSlack;
+  uniform sampler2DShadow uSunMap, uWideMap; uniform mat4 uSunView, uWideView; uniform float uShaded, uSlack;
   bool within(vec3 s) { return max(abs(s.x - 0.5), abs(s.y - 0.5)) < 0.495; }
   float reached(vec3 p) {
     if (uShaded < 0.5) return 1.0;
     vec3 s = (uSunView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
-    if (within(s)) return step(min(s.z, 1.0) - 2.0 * uSlack, textureLod(uSunMap, s.xy, 0.0).r);
+    if (within(s)) return textureLod(uSunMap, vec3(s.xy, min(s.z, 1.0) - 2.0 * uSlack), 0.0);
     s = (uWideView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
-    return within(s) ? step(min(s.z, 1.0) - 0.0002, textureLod(uWideMap, s.xy, 0.0).r) : 1.0;
+    return within(s) ? textureLod(uWideMap, vec3(s.xy, min(s.z, 1.0) - 0.0002), 0.0) : 1.0;
   }
 `;
 /** The square that is worked out: its middle, half its width and how much of it one pixel is. */

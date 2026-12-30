@@ -3,6 +3,7 @@ import type { Ground } from "./hills.ts";
 import { dotsOf, PLANNED } from "./dots.ts";
 import { fittingFragment, fittingVertex, lawnFragment, lawnVertex, panelFragment, panelShadowFragment, panelShadowVertex, panelVertex, postFragment, postVertex } from "./solar-shaders.ts";
 import { fittingsOf, framed, lawnOf, lookOf, middleOf, type Owner, ownersOf, panelsOf, postsOf, shadesOf, type SolarArea, type SolarFile, type SolarPiece, type SolarPlant } from "./solar-shapes.ts";
+import { HOUSE_GONE } from "./turns.ts";
 
 export type { SolarFile, SolarPlant } from "./solar-shapes.ts";
 /** Modules that show what a plant looks like from close by: where they are, how high over the ground in meters, and which way they look, as a compass direction in degrees. */
@@ -54,7 +55,7 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
   // Grass covers the photo in a solar park, because the photo shows the real tables, from another side and with other shadows.
   const parks = file.areas.filter((a) => a.mount === "table" && a.plants.some((i) => file.plants[i].since));
   if (parks.length) {
-    const lawn = new THREE.Mesh(keep(lawnOf(parks, spot, ground)), keep(new THREE.ShaderMaterial({ defines, vertexShader: lawnVertex, fragmentShader: lawnFragment, uniforms: paint })));
+    const lawn = new THREE.Mesh(keep(lawnOf(parks, spot, ground)), keep(new THREE.ShaderMaterial({ defines, vertexShader: lawnVertex, fragmentShader: lawnFragment, uniforms: paint, ...HOUSE_GONE })));
     lawn.frustumCulled = false; lawn.renderOrder = 5.5;
     group.add(lawn);
   }

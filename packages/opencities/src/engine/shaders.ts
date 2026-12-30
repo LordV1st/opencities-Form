@@ -75,22 +75,26 @@ export const photo = /* glsl */ `
   #endif
   #endif
 `;
+/** How much of a spot the sun reaches, from a picture of depths that the graphics chip compares by itself (`sunPicture` in aside.ts). It weighs 4 x 4 of them, and the outer ones count by how far the spot sits into its cell, so an edge is a smooth line instead of steps. The chip blends 2 x 2 in one reading, so four are enough: each lies between its two rows and two columns as much closer to one as that one counts more. */
+export const sunOn = /* glsl */ `
+  float sunOn(sampler2DShadow map, vec3 s) {
+    vec2 size = vec2(textureSize(map, 0)), at = s.xy * size - 0.5, f = fract(at), a = 2.0 - f, b = 1.0 + f, low = (floor(at) - 0.5 + 1.0 / a) / size, high = (floor(at) + 1.5 + f / b) / size;
+    return (a.y * (a.x * texture(map, vec3(low, s.z)) + b.x * texture(map, vec3(high.x, low.y, s.z))) + b.y * (a.x * texture(map, vec3(low.x, high.y, s.z)) + b.x * texture(map, vec3(high, s.z)))) / 9.0;
+  }
+`;
 /** Whether the sun reaches a spot, or another building is in the way. */
 export const sunlight = /* glsl */ `
   ${skylight}
+  ${sunOn}
   #ifdef PHOTO
-  uniform sampler2D uSunMap; uniform mat4 uSunView; uniform float uShaded, uSunLift, uSlack;
+  uniform sampler2DShadow uSunMap; uniform mat4 uSunView; uniform float uShaded, uSunLift, uSlack;
   // Ground behind all that the picture holds is in the sun, unless something in the picture stands in front of it.
   #ifdef HILLS
   // On slopes, shadows can't be flattened onto the ground, so a second, wider map carries them to the edge of the city.
-  uniform sampler2D uWideMap; uniform mat4 uWideView;
+  uniform sampler2DShadow uWideMap; uniform mat4 uWideView;
   float wide(vec3 p) {
     vec3 s = (uWideView * vec4(p, 1.0)).xyz * 0.5 + 0.5;
-    if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495) return 1.0;
-    vec2 size = vec2(textureSize(uWideMap, 0)), at = s.xy * size - 0.5, f = fract(at);
-    float open = 0.0;
-    for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) open += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(min(s.z, 1.0) - 0.0002, texture2D(uWideMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
-    return open;
+    return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495 ? 1.0 : texture(uWideMap, vec3(s.xy, min(s.z, 1.0) - 0.0002));
   }
   #endif
   float unblocked(vec3 p, vec3 n) {
@@ -104,11 +108,7 @@ export const sunlight = /* glsl */ `
     float past = 1.0;
     if (uShaded < 0.5 || edge > 0.495) return 1.0;
     #endif
-    float open = 0.0;
-    // The outer samples count by how far the spot sits into its cell, so an edge is a smooth line instead of steps.
-    vec2 size = vec2(textureSize(uSunMap, 0)), at = s.xy * size - 0.5, f = fract(at);
-    for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) open += (i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0) * (j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0) * step(min(s.z, 1.0) - uSlack, texture2D(uSunMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
-    return mix(open / 9.0, past, smoothstep(0.42, 0.495, edge));
+    return mix(sunOn(uSunMap, vec3(s.xy, min(s.z, 1.0) - uSlack)), past, smoothstep(0.42, 0.495, edge));
   }
   /** The same with the shadows of trees. Call \`lookAround\` first. */
   float reached(vec3 p, vec3 n) { return unblocked(p, n) * leafy(); }

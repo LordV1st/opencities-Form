@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { aside } from "./aside.ts";
+import { aside, sunPicture } from "./aside.ts";
 import { type Ground, leanOf } from "./hills.ts";
 import { readsAstc } from "./ktx2.ts";
 import { handOver, picture } from "./pictures.ts";
@@ -173,7 +173,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   blank.needsUpdate = true;
   const small = onPhone();
   const ready = { value: 0 }, shaded = { value: 0 }, trees = { value: 0 }, woods = { value: 0 };
-  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uSunLift: { value: 1.6 }, /** How much deeper than the picture of the shadows a spot has to lie to be in one, as a share of its depth. */ uSlack: { value: SLACK }, uShaded: shaded, ...(hilly && { uWideMap: { value: blank }, uWideView: { value: new THREE.Matrix4() } }) };
+  const uniforms: Uniforms = { uPhotoNear: { value: blank }, uPhotoMid: { value: blank }, uPhotoFar: { value: blank }, uPhoto: ready, uTown: { value: town }, uOpen: { value: open }, uWidth: { value: new THREE.Vector3(...(photos ?? [1, 2, 3])) }, uNearAt: { value: new THREE.Vector2(...(spots?.near ?? [0, 0])) }, uMidAt: { value: new THREE.Vector2(...(spots?.mid ?? [0, 0])) }, uSunMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, /** How far in front of a wall the finer shadows are looked up, in meters, so that it doesn't shade itself. */ uSunLift: { value: 1.6 }, /** How much deeper than the picture of the shadows a spot has to lie to be in one, as a share of its depth. */ uSlack: { value: SLACK }, uShaded: shaded, ...(hilly && { uWideMap: { value: null }, uWideView: { value: new THREE.Matrix4() } }) };
   const defines: Record<string, number> = { PHOTO: 1, ...(hilly && { HILLS: 1 }), ...(christmas && { FESTIVE: 1 }), ...(lamps && { LAMPS: 1 }) };
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
@@ -191,7 +191,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const castShadows = (renderer: THREE.WebGLRenderer, { middle, reach }: Shade, mapName: string, viewName: string) => {
     // The sun stands far enough back for all the ground that a low one reaches in the picture, however little that is from side to side.
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize), back = WIDE * 2;
-    const target = maps.get(mapName) ?? new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) });
+    const target = maps.get(mapName) ?? sunPicture(size, THREE.UnsignedIntType);
     const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 10, back * 2), only = new THREE.Scene();
     camera.position.copy(light.uSun.value).multiplyScalar(back).add(middle);
     camera.lookAt(middle);
