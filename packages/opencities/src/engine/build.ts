@@ -265,9 +265,12 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 
   const colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) });
-  const lit = { ...light.uniforms, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uTone: tones, uHelp: helping, uWalls: colors(look.walls), uRoofs: colors(look.roofs) };
+  const uLaid = { value: null as THREE.DataArrayTexture | null }, lit = { ...light.uniforms, uLaid, uFar, uSnow: snow, uWet: rainy, uStorm: storm, uTone: tones, uHelp: helping, uWalls: colors(look.walls), uRoofs: colors(look.roofs) };
   const paintOf = (defines: Defines, show = { value: 1 }) => new THREE.ShaderMaterial({ defines: { ...defines, ...extra.defines }, vertexShader: buildingVertex, fragmentShader: buildingFragment, uniforms: { ...lit, ...extra.uniforms, uShow: show }, side: THREE.DoubleSide, transparent: show.value < 1 });
   const skins = new Map<string, THREE.ShaderMaterial>(), paintFor = (defines: Defines) => { const key = Object.keys(defines).join(), p = skins.get(key) ?? paintOf(defines); skins.set(key, p); return p; };
+  /** The paint of what is built with the picture of real bricks and tiles, and that picture on its way. */
+  const LAID: Defines = { PAINT: 1, LAID: 1 };
+  let stones: Promise<boolean> | null = null;
   /** Squares that just arrived, on their way to fully visible. */
   const arriving = new Set<Standing>();
   const makeStanding = ({ make, defines, model }: House, fresh: boolean, measure: boolean, /** The same shape as `make` and `compactOf` give, if the helper made it. */ made?: THREE.BufferGeometry): Standing => {
@@ -537,9 +540,20 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     closeUp: {
       scene, small: detail.small, skin: { defines: extra.defines, uniforms: { ...lit, ...extra.uniforms } },
       swap(index: number, detailed: boolean) { if (closed) return; if (detailed) hidden.add(index); else hidden.delete(index); const m = landmarks.get(index); if (m) m.visible = !detailed; },
-      /** Puts up sections that belong to no building of the map, and gives a way to take them down. The shadows follow with `shade`. With `fresh` they fade in, as a new square does. */
-      raise(parts: Part[], { known = 0, fresh = false } = {}) {
-        const own = stand({ make: () => partGeometry(parts, () => known, ground, look.glass), defines: { PAINT: 1 } }, fresh);
+      /** Brings the picture of real bricks and tiles, once, gets the graphics chip ready to draw them, and says whether it is here. */
+      stones: (renderer: THREE.WebGLRenderer) => (stones ??= (async () => {
+        const { pictureOfStones } = await import("./laid.ts"), picture = await pictureOfStones(detail.small);
+        if (closed) { picture.dispose(); return false; }
+        uLaid.value = picture;
+        // One that fades in and one that stands. three.js looks at the shape too, and takes one without corners for another program.
+        const both = new THREE.Group(), shape = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
+        for (const paint of [paintOf(LAID, { value: 0 }), paintFor(LAID)]) both.add(new THREE.Mesh(shape, paint));
+        await renderer.compileAsync(both, new THREE.PerspectiveCamera(), scene).catch(() => {});
+        return true;
+      })().catch(() => { stones = null; return false; })),
+      /** Puts up sections that belong to no building of the map, and gives a way to take them down. The shadows follow with `shade`. With `fresh` they fade in, as a new square does. With `pictured` their bricks and tiles come from the picture that `stones` brought. */
+      raise(parts: Part[], { known = 0, fresh = false, pictured = false } = {}) {
+        const own = stand({ make: () => partGeometry(parts, () => known, ground, look.glass), defines: pictured ? LAID : { PAINT: 1 } }, fresh);
         return () => { if (!closed) takeDown(own); };
       },
       /** Puts up all sections of a building in place of its simple version. */
@@ -735,6 +749,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       past?.dispose();
       traffic.dispose();
       garlands?.dispose();
+      uLaid.value?.dispose();
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.LineSegments) {
           o.geometry.dispose();

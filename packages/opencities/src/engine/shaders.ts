@@ -1,5 +1,6 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
 import { clouds, floorShader } from "./floor-shader.ts";
+import { stoneOf, stones } from "./laid-shader.ts";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
 
@@ -150,13 +151,21 @@ export const buildingFragment = /* glsl */ `
   float band(float x, float a, float b, float w) { w = max(w, 0.001); return (upTo(x + w * 0.5, a, b) - upTo(x - w * 0.5, a, b)) / w; }
   // 1 inside a rectangle and 0 outside, with a soft edge, for a spot counted from its lower left corner.
   float inside(vec2 spot, vec2 size, vec2 blur) { vec2 on = smoothstep(-blur, blur, spot) * smoothstep(-blur, blur, size - spot); return on.x * on.y; }
-  // Bricks of 24 by 7 centimeters, each row half a brick farther along. Every one is a little different, and pale joints lie between them. From far away only their mean is left. A pixel is this many meters wide and high.
-  vec3 bricks(vec3 paint, vec2 meters, vec2 pixel, float seed) {
-    const vec2 ONE = vec2(0.25, 0.0833);
-    vec2 at = meters / ONE, px = pixel / ONE;
+  #ifdef LAID
+  ${stones}
+  #endif
+  // Bricks of 24 by 7 centimeters, each row half a brick farther along. Every one is a little different, and pale joints lie between them. From far away only their mean is left. dx and dy are how far it is in meters from pixel to pixel.
+  vec3 bricks(vec3 paint, vec2 meters, vec2 dx, vec2 dy, float seed) {
+    const vec2 ONE = vec2(0.25, 0.0833), JOINT = vec2(0.045, 0.14);
+    vec2 at = meters / ONE, px = (abs(dx) + abs(dy)) / ONE;
     at.x += 0.5 * mod(floor(at.y), 2.0);
-    float size = max(px.x, px.y), joint = 1.0 - (1.0 - band(at.x, 0.0, 0.045, px.x)) * (1.0 - band(at.y, 0.0, 0.14, px.y));
+    float size = max(px.x, px.y), joint = 1.0 - (1.0 - band(at.x, 0.0, JOINT.x, px.x)) * (1.0 - band(at.y, 0.0, JOINT.y, px.y));
+    #ifdef LAID
+    // The row shifts the spot but not how fast it changes.
+    paint *= stoneAt(${stoneOf("brick")}, floor(at) + floor(seed * 90.0), (fract(at) - JOINT) / (1.0 - JOINT), dx / ONE, dy / ONE);
+    #else
     paint *= 1.0 + (0.42 * (hash(vec3(floor(at), seed)) - 0.5) * (1.0 - smoothstep(0.35, 1.1, size)) + 0.1 * (hash(vec3(floor(at / vec2(3.0, 5.0)), seed + 2.0)) - 0.5) * (1.0 - smoothstep(1.2, 3.5, size)));
+    #endif
     return mix(paint * 0.94, vec3(0.64, 0.61, 0.57), 0.42 * joint);
   }
   ${clouds}
@@ -205,10 +214,16 @@ export const buildingFragment = /* glsl */ `
         float size = max(px.x, px.y);
         if (min(paint.r, min(paint.g, paint.b)) > 0.5) paint *= 1.03 - 0.2 * band(at.x / 0.9, 0.0, 0.12, px.x / 0.9);
         else {
+          #ifdef LAID
+          // Tiles from a picture lie one right below the other, and each row throws a shadow on the next.
+          vec2 one = at / vec2(0.3, 0.36);
+          paint *= stoneAt(${stoneOf("tile")}, floor(one) + floor(seed * 90.0), fract(one), dFdx(one), dFdy(one)) * (1.05 - 0.45 * band(one.y, 0.0, 0.07, px.y / 0.36));
+          #else
           float row = at.y / 0.36, line = at.x / 0.3 + 0.5 * mod(floor(row), 2.0), one = hash(vec3(floor(line), floor(row), seed)), some = hash(vec3(floor(at.x / 1.5), floor(at.y / 1.08), seed));
           paint *= 1.07 - 0.26 * band(row, 0.0, 0.27, px.y / 0.36);
           paint *= 1.0 - 0.16 * band(line, 0.0, 0.16, px.x / 0.3) * (1.0 - smoothstep(0.08, 0.2, size));
           paint *= 1.0 + 0.17 * (one - 0.5) * (1.0 - smoothstep(0.1, 0.3, size)) + 0.09 * (some - 0.5) * (1.0 - smoothstep(0.4, 1.1, size));
+          #endif
         }
         float edge = max(px.y, 0.03), shown = 1.0 - smoothstep(0.5, 1.6, size);
         paint *= 1.0 + 0.22 * shown * (1.0 - smoothstep(0.24, 0.24 + edge, below / lean)) - 0.16 * shown * smoothstep(0.24, 0.24 + edge, below / lean) * (1.0 - smoothstep(0.34, 0.34 + edge * 1.5, below / lean));
@@ -222,7 +237,7 @@ export const buildingFragment = /* glsl */ `
     else if (facade > 3.5) {
       float w = fwidth(vWall.y / 0.6);
       if (facade < 4.5) paint *= 1.0 - 0.3 * band(vWall.y / 0.6, 0.0, 0.45, w);
-      if (facade > 6.5) { vec2 meters = vec2(dot(vPos.xz, normalize(vec2(-n.z, n.x))), vWall.y); paint = bricks(paint, meters, fwidth(meters), seed); }
+      if (facade > 6.5) { vec2 meters = vec2(dot(vPos.xz, normalize(vec2(-n.z, n.x))), vWall.y); paint = bricks(paint, meters, dFdx(meters), dFdy(meters), seed); }
     } else {
       // Taller buildings have a higher ground floor. The rest divides into whole floors under the parapet.
       float base = tall > 12.0 ? 4.6 : 0.0, top = tall > 7.0 ? 1.2 : 0.3;
@@ -266,7 +281,7 @@ export const buildingFragment = /* glsl */ `
       float close = 0.0;
       #ifndef MODEL
       // The way along the wall in which its bays count up, and how many meters a pixel covers along it and up.
-      vec2 side = vec2(n.z, -n.x), run = vec2(dot(vAway.xz, side), at.x), dx = dFdx(run), dy = dFdy(run), pm = vec2(abs(dx.x) + abs(dy.x), fwidth(vWall.y));
+      vec2 side = vec2(n.z, -n.x), run = vec2(dot(vAway.xz, side), at.x), dx = dFdx(run), dy = dFdy(run), lifts = vec2(dFdx(vWall.y), dFdy(vWall.y)), pm = abs(vec2(dx.x, lifts.x)) + abs(vec2(dy.x, lifts.y));
       if (dx.x * dx.y + dy.x * dy.y < 0.0) side = -side;
       // Only a pane in a gable counts its bay below 0 on an upright wall.
       bool attic = facade > 0.5 && facade < 1.5 && at.x < 0.0 && at.x > -1.0 && abs(n.y) < 0.02;
@@ -287,7 +302,7 @@ export const buildingFragment = /* glsl */ `
         if (!attic && pane < 0.999 && abs(n.y) < 0.02) {
           vec2 meters = vec2(dot(vPos.xz, side), vWall.y);
           // The material isn't known, only the color. Where that was recorded, a dark red or brown wall counts as brick. That color is the mean of bricks and joints, so the bricks alone are a little redder.
-          if (known && paint.b < 0.68 * paint.r && dot(paint, vec3(0.3, 0.59, 0.11)) < 0.42) wall = bricks(max(paint * 0.5, (paint - vec3(0.048, 0.046, 0.043)) / 0.87), meters, pm, seed);
+          if (known && paint.b < 0.68 * paint.r && dot(paint, vec3(0.3, 0.59, 0.11)) < 0.42) wall = bricks(max(paint * 0.5, (paint - vec3(0.048, 0.046, 0.043)) / 0.87), meters, vec2(dx.x, lifts.x), vec2(dy.x, lifts.y), seed);
           else {
             // Plaster: faint stains, a darker foot where rain splashes up, and a fine grain.
             wall *= (1.0 + 0.07 * (cloud(meters * vec2(1.3, 0.35) + seed) - 0.5)) * (1.0 - 0.22 * (1.0 - smoothstep(0.32 - pm.y, 0.36 + pm.y, vWall.y)));

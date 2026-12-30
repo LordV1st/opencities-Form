@@ -20,7 +20,7 @@ const STEP = FLOOR_PIXEL * FLOOR_TILE;
 const PIECES = Math.round((GREEN.size * GREEN.side) / STEP), LEAVES = STEP / GREEN.size, KEPT = 9, TIMES = 3;
 
 /** The pixels of a picture. */
-async function pixelsOf(from: string) {
+export async function pixelsOf(from: string) {
   const image = new Image();
   image.src = from;
   await image.decode();
@@ -32,7 +32,8 @@ async function pixelsOf(from: string) {
   sheet.width = 0;
   return { data, width, height };
 }
-const stack = (data: Uint8Array, side: number, format: THREE.PixelFormat) => Object.assign(new THREE.DataArrayTexture(data, side, side, Object.keys(FLOORS).length), { format, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
+/** Pictures that lie one below the other, as the layers of a texture. */
+export const stack = (data: Uint8Array, side: number, format: THREE.PixelFormat, layers = Object.keys(FLOORS).length) => Object.assign(new THREE.DataArrayTexture(data, side, side, layers), { format, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true });
 /** What stands in for a texture until someone comes close, so nobody else needs room for it. */
 const EMPTY = () => new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1);
 

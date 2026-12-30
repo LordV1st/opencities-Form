@@ -110,8 +110,8 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
   return all.done();
 }
 
-/** What the paint of a shape has to know: whether it brings its own colors, and whether it is a landmark's own model. */
-export type Defines = { PAINT?: number; MODEL?: number };
+/** What the paint of a shape has to know: whether it brings its own colors, whether it is a landmark's own model, and whether its bricks and tiles come from a picture. */
+export type Defines = { PAINT?: number; MODEL?: number; LAID?: number };
 /** Some of what stands on a square: how to make its shape, and which landmark it is, where it is one. */
 export type House = { make: () => THREE.BufferGeometry; defines: Defines; model?: number };
 /** What all houses of a map share. */
