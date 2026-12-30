@@ -125,6 +125,23 @@ const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
 /** What the sheet says, and the button of the weather. */
 const words = () => page.evaluate(() => document.querySelector("#sheet:not([hidden])")?.innerText ?? ""), sky = () => page.textContent("#weather span");
+/** The slider of the wind turbines goes from today to what somebody only applied for, and back. */
+const windPlan = async () => {
+  const planned = () => page.evaluate(() => { const { all, status } = window.oelde.turbines(), seen = new Set(status().filter((s) => s.shows > 0.5).map((s) => s.id)); return all.filter((t) => seen.has(t.id) && !t.since).map((t) => (t.permit ? "permit" : "asked")); });
+  const step = async (to) => {
+    expect(await pull(to), "The slider of the wind turbines is made anew under the finger");
+    // They fade in over a few pictures, and without a graphics card each of those can take a second. So wait until none is halfway any more.
+    await page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
+    await page.waitForFunction(() => window.oelde.turbines().status().every((s) => s.shows === 0 || s.shows === 1), null, { timeout: 60_000 }).catch(() => wrong.push("Planned wind turbines stop halfway while they fade"));
+  };
+  expect(!(await planned()).length, "Planned wind turbines show before anyone asks");
+  await step(1); const allowed = await planned();
+  expect(allowed.length && !allowed.includes("asked") && /genehmigt/.test(await words()), "The first step of the wind turbines doesn't show the ones with a permit");
+  await step(await page.evaluate(() => Number(document.querySelector("#sheet input[type=range]").max))); const all = await planned();
+  expect(all.length > allowed.length && all.includes("asked") && /ist offen/.test(await words()), "The last step of the wind turbines doesn't show what somebody applied for");
+  await wait(3000); await shot("windplan");
+  await step(0); expect(!(await planned()).length, "Planned wind turbines stay after the slider went back to today");
+};
 /** Waits until everything that the view needs is there. */
 const calm = () => page.evaluate(() => { window.calm = 0; }).then(() => page.waitForFunction(() => { const s = window.oelde.groundStatus(), trees = JSON.stringify(window.oelde.treeStatus()); window.calm = s && !s.waiting && s.ready[2] && trees === window.trees ? window.calm + 1 : 0; window.trees = trees; return window.calm > 4; }, null, { timeout: 240_000, polling: 500 }));
 /** A finger that moves to the side, by so many pixels, over the map or what someone sees on foot. */
@@ -1238,6 +1255,7 @@ if (what === "nah") {
   const layer = { wind: "turbines", solar: "solar", strom: "power" }[kind];
   await page.goto(`${home}/#thema=${kind}`);
   await page.waitForFunction((layer) => window.oelde && window.oelde[layer]() && window.oelde.treeStatus()?.squares, layer, { timeout: 240_000 });
+  if (kind === "wind" && part === 1) await windPlan();
   const all = await page.evaluate((layer) => window.oelde[layer]().all.map(({ id, model, number }) => ({ id, name: model ?? number ?? id })), layer);
   /** Presses a button of the open card, waits until the view is there and says how a spot shows, and whether the page covers it. */
   const come = (name, spot) => page.evaluate(async ({ name, spot }) => {
@@ -3062,6 +3080,7 @@ if (what !== "quer") {
   await theme("Windräder");
   expect(await page.evaluate(() => document.querySelector("#title").textContent === "Windräder" && document.querySelectorAll("#chips .on").length === 1 && document.querySelector("#chips .on").textContent === "Windräder"), "The wind turbines don't take the place of the fields");
   await shot("thema-wind");
+  await windPlan();
   await press("#page .pair button");
   await wait(8000);
   await shot("windrad");

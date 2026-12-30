@@ -141,7 +141,7 @@ export function powerOf({ file, low, ground, scene, uniforms, scale, dense, spot
   const route = cords(keep(new THREE.ShaderMaterial({ vertexShader: routeVertex, fragmentShader: routeFragment, uniforms: paint, transparent: true, depthWrite: false, side: THREE.DoubleSide })), spans.length, 21);
   route.lay(spans.map((s) => [s.from, s.to, s.sag, 0, 1, 1, s.paint, 0]));
   route.mesh.visible = false;
-  const dots = keep(dotsOf({ dots: every.map((s) => ({ at: new THREE.Vector3(s.x, s.foot + (s.pylon.tall ?? 0) + 5, s.z), wide: s.paint ? 9 : 11, planned: false, ink: PAINTS[s.paint][1] })), from: [450, 900], dense: uDense, asked: uAsked, show: { value: 1 } }));
+  const dots = keep(dotsOf({ dots: every.map((s) => ({ at: new THREE.Vector3(s.x, s.foot + (s.pylon.tall ?? 0) + 5, s.z), wide: s.paint ? 9 : 11, ink: PAINTS[s.paint][1] })), from: [450, 900], dense: uDense, asked: uAsked }));
   group.add(dots.points);
 
   const eye = new THREE.Vector3(Infinity, 0, 0), sun = new THREE.Vector3(), farFrom = (s: Standing, p: THREE.Vector3) => Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z);

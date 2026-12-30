@@ -173,10 +173,10 @@ const cypress: Look = ({ back, front: to, wide, low, high, rack }) => [
   ...put(vents(wide - 1.2, low + 1.3, high - 0.6, undefined, 0.2, 0.08), 0, 0, back, Math.PI), [box(wide - 0.8, rack + 0.02, 2.6, 0, high + rack / 2 - 0.01, back + 2.3), WHITE], [box(wide - 1.1, 0.04, 2.3, 0, high + rack, back + 2.3), "#5b6468"],
   ...hatch(0, high - 0.03, 0.4, 1.2), ...hatch(0, high - 0.02, -4.4, 1.6), ...rail(wide - 1, high, -3.2, -0.6, 0.9), ...mast(0, high + rack, back + 1.2, 1.4),
 ];
-/** The Enercon E-160: a long flat box behind a short drum, with red sides. */
-const e160: Look = ({ back, front: to, wide, low, high, thick }) => [
+/** The Enercon E-160 and E-175: a long flat box behind a short drum, with red sides. */
+const e160: Look = ({ back, front: to, wide, low, high, thick, ring = thick + 0.45 }) => [
   shell([{ z: back, wide: wide - 0.1, low: low + 0.05, high, soft: 0.1 }, { z: to - 1.2, wide, low, high, soft: 0.1 }, { z: to - 0.9, wide: wide - 1, low: low + 0.1, high: high - 0.1, soft: 0.5 }]),
-  turned([[to - 1, thick + 0.3], [to - 0.9, thick + 0.45], [to + 0.5, thick + 0.45], [to + 0.6, thick + 0.3], [to + 0.6, 0]], GREY, 36),
+  turned([[to - 1, 0], [to - 1, ring - 0.15], [to - 0.9, ring], [to + 0.5, ring], [to + 0.6, ring - 0.15], [to + 0.6, 0]], GREY, 36),
   ...both(wide / 2, (x) => [front(to - back - 1.7, low + 0.9, high - 0.12, 0.015, RED, 0, x((back + to - 1.2) / 2)), ...[-7.4, -4.6, -1.8, 0.9].map((z) => line(x(z), low + 0.05, x(z), high - 0.05, 0.02, METAL, 0.025)), ...[-8.8, -6].flatMap((z) => put(vents(1.6, low + 0.15, low + 0.75, METAL, 0.12), x(z), 0, 0))]),
   ...put(vents(wide - 0.8, low + 0.5, high - 0.4, METAL, 0.18, 0.08), 0, 0, back, Math.PI), ...hatch(0, high - 0.02, -0.6, 1.4), ...hatch(-1.2, high - 0.02, -5, 1.2), ...hatch(1.2, high - 0.02, -5, 1.2), ...rail(wide - 0.4, high, back + 0.3, to - 1.5, 0.9), ...mast(0, high, back + 0.6, 2),
 ];

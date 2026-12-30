@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
-import { dotsOf } from "./dots.ts";
+import { dotsOf, PLANNED } from "./dots.ts";
 import { fittingFragment, fittingVertex, lawnFragment, lawnVertex, panelFragment, panelShadowFragment, panelShadowVertex, panelVertex, postFragment, postVertex } from "./solar-shaders.ts";
 import { fittingsOf, framed, lawnOf, lookOf, middleOf, type Owner, ownersOf, panelsOf, postsOf, shadesOf, type SolarArea, type SolarFile, type SolarPiece, type SolarPlant } from "./solar-shapes.ts";
 
@@ -109,8 +109,11 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
   });
   // A plant's dot stands over its spot, a little above the modules there.
   const ABOVE = 8;
-  const dots = keep(dotsOf({ dots: file.plants.map((p, i) => { const [x, z] = spot(p.at); return { at: new THREE.Vector3(x, samples[i].middle.y + ABOVE, z), wide: dotOf(p.kw), planned: !p.since }; }), from: [420, 900], dense: uDense, asked: uOn, show: uShow }));
+  const dots = keep(dotsOf({ dots: file.plants.map((p, i) => { const [x, z] = spot(p.at); return { at: new THREE.Vector3(x, samples[i].middle.y + ABOVE, z), wide: dotOf(p.kw), ...(!p.since && { ink: PLANNED }) }; }), from: [420, 900], dense: uDense, asked: uOn }));
   group.add(dots.points);
+  /** Shows as much of the dots over plants that aren't built yet as of their modules. */
+  const reveal = () => file.plants.forEach((p, i) => { if (!p.since) dots.reveal(i, uShow.value); });
+  reveal();
 
   let chosen: number | null = null, on = false, wanted = false;
   const toward = (u: { value: number }, to: number, by: number) => { u.value += Math.sign(to - u.value) * Math.min(by, Math.abs(to - u.value)); };
@@ -133,11 +136,12 @@ export function solarOf({ file, ground, scene, defines, uniforms, dense, spot, l
     /** Makes the plants stand out, with a dot over each one, while people look at them. The chosen one is let go with them. */
     show(next: boolean) { on = next; if (!on && chosen !== null) this.choose(null); if (still) uOn.value = Number(on); wake(); },
     /** Shows or hides the plants that aren't built yet. */
-    plan(next: boolean) { wanted = next && Boolean(planned); if (still) uShow.value = Number(wanted); if (!wanted && chosen !== null && !file.plants[chosen].since) this.choose(null); wake(); },
+    plan(next: boolean) { wanted = next && Boolean(planned); if (still) { uShow.value = Number(wanted); reveal(); } if (!wanted && chosen !== null && !file.plants[chosen].since) this.choose(null); wake(); },
     all: () => file.plants.map((_, i) => facts(i)),
     step(dt: number, eye: THREE.Vector3) {
       uDense.value = dense();
-      toward(uOn, Number(on), dt * 3); toward(uShow, Number(wanted), dt * 2.5);
+      toward(uOn, Number(on), dt * 3);
+      if (uShow.value !== Number(wanted)) { toward(uShow, Number(wanted), dt * 2.5); reveal(); }
       dots.points.visible = uOn.value > 0.01;
       if (planned) planned.mesh.visible = uShow.value > 0.01;
       for (const { mesh, box } of posts) mesh.visible = box.distanceToPoint(eye) < POSTS_FROM;
