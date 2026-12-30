@@ -361,7 +361,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #page strong{display:block;color:var(--brick)}
 .badge{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;color:#fff}
 .badge svg{width:22px;height:22px}
-#title .badge{width:30px;height:30px}
+#title .badge{width:30px;height:30px;margin:-1px 0}
 #page button,#page .list>a,#page .pair>a{background:#f3e3cb;color:var(--ink)}
 /* The ring says it too, for those who hardly see gold beside beige. */
 #page button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 2px var(--ink)}
