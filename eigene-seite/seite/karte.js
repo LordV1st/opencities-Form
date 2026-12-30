@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, about, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
+import { $, about, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, lazy, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
 import { bars, buttons, details, gauge, items, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS, OFFERED } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
@@ -240,6 +240,9 @@ const view3d = async (load, what) => { try { await (await load())({ ...what, cit
 const lookAround = (what) => view3d(async () => (await import("./rundum.js")).lookAround, what);
 /** The globe, with Oelde where it was that many million years ago. */
 const openGlobe = (ago) => view3d(async () => (await import("./globus.js")).openGlobe, { ago });
+/** The real stars, planets and moon. They come with the first night on the map, or as soon as someone looks around. Without them the sky has stars of its own. */
+let stars = null;
+const starry = lazy(async () => { const { starSky } = await import("./sternhimmel.js"); await starSky.mount(city); return (stars = starSky); }), withStars = () => starry().catch((error) => { console.error(error); return null; });
 /** The phone as a window, from himmel.js for the map and from handy.js for whoever walks: the view goes where it points. */
 let skies = null, stroll = null;
 const forSky = async () => { [{ heaven: skies }] = await Promise.all([import("./himmel.js"), import("./handy.js")]); }, forWalk = async () => { ({ strolling: stroll } = await import("./handy.js")); };
@@ -557,7 +560,8 @@ $("peek").onclick = async () => {
   const theme = active?.raise ? active : null;
   clear(); flight++; letGo();
   skies.start({
-    city, hint, toast, beyond, planes: Boolean(theme),
+    city, hint, toast, beyond, planes: Boolean(theme), sky, stars: theme ? null : withStars(),
+    behind: () => (daytime.live && daytime.word === "Nacht" && weather.clouds > 0.6 ? "Über Oelde sind gerade Wolken. Die Karte zeigt, was dahinter steht." : ""),
     // The compass has learned north by now, so the view is there at once.
     phone: (viewer) => { self.viewer = viewer; viewer.onSpot(self); if (self.pose) viewer.onPose(self.pose); return () => { self.viewer = null; }; },
     done: (id) => {
@@ -596,7 +600,7 @@ $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
 $("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
-const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); };
+const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); if (stars) stars.fresh(); else if (city && daytime.word === "Nacht") void withStars(); };
 $("light").onclick = () => daytime.turn();
 shine();
 // Whoever held the map still doesn't want its shadows to move either.
@@ -866,7 +870,9 @@ $("gaze").onclick = async () => {
   if (stroll?.on) return stroll.stop();
   if (!(await windowed(forWalk)) || stroll.on) return;
   $("gaze").setAttribute("aria-pressed", true);
-  stroll.start({ city, me, hint, toast, done: () => { $("gaze").setAttribute("aria-pressed", false); hint(); } });
+  // The sky over them has its names until they look over their shoulder again.
+  void withStars().then((sky) => { if (stroll.on) sky?.look(true); });
+  stroll.start({ city, me, hint, toast, done: () => { stars?.look(false); $("gaze").setAttribute("aria-pressed", false); hint(); } });
 };
 $("gaze").hidden = !carried;
 $("hover").onclick = () => me?.hover();

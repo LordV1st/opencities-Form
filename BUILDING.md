@@ -930,13 +930,26 @@ People usually stay about 90 meters above the houses. A page that has small thin
 ## Time of day
 
 - **All light comes from one set of values.** `engine/light.ts` holds the colors and sun position for each time, and every shader reads them. Don't write a sun direction or light color into a shader.
-- **A page can ask for any moment.** `time()` on the running city, and the option `time`, take one of the five names or where the sun stands, such as `{ up: 4.5, toward: 228 }` in degrees. `hourOf` in `light.ts` then mixes the named lights by the height of the sun, with one for the blue of dusk between sunset and night. So a change to a named light changes the moments around it too. Working out the sun is up to the page, as `eigene-seite/seite/licht.js` does.
+- **A page can ask for any moment.** `time()` on the running city, and the option `time`, take one of the five names or where the sun stands, such as `{ up: 4.5, toward: 228 }` in degrees. `hourOf` in `light.ts` then mixes the named lights by the height of the sun, with one for the blue of dusk between sunset and night. So a change to a named light changes the moments around it too. Working out the sun is up to the page, as `eigene-seite/seite/licht.js` does. With a `moon` beside it, `{ up, toward, lit }`, the night has its light from there. Without one, a full moon hangs in the same spot all night.
 - **Drawing all shadows again is the expensive part.** While the sun moves on a little, as under a slider, they go along at most every 0.15 seconds, and the sky gets a small picture instead of a fine one. After a jump, both fade out and in again.
 - **The sun's light never sits very low.** Shadows get longer without limit as it drops, so sunrise and sunset light comes from higher than the sun you see.
 - **Draw the sky from `disc`, not `sun`.** The first frame and devices without half-float color targets use the gradient. Fade the drawn air into that same horizon so it meets the haze, and apply the film curve only to the dome, never the whole city. The picture's alpha is how much sunlight or starlight gets through.
 - **Count sky textures separately.** `speed` counts shapes, not the two RGBA16F pictures. At 2048 by 512 they take 16 MiB together (4 MiB at 1024 by 256). Check frame time during the redraw, not just during the 40 seconds of rest. With reduced motion, draw one complete picture when ready and when the hour changes: there may be no next frame.
 - **See-through layers draw after solid ones, whatever their order number.** A glow on the ground needs the depth test, or it paints over whatever stands on it.
 - **Which windows, lamps and crowns are lit is made up.** They aren't records of the real buildings.
+
+## The real night sky
+
+Every place has a sky full of made-up stars. A page that knows better gives its chart to `city.firmament(chart)`, as `eigene-seite/seite/sternhimmel.js` does, and from the first `show` on the real one takes over.
+
+- **The viewer doesn't know what time it is.** The page works out where the moon, the planets and the space station stand and hands over arrows to the east, to the north and up. The stars never change: they are in the chart as they stood in the year 2000, and one `frame` turns all of them. So a moment costs a few numbers.
+- **Work it out yourself, and compare it.** The short formulas in `gestirne.js` are within 0.1° of Horizons, the service of NASA's Jet Propulsion Laboratory, and `sterne.test.mjs` keeps its numbers. A phone's compass is off by 5° and more anyway.
+- **It is drawn right after the sky, without a depth test,** so houses, trees and hills cover it by themselves. The materials aren't `transparent`, because see-through things come last, over the houses.
+- **Light adds to the sky, and clouds take it away.** `painted` in `sky.ts` says how much of it gets through in a direction. While someone looks for a star with their phone, `through` lets it shine through the clouds, and the page has to say so.
+- **The moon is six times as wide as in the real sky,** or nobody finds it on a phone. Say that on the page too. Its bright side comes from the real way to the sun, so it also leans the right way.
+- **A line from one direction to another can pass behind the camera.** `lineVertex` cuts it off there. Without that, it crosses the whole picture.
+- **Names share one picture and take turns.** They are placed anew for each picture, the most important first, and one without room fades away. What someone aims at always has its name.
+- **Not every list of stars is free.** For ESA's Hipparcos and Yale's Bright Star Catalogue nobody clearly says so. Wikidata has the same stars under CC0, with some mistakes that `eigene-seite/sterne.mjs` sorts out.
 
 ## Speed
 

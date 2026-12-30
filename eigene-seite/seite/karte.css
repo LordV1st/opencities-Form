@@ -203,6 +203,10 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 #sky p:has(+p:empty){min-height:48px;white-space:normal}
 #sky p+p:empty{display:none}
 #sky small{display:block;margin:4px 0 0;font-size:12px}
+/* What there is to find in the sky. The row goes on beyond the edge, and a finger pulls it along. */
+#finds{display:flex;gap:8px;margin:10px -14px 0;padding:3px 14px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+#finds button{display:grid;flex:none;align-content:center;min-height:48px;padding:0 12px;line-height:1.2;text-align:left}
+#finds small{margin:0;font-weight:400}
 #sky .pair{margin-top:10px}
 #shot{width:min(860px,calc(100vw - 24px))}
 #print{display:block;max-width:100%;max-height:calc(100dvh - 240px);margin:8px auto 12px;border-radius:8px;box-shadow:var(--shade)}

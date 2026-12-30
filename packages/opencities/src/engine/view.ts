@@ -269,6 +269,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let wanting: import("./pillars.ts").Pillar[] | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
   let flights: import("./planes.ts").Plane[] | null = null;
+  let firmament: import("./firmament.ts").Firmament | null = null, /** How often a page has asked for the real sky, so that only the last chart counts. */ charted = 0;
   /** The streams of lights that the page wants to see, also while their code still loads, and whether they go the other way. */
   let flowing: Pick<import("./streams.ts").Host, "list" | "roads"> | null = null, backward = false;
   /** The same for the roofs that the page wants in colors. */
@@ -1281,6 +1282,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         }
       }
     }
+    if (firmament?.step(dt, camera)) wake();
     city.pictures.update(renderer, dt, place.center[0], still, wake, flow);
     // Other traffic still moves, but not through the car that the view follows.
     city.avoid(steered());
@@ -1724,6 +1726,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     wash?.dispose();
     pillars?.dispose();
     planes?.dispose();
+    firmament?.dispose();
     streams?.dispose();
     fauna?.dispose();
     roofPaint?.dispose();
@@ -2336,6 +2339,19 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (next.list !== undefined && planes.set(flights)) onPlane?.(null);
       if (next.mark !== undefined) planes.choose(next.mark);
       if (next.choose) takePlane(next.choose);
+    },
+    /**
+     * The real sky at night, from a chart of the stars that the page brings along: see `Chart` in firmament.ts. What comes back takes where
+     * everything stands with `show` and how it looks with `dress`, so the page works out the moment, and the viewer knows nothing about the
+     * clock. Until the first `show`, and after null, the sky has stars of its own. For the light of the real moon, give it to `time()` too.
+     */
+    async firmament(chart: import("./firmament.ts").Chart | null) {
+      firmament?.dispose(); firmament = null;
+      const mine = ++charted;
+      if (!chart) return null;
+      const { firmamentOf } = await import("./firmament.ts");
+      if (gone() || mine !== charted) return null;
+      return (firmament = firmamentOf({ chart, scene: city.scene, sky: city.pictures.uniforms, uniforms: { ...city.skin.uniforms, ...city.light }, scale: city.scale, dense, still, wake }));
     },
     /** Where each of them is drawn right now, and which one is chosen, or null while nobody sees any. */
     planeStatus: () => { const now = planes?.status(); return now ? { ...now, all: now.all.map((p) => ({ ...p, at: latLon(p.x, p.z) })) } : null; },

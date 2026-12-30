@@ -61,6 +61,8 @@ export const weather = {
   light,
   /** The button makes room while someone walks. */
   walking(on) { walks = on; show(); },
+  /** How much of the sky is full of clouds right now, from 0 to 1, or nothing while nobody knows. */
+  get clouds() { return now()?.clouds / 100; },
   /** Opens the page, on a phone always as low as at first, because people look at the map while they pull the slider. */
   open() { if (sheet.page?.id !== page.id) sheet.push({ ...page }, true); },
   toggle() { if (sheet.page?.id === page.id) sheet.close(); else this.open(); },
