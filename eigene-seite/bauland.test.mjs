@@ -6,6 +6,7 @@ import { away, inside, squareMeters } from "../packages/opencities/src/builder/g
 import { HEDGES } from "../packages/opencities/src/engine/hedge-kinds.ts";
 import { KINDS, FLOOR, partsOf } from "../site/scripts/art/oelde-musterhaeuser.mjs";
 import { edgesOf, HIGH, LOW, within } from "./bauland.mjs";
+import { bauland } from "./seite/themen/bauland.js";
 import { cardOf, coverOf, draftOf, EXTRA, HOUSES, LIMITS, PAINT, plotsOf, RULES, TILES, WALLS, ZONES, zoneRules } from "./seite/bauland.js";
 
 const json = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), data = { ...json("bauland.json"), ...json("bauland-haeuser.json") }, plan = json("bauland-plan.json");
@@ -134,6 +135,10 @@ test("bauland.json and bauland-haeuser.json were made after the last change to t
   assert.deepEqual(data.kinds, JSON.parse(JSON.stringify(partsOf())), "run node eigene-seite/bauland.mjs");
   assert.equal(data.free, plan.free.day); assert.deepEqual(Object.fromEntries(data.plots.filter((p) => p.euro).map((p) => [p.nr, p.euro])), plan.free.plots);
   for (const h of data.houses) for (const kind of h.kinds) assert.ok(data.kinds[kind], kind);
+});
+
+test("nobody is led to a free plot before the list is here", () => {
+  assert.equal(bauland.next({}, () => 0), null); assert.equal(bauland.panel({}, {}).none, true); assert.equal(bauland.front(() => 0), undefined);
 });
 
 test("a house is painted in the colors that the plan allows", () => {

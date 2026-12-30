@@ -1,10 +1,9 @@
 import * as THREE from "three";
-import { type Draft, type DraftHouse, groundOfDraft, housesOf } from "./draft-shapes.ts";
+import { type Draft, type DraftHouse, groundOfDraft, housesOf, largeOf } from "./draft-shapes.ts";
 import { draftFragment, draftVertex, stemFragment, stemVertex } from "./draft-shaders.ts";
 import { HEDGES } from "./hedge-kinds.ts";
 import { hedgesOf } from "./hedges.ts";
 import type { Ground } from "./hills.ts";
-import { pairs } from "./facades.ts";
 import type { Part } from "./parts.ts";
 
 type Host = {
@@ -18,11 +17,6 @@ type Host = {
 };
 /** How many houses are made in one step, how many seconds the ground takes to fade in, and from how many meters hedges and small trees show. */
 const STEP = 8, FADE = 0.7, HEDGE = 420;
-/** Walls that stop someone who walks: at least so many square meters, and starting below so many meters. */
-const WALL = 1.2, HEAD = 2;
-
-/** How many square meters a section covers. */
-const areaOf = (p: Part) => Math.abs(THREE.ShapeUtils.area(pairs(p.slice(10) as number[])));
 /** Where the houses stand, without their colors. */
 const placesOf = (houses: DraftHouse[]) => JSON.stringify(houses.map(({ kinds, at, turn, flip }) => [kinds, at, turn, flip]));
 
@@ -49,13 +43,13 @@ export function draftOf({ draft, ground, scene, uniforms, defines, small, spot, 
 
   let up: (() => void)[] = [], round = 0, standing = 0, wanted = draft.houses.length, walls: Part[] = [], /** Where the houses of `walls` stand, and where those stand whose shadows are drawn. */ places = "", shaded = "";
   const own = {
-    /** What stops a walk and a tap: the walls of the houses, without windows and everything else that is small. */
+    /** What stops a walk and a tap: the walls and roofs of the houses, without windows and everything else that is small. */
     get walls() { return walls; },
     /** Stands these houses up a few at a time, so that nothing stutters. Each of them takes the place of those that stood there before. */
     async build(houses: DraftHouse[]) {
       const mine = ++round, old = up, first = !old.length, all = housesOf({ kinds: draft.kinds, houses }, from), next: (() => void)[] = [], to = placesOf(houses);
       up = next; standing = 0; wanted = all.length;
-      if (to !== places) { places = to; walls = all.flatMap((parts) => parts.filter((p) => p[1] < HEAD * 2 && areaOf(p) > WALL)); }
+      if (to !== places) { places = to; walls = all.flatMap(largeOf); }
       for (let i = 0; i < all.length; i += STEP) {
         next.push(stand(all.slice(i, i + STEP).flat(), first && !still)); old.shift()?.();
         standing = Math.min(all.length, i + STEP); wake(); await rest();

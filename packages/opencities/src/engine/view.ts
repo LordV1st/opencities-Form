@@ -2245,6 +2245,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       // Their walls stop walks and taps, as those of the map do.
       if (parts !== looseParts) { looseParts = parts; loose = parts ? solidsOf({ ...data, buildings: [], parts, models: [] }, city.ground, true) : []; wallsChanged(); }
       await Promise.all(up);
+      // Whoever roams meanwhile learns where the roofs are now that all of them stand.
+      if (!gone()) wallsChanged();
     },
     draftStatus: () => drafted?.status() ?? null,
     /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
@@ -2541,12 +2543,14 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (cancelled()) return null;
         const own = !at && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
         select(null);
-        const high = stop && approach(stop);
-        const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: streaming ? [] : walls(), street: streaming ? streetLoading : undefined, cancelled, gentle, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
+        const high = stop && approach(stop), solid = streaming ? [] : walls();
+        const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: solid, street: streaming ? streetLoading : undefined, cancelled, gentle, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
         if (shaft?.inside) shaft.up(paint);
         person = next;
+        // More walls may have come while the figure was loading.
+        if (!streaming && walls() !== solid) person.resurface(walls());
         city.close(true);
         resize(); wake();
         return person;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CONTRIBUTED, ROOF, WINDOWS } from "./data.ts";
+import { pairs } from "./facades.ts";
 import type { Ground } from "./hills.ts";
 import type { Part } from "./parts.ts";
 import { squared } from "./water-shapes.ts";
@@ -32,6 +33,9 @@ export function housesOf({ kinds, houses }: Pick<Draft, "kinds" | "houses">, [x0
     }));
   });
 }
+
+/** The sections of a house that cover more than 1.2 square meters: its walls and roofs, without windows, posts and the like. */
+export const largeOf = (parts: Part[]) => parts.filter((p) => Math.abs(THREE.ShapeUtils.area(pairs(p.slice(10) as number[]))) > 1.2);
 
 /** How large the pieces are that the ground is cut into, in meters, so that they follow the hills. */
 const PIECE = 3;

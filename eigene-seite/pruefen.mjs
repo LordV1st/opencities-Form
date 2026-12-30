@@ -93,7 +93,7 @@ import { schoolsOf } from "./schulen.mjs";
 import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
-import { plotsOf } from "./seite/bauland.js";
+import { draftOf, plotsOf } from "./seite/bauland.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
@@ -2114,7 +2114,15 @@ if (what === "einwohner") {
 }
 
 if (what === "bauland") {
-  const device = process.env.GERAET ?? "handy", asked = [], read = (name) => JSON.parse(readFileSync(join(root, "eigene-seite", `${name}.json`), "utf8")), { at, free: day, ...rest } = read("bauland"), plots = plotsOf({ at, ...rest }), { houses } = read("bauland-haeuser"), free = plots.filter((p) => p.euro);
+  const device = process.env.GERAET ?? "handy", asked = [], read = (name) => JSON.parse(readFileSync(join(root, "eigene-seite", `${name}.json`), "utf8")), { at, free: day, ...rest } = read("bauland"), plots = plotsOf({ at, ...rest }), built = read("bauland-haeuser"), { houses } = built, free = plots.filter((p) => p.euro), { KINDS } = await import("../site/scripts/art/oelde-musterhaeuser.mjs"), flat = 111320 * Math.cos((at[0] * Math.PI) / 180);
+  /** A spot on the grid of a model house, in latitude and longitude. */
+  const onHouse = (nr, spot) => { const { kinds: [kind], at: [east, north], turn, flip } = houses.find((h) => h.nr === nr), [x, y] = spot(KINDS[kind]), a = (turn * Math.PI) / 180, side = flip ? -x : x; return [at[0] + (north + side * Math.sin(a) + y * Math.cos(a)) / 111320, at[1] + (east + side * Math.cos(a) - y * Math.sin(a)) / flat]; };
+  /** Taps a spot so many meters above the ground, and gives the title of what opens. */
+  const tapAt = async (spot, high) => {
+    await page.evaluate(([[lat, lon], high]) => { const [a, b] = window.oelde.place.center, s = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, high); window.oelde.tap(s.x, s.y); }, [spot, high]);
+    await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 20_000 }).catch(() => {});
+    return page.textContent("#title");
+  };
   page.on("request", (r) => { const [, name] = r.url().match(/\/(bauland-haeuser|bauland|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
   const stand = (many) => page.waitForFunction((n) => { const s = window.oelde.draftStatus(); return n ? s?.houses === n && s.of === n && s.shown === 1 : !s; }, many, { timeout: 90_000 }).catch(async () => wrong.push(`The model houses stay at ${JSON.stringify(await page.evaluate(() => window.oelde.draftStatus()))} instead of ${many}`));
   const areas = (list, bars) => page.waitForFunction(([n, m]) => { const s = window.oelde.areaStatus(); return n ? s?.areas === n && s.bars.many === m && s.on === 1 : !s?.on; }, [list, bars], { timeout: 60_000 }).catch(async () => wrong.push(`The plots stay at ${JSON.stringify(await page.evaluate(() => window.oelde.areaStatus()))} instead of ${list}`));
@@ -2141,9 +2149,12 @@ if (what === "bauland") {
   await arrived(); await wait(1500); await shot(`${device}-grundstueck`);
   // The plot stands where people see it, and a tap on its house means the plot too.
   await press("#back"); await says("So könnte das neue Viertel aussehen", "Back on the page of the quarter");
-  await page.evaluate(([lat, lon]) => { const [a, b] = window.oelde.place.center, s = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 2); window.oelde.tap(s.x, s.y); }, plots.find((p) => p.nr === nr).at);
-  await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 20_000 }).catch(() => {});
-  const tapped = await page.textContent("#title"); expect(tapped === `Grundstück ${nr}`, `A tap on plot ${nr} opens ${tapped}`);
+  const tapped = await tapAt(plots.find((p) => p.nr === nr).at, 2); expect(tapped === `Grundstück ${nr}`, `A tap on plot ${nr} opens ${tapped}`);
+  await press("#back");
+  // From low above the street, a tap on a roof still means the house under it and not the one behind.
+  const steep = plots.find((p) => p.kind === "sattel" && p.nr !== nr);
+  await page.evaluate((to) => window.oelde.setCamera(to), { at: steep.at, facing: steep.facing, distance: 60, rise: 0.3, lift: 2 }); await wait(1500);
+  const roof = await tapAt(onHouse(steep.nr, ({ wide, deep }) => [wide / 2, deep / 2]), 7); expect(roof === `Grundstück ${steep.nr}`, `A tap on the roof of plot ${steep.nr} opens ${roof}`);
   await press("#back");
   await named("Baufelder"); await says("Jeder Kasten zeigt", "With the room for houses"); await stand(0); await areas(plots.length * 2, plots.length);
   await wait(1500); await shot(`${device}-baufelder`);
@@ -2151,13 +2162,13 @@ if (what === "bauland") {
   await says("35 bis 40 Grad", "On the page with the rules of a zone"); await shot(`${device}-regeln`); await press("#back");
   await named("Musterhäuser"); await stand(houses.length);
   await find("Grundstück 626"); await says("Zur Alten Eiche", "After a search for a plot"); expect(new Date(day) < new Date(), "The list of free plots is from tomorrow");
-  // Someone who walks stops at the wall of a model house, although the map knows nothing of it.
+  // Someone who walks stops at the wall of a model house, although the map knows nothing of it. The houses come while the figure is still loading, as for whoever sets out at once.
   await press("#close"); await arrived();
-  const { kinds, at: [east, north], turn, flip } = houses.find((h) => h.nr === 626), { KINDS } = await import("../site/scripts/art/oelde-musterhaeuser.mjs"), door = KINDS[kinds[0]].door * (flip ? -1 : 1), a = (turn * Math.PI) / 180, [lat, lon] = at, flat = 111320 * Math.cos((lat * Math.PI) / 180);
-  const before = (y) => [east + door * Math.cos(a) - y * Math.sin(a), north + door * Math.sin(a) + y * Math.cos(a)], [x, y] = before(-7);
-  await page.evaluate((to) => window.oelde.setCamera(to), { at: [lat + y / 111320, lon + x / flat], facing: (360 - turn) % 360, distance: 60, rise: 0.6, lift: 2 }); await wait(1500);
-  await press("#go"); await onFoot(); await wait(3000);
-  const [a0, b0] = await page.evaluate(() => window.oelde.place.center), [doorX, doorZ] = [(lon + (east + door * Math.cos(a)) / flat - b0) * 111320 * Math.cos((a0 * Math.PI) / 180), (a0 - lat - (north + door * Math.sin(a)) / 111320) * 111320], away = ({ x, z }) => Math.hypot(x - doorX, z - doorZ), first = away(await walker());
+  const door = onHouse(626, ({ door }) => [door, 0]), before = onHouse(626, ({ door }) => [door, -7]);
+  await page.evaluate((to) => window.oelde.setCamera(to), { at: before, facing: plots.find((p) => p.nr === 626).facing, distance: 60, rise: 0.6, lift: 2 }); await wait(1500);
+  await page.evaluate(() => window.oelde.draft({ plan: null })); await stand(0);
+  await press("#go"); await page.evaluate((plan) => { void window.oelde.draft({ plan }); }, draftOf(built)); await onFoot(); await stand(houses.length); await wait(3000);
+  const [a0, b0] = await page.evaluate(() => window.oelde.place.center), [doorX, doorZ] = [(door[1] - b0) * 111320 * Math.cos((a0 * Math.PI) / 180), (a0 - door[0]) * 111320], away = ({ x, z }) => Math.hypot(x - doorX, z - doorZ), first = away(await walker());
   expect(first < 12, `Whoever sets out in the new quarter starts ${first.toFixed(0)} m from the door of the house in the middle of the map`);
   // Straight toward the door, and for longer than it takes.
   await page.evaluate(([x, z]) => { const w = window.oelde.walker(), off = Math.atan2(w.at.x - x, w.at.z - z) - w.facing(); w.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }, [doorX, doorZ]); await wait(1500);

@@ -36,10 +36,11 @@ export const bauland = {
   panel(city, { refresh, open }) {
     const show = (to) => { if (houses === to) return; houses = to; city.select(null); void lay(city); refresh(); };
     const paint = (to) => { wall = to; void drawn().then((all) => city.draft({ houses: code.draftOf(all, wall).houses })); refresh(); };
-    if (!data) return { text: "Die Grundstücke werden geladen …" };
+    if (!data) return { none: true, text: "Die Grundstücke werden geladen …" };
     const { LINKS, RULES, WALLS, zoneRules } = code;
     const page = (id, title, items, note) => () => open({ id: `bauland-${id}`, title, note, items: () => items }), count = free().length;
     return {
+      none: !count,
       choices: [{ name: "Musterhäuser", pressed: houses, press: () => show(true) }, { name: "Baufelder", pressed: !houses, press: () => show(false) }],
       ...(houses && { swatches: [{ name: "Mix", title: "Alle erlaubten Farben gemischt", color: "linear-gradient(135deg, #efece4 45%, #95523f 45%)", pressed: wall === null, press: () => paint(null) }, ...WALLS.map(({ short, name, color }, i) => ({ name: short, title: name, color, pressed: wall === i, press: () => paint(i) }))] }),
       text: houses ? `So könnte das neue Viertel aussehen, wenn sich alle an den Bebauungsplan halten. Die Häuser sind Beispiele, gebaut wird dort anderes. Für Größe, Dach und Höhen ein Grundstück ${TAP}.` : `Jeder Kasten zeigt, wo auf dem Grundstück ein Haus stehen darf und wie hoch es höchstens wird. Für die Regeln ein Grundstück ${TAP}.`,
@@ -56,7 +57,7 @@ export const bauland = {
   more: "Nächstes freies Grundstück",
   entries: async () => { await wanted(); return free().map((p) => ({ name: `Grundstück ${p.nr}, Weitkamp II`, kind: `frei am ${inWords(data.free)}`, inside: p.nr, lat: p.at[0], lon: p.at[1] })); },
   visit(city, nr) { return viewOf(city, plots.find((p) => p.nr === nr)); },
-  next: (city, from) => viewOf(city, seen(free(), from)),
+  next: (city, from) => { const list = free(); return list.length ? viewOf(city, seen(list, from)) : null; },
 };
 /** A plot from its street, a little from above, so that the house and its garden can be seen. */
 const viewOf = (city, p) => ({ pose: { at: p.at, facing: p.facing + 24, distance: Math.max(60, p.across * (upright() ? 3.4 : 2.4)), rise: 0.62, lift: 3 }, choose: () => city.areas({ choose: placeOf(p) }) });

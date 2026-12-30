@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ROOF, WINDOWS } from "../src/engine/data.ts";
-import { FLOORS, groundOfDraft, housesOf } from "../src/engine/draft-shapes.ts";
+import { FLOORS, groundOfDraft, housesOf, largeOf } from "../src/engine/draft-shapes.ts";
 
 const kinds = { hut: [[3, 0, "flat", 0, 0, "none", "#wall", "#tile", 0, 0, 4, 0, 4, 6, 0, 6], [5, 3, "slope", 2, 90, "none", "#wall", "#tile", 0, 0, 4, 0, 4, 6, 0, 6]], shed: [[2, 0, "flat", 0, 0, "glass", "#111111", "#222222", 4, 0, 6, 0, 6, 2, 4, 2]] };
 const paint = { "#wall": "#eeeeee", "#tile": "#884433" }, spotsOf = (part) => part.slice(10).flatMap((x, i, all) => (i % 2 ? [] : [[x / 2, all[i + 1] / 2]]));
@@ -25,6 +25,11 @@ test("only plain walls become bricks, and every house has a number of its own", 
   const [first, second] = housesOf({ kinds, houses: [{ kinds: ["hut", "shed"], at: [0, 0], turn: 0, paint, brick: ["#wall", "#111111"] }, { kinds: ["hut", "gone"], at: [9, 0], turn: 0, paint }] }, [0, 0]);
   assert.equal(first.length, 3); assert.equal(first[0][5], WINDOWS.brick); assert.equal(first[2][5], WINDOWS.glass); assert.equal(first[2][6], "#111111");
   assert.equal(second.length, 2); assert.equal(second[0][5], WINDOWS.none); assert.notEqual(first[0][8], second[0][8]); assert.equal(first[0][8], first[2][8]);
+});
+
+test("a tap finds roofs and upper floors too, but no window", () => {
+  const [parts] = housesOf({ kinds: { ...kinds, pane: [[2, 1, "flat", 0, 0, "glass", "#111111", "#222222", 1, -0.1, 2, -0.1, 2, 0, 1, 0]] }, houses: [{ kinds: ["hut", "pane"], at: [0, 0], turn: 30, paint }] }, [0, 0]);
+  assert.equal(parts.length, 3); assert.deepEqual(largeOf(parts), parts.slice(0, 2));
 });
 
 test("the ground covers its outline once and follows the hills", async () => {
