@@ -130,7 +130,7 @@ export function streamsOf({ list, roads, left, ground, decks, reach, scene, unif
 
   const own = { uScale: scale, uDense: { value: 1 }, uNight: uniforms.uNight, uFar: uniforms.uFar }, group = new THREE.Group();
   scene.add(group);
-  /** Draws a shape, and fainter where it lies behind houses and trees. Another one can take its place, so the shaders are made only once. */
+  /** Draws a shape, and from far away fainter where it lies behind houses and trees, too. Another one can take its place, so the shaders are made only once. */
   const layer = (vertexShader: string, fragmentShader: string, sees: [open: number, behind: number], renderOrder: number) => {
     const meshes = sees.map((see, i) => Object.assign(new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(undefined, new THREE.ShaderMaterial({
       vertexShader, fragmentShader, uniforms: { ...own, uSee: { value: see } }, transparent: true, depthWrite: false, depthFunc: i ? THREE.GreaterDepth : THREE.LessEqualDepth, side: THREE.DoubleSide,
@@ -139,8 +139,8 @@ export function streamsOf({ list, roads, left, ground, decks, reach, scene, unif
     group.add(...meshes);
     return {
       fill(shape: THREE.BufferGeometry) { meshes[0].geometry.dispose(); for (const mesh of meshes) mesh.geometry = shape; },
-      /** How much of it shows, from 0 to 1. */
-      show(part: number) { meshes.forEach((mesh, i) => { mesh.material.uniforms.uSee.value = sees[i] * part; mesh.visible = part > 0.004; }); },
+      /** How much of it shows, from 0 to 1, and how much of that behind something else. */
+      show(part: number, through: number) { meshes.forEach((mesh, i) => { const much = i ? part * through : part; mesh.material.uniforms.uSee.value = sees[i] * much; mesh.visible = much > 0.004; }); },
       dispose() { for (const { geometry, material } of meshes) { geometry.dispose(); material.dispose(); } },
     };
   };
@@ -192,11 +192,11 @@ export function streamsOf({ list, roads, left, ground, decks, reach, scene, unif
       shown = toward(shown, goal, by); time = (time + flow * pace) % ROUND;
       let moves = shown !== goal;
       for (const s of all) { const should = chosen === null || chosen === s.id ? 1 : DIM; if (s.seen !== should) { s.seen = toward(s.seen, should, by); moves = true; } }
-      const back = shown < 0, see = Math.abs(shown), one = all.find((s) => s.id === chosen), others = Math.min(...all.map((s) => s.seen));
+      const back = shown < 0, see = Math.abs(shown), one = all.find((s) => s.id === chosen), others = Math.min(...all.map((s) => s.seen)), /** Whoever looks at houses sees no road through their roofs. */ through = THREE.MathUtils.smoothstep(away, CLOSEST, CLOSEST * 2);
       if (faces !== back) face(back);
       if (one && alone !== one) { lone.fill(linesOf(usedBy([one], back))); alone = one; }
       // Its own lines stand out as much as those of the others give way, also while they come back.
-      base.show(see * others); lone.show(alone ? see * alone.seen * (1 - others) : 0);
+      base.show(see * others, through); lone.show(alone ? see * alone.seen * (1 - others) : 0, through); swarm.show(1, through);
 
       let o = 0;
       for (const light of lights) {

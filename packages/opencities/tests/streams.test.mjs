@@ -119,6 +119,12 @@ test("the names of the places show from far away, as a whole, and not to someone
   assert.ok(made().tags.every((t) => t.from > 10_000 && t.beyond > 1000 && t.whole));
 });
 
+test("roads and lights show through houses only to someone far away", () => {
+  const { streams, scene } = made(true), behind = () => scene.children[0].children.filter((mesh) => mesh.material.depthFunc === THREE.GreaterDepth && mesh.visible).length, open = () => scene.children[0].children.filter((mesh) => mesh.material.depthFunc !== THREE.GreaterDepth && mesh.visible).length;
+  streams.step(0, 0, 20_000); assert.deepEqual([open(), behind()], [2, 2], "the lines and the lights");
+  streams.step(0, 0, 900); assert.deepEqual([open(), behind()], [2, 0]);
+});
+
 test("where people drive on the left, so do the lights", () => {
   const { streams, going } = made(true, LIST, true);
   let some = 0;

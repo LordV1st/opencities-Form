@@ -625,6 +625,7 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 - **Everybody keeps to the side where people drive there, and each color has a lane of its own.** Lanes are as many pixels apart from everywhere, or two colors would mix into white.
 - **Time goes slower the closer the view is.** So a light is as fast on the screen from everywhere, and close to the road it drives as fast as a car.
 - **A tap on a house means the house.** The roads of the commuters run all through the town, and at first two of three taps there chose a stream. So buildings and everything small count first.
+- **Only from far away do roads show faintly through houses.** There a town would swallow them. From close by the same lines lay across the roof of a church.
 - **A light starts or ends at a junction that the page names.** Take those beside squares where many people live or work, and never the home of one.
 - **Lights are worked out for each picture,** because each has a way of its own. 15,000 of them take less than a millisecond, since only those on their way count. Both the lights and the lines are a single shape.
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees, as it does for aircraft.
