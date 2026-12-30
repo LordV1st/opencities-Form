@@ -685,7 +685,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** For one of the things that the page named, unless a building stands in front of it. */
   const chooseThing = (px: number, py: number, slack: number) => {
     if (!posts.length || !onThing) return null;
-    const ray = rayFrom(px, py), hit = postUnder(ray, posts.map(({ at, tall, wide }) => { const [x, z] = spotOf(at); return { x, z, low: city.surface(x, z), tall, wide }; }), metersOf(slack));
+    const ray = rayFrom(px, py), hit = postUnder(ray, posts.map(({ at, tall, wide }) => { const [x, z] = spotOf(at); return { x, z, low: city.surface(x, z), tall, wide }; }), metersOf(slack), metersOf(1.5));
     if (!hit || clearFor(ray, everySolid()) < hit.far - 3) return null;
     return () => { select(null); onThing(hit.i); };
   };

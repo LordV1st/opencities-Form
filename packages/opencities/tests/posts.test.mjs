@@ -29,3 +29,8 @@ test("a finger may miss it by more the farther away it is, and the first one cou
   assert.deepEqual(past.map((ray) => postUnder(ray, [cross], 0.02)?.i), [undefined, 0]);
   assert.equal(postUnder(look([0, 62, 50], [0, 62, 0]), [{ ...cross, z: -20 }, cross]).i, 1);
 });
+
+test("what is too small to be seen from there doesn't take a tap", () => {
+  const from = (far) => postUnder(look([0, 62, far], [0, 62, 0]), [cross], 0.01, 0.002);
+  assert.equal(from(500)?.i, 0); assert.equal(from(20_000), null);
+});
