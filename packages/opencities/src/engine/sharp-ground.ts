@@ -243,8 +243,8 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
   return {
     uniforms,
     defines: { SHARP_GROUND: levels.length } as Record<string, number>,
-    /** Reads which files there are. Without that list the place keeps its ordinary photos. The streets show up close once `floor` is through. */
-    async start(on: THREE.WebGLRenderer, done: () => void, floor?: (() => Promise<void>) | null) {
+    /** Reads which files there are. Without that list the place keeps its ordinary photos. */
+    async start(on: THREE.WebGLRenderer, done: () => void) {
       // Without its streets the ground is a plain photo.
       const reading = paved && streets();
       const plants = await listed(own);
@@ -257,7 +257,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
       floors.start(on, done, plants ? async (x, z) => {
         const { level, across } = GREEN, name = `${level}_${Math.floor(x / across)}_${Math.floor(z / across)}`;
         return own.files[level].has(name) ? (await file(name, own))[across * across + wrap(z, across) * across + wrap(x, across)] : undefined;
-      } : null, floor);
+      } : null);
       if (paving?.solid) floors.lay(paving, parking);
       if (last) this.follow(last.focus, last.focus, last.away);
     },

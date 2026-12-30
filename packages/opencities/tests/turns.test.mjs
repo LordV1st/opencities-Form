@@ -11,6 +11,7 @@ test("what lies on the ground without a depth of its own stays off the houses", 
     .filter(([, paint]) => /depthWrite: (?!true)/.test(paint) && !/transparent: true|depthTest: false|BESIDE_HOUSES/.test(paint)).map(([f, paint]) => `${f} ${/vertexShader: (\w+)/.exec(paint)?.[1]}`);
   // These need none: the sky and the ground of a flat map come before the houses there, and water keeps its distance.
   assert.deepEqual(loose.sort(), ["build.ts flatVertex", "build.ts skyVertex", "water.ts holeVertex", "world.ts flatVertex", "world.ts skyVertex"], "Houses are drawn before the ground. Spread BESIDE_HOUSES from turns.ts into the material, or add it here if it needs none.");
+  assert.deepEqual(files.filter(([f, text]) => f !== "turns.ts" && text.includes("LATE_BESIDE_HOUSES")).map(([f]) => f), ["counted.ts"], "LATE_BESIDE_HOUSES is only for what has a renderOrder after NEW_LAND.usual. Anything earlier would cover the new ground of a draft.");
 });
 test("whoever draws houses early leaves their mark", () => {
   assert.deepEqual(files.filter(([f, text]) => f !== "turns.ts" && /renderOrder[^;]*(turnOf|HOUSES)/.test(text) && !text.includes("HOUSE_MARK")).map(([f]) => f), []);

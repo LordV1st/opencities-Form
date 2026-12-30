@@ -69,7 +69,7 @@ test("the water borrows the shapes of the ground, and is gone when it is dry", a
   globalThis.createImageBitmap = async () => { const image = new ImageBitmap(); open.push(image); return image; };
   try {
     const ground = new THREE.ShaderMaterial(), mesh = new THREE.Group(), [near, far] = [new THREE.BufferGeometry(), new THREE.BufferGeometry()], patch = new THREE.Mesh(near, ground), scene = new THREE.Scene();
-    mesh.add(patch, Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()), { userData: { pit: true } }));
+    mesh.add(patch, new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()));
     const flood = await floodOf({ maps: { reach: 2 * FLOOD_TILE * FLOOD_SIZE, tiles: 1 }, base: "flood", renderer: { initTexture() {}, copyTextureToTexture() {} }, scene, terrain: { mesh, material: ground }, defines: {}, uniforms: {}, small: false, still: false, wake() {} }), water = scene.children[0];
     const settle = () => new Promise((done) => setTimeout(done, 5));
     assert.equal(flood.step(1, 1, 0, 0), false);

@@ -331,8 +331,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     treesFailed: (x: number, z: number) => streaming?.treesFailed(x, z) ?? false,
     cancelTreesPrep: () => streaming?.cancelTreesPrep(),
     shade,
-    /** `floor` gets the shader of the ground ready for the streets up close. */
-    load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>, floor?: (() => Promise<void>) | null) {
+    load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       drawer = renderer;
       shade();
       const forest = streaming ? null : fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b));
@@ -371,7 +370,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
       if (first) Promise.all(photosFrom(renderer, every, true)).then(seen, () => {});
       const full = (names: readonly Band[]) => Promise.all(photosFrom(renderer, names)).then(seen, () => {});
       void full(bands);
-      closer?.start(renderer, done, floor).catch(() => { bands = every; void full(["mid", "near"]); });
+      closer?.start(renderer, done).catch(() => { bands = every; void full(["mid", "near"]); });
     },
     /** Gets the photos again after the graphics chip lost them. */
     again(renderer: THREE.WebGLRenderer, done: () => void) {

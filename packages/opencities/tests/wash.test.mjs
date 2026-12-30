@@ -3,12 +3,10 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { washOf } from "../src/engine/wash.ts";
 
-/** What lies in an opening of the ground, as `buildHills` marks it. */
-const pit = () => Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()), { userData: { pit: true } });
 /** A flat map of 1 km around 0, 0, where a hundredth of a degree is a kilometer. */
 const made = (still) => {
   const ground = new THREE.ShaderMaterial(), mesh = new THREE.Group(), [far, near] = [new THREE.BufferGeometry(), new THREE.BufferGeometry()], patch = new THREE.Mesh(far, ground), scene = new THREE.Scene();
-  mesh.add(patch, pit());
+  mesh.add(patch, new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()));
   const wash = washOf({ scene, terrain: { mesh, material: ground }, defines: {}, uniforms: {}, spot: ([lat, lon]) => [lon * 100_000, -lat * 100_000], still, wake() {} });
   return { wash, scene, patch, near, coats: scene.children[0].children, own: () => scene.children[0].children[0].material.uniforms };
 };
@@ -40,7 +38,7 @@ test("colors lie on the ground as it is drawn, turn into the next ones and fade 
 });
 
 test("where the ground is cut open, colors end with it and lie on the floor below", () => {
-  const cut = { uPit: { value: [] }, uPitBox: { value: [] }, uPitEnd: { value: [4] } }, ground = new THREE.ShaderMaterial({ defines: { PITS: 4, PIT_BOXES: 1 }, uniforms: cut }), mesh = new THREE.Group(), below = pit(), scene = new THREE.Scene(), defines = {};
+  const cut = { uPit: { value: [] }, uPitBox: { value: [] }, uPitEnd: { value: [4] } }, ground = new THREE.ShaderMaterial({ defines: { PITS: 4, PIT_BOXES: 1 }, uniforms: cut }), mesh = new THREE.Group(), below = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial()), scene = new THREE.Scene(), defines = {};
   mesh.add(new THREE.Mesh(new THREE.BufferGeometry(), ground), below);
   const wash = washOf({ scene, terrain: { mesh, material: ground, below }, defines, uniforms: {}, spot: () => [0, 0], still: true, wake() {} }), { children: coats } = scene.children[0];
   wash.show(picture([255, 0, 0, 255]));

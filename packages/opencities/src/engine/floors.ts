@@ -49,7 +49,7 @@ export function floorsOf(small: boolean) {
   const box = new THREE.Vector4(1e9, 1e9, -1e9, -1e9), uniforms = { uFloor: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture }, uFloorOn: { value: 0 }, /** Whether an infrared photo tells where plants grow. */ uFloorGreen: { value: 0 }, uFloorWide: { value: size * FLOOR_PIXEL }, uFloorBox: { value: box }, uFloorDetail: { value: EMPTY() }, uFloorShape: { value: EMPTY() } };
   /** Where plants grow, by tile. It is undefined while a tile is on its way, null when there is none, and false when it didn't come. */
   const plants = new Map<string, Uint8Array | null | false | undefined>();
-  let tile: ((x: number, z: number) => Promise<Blob | undefined>) | null = null, floor: (() => Promise<void>) | null = null;
+  let tile: ((x: number, z: number) => Promise<Blob | undefined>) | null = null;
   const grow = async (x: number, z: number, key: string, times = 0): Promise<void> => {
     let url = "";
     try {
@@ -142,7 +142,6 @@ export function floorsOf(small: boolean) {
   const load = async () => {
     asked = true;
     const { DETAIL, SHAPE } = await (small ? import("./floors/small.ts") : import("./floors/large.ts")), [detail, shape] = [await pixelsOf(DETAIL), await pixelsOf(SHAPE)];
-    await floor?.();
     if (gone) return;
     uniforms.uFloor.value.dispose();
     uniforms.uFloor.value = map;
@@ -159,8 +158,8 @@ export function floorsOf(small: boolean) {
     uniforms,
     /** Whether the streets are here, so the drawn ones aren't needed. */
     ready: () => uniforms.uFloorOn.value > 0,
-    /** `leaves` brings a tile that tells where plants grow, or null when the place has none. The floors show once `compiled` is through. */
-    start(on: THREE.WebGLRenderer, done: () => void, leaves: typeof tile, compiled: typeof floor = null) { renderer = on; notify = done; tile = leaves; floor = compiled; uniforms.uFloorGreen.value = leaves ? 1 : 0; map.anisotropy = Math.min(8, on.capabilities.getMaxAnisotropy()); },
+    /** `leaves` brings a tile that tells where plants grow, or null when the place has none. */
+    start(on: THREE.WebGLRenderer, done: () => void, leaves: typeof tile) { renderer = on; notify = done; tile = leaves; uniforms.uFloorGreen.value = leaves ? 1 : 0; map.anisotropy = Math.min(8, on.capabilities.getMaxAnisotropy()); },
     /** The streets have come, and the lines between parked cars, if the place has them. */
     lay(next: Paving, lines: Parking | null = null) { paving = next; parking = lines; clear(); work(); },
     /** `at` is the spot people look at from `away` meters. */

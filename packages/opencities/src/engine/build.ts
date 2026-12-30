@@ -489,7 +489,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     async load(renderer: THREE.WebGLRenderer, done: () => void, rest: () => Promise<void>) {
       hills?.draw(renderer, detail.small);
       await rest();
-      detail.load(renderer, done, rest, hills && (() => hills.floor(renderer, scene)));
+      detail.load(renderer, done, rest);
       const photo = () => { if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done); };
       if (data.beyond?.plain) later = () => { surround(); photo(); }; else photo();
     },

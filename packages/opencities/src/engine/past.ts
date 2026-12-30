@@ -64,7 +64,7 @@ export function pastOf({ scene, terrain: { mesh, material }, other, rough, small
     draw(paint: () => void) {
       if (year === null) return paint();
       const dressed: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [], away: THREE.Object3D[] = [];
-      eachGround(mesh, (o, list) => { dressed.push([o, o.material]); o.material = list ? olds : old; });
+      eachGround(mesh, material, (o, list) => { dressed.push([o, o.material]); o.material = list ? olds : old; });
       for (const o of scene.children) if (o.visible && !o.userData.stays && !(this.houses && o.userData.house)) { o.visible = false; away.push(o); }
       paint();
       for (const [o, own] of dressed) o.material = own;

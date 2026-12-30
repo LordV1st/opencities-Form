@@ -576,9 +576,7 @@ export const terrainFragment = /* glsl */ `
     #ifdef SHARP_GROUND
     // The sharp photo has its own detail.
     grain *= 1.0 - uSharpOn;
-    #ifdef FLOORED
     real = underfoot(vPos.xz, real, vDist, lit);
-    #endif
     #endif
     #ifdef SAND
     // Beaches are painted in one color too. Wet sand in a photo can look as green as a lawn, so it keeps only the light and dark.

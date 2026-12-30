@@ -2281,7 +2281,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const { draftOf } = plan ? await import("./draft.ts") : {};
         if (gone() || drafting !== plan) return;
         clearDraft(); outgoing = drafted;
-        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
+        drafted = plan && draftOf!({ draft: plan, ground: city.surface, wet: city.ground.wet, terrain: city.terrain, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
         if (!plan) clearDraft();
       }
       // They may come while the plan is still on its way.

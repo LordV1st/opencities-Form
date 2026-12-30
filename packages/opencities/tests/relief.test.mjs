@@ -3,7 +3,7 @@ import test from "node:test";
 import { groundFrom } from "../src/builder/bridges.mjs";
 import { cutsOf, reliefFrom } from "../src/builder/relief.mjs";
 import { checkRelief } from "../src/check.mjs";
-import { buildHills, eachGround, groundOf, leanOf } from "../src/engine/hills.ts";
+import { buildHills, groundOf, leanOf } from "../src/engine/hills.ts";
 import { patchShaper } from "../src/engine/relief-patches.ts";
 import { numbersOf, written } from "../src/engine/heights.ts";
 import { middlesIn, PARTS, reliefNow, reliefOf, settle, stampOf } from "../src/engine/relief.ts";
@@ -99,30 +99,6 @@ test("the ground starts loose, gets its squares after the first view, and stays 
   assert.ok(Math.abs(covered() - whole) < 1);
   assert.deepEqual(piece.geometry.groups, [{ start: 0, count: piece.geometry.index.count, materialIndex: 0 }], "all of it is drawn in one go again");
   assert.ok(piece.geometry.attributes.position.count >= 4 * 33 * 33);
-  ground.dispose();
-});
-
-test("only the patches around the eye have streets in their shader, and only once those have come", () => {
-  const uniforms = { uSharpWide: { value: [1] }, uFloorOn: { value: 0 } }, ground = buildHills({ ...hills, relief }, [], uniforms), drawn = () => { const all = []; eachGround(ground.mesh, (o) => all.push(o)); return all; };
-  const look = (x) => { for (let i = 0; i < 50; i++) ground.follow({ x, y: 30, z: 0 }, { x, y: 30, z: 0 }, 60); return drawn().filter((o) => [o.material].flat()[0].defines.FLOORED); };
-  assert.ok(ground.material.defines.FLOORED, "whatever else wears the ground, such as a bank, has them");
-  assert.equal(look(0).length, 0);
-  uniforms.uFloorOn.value = 1;
-  const close = look(0);
-  assert.ok(close.length > 0 && close.every((o) => o.material === ground.material));
-  assert.equal(drawn().length, ground.mesh.children.length, "whoever goes through the ground finds these too");
-  assert.equal(look(5000).length, 0);
-  ground.dispose();
-});
-
-test("the shader with streets is built for a shape like the ground's, in the light of its scene, and after a neighbor taught it", async () => {
-  const ground = buildHills({ ...hills, relief }, [], { uSharpWide: { value: [1] }, uFloorOn: { value: 0 } }), taught = [], built = [], scene = { userData: { teach: (o) => taught.push(o.material) } };
-  await ground.floor({ async compileAsync(o, _, where) { assert.equal(taught.length, 1); built.push([o.material, Object.keys(o.geometry.attributes).sort(), where]); } }, scene);
-  const [{ geometry }] = ground.mesh.children;
-  assert.deepEqual(taught, [ground.material]);
-  assert.equal(built.length, 1); assert.equal(built[0][0], ground.material); assert.equal(built[0][2], scene);
-  assert.deepEqual(built[0][1], Object.keys(geometry.attributes).sort());
-  assert.ok(built[0][1].includes("normal") && built[0][1].includes("position"));
   ground.dispose();
 });
 
