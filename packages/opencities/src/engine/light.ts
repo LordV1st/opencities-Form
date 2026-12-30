@@ -14,6 +14,8 @@ export type Hour = {
   morning: boolean; moon: boolean;
   /** Whether shadows are as long as they really are. The map draws them finer then, around what people look at. */
   exact: boolean;
+  /** How much people's eyes have got used to a low sun, from 0 to 1. Only for exact shadows. */
+  used: number;
   /** A closed sky, in linear units. At night it holds the light of the town. */
   pale: Spot;
   /** How bright the sun makes the clouds, and how much of its color spreads over the whole sky. */
@@ -32,7 +34,7 @@ export type Hour = {
   dark: number; night: number;
 };
 
-type Light = Omit<Hour, "height" | "morning" | "moon" | "exact">;
+type Light = Omit<Hour, "height" | "morning" | "moon" | "exact" | "used">;
 /** Every place starts in the afternoon. */
 const LIGHTS: Record<Time, Light> = {
   sunrise: { pale: [0.35, 0.335, 0.36], clouds: [0.8, 0.76], sky: "#6b8fbd", mid: "#d9b7bd", horizon: "#f7cfa6", storm: "#8f929d", sun: [0.8, 0.42, 0.28], disc: [0.9, 0.1, 0.32], beam: [1.0, 0.76, 0.52], shade: [0.84, 0.82, 0.92], ground: [0.92, 0.82, 0.78], glare: [1.0, 0.72, 0.42], dark: 0.3, night: 0.12 },
@@ -49,7 +51,7 @@ const at = (v: Spot) => new THREE.Vector3(...v), color = (c: string) => new THRE
 /** With the sun this far below the horizon, in degrees, the light is that of dusk, where the moon takes over, and then that of the night. */
 const BLUE = -4.5;
 export const NIGHT = -9;
-export const HOURS = Object.fromEntries(Object.entries(LIGHTS).map(([name, light]) => { const moon = name === "night"; return [name, { ...light, height: moon ? NIGHT : radToDeg(Math.asin(at(light.disc).normalize().y)), morning: name === "sunrise", moon, exact: false }]; })) as Record<Time, Hour>;
+export const HOURS = Object.fromEntries(Object.entries(LIGHTS).map(([name, light]) => { const moon = name === "night"; return [name, { ...light, height: moon ? NIGHT : radToDeg(Math.asin(at(light.disc).normalize().y)), morning: name === "sunrise", moon, exact: false, used: 0 }]; })) as Record<Time, Hour>;
 
 /** A direction with length 1, from its height and its direction of the compass in degrees. */
 export const directionOf = (up: number, toward: number): Spot => { const [a, b] = [up, toward].map(degToRad); return [Math.sin(b) * Math.cos(a), Math.sin(a), -Math.cos(b) * Math.cos(a)]; };
@@ -77,9 +79,9 @@ export function hourOf(time: Daylight): Hour {
   const { up, toward } = time, { afternoon, noon } = HOURS, night = time.moon ? moonlit(HOURS.night, time.moon) : HOURS.night, morning = toward < 180, moon = up < BLUE, exact = !moon && Boolean(time.exact), low = morning ? HOURS.sunrise : HOURS.sunset, h = exact ? seenAs(up) : up;
   const [from, to, start, end] = moon ? [night, DUSK, NIGHT, BLUE] as const : h < 3 ? [DUSK, low, BLUE, 3] as const : h < 12 ? [low, afternoon, 3, 12] as const : [afternoon, noon, 12, 50] as const, k = smoothstep(h, start, end);
   const spot = (a: Spot, b: Spot): Spot => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], hue = (a: string, b: string) => `#${color(a).lerp(color(b), k).getHexString()}`;
-  const more = exact ? lerp(1, USED, smoothstep(up, BLUE, 3) * (1 - smoothstep(up, 8, 25))) : 1, lit = (v: Spot): Spot => [v[0] * more, v[1] * more, v[2] * more];
+  const used = exact ? smoothstep(up, BLUE, 3) * (1 - smoothstep(up, 8, 25)) : 0, more = lerp(1, USED, used), lit = (v: Spot): Spot => [v[0] * more, v[1] * more, v[2] * more];
   return {
-    height: Math.max(NIGHT, up), morning, moon, exact, pale: spot(from.pale, to.pale), clouds: [lerp(from.clouds[0], to.clouds[0], k), lerp(from.clouds[1], to.clouds[1], k)],
+    height: Math.max(NIGHT, up), morning, moon, exact, used, pale: spot(from.pale, to.pale), clouds: [lerp(from.clouds[0], to.clouds[0], k), lerp(from.clouds[1], to.clouds[1], k)],
     sky: hue(from.sky, to.sky), mid: hue(from.mid, to.mid), horizon: hue(from.horizon, to.horizon), storm: hue(from.storm, to.storm),
     sun: moon ? night.sun : exact ? directionOf(Math.max(up, LOWEST), toward) : over(up, toward), disc: moon ? night.disc : directionOf(up, toward),
     beam: spot(from.beam, to.beam), shade: lit(spot(from.shade, to.shade)), ground: lit(spot(from.ground, to.ground)), glare: spot(from.glare, to.glare),
@@ -95,6 +97,7 @@ export const JUMP = 15;
 const APART = 0.4;
 
 export type Deep = { sun: number; shade: number; ground: number; dark: number };
+const PLAIN: Deep = { sun: 1, shade: 1, ground: 1, dark: 1 };
 /** One city's light. Every material shares these uniforms, so a new time of day reaches all of them at once. */
 export function buildLight() {
   const start = HOURS.afternoon;
@@ -105,13 +108,14 @@ export function buildLight() {
     uDark: { value: start.dark }, uNight: { value: start.night },
   };
   const clear = color(start.horizon), stormy = color(start.storm), beam = at(start.beam), glare = at(start.glare);
-  let hour = start, /** The hour whose sun shines. */ shines = start, up = 1, dark = start.dark, waited = APART;
+  let hour = start, /** The hour whose sun shines. */ shines = start, up = 1, dark = start.dark, used = start.used, waited = APART;
   return {
     uniforms,
     set: (time: Daylight) => (hour = hourOf(time)),
-    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `deep` makes the sun, the shade, the light on the ground or its shadows this many times as strong. `turn` runs once, when the light has moved to its new place, and hears whether its shadows should be exact. */
-    settle(step: number, storm: number, turn: (exact: boolean) => void, lift = 0, soft = 0, deep: Deep = { sun: 1, shade: 1, ground: 1, dark: 1 }) {
-    const u = uniforms;
+    /** Moves the light a step toward the chosen time. `lift` is how much light gray clouds scatter into the shade, and `soft` how far shadows fade with it. `deeper` hears how much eyes have got used to a low sun, and says how many times as strong the sun, the shade, the light on the ground and its shadows should be. `turn` runs once, when the light has moved to its new place, and hears whether its shadows should be exact. */
+    settle(step: number, storm: number, turn: (exact: boolean) => void, lift = 0, soft = 0, deeper?: (used: number) => Deep) {
+    used += (hour.used - used) * step;
+    const u = uniforms, deep = deeper?.(used) ?? PLAIN;
     const waits = shines !== hour, far = waits && wayOf(shines, hour) > JUMP;
     waited += step;
     // After a long way the sun fades out, moves while nobody can see it, and fades back in, so shadows never jump.

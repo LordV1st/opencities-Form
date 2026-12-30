@@ -18,6 +18,8 @@ const ROWS = 128;
 
 /** With darker corners, a stronger sun keeps the whole picture as bright as before. */
 const DEEP: Deep = { sun: 1.1, shade: 0.95, ground: 1.04, dark: 1.25 };
+/** The same under a low sun with exact shadows, where nearly all ground lies in the shade and walls get the sun straight on. */
+const LOW: Deep = { sun: 0.92, shade: 1.05, ground: 1.35, dark: 0.85 };
 
 /** From how high over the ground light is gathered that comes back, in meters. */
 const EYE = "3.0", levels = `vec3(${HEIGHTS.map((h) => h.toFixed(1)).join(", ")})`;
@@ -309,8 +311,8 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
         if (job.steps.next().done) { job.done(); job = next(renderer, x, z, distance); }
       } while (hurry);
     },
-    /** What `settle` in light.ts makes of the light meanwhile. */
-    deep: (): Deep => { const part = (most: number) => 1 + (most - 1) * on.x; return { sun: part(DEEP.sun), shade: part(DEEP.shade), ground: part(DEEP.ground), dark: part(DEEP.dark) }; },
+    /** What `settle` in light.ts makes of the light meanwhile. `used` is how much eyes have got used to a low sun. */
+    deep(used: number): Deep { const part = (name: keyof Deep) => THREE.MathUtils.lerp(1, THREE.MathUtils.lerp(DEEP[name], LOW[name], used), on.x); return { sun: part("sun"), shade: part("shade"), ground: part("ground"), dark: part("dark") }; },
     /** How far it is, for tests. */
     status: () => ({ on: grown, busy: Boolean(job) || (wanted && hurry), squares: shown.map(({ square }) => square) }),
     /** Makes all of it again, because the graphics chip has lost it. */
