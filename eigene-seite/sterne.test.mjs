@@ -96,11 +96,14 @@ test("the words fit what is there", () => {
   assert.deepEqual([moon.title, moon.text], ["Der Mond zeigt sich ab 02:50 Uhr", "Er geht um 01:17 Uhr im Osten auf, als abnehmender Halbmond."]);
   const pass = sky.later("iss", NIGHT + 50 * 60_000, track), next = pass.pass;
   assert.match(pass.title, /^ISS über Oelde um 01:00 Uhr$/); assert.match(pass.text, /^Von Südwesten nach Osten, bis 48 Grad hoch\. Im Erdschatten/); assert.ok(pass.pass.to > pass.when);
-  assert.deepEqual(sky.later("iss", NIGHT), { title: "Heute keine ISS über Oelde", text: "In den nächsten 24 Stunden kommt sie nicht vorbei." });
+  // For another day nobody knows where the station is, so there is no button and no claim about it.
+  const summer = Date.parse("2026-06-21T13:00:00Z");
+  assert.ok(!sky.finds(summer, track).some((f) => f.id === "iss")); assert.equal(sky.later("iss", summer, track).title, "Die Bahn der ISS ist nicht bekannt");
   assert.match(sky.later("venus", NIGHT).title, /^Venus: ab 06:10 Uhr$/);
   // Around new moon there is nothing to see, but people still ask for it.
   const thin = Date.parse("2027-01-07T20:00:00Z"), none = sky.finds(thin).find((f) => f.id === "mond");
-  assert.ok(none && !none.when && !none.now); assert.equal(sky.later("mond", thin).title, "Heute ist Neumond"); assert.ok(!sky.things(sky.at(Date.parse("2027-01-08T10:00:00Z"))).length);
+  assert.ok(none && !none.when && !none.now); assert.equal(sky.later("mond", thin).title, "Heute ist Neumond"); assert.equal(sky.later("mond", Date.parse("2027-02-04T14:00:00Z")).title, "Der Mond ist heute nicht zu sehen");
+  assert.equal(sky.later("mond", Date.parse("2027-05-07T10:00:00Z")).text, "Zunehmende Sichel.", "no rise that comes later than the moon itself"); assert.ok(!sky.things(sky.at(Date.parse("2027-01-08T10:00:00Z"))).length);
   // In the evening the same pass is called visible in the plan and in the sky, also before the first stars.
   const shift = Date.parse("2027-03-07T17:57:00Z") - next.top.when, dusk = { ...track, from: track.from + shift };
   for (let when = NIGHT + shift; when < NIGHT + shift + 7_200_000; when += 60_000) { const is = sky.at(when, dusk); if (is.station?.lit) assert.equal(/blinkt/.test(sky.tell("iss", is)[1][1]), !is.station.day); }

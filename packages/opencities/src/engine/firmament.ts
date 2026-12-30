@@ -226,6 +226,6 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
       lines.visible = uNames.value > 0; way.visible = lines.visible && Boolean(drawn); stars.visible = uniforms.uNight.value > EARLY;
       return [comes, lights || waits, settle(dt, camera)].some(Boolean);
     },
-    dispose() { gone = true; painting.dispose(); group.removeFromParent(); for (const o of trash) o.dispose(); sky.uReal.value = 0; wake(); },
+    dispose() { gone = true; painting.dispose(); group.removeFromParent(); for (const o of trash) o.dispose(); if (now) sky.uReal.value = 0; wake(); },
   };
 }

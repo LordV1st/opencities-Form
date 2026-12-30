@@ -37,6 +37,8 @@ export function skyOf(chart, place) {
   const shows = (id) => (is) => (id === MOON ? is.moon.lit >= THIN : is.dark);
   /** The next 24 hours, when the moon comes up and when the station comes over. */
   const soon = lasting((now) => aheadOf(place, now)), moonrise = lasting((now) => risesFrom((when) => moonTo(place, when), now)), passes = lasting((now, track) => passesOver(track, place, now));
+  /** Whether the way of the station is known for a moment. The map can show the light of another year. */
+  const known = (track, now) => Boolean(stationAt(track, place, now));
   /** The next pass that people can see, or else just the next one. */
   const passOf = (track, now) => { const all = passes(now, track).filter((p) => p.to > now); return all.find((p) => p.seen) ?? all[0] ?? null; };
 
@@ -58,9 +60,9 @@ export function skyOf(chart, place) {
     },
     /** What has a button at a moment: what shows right then comes first, and then what shows in the next 24 hours, each with that time. The moon and the station have one without a time too, because people ask for them. */
     finds(now, track = null) {
-      const list = soon(now), is = this.at(now, track), ready = new Set(this.things(is).map((t) => t.id)), pass = track && passOf(track, now);
+      const list = soon(now), is = this.at(now, track), ready = new Set(this.things(is).map((t) => t.id)), over = known(track, now), pass = over && passOf(track, now);
       const rest = [...is.planets.map((p) => p.id), ...BEST].map((id) => ({ id, when: ready.has(id) ? now : seenIn(list, to(id), shows(id))?.when })).filter((f) => f.when);
-      const all = [{ id: MOON, when: ready.has(MOON) ? now : seenIn(list, to(MOON), shows(MOON))?.when }, ...(track ? [{ id: ISS, when: ready.has(ISS) ? now : pass?.from }] : []), ...rest];
+      const all = [{ id: MOON, when: ready.has(MOON) ? now : seenIn(list, to(MOON), shows(MOON))?.when }, ...(over ? [{ id: ISS, when: ready.has(ISS) ? now : pass?.from }] : []), ...rest];
       // The moon and the station are what most people look for, so they always come first.
       const first = (f) => (f.id === MOON || f.id === ISS ? 0 : f.when);
       return all.sort((a, b) => first(a) - first(b)).map((f) => ({ ...f, name: called(f.id), now: f.when === now }));
@@ -68,6 +70,7 @@ export function skyOf(chart, place) {
     /** What to say about something that doesn't show at a moment, and when it does: a title, a text and the time, and for the station that of its highest point and its whole `pass`. */
     later(id, now, track = null) {
       if (id === ISS) {
+        if (!known(track, now)) return { title: "Die Bahn der ISS ist nicht bekannt", text: "Die Karte kennt sie nur für die nächsten anderthalb Tage." };
         const pass = passOf(track, now);
         if (!pass) return { title: "Heute keine ISS über Oelde", text: "In den nächsten 24 Stunden kommt sie nicht vorbei." };
         const { from, start, end, top, seen, day } = pass, eye = seen ? "Ein heller Punkt, der nicht blinkt." : day ? "Am Tag, also für das Auge unsichtbar." : "Im Erdschatten, also für das Auge unsichtbar.";
@@ -75,9 +78,9 @@ export function skyOf(chart, place) {
       }
       const next = seenIn(soon(now), to(id), shows(id)), when = next?.when;
       if (id === MOON) {
-        if (!next) return { title: "Heute ist Neumond", text: "Der Mond steht neben der Sonne und ist nicht zu sehen." };
+        if (!next) return soon(now).some((is) => is.moon.phase === "Neumond") ? { title: "Heute ist Neumond", text: "Der Mond steht neben der Sonne und ist nicht zu sehen." } : { title: "Der Mond ist heute nicht zu sehen", text: "Nur eine schmale Sichel leuchtet, und die steht nah an der Sonne." };
         const { phase } = next.moon, rises = moonrise(now);
-        return { title: `Der Mond zeigt sich ab ${clock(when)} Uhr`, text: rises ? `Er geht um ${clock(rises.when)} Uhr im ${wayOf(rises.toward)}en auf, als ${phase.replace(/^\w+(?= )/, (word) => word.toLowerCase())}.` : `${phase}.`, when };
+        return { title: `Der Mond zeigt sich ab ${clock(when)} Uhr`, text: rises?.when <= when ? `Er geht um ${clock(rises.when)} Uhr im ${wayOf(rises.toward)}en auf, als ${phase.replace(/^\w+(?= )/, (word) => word.toLowerCase())}.` : `${phase}.`, when };
       }
       return next ? { title: `${called(id)}: ab ${clock(when)} Uhr`, text: `Dann ${placed(to(id)(next))}.`, when } : { title: `${called(id)}: heute nicht zu sehen`, text: "Steht in den nächsten 24 Stunden nur am Tag oder zu tief am Himmel." };
     },
