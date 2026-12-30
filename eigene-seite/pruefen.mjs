@@ -3144,7 +3144,8 @@ if (what === "nachthimmel") {
   await press("#go");
   await onFoot();
   await press("#gaze"); await page.waitForFunction(() => document.querySelector("#gaze").getAttribute("aria-pressed") === "true", null, { timeout: 30_000 });
-  await point(...where("wagen"));
+  // Toward the bull, because no house and no tree of the square stands there.
+  await point(...where("Tau"));
   await wait(4000); await shot("gehen");
   await press("#gaze");
   await press("#away");
