@@ -38,7 +38,7 @@ export const panelFragment = /* glsl */ `
     bool back = dot(n, eye) < 0.0, metal = vLook.w > 0.5;
     if (back && vLook.y > 0.5) discard;
     vec3 face = back ? -n : n;
-    lookAround(vPos, face);
+    lookAround(vPos, face, vPos);
     float sun = max(dot(face, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
     if (sun > 0.0 && !back) sun *= reached(vPos, face);

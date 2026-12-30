@@ -1,6 +1,6 @@
 /** What `skylight.ts` hands to every shader, and how a surface reads it. It stands apart, because the shaders are also read without a browser. */
 
-/** Two squares around the spot people look at, the second one with coarser pixels and this many times as wide. */
+/** Two squares around the spot people look at, the second one with coarser pixels and this many times as wide. `lookAround` names them one by one, because a loop made every shader slower. */
 export const LEVELS = 2, WIDER = 4;
 /** The heights above the ground, in meters, where walls look up the sky. */
 export const HEIGHTS = [1.2, 5, 12] as const;
@@ -12,7 +12,7 @@ const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
 
 /**
  * Light that doesn't come straight from the sun, and the shadows of trees. `lookAround` finds out what is known about a spot, once for each pixel or corner, and the others only work with that. Without
- * it, or without `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
+ * `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
  * with the light that sunny ground and walls throw back. `leafy` says how much sun gets past the trees. `onGround` looks by itself and lights the ground, where `sunny` says how much of the sun
  * reaches it, and `storm` how much of the sun the clouds take.
  *
@@ -22,60 +22,64 @@ const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
 export const skylight = /* glsl */ `
   #ifdef SKYLIGHT
   uniform mediump sampler2DArray uAround; uniform vec4 uAroundBox[${LEVELS}]; uniform vec2 uAroundSlot[${LEVELS}]; uniform vec2 uAroundLow[${LEVELS}]; uniform vec2 uAroundOn;
-  // What the last look found: these three, how far the spot is over the ground, and how much is known about it, from 0 to 1.
-  vec4 hereSky = vec4(0.0), hereBeside = vec4(0.0); vec3 hereBelow = vec3(0.0); float hereOver = 0.0, hereKnown = 0.0;
+  // What the last look found: these three, how far the spot is over the ground, how high the spot is where shadows of trees are read, and how much of all this counts, from 0 to 1.
+  vec4 hereSky, hereBeside; vec3 hereBelow; float hereOver, hereToSun, hereKnown;
   /** How much a square counts for a spot. It ends softly. */
   float covers(vec4 box, vec2 p) { vec2 at = abs(p - box.xy); return box.w > 0.0 ? 1.0 - smoothstep(0.84, 0.98, max(at.x, at.y) / box.z) : 0.0; }
-  void readAround(int i, vec3 p, vec3 n, float part) {
-    // The sky is read a little way out from a wall, or its own house would shade it. Shadows of trees fit only the spot itself.
-    vec4 box = uAroundBox[i]; vec2 on = (p.xz - box.xy) / box.z * 0.5 + 0.5, at = on + n.xz * box.w * 1.6;
+  void readAround(int i, vec3 p, vec3 n, vec3 q, float part) {
+    // The sky is read a little way out from a wall, or its own house would shade it.
+    vec4 box = uAroundBox[i]; vec2 at = (p.xz - box.xy) / box.z * 0.5 + 0.5 + n.xz * box.w * 1.6, on = (q.xz - box.xy) / box.z * 0.5 + 0.5;
     vec4 below = textureLod(uAround, vec3(at, uAroundSlot[i].y), 0.0);
     hereSky += part * textureLod(uAround, vec3(at, uAroundSlot[i].x), 0.0); hereBeside += part * textureLod(uAround, vec3(on, uAroundSlot[i].y + 1.0), 0.0); hereBelow += part * below.rgb;
     hereOver += part * (p.y - uAroundLow[i].x - below.a * uAroundLow[i].y);
   }
-  void lookAround(vec3 p, vec3 n) {
-    hereSky = hereBeside = vec4(0.0); hereBelow = vec3(0.0); hereOver = hereKnown = 0.0;
+  /** Finds out what is known about a spot \`p\` that faces \`n\`. Trees read their shadows at another spot \`q\`, on the way to the sun, or each would shade itself. */
+  void lookAround(vec3 p, vec3 n, vec3 q) {
+    hereSky = hereBeside = vec4(0.0); hereBelow = vec3(0.0); hereOver = hereToSun = hereKnown = 0.0;
     if (uAroundOn.x <= 0.0) return;
-    float fine = covers(uAroundBox[0], p.xz), coarse = (1.0 - fine) * covers(uAroundBox[1], p.xz);
-    hereKnown = fine + coarse;
-    if (hereKnown <= 0.0) return;
-    if (fine > 0.0) readAround(0, p, n, fine / hereKnown);
-    if (coarse > 0.0) readAround(1, p, n, coarse / hereKnown);
+    float fine = covers(uAroundBox[0], p.xz), coarse = (1.0 - fine) * covers(uAroundBox[1], p.xz), all = fine + coarse;
+    if (all <= 0.0) return;
+    if (fine > 0.0) readAround(0, p, n, q, fine / all);
+    if (coarse > 0.0) readAround(1, p, n, q, coarse / all);
+    hereToSun = hereOver + q.y - p.y; hereKnown = all * uAroundOn.x;
   }
-  /** How much of the sky is open at a height over the ground. Far above, it is the last number. */
-  float rising(float over, float top) {
-    return over < ${num(MIDDLE)} ? mix(hereSky.r, hereSky.g, clamp((over - ${num(LOW)}) / ${num(MIDDLE - LOW)}, 0.0, 1.0)) : mix(mix(hereSky.g, hereSky.b, min((over - ${num(MIDDLE)}) / ${num(HIGH - MIDDLE)}, 1.0)), top, smoothstep(${num(HIGH)}, 40.0, over));
+  /** How much of the sky is open to a wall or a tree, up to \`top\` far above. */
+  float rising(float top) {
+    return hereOver < ${num(MIDDLE)} ? mix(hereSky.r, hereSky.g, clamp((hereOver - ${num(LOW)}) / ${num(MIDDLE - LOW)}, 0.0, 1.0)) : mix(mix(hereSky.g, hereSky.b, min((hereOver - ${num(MIDDLE)}) / ${num(HIGH - MIDDLE)}, 1.0)), top, smoothstep(${num(HIGH)}, 40.0, hereOver));
   }
+  /** The same for what faces up: the ground, or a roof. */
+  float overhead() { return mix(hereSky.r, hereSky.a, smoothstep(1.0, 2.6, hereOver)); }
   /** For a surface that knows some of this itself: how it was lit without this, and how much of the sky its own shape leaves open. */
   vec3 skylit(vec3 ambient, vec3 before, float own, vec3 n) {
-    float up = smoothstep(0.25, 0.65, n.y), roof = smoothstep(1.0, 2.6, hereOver);
+    if (hereKnown <= 0.0) return before;
+    float up = smoothstep(0.25, 0.65, n.y);
     // A wall can see no more than half of the sky, so that is all of it here.
-    float sky = min(mix(min(1.0, rising(hereOver, 0.5) * 2.0), mix(hereSky.r, hereSky.a, roof), up), own);
-    vec3 back = mix(hereBelow * (1.0 - smoothstep(6.0, 30.0, hereOver)) + hereBeside.rgb * 1.4, hereBeside.rgb * (1.0 - roof), up);
-    return mix(before, ambient * mix(0.2, 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, uAroundOn.x * hereKnown);
+    float sky = min(mix(min(1.0, rising(0.5) * 2.0), overhead(), up), own);
+    vec3 back = mix(hereBelow * (1.0 - smoothstep(6.0, 30.0, hereOver)) + hereBeside.rgb * 1.4, hereBeside.rgb * (1.0 - smoothstep(1.0, 2.6, hereOver)), up);
+    return mix(before, ambient * mix(0.2, 0.88, sky) + uBeam * back * uAroundOn.y * 0.4, hereKnown);
   }
   vec3 skylit(vec3 ambient, vec3 n) { return skylit(ambient, ambient, 1.0, n); }
   /** The same for ground, whose light is one number: the sun is most of it where it shines, and the sky is all of it in the shade. */
   vec3 grounded(vec3 c, vec3 p, float sunny) {
-    lookAround(p, vec3(0.0));
-    return c * mix(vec3(1.0), mix(mix(0.32, 0.66, sunny), 1.04, mix(hereSky.r, hereSky.a, smoothstep(1.0, 2.6, hereOver))) + uBeam * hereBeside.rgb * uAroundOn.y * 0.8, uAroundOn.x * hereKnown);
+    lookAround(p, vec3(0.0), p);
+    return hereKnown > 0.0 ? c * mix(vec3(1.0), mix(mix(0.32, 0.66, sunny), 1.04, overhead()) + uBeam * hereBeside.rgb * uAroundOn.y * 0.8, hereKnown) : c;
   }
   /** How dark something is close to the street, where nothing better is known than how high it is. */
   float footed(float guess) { return mix(guess, 1.0, 0.8 * uAroundOn.x); }
-  /** How much of the sky the leaves of a tree see, this far above the spot that was looked at. */
-  float crowned(float above) { return mix(1.0, mix(0.45, 1.08, rising(hereOver + above, 1.0)), uAroundOn.x * hereKnown); }
+  /** How much of the sky the leaves of a tree see. */
+  float crowned() { return mix(1.0, mix(0.45, 1.08, rising(1.0)), hereKnown); }
   /** How much of the sun gets past the trees. Right above the ground it is 1, because trees lay their shadows there themselves. */
   float leafy() {
     float top = hereBeside.a * ${num(SHADE)};
-    return mix(1.0, smoothstep(top - 1.0, top + 0.6, hereOver), smoothstep(0.3, 1.3, hereOver) * smoothstep(0.2, 1.2, top) * 0.95 * uAroundOn.x * hereKnown);
+    return mix(1.0, smoothstep(top - 1.0, top + 0.6, hereToSun), smoothstep(0.3, 1.3, hereToSun) * smoothstep(0.2, 1.2, top) * 0.95 * hereKnown);
   }
   #else
-  void lookAround(vec3 p, vec3 n) {}
+  void lookAround(vec3 p, vec3 n, vec3 q) {}
   vec3 skylit(vec3 ambient, vec3 before, float own, vec3 n) { return before; }
   vec3 skylit(vec3 ambient, vec3 n) { return ambient; }
   vec3 grounded(vec3 c, vec3 p, float sunny) { return c; }
   float footed(float guess) { return guess; }
-  float crowned(float above) { return 1.0; }
+  float crowned() { return 1.0; }
   float leafy() { return 1.0; }
   #endif
   vec3 onGround(vec3 c, vec3 p, float sunny, float storm) { return grounded(mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)) * uGround, p, sunny * (1.0 - storm)); }

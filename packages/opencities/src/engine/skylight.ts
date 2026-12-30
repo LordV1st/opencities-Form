@@ -292,8 +292,9 @@ export function buildSkylight({ ready, blocks, trees, year, conifers, ground, sm
     /** Does the next step of the work. `x` and `z` is the spot people look at, from `distance` away. */
     follow(renderer: THREE.WebGLRenderer, x: number, z: number, distance: number) {
       away = distance;
-      if (away >= FADES[1]) hurry = false;
-      if (gone || !wanted || away >= FADES[1] || !ready() || !warmed(renderer)) return;
+      // What was begun belongs to a spot that people may never come back to.
+      if (away >= FADES[1]) { hurry = false; if (job) { job = null; changed(); } return; }
+      if (gone || !wanted || !ready() || !warmed(renderer)) return;
       do {
         job ??= next(renderer, x, z, distance);
         if (!job) { if (grown === 1) hurry = false; return; }

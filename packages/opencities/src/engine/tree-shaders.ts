@@ -151,9 +151,9 @@ const closeness = /* glsl */ `
 /** How much sun and sky a spot of a tree gets past the houses and the other trees. Its own crown is left out, because the pictures and the grid of light inside it already know that. */
 const sunny = /* glsl */ `
   vec2 sunnyAt(vec3 p, vec3 middle) {
-    vec3 q = mix(p, middle, 0.4), out1 = q + uSun * aTree.z * 0.6;
-    lookAround(out1, vec3(0.0));
-    return vec2(reached(q, vec3(0.0)), crowned(p.y - out1.y));
+    vec3 q = mix(p, middle, 0.4);
+    lookAround(p, vec3(0.0), q + uSun * aTree.z * 0.6);
+    return vec2(reached(q, vec3(0.0)), crowned());
   }
 `;
 const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
@@ -213,7 +213,8 @@ export const closeTreeVertex = /* glsl */ `
     season(); vAutumn = uAutumn[int(aGround.w)];
     #endif
     vLeaf = aLeaf; vBark = vec4(uBark[int(aGround.w)], size.y); vTurn = vec4(turn[0], fract(aTree.w * 91.7), aLeaf.z > 0.5 ? 1.0 : smoothstep(0.6, 1.0, here));
-    vSunny = sunnyAt(vPos, middle);
+    // Boughs that haven't grown out yet are too small to see.
+    vSunny = here > first ? sunnyAt(vPos, middle) : vec2(1.0);
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
     gl_Position = at < 1.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);

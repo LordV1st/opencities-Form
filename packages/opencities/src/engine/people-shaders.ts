@@ -57,7 +57,7 @@ export const personFragment = /* glsl */ `
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = seen.rgb * vTint;
     if (dot(n, eye) < 0.0 && !gl_FrontFacing) n = -n;
     // Light creeps a little around skin and cloth.
-    lookAround(vWorld, n);
+    lookAround(vWorld, n, vWorld);
     float sun = max((dot(n, uSun) + 0.12) / 1.12, 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vWorld, n);
@@ -108,7 +108,7 @@ export const shadowFragment = /* glsl */ `
     float near = ${FEET.reduce((least, i) => `min(${least}, under(${spot(i)}, slant))`, "9.0")};
     float sun = dark * uDark * 1.25 * (1.0 - uStorm * 0.85);
     #ifdef PHOTO
-    if (sun > 0.0) sun *= reached(vWorld, vec3(0.0, 1.0, 0.0));
+    if (sun > 0.0) sun *= unblocked(vWorld, vec3(0.0, 1.0, 0.0));
     #endif
     float a = 1.0 - (1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.26, near))) * (1.0 - min(0.6, sun));
     gl_FragColor = vec4(vec3(0.03, 0.035, 0.05), a * ${SHOW} * (1.0 - 0.35 * uNight) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)));

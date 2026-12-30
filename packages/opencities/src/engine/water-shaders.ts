@@ -149,7 +149,7 @@ export const surfaceFragment = /* glsl */ `
     // A look that goes down meets the next wave and from there the sky. It turns around softly, or every steep wave gets a dark rim.
     up.y = sqrt(up.y * up.y + 0.1 * strong * strong) + wild;
     up = normalize(up);
-    float lit = reached(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), sunny = lit * (1.0 - uStorm);
+    float lit = unblocked(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), sunny = lit * (1.0 - uStorm);
 
     // What the water mirrors: the sky with its clouds, and low down the bank on the other side, in the colors that the photo has there.
     vec3 mirror = heaven(up);
@@ -305,7 +305,7 @@ export const plantFragment = /* glsl */ `
   ${sunlight}
   varying vec3 vColor; varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   void main() {
-    lookAround(vPos, vec3(0.0));
+    lookAround(vPos, vec3(0.0), vPos);
     float lit = reached(vPos, vec3(0.0, 1.0, 0.0));
     vec3 light = uShade * 0.62 + uBeam * 0.52 * lit * (0.55 + 0.45 * abs(dot(normalize(vNormal2), uSun)));
     vec3 c = mix(vColor, vec3(0.88, 0.90, 0.93), uSnow * 0.55 * smoothstep(0.3, 0.9, vNormal2.y));
@@ -332,7 +332,7 @@ export const solidFragment = /* glsl */ `
   varying vec3 vColor; varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   void main() {
     vec3 n = normalize(vNormal2);
-    lookAround(vPos, n);
+    lookAround(vPos, n, vPos);
     float lit = max(dot(n, uSun), 0.0) * reached(vPos, n), stain = soft2(vec2(vPos.x + vPos.z, vPos.y * 0.6) * 2.3) * 0.6 + soft2(vec2(vPos.x + vPos.z, vPos.y) * 7.0) * 0.4;
     vec3 light = skylit(uShade * mix(vec3(0.46, 0.50, 0.56), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * n.y), n) + uBeam * lit * 0.62;
     gl_FragColor = vec4(haze(vColor * (0.84 + 0.3 * stain) * light, vDist), 1.0);

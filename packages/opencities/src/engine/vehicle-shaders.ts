@@ -83,7 +83,7 @@ export const vehicleFragment = /* glsl */ `
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = vColor, glow = vec3(0.0);
     if (dot(n, eye) < 0.0) n = -n;
     float awake = step(-0.5, vBrake);
-    lookAround(vWorld, n);
+    lookAround(vWorld, n, vWorld);
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0 && vDist < 1600.0) sun *= reached(vWorld, n);
@@ -152,7 +152,7 @@ export const underFragment = /* glsl */ `
     for (float i = 0.0; i < 7.0; i += 1.0) { float t = i / 6.0; thrown = min(thrown, box(vAt - vCast * t, vBox.xy * (1.0 - 0.16 * t * step(vBox.z, 2.2)), 0.3)); }
     float sun = uDark * 1.25 * (1.0 - uStorm * 0.85) * (1.0 - smoothstep(-0.10, 0.14, thrown));
     #ifdef PHOTO
-    if (sun > 0.0) sun *= reached(vWorld, vec3(0.0, 1.0, 0.0));
+    if (sun > 0.0) sun *= unblocked(vWorld, vec3(0.0, 1.0, 0.0));
     #endif
     float a = 1.0 - (1.0 - 0.62 * below * below) * (1.0 - min(0.6, sun));
     gl_FragColor = vec4(vec3(0.03, 0.035, 0.05), a * vBox.w * (1.0 - 0.35 * uNight) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)));

@@ -89,7 +89,7 @@ export const floodFragment = /* glsl */ `
     }
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y)), to = reflect(-eye, n);
     to.y = abs(to.y) + 0.004;
-    float glance = 0.03 + 0.97 * pow(1.0 - max(dot(n, eye), 0.0), 4.2), lit = vDist < 1600.0 ? mix(reached(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0;
+    float glance = 0.03 + 0.97 * pow(1.0 - max(dot(n, eye), 0.0), 4.2), lit = vDist < 1600.0 ? mix(unblocked(vPos + vec3(0.0, 0.4, 0.0), vec3(0.0, 1.0, 0.0)), 1.0, smoothstep(1200.0, 1600.0, vDist)) : 1.0;
     vec3 light = uGround * mix(0.72, 1.0, mix(1.0, lit, 1.0 - uStorm * 0.7));
     // The colors of the maps have to stay readable, so the sky lies over them only where someone looks along the water.
     vec3 body = mix(tone, vec3(0.62, 0.72, 0.80) * tone + vec3(0.02, 0.04, 0.07), 0.35 * seen) * light;

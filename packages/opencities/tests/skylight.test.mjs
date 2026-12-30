@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { LEVELS, skylight, WIDER } from "../src/engine/skylight-shader.ts";
 import { squareFor } from "../src/engine/skylight.ts";
@@ -21,10 +22,21 @@ test("the light between the houses is worked out around the spot people look at"
 });
 
 test("a shader can call the same functions with and without the light between the houses", () => {
-  const [on, off] = skylight.split("#endif")[0].split("#else"), names = (part) => [...new Set([...part.matchAll(/^ {2}(?:float|vec3) (\w+)\((.*?)\) \{/gm)].map(([, name, given]) => `${name} ${given.split(",").map((g) => g.trim().split(" ").slice(0, -1).join(" ")).join(",")}`))].sort();
+  const [on, off] = skylight.split("#endif")[0].split("#else"), names = (part) => [...new Set([...part.matchAll(/^ {2}(?:float|vec3|void) (\w+)\((.*?)\) \{/gm)].map(([, name, given]) => `${name} ${given.split(",").map((g) => g.trim().split(" ").slice(0, -1).join(" ")).join(",")}`))].sort();
   const plain = names(off), all = names(on);
-  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "skylit", "skylit"]);
+  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "lookAround", "skylit", "skylit"]);
   for (const name of plain) assert.ok(all.includes(name), `${name} is missing with SKYLIGHT`);
+});
+
+test("a surface that asks for the light around it looks around first", async () => {
+  const folder = new URL("../src/engine/", import.meta.url), { sunlight } = await import("../src/engine/shaders.ts");
+  let seen = 0;
+  for (const file of readdirSync(folder).filter((f) => /shaders\.ts$/.test(f))) for (const [name, text] of Object.entries(await import(new URL(file, folder)))) {
+    if (typeof text !== "string" || !text.includes(sunlight) || text === sunlight || !/\b(?:reached|skylit|crowned)\(/.test(text.replace(sunlight, ""))) continue;
+    seen++;
+    assert.ok(text.replace(sunlight, "").includes("lookAround("), `${name} in ${file} would get the light of an open field. Call lookAround() first, or unblocked() where shadows of trees don't matter`);
+  }
+  assert.ok(seen > 8, `only ${seen} shaders use the light`);
 });
 
 test("trees without leaves shade nothing, and the ones that stay green always do", () => {

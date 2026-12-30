@@ -193,7 +193,7 @@ export const nearFragment = /* glsl */ `
     vec3 tone = uTone[3];
     paint = mix(paint, tone, uHelp * 0.6);
 
-    lookAround(vPos, n);
+    lookAround(vPos, n, vPos);
     float facing = max(dot(n, uSun), 0.0), sun = facing * (1.0 - uStorm * 0.75);
     if (sun > 0.0) {
       sun *= own(vPos, flat2);

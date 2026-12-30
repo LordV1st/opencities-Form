@@ -129,8 +129,7 @@ export const pillarFragment = /* glsl */ `
     }
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
-    lookAround(vWorld, n);
-    if (sun > 0.0) sun *= reached(vWorld, n);
+    if (sun > 0.0) { lookAround(vWorld, n, vWorld); sun *= reached(vWorld, n); }
     #endif
     vec3 light = uShade * mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y) + uBeam * sun * 0.6;
     // Close to the ground less of the sky gets there.
@@ -174,7 +173,7 @@ export const inlayFragment = /* glsl */ `
     float ink = cut(texture2D(uWords, vUv).r, length(fwidth(vUv) * vec2(textureSize(uWords, 0))) * 0.7), sun = max(uSun.y, 0.0) * (1.0 - uStorm * 0.75);
     if (ink < 0.02) discard;
     #ifdef PHOTO
-    if (sun > 0.0) sun *= reached(vWorld, vec3(0.0, 1.0, 0.0));
+    if (sun > 0.0) sun *= unblocked(vWorld, vec3(0.0, 1.0, 0.0));
     #endif
     vec3 c = vec3(0.98, 0.83, 0.50) * (uShade * 0.85 + uBeam * sun * 0.6 + uNight * 0.5);
     gl_FragColor = vec4(haze(c, vDist), ink * 0.92 * uShown * (1.0 - 0.8 * uSnow));
