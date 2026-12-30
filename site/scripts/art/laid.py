@@ -14,7 +14,7 @@ ACROSS, DOWN, SIDE = (int(re.search(rf"{n} = (\d+)", KINDS)[1]) for n in ("ACROS
 W, H = SIDE // ACROSS, SIDE // DOWN
 # For each kind: whether its joints are lighter than the stones, about how many rows the picture shows, how wide a stone is for each unit of its height, how many pixels in a thousand to cut off at each edge, and how strongly shades of color and light and dark come through.
 HOW = {
-    "brick": dict(light=True, rows=20, wide=2.9, trim=8, tint=0.9, contrast=1.35),
+    "brick": dict(light=True, rows=20, wide=2.9, trim=8, tint=0.35, contrast=1.35),
     "tile": dict(light=False, rows=7, wide=0.7, trim=2, tint=0.3, contrast=0.9),
 }
 
