@@ -1,14 +1,17 @@
 import * as THREE from "three";
+import { early } from "./aside.ts";
+import type { Coated } from "./coat.ts";
 import { type Draft, type DraftHouse, groundOfDraft, housesOf, largeOf } from "./draft-shapes.ts";
-import { draftFragment, draftVertex, stemFragment, stemVertex } from "./draft-shaders.ts";
+import { stemFragment, stemVertex } from "./draft-shaders.ts";
 import { HEDGES } from "./hedge-kinds.ts";
 import { hedgesOf } from "./hedges.ts";
 import type { Ground } from "./hills.ts";
 import { growsOf, lawnOf, reachOf } from "./lawn.ts";
 import type { Part } from "./parts.ts";
+import { soilOf } from "./soil.ts";
 
 type Host = {
-  draft: Draft; /** The ground with its streets, as people see it. */ ground: Ground; scene: THREE.Scene; renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera;
+  draft: Draft; /** The ground with its streets, as people see it. */ ground: Ground; /** Whether water is close to a rectangle, where a place has any. */ wet?: Ground["wet"]; /** The ground as it is drawn, where it has hills. */ terrain: Coated | null; scene: THREE.Scene; renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera;
   uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean;
   /** From latitude and longitude to meters east and south of the middle of the map. */ spot: (at: [lat: number, lon: number]) => [x: number, z: number];
   /** Stands sections up in the look of the city, and gives a way to take them down again. */ stand: (parts: Part[], fresh: boolean) => () => void;
@@ -24,14 +27,9 @@ const placesOf = (houses: DraftHouse[]) => JSON.stringify(houses.map(({ kinds, a
 /**
  * Houses with their gardens that a page stands on the map although nobody has built them, such as what a plan would allow. They look like the rest of the city and throw shadows as it does, and the real map lies under them unchanged.
  */
-export function draftOf({ draft, ground, scene, renderer, camera, uniforms: city, defines, small, spot, stand, shade, rest, still, over, wake }: Host) {
+export function draftOf({ draft, ground, wet, terrain, scene, renderer, camera, uniforms: city, defines, small, spot, stand, shade, rest, still, over, wake }: Host) {
   const from = spot(draft.at), group = new THREE.Group(), uShown = { value: still || over ? 1 : 0 }, uniforms = { ...city, uShown, /** How far blades of grass grow, in meters. */ uBlades: { value: reachOf(small) } };
   scene.add(group);
-  const paint = new THREE.ShaderMaterial({ defines, vertexShader: draftVertex, fragmentShader: draftFragment, uniforms, /* Among the solid things and before all that stand on it, so it can't cover anybody's feet. */ transparent: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, side: THREE.DoubleSide,
-    // Leaves the mark of open water, so the real streets, which are drawn for whoever walks, stay out of the new ones. See `DRY` in streets.ts.
-    stencilWrite: true, stencilRef: 2, stencilWriteMask: 2, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }), soil = new THREE.Mesh(new THREE.BufferGeometry(), paint);
-  // Over the photo, the painted streets and what grows on the fields.
-  soil.renderOrder = 5.7; soil.visible = false; group.add(soil);
   const spots = (flat: readonly number[]) => { const out: [number, number][] = []; for (let i = 0; i < flat.length; i += 2) out.push([from[0] + flat[i], from[1] - flat[i + 1]]); return out; }, kindOf = (name: string) => Object.keys(HEDGES).indexOf(name);
   const green = hedgesOf({
     hedges: draft.hedges.map(({ kind, wide, tall, line }) => ({ kind: kindOf(kind), wide, tall, line: spots(line) })),
@@ -44,7 +42,7 @@ export function draftOf({ draft, ground, scene, renderer, camera, uniforms: city
   draft.trees.forEach(({ at, foot, tall }, i) => { const [[x, z]] = spots(at); stems.setMatrixAt(i, m.makeScale(1, foot + tall * 0.4 + 0.2, 1).setPosition(x, ground(x, z) - 0.2, z)); });
   stems.renderOrder = 11; stems.frustumCulled = false; group.add(stems);
 
-  let lawn: ReturnType<typeof lawnOf> | null = null, up: (() => void)[] = [], round = 0, standing = 0, wanted = draft.houses.length, walls: Part[] = [], /** Where the houses of `walls` stand, and where those stand whose shadows are drawn. */ places = "[]", shaded = "[]";
+  let soil: ReturnType<typeof soilOf> | null = null, lawn: ReturnType<typeof lawnOf> | null = null, up: (() => void)[] = [], round = 0, standing = 0, wanted = draft.houses.length, walls: Part[] = [], /** Where the houses of `walls` stand, and where those stand whose shadows are drawn. */ places = "[]", shaded = "[]";
   const own = {
     /** What stops a walk and a tap: the walls and roofs of the houses, without windows and everything else that is small. */
     get walls() { return walls; },
@@ -65,24 +63,26 @@ export function draftOf({ draft, ground, scene, renderer, camera, uniforms: city
     },
     /** Lays the ground, a piece at a time. */
     async lay() {
-      const shape = await groundOfDraft(draft.floors, from, ground, rest), grows = group.parent && await growsOf(shape, rest);
+      const shape = await groundOfDraft(draft.floors, from, ground, rest, wet), grows = group.parent && await growsOf(shape, rest);
       if (!grows || !group.parent) return shape.dispose();
-      soil.geometry = shape; lawn = lawnOf({ soil: shape, grows, ground, group, renderer, camera, uniforms, defines, small }); lawn.built(walls);
+      soil = soilOf({ shape, group, terrain, defines, uniforms }); lawn = lawnOf({ soil: shape, grows, ground, group, renderer, camera, uniforms, defines, small }); lawn.built(walls);
       // The graphics chip learns to draw the blades now, and not in the picture in which someone comes close.
-      await renderer.compileAsync(group, camera, scene).catch(() => {});
+      await early(renderer, group, scene).catch(() => {});
       soil.visible = true; wake();
     },
     step(dt: number, x: number, z: number, sunUp: boolean) {
-      if (soil.visible && uShown.value < 1) { uShown.value = Math.min(1, uShown.value + dt / FADE); wake(); }
-      green.step(x, z, camera.position, sunUp); if (soil.visible) lawn?.step();
+      green.step(x, z, camera.position, sunUp);
+      if (!soil?.visible) return;
+      if (uShown.value < 1) { uShown.value = Math.min(1, uShown.value + dt / FADE); wake(); }
+      soil.step(); lawn?.step();
     },
     again() { green.again(); lawn?.again(); },
     /** How many houses stand so far, out of how many, how much of the ground shows, from 0 to 1, and how many blades of grass are drawn. */
-    status: () => ({ houses: standing, of: wanted, shown: soil.visible ? uShown.value : 0, blades: lawn?.status() ?? 0 }),
+    status: () => ({ houses: standing, of: wanted, shown: soil?.visible ? uShown.value : 0, blades: lawn?.status() ?? 0 }),
     dispose() {
       // Even houses that were still going up may be in the shadows by now.
       const stood = up.length > 0 || shaded !== "[]";
-      round++; for (const down of up.splice(0)) down(); green.dispose(); lawn?.dispose(); group.removeFromParent(); for (const it of [soil.geometry, paint, stem, bark, stems]) it.dispose();
+      round++; for (const down of up.splice(0)) down(); green.dispose(); lawn?.dispose(); soil?.dispose(); group.removeFromParent(); for (const it of [stem, bark, stems]) it.dispose();
       if (stood) shade();
       wake();
     },

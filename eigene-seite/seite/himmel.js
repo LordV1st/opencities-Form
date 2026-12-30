@@ -1,11 +1,12 @@
 // The phone as a window: the map looks where it points, from where the person stands. The theme of the aircraft holds it up to
-// the sky and says which one is there, and the button for the own spot looks around the town with it. The page loads this when
-// someone first asks for it. Where the phone is and how it is held stays on the device, so keep it that way: the privacy page says so.
+// the sky and says which one is there. The button for the own spot looks around the town with it, and up to the moon, the stars and the
+// space station. What there is to find is up to a finder, see finden.js. The page loads this when someone first asks for it. Where the
+// phone is and how it is held stays on the device, so keep it that way: the privacy page says so.
 import { $, focusOn, heldDown, number } from "./bau.js";
+import { planeFinder, starFinder } from "./finden.js";
 import { holding } from "./handy.js";
 import { follow, NO_SPOT } from "./ortung.js";
-import { aimedAt, awayOf, closestOf, lookOf, sighted, wayTo } from "./peilen.js";
-import { flightOf, noneOf, planes, titleOf, tripOf } from "./themen/flug.js";
+import { aimedAt, lookOf, sighted } from "./peilen.js";
 
 /** How often the words change at most, in milliseconds. */
 const PACE = 250;
@@ -13,7 +14,7 @@ const PACE = 250;
 const PRESS = 1.5, HELD = 350, CLIMB = 3;
 /** What the page gave when the mode was opened, or null while it is off. */
 let page = null, /** Where the phone is, and how it is held, see `holding` in handy.js. */ at = null, how = null, /** How many meters over the ground people want to be, once the map has said it. It stays for the next time. */ high, /** The button for that which someone holds: which way it goes, and when it goes on. */ climb = null;
-let /** Where the map looks from. */ eye = null, /** The one in the middle, and the one that someone is looking for. */ aimed = null, wanted = null, frame = 0, told = 0, quit = null, came = null;
+let /** Where the map looks from. */ eye = null, /** What there is to find, or null until the real sky has loaded. */ finder = null, /** The id of the one in the middle. */ aimed = null, frame = 0, told = 0, quit = null, came = null;
 
 /** Looks out from there, and from so many times higher if someone wants to. */
 const look = (by) => {
@@ -31,29 +32,24 @@ const say = (title, lines = []) => {
   if ($("seen").textContent !== title) $("seen").textContent = title;
   [...$("sky").querySelectorAll("p")].forEach((p, i) => { if (p.textContent !== (lines[i] ?? "")) p.textContent = lines[i] ?? ""; });
 };
-/** Points the arrow to an aircraft, if it looks for them, and from time to time says anew what is there. */
+/** Points the arrow to what someone looks for, and from time to time says anew what is there. */
 const step = (now) => {
   frame = requestAnimationFrame(step);
   if (climb && now > climb.due) { look(CLIMB ** (climb.way * Math.min(0.1, (now - climb.due) / 1000))); climb.due = now; }
-  const drawn = page.city.planeStatus()?.all ?? [], sought = drawn.filter((p) => p.id === wanted);
-  const all = eye ? sighted(eye, how.pose, sought.length ? sought : drawn) : [], hit = aimedAt(all, aimed), goal = hit ?? closestOf(all), ring = $("ring");
-  ring.hidden = !eye || !page.planes;
+  const all = eye && finder ? sighted(eye, how.pose, finder.things()) : [], hit = aimedAt(all, aimed), goal = hit ?? finder?.goal(all) ?? null, ring = $("ring");
+  ring.hidden = !eye || !finder?.ring(hit, goal);
   ring.classList.toggle("hit", Boolean(hit));
   ring.classList.toggle("lost", Boolean(goal && !hit));
   if (goal && !hit) ring.style.setProperty("--to", `${Math.round(goal.arrow)}deg`);
-  if ((hit?.id ?? null) !== aimed) { aimed = hit?.id ?? null; told = 0; void page.city.planes({ mark: aimed }); }
-  // Whoever was led to one may now look around.
-  if (hit) wanted = null;
+  if ((hit?.id ?? null) !== aimed) { aimed = hit?.id ?? null; told = 0; finder.aim(aimed); }
   if (now - told < PACE) return;
   told = now;
-  $("flight").hidden = !hit;
-  const p = goal && planes(page.city).find((one) => one.id === goal.id);
+  $("flight").hidden = !hit || !page.planes;
   if (!at) say("Standort wird gesucht …");
   else if (how.help) say(...how.help);
   else if (!eye) say("Richtung wird gesucht …");
-  else if (!p) say(lookOf(how.pose), [page.planes ? noneOf(page.city) : "„Höher“ und „Tiefer“ ändern, von wie weit oben der Blick kommt."]);
-  else if (hit) say(titleOf(p), [tripOf(p), `${flightOf(p)}, ${awayOf(hit.far)}`].filter(Boolean));
-  else say(wayTo(goal), [`Dort fliegt: ${titleOf(p)}`, `${flightOf(p)}, ${awayOf(goal.far)}`]);
+  else if (finder) say(...finder.say(hit, goal, how.pose));
+  else say(lookOf(how.pose), ["„Höher“ und „Tiefer“ ändern, von wie weit oben der Blick kommt."]);
 };
 
 for (const [id, way] of [["higher", 1], ["lower", -1]]) {
@@ -64,9 +60,9 @@ for (const [id, way] of [["higher", 1], ["lower", -1]]) {
 const stop = ({ why, id } = {}) => {
   if (!page) return;
   const { city, toast, done } = page;
-  page = climb = null;
+  finder?.stop();
+  page = climb = finder = null;
   quit(); how.stop(); cancelAnimationFrame(frame);
-  void city.planes({ mark: null });
   city.outlook(null);
   $("sky").hidden = $("ring").hidden = $("height").hidden = true;
   document.body.classList.remove("skies");
@@ -83,11 +79,12 @@ addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPro
 
 export const heaven = {
   get on() { return Boolean(page); },
-  /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `planes` whether it looks for aircraft, `id` is one to lead people to, `phone` follows the phone in place of `follow` where the page does so already, and `done` hears when it ends, with the id of an aircraft whose card should open. */
+  /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `planes` whether it looks for aircraft and `id` is one to lead people to, and otherwise `stars` promises the real sky, with `glance`, `live`, `now` and `behind` for `starFinder`, `phone` follows the phone in place of `follow` where the page does so already, and `done` hears when it ends, with the id of an aircraft whose card should open. */
   start(given) {
     page = given;
     came = document.activeElement;
-    at = eye = aimed = null; told = 0; wanted = given.id ?? null;
+    at = eye = aimed = null; told = 0;
+    finder = given.planes ? planeFinder(given.city, given.id) : null;
     document.body.classList.add("skies");
     $("sky").hidden = $("height").hidden = false; $("flight").hidden = true;
     $("sky").querySelector("small").hidden = !page.planes;
@@ -106,6 +103,8 @@ export const heaven = {
       onPose: how.take,
       onError: (what) => stop({ why: NO_SPOT[what] }),
     });
+    // Whoever has closed it meanwhile, or opened it anew, needs no stars from this time.
+    void given.stars?.then((stars) => { if (stars && page === given) finder = starFinder(stars, given); });
     frame = requestAnimationFrame(step);
     $("land").focus({ preventScroll: true });
   },

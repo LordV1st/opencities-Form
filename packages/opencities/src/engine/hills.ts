@@ -10,6 +10,7 @@ import { flat, heightsIn, type Relief } from "./relief.ts";
 import { type Laid, reliefPatches } from "./relief-patches.ts";
 import { beyondFragment, LIGHT, terrainFragment, terrainVertex } from "./shaders.ts";
 import { PATCH_CELLS, terrainChunks, terrainGrid, terrainPatches } from "./terrain.ts";
+import { HOUSE_GONE } from "./turns.ts";
 
 /** Real ground heights on a square grid, in decimeters above the sea. Each number is the change from the one before it, row by row from the north, which keeps the file small. */
 export type Hills = { /** The elevation that counts as 0, where it isn't the sea. */ low?: number; /** The lowest ground is one even level, so it is drawn as sharply as a flat map, and only what rises above it is painted on the slopes. */ level?: boolean; half: number; across: number; steps: number[]; /** Finer ground in some of the squares. */ fine?: Fine; /** Finer heights for the whole map, from relief.json. They hold those of `fine` too. */ relief?: Relief; /** Roads that run through a hill. */ tunnels?: Tunnel[]; /** Squares and stairs below the street. */ pits?: Pit[] };
@@ -20,7 +21,7 @@ export type Deck = [width: number, ...line: number[]];
 /** Goes through everything that draws the ground with `material` right now. The patches of finer ground take it as a list, which `list` says, and they change when someone comes closer. */
 export const eachGround = (mesh: THREE.Object3D, material: THREE.Material, tell: (o: THREE.Mesh, list: boolean) => void) => mesh.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const list = Array.isArray(o.material); if ((list ? o.material[0] : o.material) === material) tell(o, list); });
 /** The ground's height in meters at a place in the scene. */
-export type Ground = (x: number, z: number) => number;
+export type Ground = ((x: number, z: number) => number) & { /** Whether there may be a stream or a lake within 16 m of a rectangle, from its west and north side to its east and south side. Only ground with water in it says so. */ wet?: (west: number, north: number, east: number, south: number) => boolean };
 
 const FLAT: Ground = () => 0;
 
@@ -117,7 +118,7 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
 export function buildHills(hills: Hills, paint: Paint, uniforms: Record<string, THREE.IUniform>, cliffs = false, country = false, stream = false, rock?: string, small = false, wide = false, laid?: Laid | null, ask?: Ask | null) {
   const { half, across } = hills, grid = terrainGrid(hills, heightsOf(hills), hills.fine && !hills.relief ? finerFor(hills) : undefined);
   const map = { value: null as THREE.Texture | null };
-  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ defines: { PHOTO: 1, HILLS: 1, ...(uniforms.uPhotoAtlas && { STREAMED_SCENERY: 1 }), ...(uniforms.uSharpWide && { SHARP_GROUND: (uniforms.uSharpWide.value as number[]).length }), ...(cliffs && { CLIFFS: 1 }), ...(country && { COUNTRY: 1 }), ...(rock && { ROCK: 1 }), ...(hasSand(paint) && { SAND: 1 }), ...(uniforms.uFestive && { FESTIVE: 1 }), ...(uniforms.uLamps && { LAMPS: 1 }), ...(hills.level && { LEVEL: 1 }) }, vertexShader: terrainVertex, fragmentShader: terrainFragment, uniforms: { ...uniforms, uPaint: map, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) }, uHalf: { value: half }, ...(rock && { uRock: { value: new THREE.Color(rock) } }) }, side: THREE.DoubleSide, ...HOUSE_GONE });
   if (hills.tunnels) portals(material, hills.tunnels);
   const below = hills.pits?.length ? pitsOf(hills, hills.pits, material) : null;
   const patches = hills.relief ? reliefPatches(hills.relief, material, small, grid, hills.relief.ground, laid, ask) : stream && across > PATCH_CELLS + 1 ? terrainPatches(hills, grid, groundOf(hills), material) : wide ? terrainChunks(hills, grid, groundOf(hills), material) : null;
@@ -187,7 +188,7 @@ export function buildBeyond(beyond: Beyond, hills: Hills, ground: Ground, wild: 
   g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
   g.setIndex(index);
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ defines: { ...(coastal && { SHORE: SHORE.toFixed(1) }), ...(edge && { EDGE: edge }) }, vertexShader: terrainVertex, fragmentShader: beyondFragment, uniforms: { ...uniforms, uBeyond: photo, uSeen: seen, uWild: { value: new THREE.Color(wild) }, uHalf: { value: half } }, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ defines: { ...(coastal && { SHORE: SHORE.toFixed(1) }), ...(edge && { EDGE: edge }) }, vertexShader: terrainVertex, fragmentShader: beyondFragment, uniforms: { ...uniforms, uBeyond: photo, uSeen: seen, uWild: { value: new THREE.Color(wild) }, uHalf: { value: half } }, side: THREE.DoubleSide, ...HOUSE_GONE }));
   mesh.renderOrder = 5;
   mesh.frustumCulled = false;
   let gone = false;

@@ -2,9 +2,18 @@ import * as THREE from "three";
 import type { Effects } from "./air.ts";
 import type { Hour } from "./light.ts";
 
-export const dome = /* glsl */ `
+/** The picture of the sky in a direction: its color, and how much of what is behind the clouds shines through them. */
+export const painted = /* glsl */ `
   uniform sampler2D uDome, uNextDome;
-  uniform float uBlend, uDrawn, uPlain;
+  uniform float uBlend, uDrawn;
+  vec4 painted(vec3 d) {
+    vec2 at = vec2(atan(d.z, d.x) * .15915494 + .5, sqrt(asin(clamp(d.y, 0., 1.)) * .63661977));
+    return mix(textureLod(uDome, at, 0.), textureLod(uNextDome, at, 0.), uBlend);
+  }`;
+
+export const dome = /* glsl */ `
+  ${painted}
+  uniform float uPlain, uReal;
   uniform mat3 uEquator;
   vec3 film(vec3 x) {
     vec3 c = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
@@ -22,8 +31,7 @@ export const dome = /* glsl */ `
                mix(grain(i + vec2(0, 1)), grain(i + 1.), f.x), f.y);
   }
   vec3 drawnSky(vec3 d, vec3 gradient, vec3 stars, float sun, float dusk) {
-    vec2 at = vec2(atan(d.z, d.x) * .15915494 + .5, sqrt(asin(clamp(d.y, 0., 1.)) * .63661977));
-    vec4 sky = mix(textureLod(uDome, at, 0.), textureLod(uNextDome, at, 0.), uBlend);
+    vec4 sky = painted(d);
     float veil = sky.a;
     if (sun > .9) {
       float a = degrees(acos(min(sun, 1.)));
@@ -39,7 +47,7 @@ export const dome = /* glsl */ `
       float m = .55 * mist(q) + .3 * mist(q * 2.) + .15 * mist(q * 4.);
       c += (stars + vec3(.55, .6, .8) * band * m * m * .22 * dusk * smoothstep(.04, .28, d.y)) * veil;
       c += uGlare * pow(sun, 180.) * .45 * veil;
-      c = mix(c, vec3(.93, .94, .90), smoothstep(.99972, .9998, sun) * dusk * veil);
+      c = mix(c, vec3(.93, .94, .90), smoothstep(.99972, .9998, sun) * dusk * veil * (1. - uReal));
     }
     return c;
   }
@@ -55,6 +63,8 @@ export function skyUniforms() {
     uDome: { value: null as THREE.Texture | null }, uNextDome: { value: null as THREE.Texture | null },
     uBlend: { value: 0 }, uDrawn: { value: 0 },
     uEquator: { value: new THREE.Matrix3() },
+    /** 1 once the page has brought the real stars and the real moon, see firmament.ts. Until then the sky has some of its own. */
+    uReal: { value: 0 },
     /** How much bad weather empties the sky, instead of filling it with clouds. */
     uPlain: { value: 1 },
   };

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { beyond, type Piece, type Ways, waysOn } from "./fastest.ts";
+import { toward } from "./here.ts";
 import type { Ground } from "./hills.ts";
 import { aimAt, far, heightsOf, shapeOf, sidesOf, split, type Point, type Strip } from "./ribbon.ts";
 import { roadHeight } from "./road-height.ts";
@@ -51,8 +52,6 @@ const SIZE = 15, POINT = 6;
 const chance = () => { let s = 7; return () => { s = (s * 48271) % 2147483647; return s / 2147483647; }; };
 /** The number of the last of these that isn't more than `most`, where they rise and each stands `size` places after the one before. */
 const lastOf = (list: ArrayLike<number>, most: number, size = 1) => { let lo = 0, hi = list.length / size; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (list[mid * size] > most) hi = mid; else lo = mid; } return lo; };
-/** Goes from one number toward another, by so much at most. */
-const toward = (from: number, to: number, by: number) => from + THREE.MathUtils.clamp(to - from, -by, by);
 
 /** The light with its tail, and the glow around it, once for each light in `data`. */
 function lightShape(data: THREE.InstancedInterleavedBuffer) {

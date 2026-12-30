@@ -89,7 +89,7 @@ for (const [id, folder] of source) {
   const { place, scene: data, files: changed, apart } = wholeOf(folder), target = join(to, id);
   if (place.preferred !== undefined && (!isLink(id) || !validOutline(place.preferred, place.center))) throw new Error(`${id} can only use preferred on a link with a simple outline of [latitude, longitude] points`);
   if (preview && place.id !== id) throw new Error(`Expected Bay preview place ${id}, found ${place.id}`);
-  cpSync(folder, target, { recursive: true, filter: (f) => (place.borderLine && f === join(folder, "border.json")) || !/\/(buildings|businesses|bridges|models|extras|[^/]+\.ktx2|about\.json|border\.json|walls\.json|solar-areas\.json|power-scan\.json|turbine-permits\.json|traffic-counts\.json|lamp-heights\.json|charging-spots\.json|past-years\.json|flood|flood\.json|SOURCES\.md|LESSONS\.md)$/.test(f) });
+  cpSync(folder, target, { recursive: true, filter: (f) => (place.borderLine && f === join(folder, "border.json")) || !/\/(buildings|businesses|bridges|models|extras|[^/]+\.ktx2|about\.json|border\.json|walls\.json|solar-areas\.json|power-scan\.json|turbine-permits\.json|traffic-counts\.json|lamp-heights\.json|charging-spots\.json|past-years\.json|fronts\.json|flood|flood\.json|SOURCES\.md|LESSONS\.md)$/.test(f) });
   const read = (kind) => (existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json")).map((f) => json(join(folder, kind, f))) : []);
   // What each contributed file is called, so a pull request's certificate can name what it changed.
   for (const kind of ["buildings", "bridges", "businesses", "models"]) if (existsSync(join(folder, kind))) for (const f of readdirSync(join(folder, kind)).filter((f) => f.endsWith(".json"))) { const x = json(join(folder, kind, f)); works[`${place.id}/${kind}/${f.slice(0, -5)}`] = { name: x.name, id: kind === "models" ? x.building : x.id ?? f, size: x.faces?.reduce((n, q) => n + q.length, 0) ?? x.sections?.length ?? 0 }; }
@@ -97,7 +97,7 @@ for (const [id, folder] of source) {
   const own = Object.keys(edits.buildings).length;
   for (const [name, made] of Object.entries(changed)) writeFileSync(join(target, name), made);
   // Draw and drive on the same road in both the squares and the whole-map fallback.
-  const other = shareDecks(id, data, flatten(place.center), spans, zeroOf(data.hills, place)) || apart, scene = other ? JSON.stringify(data) : readFileSync(join(folder, "scene.json"));
+  const other = shareDecks(id, data, flatten(place.center), spans, zeroOf(data.hills, place)) || apart || Boolean(data.fronts), scene = other ? JSON.stringify(data) : readFileSync(join(folder, "scene.json"));
   if (other) writeFileSync(join(target, "scene.json"), scene);
   const near = shaped.filter((s) => s.id !== id && s.buildings.length && touch(s, place)).flatMap((s) => s.buildings);
   if (near.length) {

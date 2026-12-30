@@ -1,6 +1,7 @@
 import { FLOOR_FAR } from "./floors.ts";
 import { patches, scanOf, scans } from "./floor-shader.ts";
 import { FLOORS } from "./draft-shapes.ts";
+import { lamplight } from "./lamplight.ts";
 import { turf, weathered } from "./lawn-shaders.ts";
 import { fog, sunlight } from "./shaders.ts";
 import { nearer } from "./solar-shaders.ts";
@@ -11,7 +12,13 @@ export const draftVertex = /* glsl */ `
   void main() {
     vFloor = aFloor; vPos = position;
     vec4 mv = viewMatrix * vec4(position, 1.0);
-    vDist = -mv.z; pull(mv, 0.25 + 0.003 * vDist);
+    vDist = -mv.z;
+    #ifdef COLORED
+    // Its own depth is there already, and is drawn as if nearer too. So its colors come twice as far, and pieces that overlap don't flicker.
+    pull(mv, 0.5 + 0.006 * vDist);
+    #else
+    pull(mv, 0.25 + 0.003 * vDist);
+    #endif
   }`;
 const is = (...names: (typeof FLOORS)[number][]) => names.map((name) => `kind == ${FLOORS.indexOf(name)}`).join(" || ");
 type Color = [red: number, green: number, blue: number];
@@ -28,6 +35,7 @@ const vec = (...n: number[]) => `vec${n.length}(${n.map((v) => v.toFixed(3)).joi
 /** Gardens and streets. A lawn has something fine to show from every height, and the joints between stones turn into their average color before they are finer than a pixel. */
 export const draftFragment = /* glsl */ `
   ${fog}
+  ${lamplight}
   ${sunlight}
   uniform float uShown, uSway, uBlades; flat varying vec3 vFloor; varying vec3 vPos; varying float vDist;
   ${turf}
@@ -94,7 +102,7 @@ export const draftFragment = /* glsl */ `
     if (close > 0.0) c *= mix(vec3(1.0), real(at, dx, dy, from), close);
     #endif
     c = weathered(c, vPos, vDist, soft ? 0.85 : 0.6);
-    gl_FragColor = vec4(haze(c * uGround, vDist), uShown);
+    gl_FragColor = vec4(haze(c * (uGround + lamplight(vPos)), vDist), uShown);
   }`;
 
 /** The stems of small trees. */

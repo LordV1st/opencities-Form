@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { sunPicture } from "./aside.ts";
 import { buildingGeometry, flatGeometry, roadGeometry, type SceneData } from "./build.ts";
 import { compact, letGo } from "./corners.ts";
 import { onPhone, treeShapes } from "./detail.ts";
@@ -96,13 +97,11 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   const toScene = (lat: number, lon: number): [number, number] => [((((lon - lon0 + 180) % 360) + 360) % 360 - 180) * across0, (lat0 - lat) * M];
   const spanOf = (zoom: number, x: number, y: number) => { const [w, s, e, n] = boxOf(zoom, x, y), [x0, z0] = toScene(n, w); return [x0, z0, (e - w) * across0, (n - s) * M]; };
 
-  const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
-  blank.needsUpdate = true;
   const uFar = { value: 6000 }, grown = { value: 1 }, still = { value: 0 }, shaded = { value: 0 }, time = { value: 0 };
   const shared: Record<string, THREE.IUniform> = {
     ...light.uniforms, uFar, uSnow: still, uStorm: still, uHelp: still, uTime: time, uShaded: shaded,
     uTone: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) },
-    uSunMap: { value: blank }, uWideMap: { value: blank }, uSunView: { value: new THREE.Matrix4() }, uWideView: { value: new THREE.Matrix4() },
+    uSunMap: { value: null }, uWideMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, uWideView: { value: new THREE.Matrix4() }, uSunLift: { value: 1.6 }, uSlack: { value: 0.0002 },
   };
   const defines = { PHOTO: 1, HILLS: 1, TILED: 1 }, colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) }), lookOf = (style: string): Look => STYLES[style] ?? STYLES.city;
 
@@ -248,7 +247,7 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   // Shadows that buildings cast on each other: a sharp picture around the middle of the view, and a wide one past it.
   const maps = [{ reach: 1100, map: "uSunMap", from: "uSunView" }, { reach: 6300, map: "uWideMap", from: "uWideView" }].map((m) => {
     const size = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize);
-    return { ...m, at: new THREE.Vector3(Infinity, 0, 0), target: new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) }) };
+    return { ...m, at: new THREE.Vector3(Infinity, 0, 0), target: sunPicture(size, THREE.UnsignedIntType) };
   });
   const dark = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const shade = (all: boolean) => {
@@ -382,7 +381,6 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
       for (const m of maps) { m.target.depthTexture?.dispose(); m.target.dispose(); }
       for (const g of [crowns, sky.geometry, plain.geometry]) g.dispose();
       for (const m of [...leaves, under, dark, sky.material, plain.material]) m.dispose();
-      blank.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       view.remove();

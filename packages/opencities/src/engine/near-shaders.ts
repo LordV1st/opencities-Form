@@ -91,12 +91,12 @@ const rooms = /* glsl */ `
   }
 `;
 
-/** 0 stone blocks, 1 smooth stone, 2 brick, 3 slate and lead, 4 paint, 5 metal, 6 gold, 7 dull things, 8 glass, 9 lamps, 10 a picture that is lit after dark, 11 any other picture, 12 a picture with relief, 13 the same on sheet metal, 14 a picture behind a pane of glass, such as a window with its curtains, 15 a window with a real room behind it. */
+/** 0 stone blocks, 1 smooth stone, 2 brick, 3 slate and lead, 4 paint, 5 metal, 6 gold, 7 dull things, 8 glass, 9 lamps, 10 a picture that is lit after dark, 11 any other picture, 12 a picture with relief, 13 the same on sheet metal, 14 a picture behind a pane of glass, such as a window with its curtains, 15 a window with a real room behind it. `SKINS` in near.ts says which kinds are compiled together. */
 export const nearFragment = /* glsl */ `
   ${fog}
   ${sunlight}
   uniform vec3 uTone[4]; uniform float uHelp; uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid;
-  uniform sampler2D uSheet; uniform sampler2D uMeans; uniform sampler2D uOwnMap; uniform mat4 uOwnView; uniform float uOwnCell; uniform float uFoot;
+  uniform sampler2D uSheet; uniform sampler2D uMeans; uniform sampler2DShadow uOwnMap; uniform mat4 uOwnView; uniform float uOwnCell; uniform float uFoot;
   varying vec3 vPos; varying vec3 vNear; varying vec3 vNormal2; varying vec4 vColor2; varying vec2 vPicture; varying float vDist; flat varying int vKind; flat varying int vSpot;
   uniform vec4 uSpots[16]; uniform float uShine[16];
   float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -104,15 +104,14 @@ export const nearFragment = /* glsl */ `
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
+  #ifdef ROOMS
   ${rooms}
+  #endif
   float own(vec3 p, vec3 n) {
     vec3 s = (uOwnView * vec4(p + n * uOwnCell * 1.6, 1.0)).xyz * 0.5 + 0.5;
     // Paving can reach far beyond the light shape that the shadow picture covers. Nothing there is in the landmark's own shadow.
     if (max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495 || s.z > 1.0) return 1.0;
-    vec2 size = vec2(textureSize(uOwnMap, 0)), at = s.xy * size - 0.5, f = fract(at);
-    float open = 0.0;
-    for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) open += (i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0) * (j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0) * step(s.z - 0.0006, texture2D(uOwnMap, (floor(at) + 0.5 + vec2(float(i), float(j))) / size).r);
-    return open / 9.0;
+    return sunOn(uOwnMap, vec3(s.xy, s.z - 0.0006));
   }
   void main() {
     vec3 n = normalize(vNormal2), eye = normalize(cameraPosition - vPos), paint = vColor2.rgb;
@@ -122,42 +121,44 @@ export const nearFragment = /* glsl */ `
     if (dot(n, flat2) < 0.0) n = -n;
     float open = clamp(vColor2.a * 255.0 / 248.0, 0.0, 1.0), px = max(length(dFdx(vNear)), length(dFdy(vNear))), rough = 0.9, shine = 0.0, lamp = 0.0, cover = 1.0;
     bool wall = abs(n.y) < 0.6;
+    #ifdef ROOMS
+    // The look, bent a little by the glass: right, down and in, as seen from outside.
+    vec3 ray = vec3(-(eye.x * n.z - eye.z * n.x) / max(length(n.xz), 0.01), eye.y, dot(eye, n));
+    float glow; paint = roomBehind(vPicture, ray, vSpot, vColor2.rgb, px / max(ray.z, 0.2), glow);
+    lamp = step(0.45, hash(vec3(vColor2.b * 255.0, float(vSpot), 3.0))); paint *= mix(0.62, 1.0, glow); rough = 0.05; shine = 0.13;
+    #elif defined(PICTURES) || defined(CUTOUTS)
+    // A picture can repeat. From far away it stays inside its own spot on the sheet.
+    vec4 spot = uSpots[vSpot]; vec2 dx = dFdx(vPicture), dy = dFdy(vPicture); float wide = max(1.0, 8.0 * max(length(dx), length(dy)));
+    // Smaller than that, a pattern would shimmer, so it fades to its average.
+    float blur = smoothstep(1.0, 3.0, wide); vec2 here = spot.xy + fract(vPicture) * spot.zw;
+    vec4 c = textureGrad(uSheet, here, dx * spot.zw / wide, dy * spot.zw / wide);
+    if (blur > 0.0) c = mix(c, texelFetch(uMeans, ivec2(vSpot, 0), 0), blur);
+    paint *= c.rgb; rough = 0.5; lamp = 0.9;
+    #ifdef CUTOUTS
+    // Up close the edge of a cutout is sharp. Far away a mesh lets part of the light through.
+    cover = mix(clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0), c.a, max(blur, smoothstep(0.02, 0.1, max(length(dx), length(dy)))));
+    if (cover < 0.05) discard;
+    #else
+    if (vKind == 14) { rough = 0.06; shine = 0.3; vec3 room = floor(vColor2.rgb * 255.0 + 0.5); lamp = step(0.42, hash(room)) * (0.5 + 0.5 * hash(room + 7.0)); }
+    else {
+      // The picture's alpha is how far each spot stands out, up to 5 cm. It bends the light, as joints, seams and the round heads of cobbles do.
+      float close = (1.0 - blur) * (1.0 - smoothstep(0.02, 0.07, px));
+      if (close > 0.0) {
+        vec3 sx = dFdx(vNear), sy = dFdy(vNear), rx = cross(sy, n), ry = cross(n, sx); float det = dot(sx, rx);
+        vec2 gx = dx * spot.zw, gy = dy * spot.zw;
+        float hx = textureGrad(uSheet, here + gx, gx, gy).a - c.a, hy = textureGrad(uSheet, here + gy, gx, gy).a - c.a;
+        vec3 bent = normalize(abs(det) * n - sign(det) * 0.05 * (hx * rx + hy * ry));
+        n = normalize(mix(n, bent, close));
+      }
+      rough = 0.9;
+      if (vKind == 13) { rough = 0.6; shine = 0.09; }
+      if (wall) paint *= 1.0 - 0.07 * smoothstep(0.5, 0.9, noise(vNear * vec3(1.1, 0.1, 1.1)));
+      paint *= (0.94 + 0.12 * noise(vNear * 0.35)) * mix(vec3(0.9, 0.88, 0.85), vec3(1.0), smoothstep(0.05, 0.5, open));
+    }
+    #endif
+    #else
     vec2 along = normalize(vec2(-n.z, n.x) + 1e-5), at = vec2(dot(vNear.xz, along), vNear.y);
-    if (vKind == 15) {
-      // The look, bent a little by the glass: right, down and in, as seen from outside.
-      vec3 ray = vec3(-(eye.x * n.z - eye.z * n.x) / max(length(n.xz), 0.01), eye.y, dot(eye, n));
-      float glow; paint = roomBehind(vPicture, ray, vSpot, vColor2.rgb, px / max(ray.z, 0.2), glow);
-      lamp = step(0.45, hash(vec3(vColor2.b * 255.0, float(vSpot), 3.0))); paint *= mix(0.62, 1.0, glow); rough = 0.05; shine = 0.13;
-    } else if (vKind >= 10) {
-      // A picture can repeat. From far away it stays inside its own spot on the sheet.
-      vec4 spot = uSpots[vSpot]; vec2 dx = dFdx(vPicture), dy = dFdy(vPicture); float wide = max(1.0, 8.0 * max(length(dx), length(dy)));
-      // Smaller than that, a pattern would shimmer, so it fades to its average.
-      float blur = smoothstep(1.0, 3.0, wide); vec2 here = spot.xy + fract(vPicture) * spot.zw;
-      vec4 c = textureGrad(uSheet, here, dx * spot.zw / wide, dy * spot.zw / wide);
-      if (blur > 0.0) c = mix(c, texelFetch(uMeans, ivec2(vSpot, 0), 0), blur);
-      // Up close the edge of a cutout is sharp. Far away a mesh lets part of the light through.
-      if (vKind < 12) {
-        cover = mix(clamp((c.a - 0.5) / max(fwidth(c.a), 0.001) + 0.5, 0.0, 1.0), c.a, max(blur, smoothstep(0.02, 0.1, max(length(dx), length(dy)))));
-        if (cover < 0.05) discard;
-      }
-      paint *= c.rgb; rough = 0.5; lamp = 0.9;
-      if (vKind == 14) { rough = 0.06; shine = 0.3; vec3 room = floor(vColor2.rgb * 255.0 + 0.5); lamp = step(0.42, hash(room)) * (0.5 + 0.5 * hash(room + 7.0)); }
-      else if (vKind >= 12) {
-        // The picture's alpha is how far each spot stands out, up to 5 cm. It bends the light, as joints, seams and the round heads of cobbles do.
-        float close = (1.0 - blur) * (1.0 - smoothstep(0.02, 0.07, px));
-        if (close > 0.0) {
-          vec3 sx = dFdx(vNear), sy = dFdy(vNear), rx = cross(sy, n), ry = cross(n, sx); float det = dot(sx, rx);
-          vec2 gx = dx * spot.zw, gy = dy * spot.zw;
-          float hx = textureGrad(uSheet, here + gx, gx, gy).a - c.a, hy = textureGrad(uSheet, here + gy, gx, gy).a - c.a;
-          vec3 bent = normalize(abs(det) * n - sign(det) * 0.05 * (hx * rx + hy * ry));
-          n = normalize(mix(n, bent, close));
-        }
-        rough = 0.9;
-        if (vKind == 13) { rough = 0.6; shine = 0.09; }
-        if (wall) paint *= 1.0 - 0.07 * smoothstep(0.5, 0.9, noise(vNear * vec3(1.1, 0.1, 1.1)));
-        paint *= (0.94 + 0.12 * noise(vNear * 0.35)) * mix(vec3(0.9, 0.88, 0.85), vec3(1.0), smoothstep(0.05, 0.5, open));
-      }
-    } else if (vKind <= 3 || vKind == 7) {
+    if (vKind <= 3 || vKind == 7) {
       // Weather: broad patches, streaks under ledges, and a fine grain up close.
       float broad = noise(vNear * 0.21) * 0.6 + noise(vNear * 0.9) * 0.4, grain = 1.0 - smoothstep(0.03, 0.12, px);
       paint *= 0.95 + 0.2 * broad;
@@ -187,6 +188,7 @@ export const nearFragment = /* glsl */ `
     else if (vKind == 6) { rough = 0.3; shine = 0.55; paint *= 0.9 + 0.2 * noise(vNear * 1.3); }
     else if (vKind == 8) { rough = 0.08; shine = 0.5; vec3 room = floor(vNear * vec3(0.62, 0.3, 0.62) + n * 0.01); lamp = step(0.55, hash(room)) * (0.4 + 0.6 * hash(room + 7.0)); }
     else lamp = 1.0;
+    #endif
     paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.59, 0.11))), 0.12);
     if (n.y > 0.35) paint = mix(paint, vec3(1.1), uSnow * 0.9 * open * smoothstep(0.35, 0.7, n.y));
 
@@ -202,7 +204,7 @@ export const nearFragment = /* glsl */ `
       #endif
     }
     float sky = mix(0.5, 1.24, sqrt(open));
-    vec3 ambient = uShade * mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y) * sky;
+    vec3 ambient = uShade * overcast(mix(vec3(0.50, 0.52, 0.57), vec3(0.62, 0.67, 0.76), 0.5 + 0.5 * n.y), uStorm) * sky;
     // Light the ground sends back up warms the underside of ledges.
     ambient += uBeam * vec3(0.10, 0.085, 0.06) * (0.5 - 0.5 * n.y) * open;
     vec3 lit = paint * (ambient + uBeam * sun * 0.68);
