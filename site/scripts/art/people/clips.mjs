@@ -32,4 +32,4 @@ function clip(name, keys) {
   });
 }
 
-for (const [name, keys] of Object.entries({ idle: idle(body), walk: recorded(body, "walk", 0.35), run: recorded(body, "run", 0.9), sprint: recorded(body, "sprint", 0.9), jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));
+for (const [name, keys] of Object.entries({ idle: idle(body), walk: recorded(body, "walk", 0.35), run: recorded(body, "run", 0.9), sprint: recorded(body, "sprint", 0.9), dash: recorded(body, "dash", 0.9), jump: jump(body) })) write(`clips/${name}.glb`, clip(name, keys));
