@@ -35,6 +35,7 @@
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs titel     long titles stay clear of the bar that a finger pulls: two real cards, and then the names of all plans and monuments
+//   node eigene-seite/pruefen.mjs ziehen    the sheet of a phone under a finger: it follows, glides to the next stop, stays or goes away. It takes a minute
 //   node eigene-seite/pruefen.mjs bauland   the new quarter with its model houses: the search, other colors, a free plot, the rules, the room for a house on
 //                                           each plot, and someone who walks against a wall. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs schulen   how many learn at each school: the search, the list, the card of every school and of each of its houses, and the page of
@@ -115,9 +116,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -149,7 +150,7 @@ await page.addInitScript(() => {
 /** Waits until the map has been drawn so many times. */
 const drawn = (times) => page.evaluate((n) => new Promise((done) => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), times);
 /** Takes a picture of what shows. */
-const snap = async (options) => { await page.evaluate(() => window.pose(true)); try { return await page.screenshot({ timeout: 120_000, ...options }); } finally { await page.evaluate(() => window.pose(false)); } };
+const snap = async (options) => { const held = await page.evaluate(() => { const was = Boolean(window.poses); window.pose(true); return was; }); try { return await page.screenshot({ timeout: 120_000, ...options }); } finally { await page.evaluate((was) => window.pose(was), held); } };
 const shot = async (name) => {
   // Nobody misses one of these pictures on a slow computer, and what the page should do is looked at without them.
   await snap({ path: join(pictures, `${what}-${name}.png`) }).catch((error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}`); });
@@ -161,6 +162,8 @@ const wait = async (ms) => { await page.waitForTimeout(ms * PATIENCE); if (PATIE
 /** Waits until the camera is where it was going to. It comes closer with every picture, so from far away that takes more of them than `wait` waits for. */
 const arrived = () => page.waitForFunction(() => { const { cam, goal } = window.oelde.gaze(); return Math.abs(cam.distance / goal.distance - 1) + Math.abs(cam.angle - goal.angle) + Math.abs(cam.rise - goal.rise) < 0.01 && Math.hypot((cam.at[0] - goal.at[0]) * 111320, (cam.at[1] - goal.at[1]) * 68800) < goal.distance / 100; }, null, { timeout: 60_000 }).catch(() => wrong.push("The camera never comes to where it was going"));
 const press = (id) => page.evaluate((s) => document.querySelector(s).click(), id);
+/** Waits until the sheet of a phone has come to rest. A page that is held still draws nothing, so it is asked by the clock. */
+const rests = () => page.waitForFunction(() => !document.querySelector("#sheet").getAnimations().length, null, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("The sheet never comes to rest"));
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
 /** Whether a list and the two buttons beside it fit in one row, and whether six colors do. */
@@ -278,7 +281,7 @@ const closing = async (names) => {
     await wait(name === "Autobahn A2" ? 1500 : 500);
     for (const [id, done, text] of [["#close", () => matchMedia("(min-width:900px)").matches ? document.querySelector("#title").textContent === "Orte" : document.querySelector("#sheet").hidden, "The × doesn't close"], ["#chips .on button + button", () => !document.querySelector("#chips .on"), "The × beside its name doesn't turn off"]]) {
       // The sheet comes up from below, which takes a while without a graphics card.
-      await page.evaluate(() => Promise.all(document.querySelector("#sheet").getAnimations().map((a) => a.finished)));
+      await rests();
       // It also grows when the numbers of a theme come in, and the × goes up with it. So it is tapped once it stays where it is.
       const place = () => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id);
       let spot = await place(), before = null;
@@ -1577,6 +1580,77 @@ if (what === "gehen") {
   const low = [10, 40, { stops: 9 }];
   await (device === "computer" ? keys("just above the ground", ["ArrowUp"], ...low) : pushes("just above the ground", 0, 60, ...low));
   console.log(JSON.stringify(told));
+  await finish();
+}
+
+if (what === "ziehen") {
+  /** What a finger does, `at` in seconds, so that a slow computer doesn't make it slower. */
+  const hand = await context.newCDPSession(page), touch = (type, x, y, at) => hand.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }], ...(at && { timestamp: at }) });
+  const now = () => page.evaluate(() => { const el = document.querySelector("#sheet"), { top, bottom, height } = el.getBoundingClientRect(); return { top, bottom, height, open: !el.hidden, tall: document.querySelector("#pull").getAttribute("aria-expanded") === "true", glides: el.getAnimations().some((a) => !(a instanceof CSSAnimation)) }; });
+  const still = async () => { await rests(); return now(); };
+  const middleOf = async (of) => { const { x, y, width, height } = await page.locator(of).boundingBox(); return [x + width / 2, y + height / 2]; };
+  /** A finger that moves up or down by so many pixels within 0.2 seconds, from the bar of the sheet or another spot. Unless it throws the sheet, it holds still before it lets go. */
+  const drag = async (by, { spot, throws, during = () => {} } = {}) => {
+    const [x, y] = spot ?? [195, (await now()).top + 8], before = await now(), start = Date.now() / 1000 - 1;
+    await touch("touchStart", x, y, start);
+    for (let i = 1; i <= 10; i++) await touch("touchMove", x, y + (by * i) / 10, start + i / 50);
+    await page.waitForFunction((to) => Math.abs(window.finger - to) < 1, y + by, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("The finger never arrives"));
+    await during(before, await now());
+    await touch("touchEnd", x, undefined, start + (throws ? 0.21 : 0.5));
+    return still();
+  };
+  /** Whether the sheet has followed the finger, apart from the few pixels that tell a pull from a tap. */
+  const follows = (by) => (before, then) => { const moved = then.top - before.top; expect(Math.abs(moved - by) <= 8 && Math.abs(then.bottom - before.bottom) < 1, `A finger pulls the sheet by ${by} px, and its top moves by ${moved.toFixed(0)} px and its end by ${(then.bottom - before.bottom).toFixed(0)} px`); };
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await theme("Neubaugebiet");
+  await says("Musterhäuser", "In the new quarter"); await arrived();
+  await page.evaluate(() => addEventListener("pointermove", (e) => { window.finger = e.clientY; }));
+  // The map would leave a computer without a graphics card no time for the finger.
+  await page.evaluate(() => window.pose(true));
+  await shot("niedrig");
+  const low = await still();
+  expect(!low.tall && low.height < 270, `The sheet of a theme opens ${low.height} px high`);
+  const tall = await drag(-120, { during: async (...both) => { follows(-120)(...both); await shot("am-finger"); } });
+  expect(tall.tall && tall.height > low.height + 150, `Pulled up by 120 px, the sheet is ${tall.height} px high`);
+  await shot("hoch");
+  const back = await drag(40, { during: follows(40) });
+  expect(back.tall && back.height === tall.height, "A sheet that someone pulls down a little doesn't go back up");
+  await drag(-150, { during: (before, then) => expect(then.height > before.height && then.height < before.height + 33, `Pulled beyond its end, the sheet gives way by ${(then.height - before.height).toFixed(0)} px`) });
+  const thrown = await drag(60, { throws: true });
+  expect(!thrown.tall && thrown.height === low.height, `Thrown down, the sheet is ${thrown.height} px high and not ${low.height} px`);
+  // What people read further down makes room for the first lines.
+  await press("#pull");
+  expect((await now()).glides, "The arrow doesn't let the sheet glide");
+  expect((await still()).height === tall.height, "The arrow doesn't pull the sheet all the way up");
+  await page.evaluate(() => { document.querySelector("#page").scrollTop = 200; });
+  await press("#pull");
+  expect((await still()).height === low.height && await page.evaluate(() => document.querySelector("#page").scrollTop === 0), "The low sheet doesn't show its first lines");
+  // A pull that starts on a button isn't a tap on it, and new things on the page don't take the sheet away from the finger.
+  const chosen = () => page.evaluate(() => [...document.querySelectorAll("#page [aria-pressed=true]")].map((b) => b.textContent).join());
+  const was = await chosen(), other = await middleOf('#page button:text-is("Baufelder")');
+  await drag(-140, { spot: other, during: async (before, then) => { follows(-140)(before, then); expect(await chosen() === was, "A pull on a button presses it"); await named("Baufelder"); expect((await now()).height === then.height, "A page that changes takes the sheet away from the finger"); await named("Musterhäuser"); } });
+  expect((await now()).tall && await chosen() === was, "A pull that starts on a button doesn't open the sheet, or presses the button");
+  // Someone catches the sheet on its way.
+  await press("#pull");
+  const [x, y] = [195, (await now()).top + 20]; await touch("touchStart", x, y); await touch("touchMove", x, y - 20); await page.waitForTimeout(500);
+  expect(!(await now()).glides, "The sheet glides on although a finger holds it"); await touch("touchCancel");
+  expect((await still()).height === low.height, "The sheet doesn't come to rest after the phone has taken the finger away");
+  expect(!(await drag(110, { during: follows(110) })).open, "Pulled down, the low sheet doesn't go away");
+  expect(await page.evaluate(() => Boolean(document.querySelector("#chips .on"))), "The theme ends when someone pulls its sheet away");
+  // A list has no low stop.
+  await press("#t-orte"); const list = await still();
+  expect((await drag(50, { during: follows(50) })).height === list.height, "A list that someone pulls down a little doesn't go back up");
+  // A tap stays a tap.
+  await tap(await middleOf("#title")); expect((await still()).height === list.height, "A tap on the title moves the sheet");
+  expect(!(await drag(250)).open, "A list that someone pulls down stays open");
+  await press("#t-orte"); await still(); await tap(await middleOf("#close")); expect(!(await now()).open, "The × does nothing after someone has pulled the sheet");
+  // Whoever wants less motion gets none, but the sheet still follows the finger.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await press("#chips .on button");
+  await press("#pull"); expect(!(await now()).glides && (await now()).height === tall.height, "The sheet glides although someone wants less motion");
+  await drag(130, { during: follows(130) }); expect((await now()).height === low.height, "Without motion, the sheet doesn't go down");
+  await page.evaluate(() => window.pose(false));
   await finish();
 }
 
@@ -3293,9 +3367,9 @@ if (what !== "quer") {
   if (what === "handy") {
     expect(before < 0.4, `The sheet of a theme takes ${Math.round(before * 100)} % of the map`);
     await shot("thema-busse");
-    await press("#pull");
+    await press("#pull"); await rests();
     expect(await share() > before + 0.1 && await page.getAttribute("#pull", "aria-expanded") === "true", "The sheet of a theme doesn't open all the way");
-    await press("#pull");
+    await press("#pull"); await rests();
     expect(Math.abs(await share() - before) < 0.02, "The sheet of a theme doesn't go down again");
   } else expect(await page.evaluate(() => document.querySelector("#pull").hidden), "The sheet beside the map has a button to pull it up");
   expect(await page.locator("#page .legend button").count() > 10, "The theme of the buses lists no lines");
