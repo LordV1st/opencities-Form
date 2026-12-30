@@ -1,5 +1,6 @@
 // Packs what people.py made into engine/people/, as text the viewer can import like any other part of itself.
-//   node site/scripts/art/people/write.mjs
+//   node site/scripts/art/people/write.mjs            everybody
+//   node site/scripts/art/people/write.mjs athletes   one set, when the others didn't change
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,7 @@ import { read, sheet } from "./made.mjs";
 import { packed } from "./pack.mjs";
 
 const out = join(dirname(fileURLToPath(import.meta.url)), "../../../../packages/opencities/src/engine/people");
-const SETS = { crew: ["loader", "mate"], passers: ["anna", "helga", "karin", "willi", "jan", "mia"] }, SIDES = { large: 1024, small: 512 };
+const SETS = { crew: ["loader", "mate"], passers: ["anna", "helga", "karin", "willi", "jan", "mia"], athletes: ["ben", "sami", "emre", "ole", "lea", "yuna", "nele", "udo"] }, SIDES = { large: 1024, small: 512 };
 mkdirSync(out, { recursive: true });
 
 const write = (name, about, what) => {
@@ -15,7 +16,8 @@ const write = (name, about, what) => {
   writeFileSync(join(out, `${name}.ts`), text);
   console.log(`${name}: ${(text.length / 1024).toFixed(0)} KB`);
 };
-for (const [set, names] of Object.entries(SETS)) {
+const chosen = process.argv.slice(2);
+for (const [set, names] of Object.entries(SETS).filter(([set]) => !chosen.length || chosen.includes(set))) {
   const all = names.map((name) => packed(name, read(name))), [close, others] = [0, 1].map((i) => Buffer.concat(all.map((p) => p.files[i])).toString("base64"));
   write(set, "People, as people.ts reads them, without their most detailed shapes.", { FIGURES: all.map((p) => p.figure), BYTES: others });
   write(`${set}-close`, "Their most detailed shapes.", { BYTES: close });

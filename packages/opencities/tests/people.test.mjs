@@ -8,16 +8,18 @@ import { asideOf, barred, partiesOf, partyAt, STRAIGHT } from "../src/engine/pas
 import { bodyOf, CARRIES, NUMBERS, poseOf } from "../src/engine/people-pose.ts";
 import { bytesOf } from "../src/engine/pictures.ts";
 import { shapeOf, sizeOf } from "../src/engine/skins.ts";
+import { BYTES as ATHLETES_CLOSE } from "../src/engine/people/athletes-close.ts";
+import * as athletes from "../src/engine/people/athletes.ts";
 import { BYTES as CREW_CLOSE } from "../src/engine/people/crew-close.ts";
 import * as crew from "../src/engine/people/crew.ts";
 import { BYTES as PASSERS_CLOSE } from "../src/engine/people/passers-close.ts";
 import * as passers from "../src/engine/people/passers.ts";
 
-const figures = [...crew.FIGURES, ...passers.FIGURES], TOES = [19, 23], WRISTS = [9, 14];
+const figures = [...crew.FIGURES, ...passers.FIGURES, ...athletes.FIGURES], TOES = [19, 23], WRISTS = [9, 14];
 const still = { gone: 0, walk: 0, time: 0, seed: 0.3 }, far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
 test("each figure unpacks into three whole shapes that stand on the ground", () => {
-  for (const [{ FIGURES, BYTES }, close] of [[crew, CREW_CLOSE], [passers, PASSERS_CLOSE]]) {
+  for (const [{ FIGURES, BYTES }, close] of [[crew, CREW_CLOSE], [passers, PASSERS_CLOSE], [athletes, ATHLETES_CLOSE]]) {
     // The most detailed shapes are in a file of their own.
     const files = [close, BYTES].map(bytesOf), ends = [0, 0];
     for (const { name, tall, shapes, joints } of FIGURES) {

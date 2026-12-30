@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { checkSports } from "../src/check.mjs";
 import { bodyOf, holdOf, NUMBERS } from "../src/engine/people-pose.ts";
-import { FIGURES } from "../src/engine/people/passers.ts";
+import { FIGURES } from "../src/engine/people/athletes.ts";
 import * as sports from "../src/engine/people/sports.ts";
 import { athleteAt, BALL, ballAt, comeBy, laid, legsOf, movesOf } from "../src/engine/sports-plan.ts";
 
@@ -16,7 +16,7 @@ const jointsAt = (place, session, person, clock) => {
 };
 
 test("every movement can be read, and puts someone's soles on the ground", () => {
-  for (const [name, { long, loops }] of Object.entries(sports.MOVES)) for (const body of [bodies.jan, bodies.mia]) {
+  for (const [name, { long, loops }] of Object.entries(sports.MOVES)) for (const body of [bodies.ben, bodies.nele]) {
     for (let i = 0; i <= 20; i++) {
       const held = moves.at(name, (i / 20) * long, legsOf(body)), out = new Float32Array(NUMBERS), spots = holdOf(body, held, out);
       assert.ok(out.every(Number.isFinite) && held.low >= 0 && held.low < 0.3, name);
@@ -56,7 +56,7 @@ test("nobody on the pitch in Lette jumps, slides far or runs into someone else",
 });
 
 test("a foot that is down stays where it is while someone runs or dribbles", () => {
-  for (const [name, { long, speed }] of Object.entries(sports.MOVES)) if (speed) for (const body of [bodies.anna, bodies.jan, bodies.mia]) {
+  for (const [name, { long, speed }] of Object.entries(sports.MOVES)) if (speed) for (const body of [bodies.lea, bodies.ben, bodies.nele]) {
     const legs = legsOf(body), step = 1 / 60, at = (t) => { const spots = holdOf(body, moves.at(name, t, legs), new Float32Array(NUMBERS)); return TOES.map((j) => [spots[j][1], spots[j][2] + speed * legs * t]); };
     let down = 0;
     for (let t = step; t < long; t += step) {

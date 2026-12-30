@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FADES, FAR, LOADS, rgb, townsfolkLater, usualOf } from "./crowd.ts";
+import { crowdLater, FADES, FAR, LOADS, rgb, usualOf } from "./crowd.ts";
 import type { Ground } from "./hills.ts";
 import { later } from "./later.ts";
 import type { PeopleHost } from "./people.ts";
@@ -84,7 +84,8 @@ export function sportsOf({ file, scene, ground, spot, ...host }: Host) {
       balls: (s.balls ?? []).map((moments) => moments.map(([t, x, y, high]) => [t, ...onMap(x, y), high] as const)), /** How much of them shows. Whether they are there is settled when nobody looks, or by and by. */ there: -1,
     }));
   });
-  const count = (of: "people" | "balls") => sessions.reduce((n, s) => n + s[of].length, 0), people = townsfolkLater({ ...host, group, most: count("people") });
+  const count = (of: "people" | "balls") => sessions.reduce((n, s) => n + s[of].length, 0);
+  const people = crowdLater({ shapes: () => import("./people/athletes.ts"), close: () => import("./people/athletes-close.ts"), sheets: () => (host.small ? import("./people/athletes-small.ts") : import("./people/athletes-large.ts")) }, { ...host, group, most: count("people") });
   /** What they do, and what they do it with. */
   const training = later(async () => { const moves = movesOf(await import("./people/sports.ts")), balls = ballsOf(host, group, count("balls")); return { moves, balls, dispose: balls.dispose }; }, host.wake);
   const again = () => { people.again(); training.again(); };

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { spotAt, wayOf, type Way } from "./bus-times.ts";
-import { FADES, FAR, LOADS, rgb, townsfolkLater, usualOf } from "./crowd.ts";
+import { crowdLater, FADES, FAR, LOADS, rgb, usualOf } from "./crowd.ts";
 import { rollOf } from "./facades.ts";
 import type { Ground } from "./hills.ts";
 import type { Figure } from "./people-pose.ts";
@@ -75,7 +75,7 @@ export const barred = (ways: readonly Way[], stands: readonly { x: number; z: nu
 export function passersOf({ file, scene, ground, ...host }: Host) {
   const group = new THREE.Group(), ways = file.ways.map(wayOf), /** Who goes out at all right now. That is settled while they are inside. */ out: boolean[] = [], steps: Step[] = [], /** Seconds that each party has waited for others. */ waited = ways.map(() => 0), /** How much of each party shows. Those in the way of what a page put up are gone until it is away again. */ there = ways.map(() => 1);
   const boxes = ways.map(({ x, y }) => { const high = Array.from(x, (e, i) => ground(e, -y[i])); return new THREE.Box3(new THREE.Vector3(min(...x), min(...high), -max(...y)), new THREE.Vector3(max(...x), max(...high), -min(...y))); });
-  const later = townsfolkLater({ ...host, group, most: ways.length * 2 });
+  const later = crowdLater({ shapes: () => import("./people/passers.ts"), close: () => import("./people/passers-close.ts"), sheets: () => (host.small ? import("./people/passers-small.ts") : import("./people/passers-large.ts")) }, { ...host, group, most: ways.length * 2 });
   let clock = 0, parties: Party[] | null = null, /** What stood in the street last time, and the ways that it bars. */ stood: Stands = null, bars: boolean[] = [];
   scene.add(group);
   return {

@@ -3,7 +3,7 @@
 // Everybody there is made up. The movements come from people/sports.py.
 import { readFileSync, writeFileSync } from "node:fs";
 import { bodyOf } from "../../../packages/opencities/src/engine/people-pose.ts";
-import { FIGURES } from "../../../packages/opencities/src/engine/people/passers.ts";
+import { FIGURES } from "../../../packages/opencities/src/engine/people/athletes.ts";
 import * as sports from "../../../packages/opencities/src/engine/people/sports.ts";
 import { wayThrough } from "../../../packages/opencities/src/engine/bus-times.ts";
 import { athleteAt, keysAt, laid, legsOf, movesOf, secondsFor } from "../../../packages/opencities/src/engine/sports-plan.ts";
@@ -17,16 +17,18 @@ const [ZERO, NORTH] = [[0, 0], [0, 50]].map(SPORTPARK.earth), FACING = (atan2((N
 const LAID = laid({ facing: 0 }, [0, 0]);
 const short = (v, n = 2) => round(v * 10 ** n) / 10 ** n, spot = ([x, y]) => [short(x), short(y)];
 
-const GREEN = "#1f7a4d", ORANGE = "#d9662b", BLACK = "#26292e", GRAY = "#8f969b", YELLOW = "#d8c23a", NAVY = "#2b3447";
-const person = (who, top, legs, hair, seed, size = 1) => ({ who, size, seed, top, legs, hair });
+const GREEN = "#1f7a4d", ORANGE = "#d9662b", BLACK = "#26292e", GRAY = "#8f969b", YELLOW = "#d8c23a", NAVY = "#2b3447", WHITE = "#e4e4df";
+const figureOf = (who) => FIGURES.find((f) => f.name === who);
+/** Someone in a shirt with socks of its color. Whoever looks like someone else on the pitch has other hair and another size. */
+const person = (who, top, legs, seed, hair = figureOf(who).hairs[0], size = 1) => ({ who, size, seed, top, legs, hair });
 const PEOPLE = {
-  juggler: person("jan", ORANGE, BLACK, "#3b2a1e", 0.2), kid: person("mia", GREEN, NAVY, "#7a5533", 0.6),
-  passers: [person("karin", GREEN, BLACK, "#5a3a22", 0.4), person("jan", GREEN, BLACK, "#6b4a2c", 0.8, 1.02)],
-  shooters: [person("jan", GREEN, BLACK, "#15120f", 0.1), person("jan", ORANGE, BLACK, "#a07a45", 0.55, 0.98)],
-  keeper: person("jan", YELLOW, BLACK, "#4a3323", 0.3, 1.04), coach: person("willi", NAVY, GRAY, "#8d8a86", 0.7),
-  runners: [person("anna", ORANGE, BLACK, "#8a5a33", 0.15), person("jan", GREEN, NAVY, "#2c2119", 0.45), person("helga", NAVY, BLACK, "#c2beb8", 0.65), person("karin", GRAY, NAVY, "#3a2618", 0.9)],
+  juggler: person("lea", ORANGE, BLACK, 0.2), kid: person("nele", GREEN, WHITE, 0.6),
+  passers: [person("yuna", GREEN, WHITE, 0.4), person("emre", GREEN, WHITE, 0.8)],
+  shooters: [person("ben", GREEN, WHITE, 0.1), person("sami", ORANGE, BLACK, 0.55)],
+  keeper: person("ole", YELLOW, BLACK, 0.3), coach: person("udo", NAVY, NAVY, 0.7),
+  runners: [person("lea", GRAY, BLACK, 0.15, "#c9a368", 0.98), person("ben", ORANGE, BLACK, 0.45, "#3a281c", 0.97), person("yuna", ORANGE, BLACK, 0.65, "#4a3020", 1.02), person("emre", GRAY, BLACK, 0.9, "#7a5a3a", 1.03)],
 };
-const selfOf = ({ who, size, seed }) => ({ body: bodyOf(FIGURES.find((f) => f.name === who)), size, seed });
+const selfOf = ({ who, size, seed }) => ({ body: bodyOf(figureOf(who)), size, seed });
 /** Length of someone's legs on the map. */
 const legs = (p) => legsOf(selfOf(p).body) * p.size;
 /** A spot that is so far to the left of and ahead of someone who stands at `at`, in lengths of their legs or in meters. */

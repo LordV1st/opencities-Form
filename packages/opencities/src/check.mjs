@@ -22,7 +22,7 @@ import { COLUMNS as HOME, LIVES } from "./engine/fauna-life.ts";
 import { FENCES } from "./engine/fences.ts";
 import { HEDGES } from "./engine/hedge-kinds.ts";
 import { LAMPS } from "./engine/lamp-kinds.ts";
-import { FIGURES as ATHLETES } from "./engine/people/passers.ts";
+import { FIGURES as ATHLETES } from "./engine/people/athletes.ts";
 import { MOVES as SPORTS } from "./engine/people/sports.ts";
 import { numbersOf } from "./engine/heights.ts";
 import { FLOOD_SIZE, FLOOD_TILE } from "./engine/flood-format.mjs";
