@@ -93,7 +93,7 @@ import { schoolsOf } from "./schulen.mjs";
 import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
 import { cornersOf } from "./seite/gitter.js";
-import { draftOf, plotsOf } from "./seite/bauland.js";
+import { draftOf, plotsOf, ZONES } from "./seite/bauland.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { PROGRAM, viewsOf } from "./seite/programm.js";
@@ -2168,6 +2168,8 @@ if (what === "bauland") {
   await says("35 bis 40 Grad", "On the page with the rules of a zone"); await shot(`${device}-regeln`); await press("#back");
   await begins("Für alle Grundstücke");
   await says("Merkblatt der Stadt", "On the page with the rules for every plot"); await says("drückendes Wasser", "On the page with the rules for every plot"); await shot(`${device}-alle`); await press("#back");
+  // A second line of the title would touch the handle of the sheet.
+  for (const name of new Set(["Für alle Grundstücke", ...Object.values(ZONES).map((z) => z.name)])) { await begins(name); expect(await page.evaluate(() => document.querySelector("#title").offsetHeight <= 44), `The title of the rules under "${name}" takes two lines`); await press("#back"); }
   await named("Musterhäuser"); await stand(houses.length);
   await find("Grundstück 626"); await says("Zur Alten Eiche", "After a search for a plot"); expect(new Date(day) < new Date(), "The list of free plots is from tomorrow");
   // Someone who walks stops at the wall of a model house, although the map knows nothing of it. The houses come while the figure is still loading, as for whoever sets out at once.

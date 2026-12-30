@@ -53,7 +53,7 @@ export const bauland = {
       text: houses ? `So könnte das neue Viertel aussehen, wenn sich alle an den Bebauungsplan halten. Die Häuser sind Beispiele, gebaut wird dort anderes. Für Größe, Dach und Höhen ein Grundstück ${TAP}.` : `Jeder Kasten zeigt, wo auf dem Grundstück ein Haus stehen darf und wie hoch es höchstens wird. Für die Regeln ein Grundstück ${TAP}.`,
       legend: [{ color: FREE, name: `Frei am ${inWords(data.free)}`, value: String(count) }],
       items: [
-        { head: "Regeln im Bebauungsplan" }, { color: "#1f4f9e", name: "Für alle Grundstücke", line: "Farben, Garage, Garten, Boden und Keller", press: page("alle", "Regeln für alle Grundstücke", RULES, ["Kurz gefasst und nicht verbindlich. Es gilt der ", link("Bebauungsplan Nr. 143", LINKS.plan), ". Boden und Wasser stehen im ", link("Merkblatt der Stadt für Bauherren", LINKS.soil), " vom Juli 2024."]) },
+        { head: "Regeln im Bebauungsplan" }, { color: "#1f4f9e", name: "Für alle Grundstücke", line: "Farben, Garage, Garten, Boden und Keller", press: page("alle", "Regeln für alle", RULES, ["Kurz gefasst und nicht verbindlich. Es gilt der ", link("Bebauungsplan Nr. 143", LINKS.plan), ". Boden und Wasser stehen im ", link("Merkblatt der Stadt für Bauherren", LINKS.soil), " vom Juli 2024."]) },
         ...groups().map(({ name, color, many }) => ({ color, name, line: `${many} Grundstücke`, press: page(name, name, zoneRules(name), `Gilt für ${many} Grundstücke. Kurz gefasst und nicht verbindlich.`) })),
       ],
       note: ["Nicht verbindlich, Auskunft gibt die Stadt Oelde. ", link("Bebauungsplan Nr. 143", LINKS.plan), " und ", link("Preise und freie Grundstücke", LINKS.town), "."],
