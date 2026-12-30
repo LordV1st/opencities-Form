@@ -560,6 +560,8 @@ if (what === "sonne") {
     await named("Dez."); await stands([12, 21], "15:15", "In the photo mode"); await wait(3000); await shot(`${device}-foto`); await named("Juni"); await stands([6, 21], "18:00", "Back in June in the photo mode");
     await press("#ready"); await stands([6, 21], "18:00", "After the photo mode");
     await press("#weather"); await says("Am 21. Juni um 18:00 Uhr", "After the button on the map");
+    // The page keeps the time that people chose. The next parts begin at the usual one, also when they run alone.
+    await pull((17 * 60) / STEP); await stands([6, 21], "17:00", "Back at the usual time");
     await press("#light"); await stands(null, null, "After the button for the light"); expect(!/^Sonnenstand/.test(await title()) || await page.evaluate(() => document.querySelector("#sheet").hidden), "After the button for the light, the page of the sun stays");
   }
   if (parts.includes("viertel")) {
