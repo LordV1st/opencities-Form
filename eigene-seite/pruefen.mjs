@@ -2536,8 +2536,10 @@ if (what === "bauland") {
     await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 20_000 }).catch(() => {});
     return page.textContent("#title");
   };
-  page.on("request", (r) => { const [, name] = r.url().match(/\/(bauland-haeuser|bauland|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
-  const stand = (many) => page.waitForFunction((n) => { const s = window.oelde.draftStatus(); return n ? s?.houses === n && s.of === n && s.shown === 1 : !s; }, many, { timeout: 90_000 }).catch(async () => wrong.push(`The model houses stay at ${JSON.stringify(await page.evaluate(() => window.oelde.draftStatus()))} instead of ${many}`));
+  page.on("request", (r) => { const [, name] = r.url().match(/\/(bauland-haeuser|bauland-strassen|bauland|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
+  /** Waits for the streets with so many model houses, or with `null` until neither is there. */
+  const stand = (many) => page.waitForFunction((n) => { const s = window.oelde.draftStatus(); return n === null ? !s : s?.houses === n && s.of === n && s.shown === 1; }, many, { timeout: 90_000 }).catch(async () => wrong.push(`The model houses stay at ${JSON.stringify(await page.evaluate(() => window.oelde.draftStatus()))} instead of ${many}`));
+  const blades = () => page.evaluate(() => window.oelde.draftStatus().blades);
   const areas = (list, bars) => page.waitForFunction(([n, m]) => { const s = window.oelde.areaStatus(); return n ? s?.areas === n && s.bars.many === m && s.on === 1 : !s?.on; }, [list, bars], { timeout: 60_000 }).catch(async () => wrong.push(`The plots stay at ${JSON.stringify(await page.evaluate(() => window.oelde.areaStatus()))} instead of ${list}`));
   const find = async (text) => { await page.fill("#q", text); await page.waitForSelector("#hits li[id]"); await page.press("#q", "Enter"); };
   await page.goto(home);
@@ -2545,16 +2547,17 @@ if (what === "bauland") {
   await wait(1500);
   expect(!asked.length, `The new quarter loads before anybody asks for it: ${asked}`);
   await page.fill("#q", "Grundstück 6"); await page.waitForSelector("#hits li[id]");
-  expect(!asked.includes("bauland-haeuser"), "The search already loads all model houses");
+  expect(!asked.some((name) => /-/.test(name)), "The search already loads all model houses or streets");
   // Beside the panel of a small computer the map is higher than wide in a window that is wider than high.
   const size = page.viewportSize(); if (device === "computer") await page.setViewportSize({ width: 1024, height: 768 });
   await find("Bauplatz");
   await says("So könnte das neue Viertel aussehen", "After a search for a plot to build on");
   await stand(houses.length); await areas(plots.length + 1, 0);
-  expect(new Set(asked).size === 3, `The files of the new quarter have other names now (${asked}), so nothing says any more that they load too early`);
+  expect(new Set(asked).size === 4, `The files of the new quarter have other names now (${asked}), so nothing says any more that they load too early`);
   await says(`${free.length}`, "In the legend");
   expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors don't fit beside each other");
   await wait(1500); await arrived(); await shot(`${device}-viertel`);
+  expect(await blades() === 0, `${await blades()} blades of grass are drawn for someone who sees the whole quarter from above`);
   // The frame around the quarter shows as a whole, beside the panel or above the sheet.
   const cut = await page.evaluate((ring) => {
     const [a, b] = window.oelde.place.center, map = document.querySelector("#city").getBoundingClientRect(), low = innerWidth < 900 ? document.querySelector("#sheet").getBoundingClientRect().top : innerHeight;
@@ -2599,17 +2602,21 @@ if (what === "bauland") {
   await press("#close"); await arrived();
   const door = onHouse(626, ({ door }) => [door, 0]), before = onHouse(626, ({ door }) => [door, -7]);
   await page.evaluate((to) => window.oelde.setCamera(to), { at: before, facing: plots.find((p) => p.nr === 626).facing, distance: 60, rise: 0.6, lift: 2 }); await wait(1500);
-  await page.evaluate(() => window.oelde.draft({ plan: null })); await stand(0);
-  await press("#go"); await page.evaluate((plan) => { void window.oelde.draft({ plan }); }, draftOf(built)); await onFoot(); await stand(houses.length); await wait(3000);
+  await page.evaluate(() => window.oelde.draft({ plan: null })); await stand(null);
+  await press("#go"); await page.evaluate((plan) => { void window.oelde.draft({ plan }); }, draftOf(read("bauland-strassen"), built)); await onFoot(); await stand(houses.length); await wait(3000);
+  // Blades of grass grow around whoever stands in a garden.
+  await page.waitForFunction(() => window.oelde.draftStatus().blades > 5000, null, { timeout: 60_000 }).catch(async () => wrong.push(`Only ${await blades()} blades of grass grow around someone who walks between the gardens`));
   // The light of the frame would shine through the walls.
   await areas(plots.length, 0);
   const [a0, b0] = await page.evaluate(() => window.oelde.place.center), metersOf = ([lat, lon]) => [(lon - b0) * 111320 * Math.cos((a0 * Math.PI) / 180), (a0 - lat) * 111320], [doorX, doorZ] = metersOf(door), away = ({ x, z }) => Math.hypot(x - doorX, z - doorZ), first = away(await walker());
   expect(first < 12, `Whoever sets out in the new quarter starts ${first.toFixed(0)} m from the door of the house in the middle of the map`);
   // From the path to the door straight toward it, until something stops them. Whoever comes from the side slides along the wall and past the house. A slow computer needs its time for that.
   await page.evaluate(([x, z]) => window.oelde.walker().go(x, z, true), metersOf(onHouse(626, ({ door }) => [door, -6]))); await wait(1000);
-  await page.evaluate(([x, z]) => { const w = window.oelde.walker(), off = Math.atan2(w.at.x - x, w.at.z - z) - w.facing(); w.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }, [doorX, doorZ]); await wait(1500);
-  await page.evaluate(() => { window.oelde.walker().push(0, 0.9); window.last = null; });
-  await page.waitForFunction(() => { const { x, z } = window.oelde.walker().at, last = window.last; window.last = { x, z, still: last && Math.hypot(x - last.x, z - last.z) < 0.03 ? last.still + 1 : 0 }; return window.last.still > 2; }, null, { timeout: 90_000, polling: 1500 });
+  await page.evaluate(([x, z]) => { const w = window.oelde.walker(), off = Math.atan2(w.at.x - x, w.at.z - z) - w.facing(); w.look(-Math.atan2(Math.sin(off), Math.cos(off)) / 0.005, 0); }, [doorX, doorZ]);
+  await page.waitForFunction(([x, z]) => { const w = window.oelde.walker(); return Math.cos(Math.atan2(w.at.x - x, w.at.z - z) - w.facing()) > 0.999; }, [doorX, doorZ], { timeout: 60_000 }).catch(() => wrong.push("Whoever stands on the path to the door doesn't turn toward it"));
+  await page.evaluate(() => { window.oelde.walker().push(0, 0.9); window.steps = []; });
+  // Counted in pictures and not in seconds, because a slow computer may need seconds for each.
+  await page.waitForFunction(() => { const { x, z } = window.oelde.walker().at, before = window.steps[window.steps.length - 12]; window.steps.push({ x, z }); return before && Math.hypot(x - before.x, z - before.z) < 0.02; }, null, { timeout: 300_000, polling: "raf" });
   await page.evaluate(() => window.oelde.walker().push(0, 0)); await wait(1000);
   const last = away(await walker()); expect(last < 3, `Someone who walks to the door of a model house stops ${last.toFixed(1)} m before it, or behind it`);
   await shot(`${device}-fuss`);

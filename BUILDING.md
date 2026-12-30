@@ -693,6 +693,24 @@ What we learned:
 - **What nobody clips is a mound, not a box.** `shrubs` share the kinds and the leaves of hedges, but their skin is uneven, ends low on every side and follows a bank across as well as along. People bump into many small rounds under it instead of one row, so they can pass its low ends. `places/de/oelde/extras/workout-fitness-oelde.json` has eleven of them.
 - **To add a kind,** put it at the end of `HEDGES` or `LAMPS`, because the files count on the order. A lamp needs a shape in `street-thing-shapes.ts` too.
 
+## Lawns
+
+The lawns of a draft (`engine/draft.ts`, and the new quarter of `places/de/oelde` as the example) look like grass from a plane and from the grass itself. `engine/draft-shaders.ts` colors the ground, and `engine/lawn.ts` grows blades around whoever is close.
+
+What we learned:
+
+- **A pattern of one size turns into mud.** The first lawn had light and dark spots that faded once they were finer than a pixel, so from 200 meters nothing was left but a green area with stains. `grain` now always draws spots of about one to four pixels, whatever the height, and blends from one size into the next. The ground stays crisp, and nothing jumps on the way down. Keep the contrast lower the higher someone is, or a garden looks like gravel.
+- **What people see from above is what somebody did there:** the strips of a mower, one garden drier than the next, and a verge that nobody mows. They need only a number for each lawn.
+- **Blades need no list.** Each grows out of the numbers of its own few square centimeters, so it stands in the same spot whenever someone comes back, and nothing is sent or stored. Three circles lie on each other: dense and bent up to 9 meters, thinner up to 21 and 48. Farther out a blade is wider, never finer than half a pixel, and gone before its circle ends.
+- **Blades find their lawn in a small map drawn from above.** One picture of 1,024 pixels around the eye says what grows at a spot and how high the ground is. It is drawn again after every 6 meters.
+- **Pull blades as much toward the eye as their ground.** The draft lies a little nearer than the real ground, whose bumps would stick out otherwise. Blades without the same pull vanish behind those bumps.
+- **Grass grows through walls** unless something stops it, so that map also shows where houses stand.
+- **A shadow that lies on the ground misses the blades,** because they stand in front of it. So blades leave the mark `GRASS` in the stencil, and hedges draw their shadow a second time, only there.
+- **Neighbors share their corners.** Two lawns whose outlines were simplified and rounded to 10 centimeters each on its own left a thin bright line between them, up to 6 centimeters wide. The outlines of the land register, rounded to a centimeter, meet.
+- **The same wind for all.** `gust` moves with `uGale`, as the gusts in the trees do, over the ground and through the blades. So a gust seen from a window goes on where the blades end.
+- **Draw such ground among the solid things,** right after the real ground and before everything that stands on it, as `draft.ts` does. As something see-through it came last and covered the shoes of whoever walked there.
+- **Compile a changed shader before you look for it on the map.** The site turns off the check of three.js, so a word that GLSL reserves, such as `long`, only makes the ground disappear.
+
 ## Cars on parking lots
 
 `parked-cars.json` holds the cars that an aerial photo shows on parking lots, and `engine/parked-cars.ts` puts the cars of our traffic there: empty, with their lamps off. `places/de/oelde` is the example, with 4,297 cars on a day in March 2026.

@@ -5,7 +5,9 @@ import { chanceOf, matOf, shootsOf } from "./hedge-pictures.ts";
 import { hedgeFragment, hedgeShadowFragment, hedgeShadowVertex, hedgeVertex, shootFragment, shootVertex } from "./hedge-shaders.ts";
 import { type Bush, bushShell, type Hedge, hedgeShell, SHOOT_NUMBERS, type Shell, shootsOn } from "./hedge-shapes.ts";
 
-type Host = { hedges: Hedge[]; bushes: Bush[]; ground: Ground; group: THREE.Group; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; far: number; wake: () => void };
+type Host = { hedges: Hedge[]; bushes: Bush[]; ground: Ground; group: THREE.Group; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; far: number; /** Whether blades of grass stand around them, which mark their pixels with `GRASS`. */ blades?: boolean; wake: () => void };
+/** The bit in the stencil that says a blade of grass shows there. */
+export const GRASS = 4;
 /** Meters along one side of the squares that hedges are made in, and how far someone moves before the shoots around them are chosen again. */
 const CELL = 48, AGAIN = 4;
 /** From how far single shoots show, how many stand on a square meter, how many of a kind there can be at once, and how many pixels the pictures of its leaves and of its shoots have. */
@@ -13,10 +15,10 @@ const BEST = { small: { reach: 24, many: 9, most: 2500, mat: 512, shoots: 256 },
 
 export type Hedges = ReturnType<typeof hedgesOf>;
 /** Everything of one kind in one square: its skin, its shadow and the numbers of its shoots. */
-type Patch = { x: number; z: number; r: number; kind: number; things: (Hedge | Bush)[]; made?: { skin: THREE.Mesh; shadow: THREE.Mesh; shoots: Float32Array } };
+type Patch = { x: number; z: number; r: number; kind: number; things: (Hedge | Bush)[]; made?: { skin: THREE.Mesh; shadows: THREE.Mesh[]; shoots: Float32Array } };
 
 /** Hedges and round bushes: a skin with leaves painted on it, and single shoots around the eye. */
-export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, small, far, wake }: Host) {
+export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, small, far, blades = false, wake }: Host) {
   const best = BEST[small ? "small" : "large"], kinds = Object.values(HEDGES), patches = new Map<string, Patch>(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   const add = (thing: Hedge | Bush, x: number, z: number, r: number) => {
     const [i, j] = [x, z].map((v) => Math.floor(v / CELL)), key = `${i},${j},${thing.kind}`, p = patches.get(key) ?? { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, r: 0, kind: thing.kind, things: [] };
@@ -28,7 +30,9 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
   // Drawn after the shadows on the ground, so those can't cover the foot of a hedge. Edges of leaves are shared out over a pixel's samples, and the picture itself stays opaque.
   const solid = { defines, transparent: true, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
   const shared = { ...uniforms, uReach: { value: best.reach }, uEnd: { value: far } };
-  const shade = new THREE.ShaderMaterial({ vertexShader: hedgeShadowVertex, fragmentShader: hedgeShadowFragment, uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  const shadeOn = (more: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: hedgeShadowVertex, fragmentShader: hedgeShadowFragment, uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, ...more });
+  // A shadow lies on the ground, so blades of grass stand out of it. A second one darkens just them.
+  const shades = [shadeOn({ stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }), ...(blades ? [shadeOn({ depthTest: false, stencilRef: GRASS, stencilFuncMask: GRASS, stencilWriteMask: GRASS, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.ZeroStencilOp })] : [])];
   /** The pictures of a kind and the shoots around the eye, once something of that kind is close. They are drawn in short steps. */
   const dressOf = function* (kind: HedgeKind) {
     // The graphics chip has a copy of its own, so the canvas lets go of its pixels.
@@ -51,14 +55,14 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
     for (const t of p.things) if ("line" in t) hedgeShell(t, kind, ground, shell); else bushShell(t, kind, ground, shell);
     for (const [name, list, size] of [["position", shell.spots, 3], ["uv", shell.uvs, 2], ["aFoot", shell.feet, 1]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
     g.setIndex(shell.index); g.computeVertexNormals(); g.computeBoundingSphere();
-    const skin = new THREE.Mesh(g, dresses.get(p.kind)!.skin), shadow = new THREE.Mesh(g, shade);
-    skin.renderOrder = 11; shadow.renderOrder = 6.1; group.add(skin, shadow);
+    const skin = new THREE.Mesh(g, dresses.get(p.kind)!.skin), shadows = shades.map((m, i) => { const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 6.1 + i * 0.01; return mesh; });
+    skin.renderOrder = 11; group.add(skin, ...shadows);
     // A shadow reaches as far as the shader lays it, which is more than eight times the height of the hedge.
-    const { center, radius } = g.boundingSphere!; Object.assign(shadow, { boundingSphere: new THREE.Sphere(center, radius + 8.4 * Math.max(...p.things.map((t) => t.tall + ("foot" in t ? t.foot : 0)))) });
+    const { center, radius } = g.boundingSphere!, reach = new THREE.Sphere(center, radius + 8.4 * Math.max(...p.things.map((t) => t.tall + ("foot" in t ? t.foot : 0)))); for (const s of shadows) Object.assign(s, { boundingSphere: reach });
     // Long shoots cover more of the skin, so fewer of them are enough.
-    p.made = { skin, shadow, shoots: shootsOn(shell, kind, best.many * Math.min(1, (0.26 / kind.shoot) ** 2), chanceOf(Math.round(p.x * 7 + p.z * 13) + p.kind)) };
+    p.made = { skin, shadows, shoots: shootsOn(shell, kind, best.many * Math.min(1, (0.26 / kind.shoot) ** 2), chanceOf(Math.round(p.x * 7 + p.z * 13) + p.kind)) };
   };
-  const drop = (p: Patch) => { if (!p.made) return; p.made.skin.geometry.dispose(); group.remove(p.made.skin, p.made.shadow); p.made = undefined; };
+  const drop = (p: Patch) => { if (!p.made) return; p.made.skin.geometry.dispose(); group.remove(p.made.skin, ...p.made.shadows); p.made = undefined; };
 
   let ex = Infinity, ey = 0, ez = 0;
   /** Puts the shoots around the eye into the lists of their kinds. The closest patches come first, if there are too many. */
@@ -79,7 +83,7 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
       let made = false;
       for (const p of patches.values()) {
         const d = Math.hypot(p.x - x, p.z - z) - p.r;
-        if (p.made) { if (d > far * 1.3) drop(p); else p.made.shadow.visible = sunUp; }
+        if (p.made) { if (d > far * 1.3) drop(p); else for (const s of p.made.shadows) s.visible = sunUp; }
         else if (d < far && !made) {
           made = true;
           if (dresses.has(p.kind)) { make(p); continue; }
@@ -93,6 +97,6 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
     },
     /** Makes everything again after the graphics chip lost it, because the canvases of the pictures are empty by then. */
     again() { clear(); wake(); },
-    dispose() { clear(); shade.dispose(); },
+    dispose() { clear(); for (const m of shades) m.dispose(); },
   };
 }

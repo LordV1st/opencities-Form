@@ -261,7 +261,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The colors that the page wants over the land, also while their code still loads. */
   let dyed: import("./wash.ts").Wash | null = null;
   /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
-  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null;
+  let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null;
+  const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
   /** The pillars that the page wants to see, also while their code still loads. */
   let wanting: import("./pillars.ts").Pillar[] | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
@@ -1225,7 +1226,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines?.step(still ? 0 : dt, flow, camera.position);
     power?.step(still ? 0 : dt, camera.position);
     things?.step(...spotNear(0.3, 300), away, camera, height);
-    drafted?.step(dt, ...spotNear(0.3, 300), camera.position, city.light.uSun.value.y > 0.02);
+    drafted?.step(dt, ...spotNear(0.3, 300), city.light.uSun.value.y > 0.02);
     if (parked?.step(camera)) wake();
     const others = person ? [...carts, { ...person.at, r: 0.3, pace: person.speed() }] : carts;
     passers?.step(flow, camera.position, look, others, pillars?.feet ?? null);
@@ -1697,7 +1698,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     turbines?.dispose();
     power?.dispose();
     things?.dispose();
-    drafted?.dispose();
+    drafted?.dispose(); clearDraft();
     parked?.dispose();
     passers?.dispose();
     solar?.dispose();
@@ -2265,15 +2266,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         drafting = plan; drafts = plan?.houses ?? [];
         const { draftOf } = plan ? await import("./draft.ts") : {};
         if (gone() || drafting !== plan) return;
-        drafted?.dispose();
-        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, wake });
+        clearDraft(); outgoing = drafted;
+        drafted = plan && draftOf!({ draft: plan, ground: city.surface, scene: city.scene, renderer, camera, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, spot: spotOf, stand: (parts, fresh) => city.closeUp.raise(parts, { fresh }), shade: () => city.shade(), rest: breath, still, over: Boolean(outgoing), wake });
+        if (!plan) clearDraft();
       }
       // They may come while the plan is still on its way.
       if (houses) drafts = houses;
-      const up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
+      const mine = drafted, up = drafted ? [drafted.build(drafts), ...(plan ? [drafted.lay()] : [])] : [], parts = drafted?.walls ?? null;
       // Their walls stop walks and taps, as those of the map do.
       if (parts !== looseParts) { looseParts = parts; loose = parts ? solidsOf({ ...data, buildings: [], parts, models: [] }, city.ground, true) : []; wallsChanged(); }
       await Promise.all(up);
+      if (plan && drafted === mine) clearDraft();
       // Whoever roams meanwhile learns where the roofs are now that all of them stand.
       if (!gone()) wallsChanged();
     },

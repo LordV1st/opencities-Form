@@ -15,6 +15,8 @@ let /** The file with the plots, once it is here, and `../bauland.js`, which kno
 const wanted = lazy(() => Promise.all([import("../../bauland.json", { with: { type: "json" } }), import("../bauland.js")]).then(([{ default: all }, made]) => { data = all; code = made; plots = made.plotsOf(all); frame = made.frameOf(all); }));
 /** The houses with their gardens, which are seven times as large and which the search doesn't need. */
 const drawn = lazy(() => import("../../bauland-haeuser.json", { with: { type: "json" } }).then(({ default: all }) => all));
+/** The streets as the town will finish them, which lie there in both views. */
+const paved = lazy(() => import("../../bauland-strassen.json", { with: { type: "json" } }).then(({ default: all }) => all));
 const free = () => plots.filter((p) => p.euro);
 /** One area for each plot, and in the other view one more for the room in it. Those of one plot are chosen together. */
 const areasOf = () => plots.flatMap((p) => [
@@ -23,8 +25,8 @@ const areasOf = () => plots.flatMap((p) => [
 ]).concat(afoot ? [] : { ring: frame, ...FRAME });
 /** Which plot each area belongs to. */
 const ownerOf = (i) => plots[houses ? i : i >> 1], placeOf = (p) => plots.indexOf(p) * (houses ? 1 : 2);
-/** Stands the model houses on the map, or takes them away. */
-const stand = async (city) => { const all = houses ? await drawn() : null; if (on && houses === Boolean(all)) await city.draft({ plan: all && code.draftOf(all, wall) }); };
+/** Lays the streets on the map, and stands the model houses with their gardens beside them. */
+const stand = async (city) => { const [streets, all] = await Promise.all([paved(), houses ? drawn() : null]); if (on && houses === Boolean(all)) await city.draft({ plan: code.draftOf(streets, all, wall) }); };
 const lay = (city) => Promise.all([city.areas({ list: areasOf(), choose: null }), stand(city)]);
 /** The names of the zones, with how many plots each has. Two of them differ only in the number of homes. */
 const groups = () => { const zones = Object.values(code.ZONES); return [...new Set(zones.map((z) => z.name))].map((name) => ({ name, color: zones.find((z) => z.name === name).color, many: plots.filter((p) => code.ZONES[p.zone].name === name).length })); };
@@ -33,7 +35,7 @@ const groups = () => { const zones = Object.values(code.ZONES); return [...new S
 export const bauland = {
   id: "bauland", name: "Neubaugebiet", group: "alltag", icon: "i-plot", color: "#b4531f",
   line: "Weitkamp II: was Bauherren dürfen", words: ["Weitkamp II", "Weitkamp", "Baugebiet", "Bauplatz", "Bauplätze", "Bauland", "Baugrundstück", "Grundstück", "Grundstücke", "Hausbau", "Haus bauen", "Musterhaus", "Musterhäuser", "Baufeld", "Bebauungsplan 143", "Zur Alten Eiche", "An den Weiden"], layer: "city", taps: "onArea", stays: true,
-  async on(city) { on = true; if (houses) void drawn().catch(() => {}); await wanted(); if (on) await lay(city); },
+  async on(city) { on = true; void paved().catch(() => {}); if (houses) void drawn().catch(() => {}); await wanted(); if (on) await lay(city); },
   off(city) { on = afoot = false; void city.areas({ list: null }); void city.draft({ plan: null }); },
   near: ({ count, distance }) => (data && distance < 1500 ? count(plots, 200) / 10 : 0),
   roams(city, to) { afoot = to; if (data) void city.areas({ list: areasOf() }); },
@@ -46,7 +48,7 @@ export const bauland = {
   panel(city, { refresh, open, look }) {
     const show = (to) => { if (houses === to) return; houses = to; city.select(null); void lay(city); refresh(); };
     const paint = (to) => {
-      if (wall !== to) { wall = to; void drawn().then((all) => city.draft({ houses: code.draftOf(all, wall).houses })); refresh(); }
+      if (wall !== to) { wall = to; void drawn().then((all) => city.draft({ houses: code.paintedOf(all.houses, wall) })); refresh(); }
       if (!seesWalls(city.gaze().goal)) look(wallsView());
     };
     if (!data) return { none: true, text: "Die Grundstücke werden geladen …" };

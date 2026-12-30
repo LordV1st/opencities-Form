@@ -23,6 +23,8 @@ import { gridOf, type ReliefFile, reliefFrom, reliefOf, settle } from "./relief.
 import type { WaterFile } from "./water.ts";
 import { buildingFragment, buildingVertex, fallFragment, fallVertex, flatFragment, flatVertex, LIGHT, lightFragment, lightVertex, type Look, shadowFragment, shadowVertex, skyFragment, skyVertex } from "./shaders.ts";
 
+/** The wind of a usual day, in meters a second to the east and the south. */
+const USUAL = [3.2, 2] as const;
 /** Bare soil, young crops and lush ones. */
 const FIELDS = ["#8a7a5c", "#8b9a55", "#5d8a3a"];
 
@@ -714,7 +716,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     finish(renderer: THREE.WebGLRenderer) { if (merry.value > 0.02) garlands?.finish(renderer); },
     update(dt: number) {
       time.value += dt;
-      if (weather.wind) { gale.value.z += weather.wind[0] * dt; gale.value.w += weather.wind[1] * dt; }
+      const [east, south] = weather.wind ?? USUAL; gale.value.z += east * dt; gale.value.w += south * dt;
       rails?.update(dt);
       // A shape that was made just now shows in the next picture.
       return traffic.drive(dt);
