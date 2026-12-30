@@ -19,14 +19,14 @@ const short = (v, n = 2) => round(v * 10 ** n) / 10 ** n, spot = ([x, y]) => [sh
 
 const GREEN = "#1f7a4d", ORANGE = "#d9662b", BLACK = "#26292e", GRAY = "#8f969b", YELLOW = "#d8c23a", NAVY = "#2b3447", WHITE = "#e4e4df";
 const figureOf = (who) => FIGURES.find((f) => f.name === who);
-/** Someone in a shirt with socks of its color. Whoever looks like someone else on the pitch has other hair and another size. */
-const person = (who, top, legs, seed, hair = figureOf(who).hairs[0], size = 1) => ({ who, size, seed, top, legs, hair });
+/** Someone in a shirt with socks of its color. Whoever looks like someone else on the pitch has the second color of their hair and another size. */
+const person = (who, top, legs, seed, { look = 0, size = 1 } = {}) => ({ who, size, seed, top, legs, hair: figureOf(who).hairs[look] });
 const PEOPLE = {
   juggler: person("lea", ORANGE, BLACK, 0.2), kid: person("nele", GREEN, WHITE, 0.6),
   passers: [person("yuna", GREEN, WHITE, 0.4), person("emre", GREEN, WHITE, 0.8)],
   shooters: [person("ben", GREEN, WHITE, 0.1), person("sami", ORANGE, BLACK, 0.55)],
   keeper: person("ole", YELLOW, BLACK, 0.3), coach: person("udo", NAVY, NAVY, 0.7),
-  runners: [person("lea", GRAY, BLACK, 0.15, "#c9a368", 0.98), person("ben", ORANGE, BLACK, 0.45, "#3a281c", 0.97), person("yuna", ORANGE, BLACK, 0.65, "#4a3020", 1.02), person("emre", GRAY, BLACK, 0.9, "#7a5a3a", 1.03)],
+  runners: [person("lea", GRAY, BLACK, 0.15, { look: 1, size: 0.98 }), person("ben", ORANGE, BLACK, 0.45, { look: 1, size: 0.97 }), person("yuna", ORANGE, BLACK, 0.65, { look: 1, size: 1.02 }), person("emre", GRAY, BLACK, 0.9, { look: 1, size: 1.03 })],
 };
 const selfOf = ({ who, size, seed }) => ({ body: bodyOf(figureOf(who)), size, seed });
 /** Length of someone's legs on the map. */

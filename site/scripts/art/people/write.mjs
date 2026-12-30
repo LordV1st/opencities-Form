@@ -17,8 +17,8 @@ const write = (name, about, what) => {
   console.log(`${name}: ${(text.length / 1024).toFixed(0)} KB`);
 };
 const chosen = process.argv.slice(2);
-for (const [set, names] of Object.entries(SETS).filter(([set]) => !chosen.length || chosen.includes(set))) {
-  const all = names.map((name) => packed(name, read(name))), [close, others] = [0, 1].map((i) => Buffer.concat(all.map((p) => p.files[i])).toString("base64"));
+for (const set of chosen.length ? chosen : Object.keys(SETS)) {
+  const names = SETS[set], all = names.map((name) => packed(name, read(name))), [close, others] = [0, 1].map((i) => Buffer.concat(all.map((p) => p.files[i])).toString("base64"));
   write(set, "People, as people.ts reads them, without their most detailed shapes.", { FIGURES: all.map((p) => p.figure), BYTES: others });
   write(`${set}-close`, "Their most detailed shapes.", { BYTES: close });
   for (const [size, side] of Object.entries(SIDES)) write(`${set}-${size}`, `Their skin and clothes, ${side} pixels wide.`, {

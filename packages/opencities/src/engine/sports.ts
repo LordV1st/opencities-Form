@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { crowdLater, FADES, FAR, LOADS, rgb, usualOf } from "./crowd.ts";
+import { crowdLater, FADES, FAR, LEAVES, LOADS, rgb, usualOf } from "./crowd.ts";
 import type { Ground } from "./hills.ts";
 import { later } from "./later.ts";
 import type { PeopleHost } from "./people.ts";
@@ -10,9 +10,6 @@ import { athleteAt, BALL, ballAt, laid, movesOf, type SportsFile } from "./sport
 export type Sports = ReturnType<typeof sportsOf>;
 type Host = Omit<PeopleHost, "group" | "most"> & { file: SportsFile; scene: THREE.Scene; ground: Ground; spot: (at: [lat: number, lon: number]) => [x: number, z: number] };
 type Triple = [number, number, number];
-
-/** Meters from the eye beyond which the people are let go again, because each of their pictures takes some megabytes. */
-const LEAVES = 3 * LOADS;
 
 const ballVertex = /* glsl */ `
   ${passed}
@@ -84,8 +81,7 @@ export function sportsOf({ file, scene, ground, spot, ...host }: Host) {
       balls: (s.balls ?? []).map((moments) => moments.map(([t, x, y, high]) => [t, ...onMap(x, y), high] as const)), /** How much of them shows. Whether they are there is settled when nobody looks, or by and by. */ there: -1,
     }));
   });
-  const count = (of: "people" | "balls") => sessions.reduce((n, s) => n + s[of].length, 0);
-  const people = crowdLater({ shapes: () => import("./people/athletes.ts"), close: () => import("./people/athletes-close.ts"), sheets: () => (host.small ? import("./people/athletes-small.ts") : import("./people/athletes-large.ts")) }, { ...host, group, most: count("people") });
+  const count = (of: "people" | "balls") => sessions.reduce((n, s) => n + s[of].length, 0), people = crowdLater("athletes", { ...host, group, most: count("people") });
   /** What they do, and what they do it with. */
   const training = later(async () => { const moves = movesOf(await import("./people/sports.ts")), balls = ballsOf(host, group, count("balls")); return { moves, balls, dispose: balls.dispose }; }, host.wake);
   const again = () => { people.again(); training.again(); };
