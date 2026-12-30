@@ -1842,12 +1842,25 @@ if (what === "laerm") {
   expect(await picksFit(), "The source and the two times don't fit beside each other");
   await wait(1500);
   await shot(`${device}-tag`);
+  // Whoever listens right away hears something. Where the ring lies beside the colors, the map goes on to a place for that.
+  await named("Anhören");
+  await sounds((road, rail) => road + rail > 0.01, "Right after the theme opened, people who listen should hear something");
+  // The page of the theme can close while something plays, and a button for the end of it stays in sight.
+  await press("#close");
+  await wait(1500);
+  const plays = () => page.evaluate(() => { const b = document.querySelector("#chips .plays"), r = b?.getBoundingClientRect(); return r?.width ? { words: b.textContent, fits: r.right <= document.querySelector("#over").getBoundingClientRect().right + 0.5 && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) } : null; });
+  expect((await plays())?.words === "Ton aus" && (await plays()).fits, `With its page closed, the button for the end of the sound is ${JSON.stringify(await plays())}`);
+  await shot(`${device}-zu`);
+  await press("#chips .plays");
+  await sounds((road, rail) => road < 0.002 && rail < 0.002, "The sound goes on after the button above the map");
+  expect(!await plays() && !await ring(), "The button above the map or the ring stays after the sound is off");
+  await theme("Lärm");
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8129, 8.15], facing: 0, distance: 900, rise: 1.4, lift: 0 }));
+  await wait(3000);
   // The ring stands in the middle of what nothing covers, and people hear what lies in it.
   await named("Anhören");
   const at = await ring(), free = await page.evaluate(() => { const c = document.querySelector("#city").getBoundingClientRect(), sheet = document.querySelector("#sheet").getBoundingClientRect(); return { middle: c.left + c.width / 2, end: matchMedia("(min-width:900px)").matches ? c.bottom : sheet.top }; });
   expect(at && Math.abs(at[0] - free.middle) < 2 && at[1] < free.end - 22, `The ring stands at ${at}, and the free part is ${JSON.stringify(free)}`);
-  await page.evaluate(() => window.oelde.setCamera({ at: [51.8129, 8.15], facing: 0, distance: 900, rise: 1.4, lift: 0 }));
-  await wait(3000);
   const under = await page.evaluate((y) => { const { height, top } = document.querySelector("#city").getBoundingClientRect(); return window.oelde.aimsAt((y - top) / height)?.at; }, at?.[1]);
   expect(under && Math.hypot((under[0] - 51.8129) * 111320, (under[1] - 8.15) * 68800) < 400, `The ring lies over ${under}`);
   await sounds((road, rail) => road > 0.03 && rail < 0.002, "Near the motorway people should hear only the road");

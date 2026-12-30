@@ -144,33 +144,41 @@ test("a card says which of the two is louder, and never speaks of a house", asyn
 });
 
 test("people hear the spot in the ring, or the one they chose, and nothing once the theme is off", async () => {
-  const made = speakers(), hints = [], rings = [];
-  let looks = QUIET, chosen = null, afoot = false, fresh = 0;
+  const made = speakers(), hints = [], rings = [], went = [];
+  let looks = QUIET, chosen = null, afoot = false, covered = false, fresh = 0;
   const city = { select() {}, wash: async () => {}, washStatus: () => ({ chosen }) };
   laerm.start(city, () => fresh++);
-  const helpers = { refresh() {}, sky() {}, ear: (on) => { rings.push(on); return { at: on || afoot ? looks : null, afoot }; }, hint: (words) => hints.push(words) }, button = () => laerm.panel(city, helpers).buttons[0];
+  const helpers = { refresh() {}, sky() {}, ear: (on) => { rings.push(on); return { at: on || afoot ? looks : null, afoot, covered }; }, next: (wanted) => went.push(wanted), hint: (words) => hints.push(words) }, button = () => laerm.panel(city, helpers).buttons[0];
   button();
   await laerm.on(city);
   const named = () => button().name;
   assert.equal(named(), "Anhören");
   button().press();
   assert.deepEqual([named(), fresh, rings.at(-1)], ["Ton aus", 1, true]);
-  assert.match(hints[0], /sobald dort eine Farbe liegt/);
+  assert.deepEqual([went, hints], [["loud"], []], "where the ring lies over nothing, the map goes on to a place with a sound");
   await pause(400);
   assert.equal(made.length, 0, "nothing is worked out that nobody hears");
   looks = spot("bahnhof");
   await pause(700);
+  assert.equal(went.length, 1, "whoever moves the map themselves stays there");
   const [road, rail] = made, loud = () => [road.gain.value, rail.gain.value];
   assert.deepEqual(loud(), [strengthOf(noise.at(looks, DAY).road), strengthOf(noise.at(looks, DAY).rail)]);
   chosen = spot("a2");
   await pause(300);
   assert.deepEqual([loud(), rings.at(-1)], [[strengthOf(noise.at(chosen, DAY).road), 0], false], "the ring in the middle makes room for the one around the chosen spot");
-  assert.deepEqual([hints.length, /gewählte Stelle/.test(hints[1])], [2, true], "one hint for each kind of place");
+  assert.deepEqual([hints.length, /gewählte Stelle/.test(hints[0])], [1, true], "one hint for each kind of place");
   // Whoever walks hears what is under their feet, also after a tap on the street.
   afoot = true;
   await pause(300);
   assert.deepEqual(loud(), [strengthOf(noise.at(looks, DAY).road), strengthOf(noise.at(looks, DAY).rail)]);
   assert.match(hints.at(-1), /wird es lauter/);
+  // The frame of a photo hides the button that ends the sound.
+  covered = true;
+  await pause(300);
+  assert.deepEqual(loud(), [0, 0]);
+  covered = false;
+  await pause(300);
+  assert.ok(loud()[1] > 0, "it goes on afterwards");
   // In the sky there is nothing to hear.
   afoot = false; chosen = looks = null;
   await pause(300);
@@ -180,6 +188,17 @@ test("people hear the spot in the ring, or the one they chose, and nothing once 
   assert.deepEqual([laerm.sound(city), rings.at(-1), loud()], [null, false, [0, 0]]);
   await pause(600);
   assert.ok(made.closed, "the loudspeaker is free again");
+});
+
+test("the map goes on only to a place where what it shows can be heard", async () => {
+  const city = { select() {}, wash: async () => {} }, panel = () => laerm.panel(city, { refresh() {}, sky() {}, ear() {} });
+  await laerm.on(city);
+  for (const [t] of TIMES.entries()) for (const [by] of SOURCES.entries()) {
+    panel().choices[t].press(); panel().pick.change(by);
+    // From the field beside the motorway, where nobody hears the railway.
+    for (const _ of SPOTS) { const { pose: { at } } = laerm.next(city, (to) => Math.hypot(to[0] - spot("a2")[0], to[1] - spot("a2")[1]), "loud"); assert.notEqual(loudest(noise.at(at, t), by), null, `${TIMES[t].name}, ${SOURCES[by].name}: ${at}`); }
+  }
+  laerm.off(city);
 });
 
 test("whoever stops right after they began never hears anything", async () => {

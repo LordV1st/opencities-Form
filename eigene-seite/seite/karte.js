@@ -107,14 +107,15 @@ const frame = (ahead) => {
 /** Where the middle of what nothing covers is, from the top of the map, as a share of its height. */
 const middle = () => { if (wide.matches) return 0.5; const { height: h, top } = $("city").getBoundingClientRect(); return (($("over").getBoundingClientRect().bottom - top) / h + 1 - ($("sheet").offsetHeight + 8) / h) / 2; };
 const standsAt = () => [CENTER[0] - me.at.z / 111320, CENTER[1] + me.at.x / WIDE];
-/** The spot that a theme tells about while people move on, and whether they are on foot: where they walk, or what lies in a ring in the middle of what nothing covers. Without `on`, the ring goes. */
+/** The spot that a theme tells about while people move on, and whether they are on foot: where they walk, or what lies in a ring in the middle of what nothing covers. Without `on`, the ring goes. `covered` says that something else fills the screen right now. */
 const ear = (on) => {
+  const covered = Boolean(busy());
   $("ear").hidden = !on || Boolean(me);
-  if (me) return { at: standsAt(), afoot: true };
-  if (!on) return { at: null, afoot: false };
+  if (me) return { at: standsAt(), afoot: true, covered };
+  if (!on) return { at: null, afoot: false, covered };
   const middling = middle();
   $("ear").style.top = `${middling * 100}%`;
-  return { at: city.aimsAt(middling, true)?.at ?? null, afoot: false };
+  return { at: city.aimsAt(middling, true)?.at ?? null, afoot: false, covered };
 };
 /** From so high that all of the city is in sight, nobody looks at one spot, so it is the middle of the town. */
 const inTown = (goal) => (goal.distance > 15_000 ? { ...goal, at: CENTER } : goal);
@@ -319,12 +320,15 @@ const showChips = () => {
     off.setAttribute("aria-label", `${active.name} ${active.list ? "ausblenden" : "ausschalten"}`);
     both.append(name, off);
     chips.push(both);
+    // Whatever plays can be turned off while the page of its theme is closed, too.
+    const plays = active.sound?.(city);
+    if (plays?.on) { const b = make("button", "", { className: "plays", onclick: plays.press }); b.append(icon(plays.icon), plays.name); chips.push(b); }
   }
   for (const theme of fits) if (theme !== active) { const b = make("button", "", { onclick: () => showTheme(theme) }); b.append(icon(theme.icon), shortOf(theme)); chips.push(b); }
   // Only as many as fit in one row.
   refill($("chips"), () => {
     $("chips").replaceChildren(...chips.slice(0, 3));
-    while ($("chips").childElementCount > 1 && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+    while ($("chips").lastElementChild?.matches(":not(:first-child,.plays)") && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
   }, canvas());
 };
 /** Looks what fits once the map has come to rest, not while it moves, rides along or shows no buttons for it. */
@@ -950,7 +954,7 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); listens(); }, () => relook(t)); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); listens(); if (t.sound) showChips(); }, () => relook(t)); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo or watches the TV mode. The view stays where it is if people have gone elsewhere meanwhile. */
 const expected = () => { if (!awaited || !ready.has(awaited.theme.id) || busy()) return; const { theme, from } = awaited; awaited = null; showTheme(theme, from !== heading()); };
 /** The parts of the city that have a name of their own on a view from far away. */

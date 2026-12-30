@@ -30,21 +30,28 @@ const HELP = {
   place: (quiet) => (quiet ? "Für diese Stelle ist kein Lärm berechnet, darum bleibt es still." : "Zu hören ist die gewählte Stelle, bis ihre Karte geschlossen wird."),
   afoot: () => "Näher an der A2, an einer großen Straße oder an der Bahn wird es lauter.",
 };
-/** Plays what the numbers of a spot say: where people walk, or else the one that they chose, or the middle of the map. */
+/** What counts at a spot now, by the time and the source that the map shows, or null where it shows nothing. */
+const heardAt = (at) => loudest(noise.at(at, time), source);
+/** Plays what the numbers of a spot say: where people walk, or else the one that they chose, or the middle of the map. If there is nothing in that middle, the map goes on to a place where there is. */
 const listen = (city) => {
-  let told = null;
+  const { at, afoot } = page.ear(true), lost = !afoot && !city.washStatus()?.chosen && (!at || heardAt(at) === null);
+  // On the way there, nobody has to read how to find one.
+  let told = lost ? "ring" : null;
   sound = play();
   const go = () => {
-    const chosen = city.washStatus()?.chosen ?? null, { at, afoot } = page.ear(!chosen), spot = afoot ? at : chosen ?? at, levels = spot && noise ? noise.at(spot, time) : {}, now = afoot ? "afoot" : chosen ? "place" : "ring";
+    const chosen = city.washStatus()?.chosen ?? null, { at, afoot, covered } = page.ear(!chosen), spot = afoot ? at : chosen ?? at, levels = spot && noise && !covered ? noise.at(spot, time) : {}, now = afoot ? "afoot" : chosen ? "place" : "ring";
     sound.set(Object.fromEntries(SOURCES[source].of.map((of) => [of, levels[of] ?? null])));
+    // Something that fills the screen, such as the frame of a photo, hides the button that ends the sound. So it waits.
+    if (covered) return;
     if (now !== told) page.hint(HELP[now](loudest(levels, source) === null));
     told = now;
   };
   go();
   timer = setInterval(go, LISTEN);
+  if (lost) page.next("loud");
 };
-/** The button for that, on the page, on the card and beside whoever walks. */
-const button = (city) => ({ name: sound ? "Ton aus" : "Anhören", icon: "i-sound", press() { if (sound) hush(); else listen(city); again(); } });
+/** The button for that, on the page, on the card, beside whoever walks, and above the map while something plays. */
+const button = (city) => ({ name: sound ? "Ton aus" : "Anhören", icon: "i-sound", on: Boolean(sound), press() { if (sound) hush(); else listen(city); again(); } });
 
 /** How loud the motorway, the main roads and the railway are, from the official noise maps. It holds for a spot outside and never for a single house. */
 export const laerm = {
@@ -69,7 +76,7 @@ export const laerm = {
       swatches: classesOf(time).map(({ short, name, color }) => ({ color, name: short, title: name })),
       text: noise ? `Je höher der Teppich, desto lauter ist es. So viele Menschen in Oelde leben mit ${noise.people.from[time]} dB(A) oder mehr${time ? " in der Nacht" : ""}: ${people}.` : "Der Lärm wird geladen …",
       buttons: noise ? [button(city)] : [],
-      items: noise ? [{ head: "Zum Ansehen und Hinhören" }, ...SPOTS.map(({ id, name, at }) => { const most = loudest(noise.at(at, time), source); return { color: classOf(most, time)?.color ?? "#fff", name, line: said(most, source ? SOURCES[source].name : ""), press: () => page.visit(id) }; })] : [],
+      items: noise ? [{ head: "Zum Ansehen und Hinhören" }, ...SPOTS.map(({ id, name, at }) => { const most = heardAt(at); return { color: classOf(most, time)?.color ?? "#fff", name, line: said(most, source ? SOURCES[source].name : ""), press: () => page.visit(id) }; })] : [],
       note: `Für den Wert an einer Stelle die Karte ${TAP}. Alle Werte sind berechnet und nicht gemessen. Sie sind ein Mittel für ein ganzes Jahr, ein einzelner Zug ist viel lauter. Kleinere Straßen sind nicht dabei.`,
     };
   },
@@ -89,5 +96,5 @@ export const laerm = {
   },
   visit(city, id) { const place = SPOTS.find((p) => p.id === id); return { pose: { at: place.at, facing: 0, distance: place.distance, rise: 0.7, lift: 5 }, choose: async () => { await wanted(); if (on) await city.wash({ choose: place.at }); } }; },
   more: "Nächster Ort", mine: true,
-  next(city, from) { return this.visit(city, seen(SPOTS, from).id); },
+  next(city, from, loud) { return this.visit(city, seen(loud ? SPOTS.filter(({ at }) => heardAt(at) !== null) : SPOTS, from).id); },
 };
