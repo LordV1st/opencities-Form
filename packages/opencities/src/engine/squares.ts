@@ -144,11 +144,21 @@ export function bringIn({ spots, load, steps, small, first = [], eye, gone: clos
     const own = await load(`${spot.key}-small`).catch(() => null);
     if (own) for (const step of small!(rows, own)) { if (over()) return; await step(); await breathe(6); }
   };
+  /** Builds whichever of these has arrived, nearest first, instead of waiting for one that is still on its way. */
+  const asTheyArrive = async (list: (readonly [number, Spot])[]) => {
+    const left = new Set(list);
+    while (left.size && !over()) {
+      // Of those that are here already, the race gives the first in the list.
+      const s = await Promise.race([...left].map((s) => coming.get(s[1])!.then(() => s)));
+      left.delete(s);
+      await one(s);
+    }
+  };
   const open = async () => {
     const seen = next().filter(([turn]) => turn < 0);
     fetchAhead(seen, seen.length);
     for (const step of first) { if (over()) return; step(); await breathe(30); }
-    for (const s of seen) if (!over()) await one(s);
+    await asTheyArrive(seen);
   };
   const opening = open();
   const whole = opening.then(async () => {

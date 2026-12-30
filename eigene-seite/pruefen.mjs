@@ -1298,7 +1298,7 @@ if (what === "messen") {
   // Until nothing has come for three seconds.
   while (performance.now() - Math.max(open, files.at(-1)?.at ?? 0) < 3000 || performance.now() - open < 8000) await wait(200);
   const sum = (list) => +(list.reduce((n, f) => n + f.bytes, 0) / 1e6).toFixed(2), busy = await page.evaluate(() => ({ opened: performance.now(), tasks: window.drawn.tasks, triangles: window.drawn.triangles, programs: window.drawn.programs })), block = busy.tasks.reduce((n, [, long]) => n + Math.max(0, long - 50), 0);
-  console.log(JSON.stringify({ page: name, opens: round(open - began), all: round(files.at(-1).at - began), before: sum(files.filter((f) => f.at < open)), after: sum(files.filter((f) => f.at >= open)), blocked: round(block), longest: round(Math.max(0, ...busy.tasks.map(([, long]) => long))), drawn: round(busy.triangles / 1e6), programs: busy.programs }));
+  console.log(JSON.stringify({ page: name, opens: round(open - began), all: round(files.at(-1).at - began), before: sum(files.filter((f) => f.at < open)), after: sum(files.filter((f) => f.at >= open)), blocked: round(block), longest: round(Math.max(0, ...busy.tasks.map(([, long]) => long))), drawn: round(busy.triangles / 1e6), programs: busy.programs, twice: files.map((f) => f.name).filter((name, i, all) => all.indexOf(name) !== i) }));
   if (process.env.DATEIEN) for (const f of files.sort((a, b) => b.bytes - a.bytes).slice(0, Number(process.env.DATEIEN))) console.log(`  ${(f.at - began).toFixed(0)} ms ${(f.bytes / 1e6).toFixed(2)} MB ${f.name}`);
   await wire.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   for (const [view, camera] of Object.entries(VIEWS)) {

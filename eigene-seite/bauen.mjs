@@ -147,7 +147,7 @@ await build({ entryPoints: [join(here, "live/worker.js")], bundle: true, format:
 writeFileSync(join(out, "_routes.json"), JSON.stringify({ version: 1, include: ["/live/*", "/post/*"], exclude: [] }));
 // The inbox, in a file of its own, so that nothing of it comes along with the map.
 const { metafile: { outputs: inbox } } = await build({ entryPoints: { eingang: join(here, "seite/eingang.js") }, bundle: true, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning", outdir: out, entryNames: "app/[name]-[hash]", absWorkingDir: root });
-const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry, { imports }] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
+const outputs = Object.entries(metafile.outputs), short = (f) => relative(out, join(root, f)), [entry] = outputs.find(([, o]) => o.entryPoint?.endsWith("karte.js"));
 const styled = (name) => { const text = page(`${name}.css`), file = `app/${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.css`; writeFileSync(join(out, file), text); return file; };
 
 // The licenses of everything that is in those files.
@@ -282,9 +282,11 @@ const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorsc
 fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Oelde als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
-  ...[...imports.filter((i) => i.kind === "import-statement").map((i) => i.path), ...outputs.flatMap(([file, o]) => (Object.keys(o.inputs).some((f) => f.endsWith("engine/helper.ts")) ? [file] : []))].map((file) => `<link rel="modulepreload" href="./${short(file)}">`),
+  // The code that runs before the first picture, and what it asks for itself.
+  ...[...new Set(outputs.filter(([file, o]) => file === entry || /engine\/(helper|water|flows)\.ts$/.test(o.entryPoint))
+    .flatMap(([file, o]) => [file, ...o.imports.filter((i) => i.kind === "import-statement").map((i) => i.path)]))].filter((file) => file !== entry).map((file) => `<link rel="modulepreload" href="./${short(file)}">`),
   // The map waits for these. Without this line it asks for them only after its own code and place.json are here.
-  ...[place.finer && "relief.json", place.squares?.packed && `squares/${place.squares.made}/base-packed.json`, place.water && "water.json", place.traffic && "traffic.json"].filter(Boolean).map((f) => `<link rel="preload" as="fetch" crossorigin href="./${PLACE}/${f}">`),
+  ...["place.json", "edits-light.json", place.finer && "relief.json", place.squares?.packed && `squares/${place.squares.made}/base-packed.json`, place.water && "water.json", place.traffic && "traffic.json"].filter(Boolean).map((f) => `<link rel="preload" as="fetch" crossorigin href="./${PLACE}/${f}">`),
 ].join("\n");
 const draft = missing.length > 0;
 fill.ENTWURF = draft ? `<p class="draft">Entwurf. Die gelb markierten Angaben fehlen noch, deshalb ist diese Seite noch nicht für die Öffentlichkeit bestimmt.</p>` : "";
