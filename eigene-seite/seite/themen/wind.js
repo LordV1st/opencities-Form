@@ -22,10 +22,12 @@ const wordsOf = ({ name, list }, built) => {
 
 const seen = nearest();
 let /** All steps, once the theme is on. */ steps = [], /** The turbines that stand. */ built = [], /** The step that people chose. */ at = 0, /** The turbine whose house the view came close to last. From there its button leads down to the door. */ up = null, /** What `up` becomes with the next card. The old one goes first. */ soon = null;
+/** The card of a planned one is taller, so on a phone the view aims farther down to keep all of it above the card. */
+const above = (since) => (since ? {} : { down: 0.29 });
 /** The house on top of the tower, from behind its blades, so that they never sweep past in front of it, and from the side that gets more sun. */
-const houseOf = (city, { at: spot, hub, house }, facing) => ({ at: spot, facing: sunny([facing + 295, facing + 65]), distance: (12 + house * 2.4) * (upright() ? 1.3 : 1), rise: 0.16, lift: city.knoll(spot) + hub });
+const houseOf = (city, { at: spot, hub, house, since }, facing) => ({ ...above(since), at: spot, facing: sunny([facing + 295, facing + 65]), distance: (12 + house * 2.4) * (upright() ? 1.3 : 1), rise: 0.16, lift: city.knoll(spot) + hub });
 /** The foot of the tower with its door. */
-const footOf = (city, { at: spot, foot }, door) => ({ at: spot, facing: (door + 160) % 360, distance: (10 + foot * 4) * (upright() ? 1.3 : 1), rise: 0.2, lift: city.knoll(spot) + 3 });
+const footOf = (city, { at: spot, foot, since }, door) => ({ ...above(since), at: spot, facing: (door + 160) % 360, distance: (10 + foot * 4) * (upright() ? 1.3 : 1), rise: 0.2, lift: city.knoll(spot) + 3 });
 /** The turbines that a step is about: those of today, or the ones that it adds. */
 const meant = () => (at ? steps[at].fresh : built);
 export const wind = {
@@ -74,6 +76,6 @@ export const wind = {
   /** From one turbine to the nearest that hasn't been shown yet, among those that the slider is at. The view looks at the front of its rotor. */
   next(city, from) {
     const t = seen(meant(), from);
-    return { pose: { at: t.at, facing: (city.turbines().facing + 158) % 360, distance: t.tip * 2.6, down: 0.29, rise: 0.16, lift: t.tip * 0.5 }, choose: () => city.turbines({ choose: t.id }) };
+    return { pose: { at: t.at, facing: (city.turbines().facing + 158) % 360, distance: t.tip * 2.6, ...above(t.since), rise: 0.16, lift: t.tip * 0.5 }, choose: () => city.turbines({ choose: t.id }) };
   },
 };
