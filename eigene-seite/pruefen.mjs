@@ -1998,8 +1998,8 @@ if (what === "pendler") {
   for (const at of [[51.82624, 8.14712], [51.83106, 8.1347], [51.82953, 8.13561], [51.82825, 8.13466], [51.82965, 8.1344]]) {
     await page.evaluate((to) => window.oelde.setCamera({ at: to, facing: 0, distance: 3500, rise: 1.3, lift: 0 }), at);
     await wait(1200);
-    await page.evaluate(() => window.oelde.tap(0, 0));
-    await wait(300);
+    await page.evaluate(() => window.oelde.tap());
+    await says("Höhe", `After a tap on the house at ${at.join(", ")}`);
     expect((await status()).chosen === null, `A tap on the house at ${at.join(", ")} chooses the stream to ${(await status()).chosen}`);
   }
   // Whoever comes closer finds no sign in the way.
