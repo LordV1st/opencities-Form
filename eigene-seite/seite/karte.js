@@ -127,6 +127,8 @@ const looksAt = () => {
   const { from, landed } = bound, moved = landed && (apart(goal.at, landed.at) > 5 || Math.abs(goal.distance / landed.distance - 1) > 0.02 || Math.abs(goal.rise - landed.rise) > 0.02);
   return moved ? inTown(goal) : from;
 };
+/** Takes a theme that couldn't load what it needs off the map again, and says so. */
+const fails = (theme) => (error) => { console.error(error); if (active !== theme) return; leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); };
 /** Lays a theme on the map in place of the last one, and answers when it is there. With null, the last one only goes. */
 const wear = (theme) => {
   leaveTheme(); active = theme;
@@ -134,7 +136,7 @@ const wear = (theme) => {
   // Its colors are hard to tell apart in the dark.
   daytime.brighten();
   // Some themes fetch their numbers only now.
-  return (laying = Promise.resolve(theme.on(city)).then(() => { sheet.fresh(theme.id); listens(); if (theme.now) showChips(); }).catch((error) => { console.error(error); if (active === theme) leaveTheme(); toast("Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen."); }));
+  return (laying = Promise.resolve(theme.on(city)).then(() => { sheet.fresh(theme.id); listens(); if (theme.now) showChips(); }).catch(fails(theme)));
 };
 /** `still` leaves the view as it is, such as the one of a link. */
 const showTheme = (theme, still = false) => {
@@ -210,13 +212,13 @@ const come = async (theme, id, { still = () => true, most = Infinity } = {}) => 
   }
   goTo(to.pose?.distance > most ? { ...to, pose: { ...to.pose, distance: most } } : to);
 };
-/** The same for what people chose from a list. */
-const visitIn = async (theme, id) => { showTheme(theme, true); await laying; const still = () => active === theme; if (still()) void come(theme, id, { still }); };
+/** The same for what people chose from a list. `aim` tells a theme that isn't on yet what they will look at. */
+const visitIn = async (theme, id) => { if (active !== theme) theme.aim?.(id); showTheme(theme, true); await laying; const still = () => active === theme; if (still()) void come(theme, id, { still }); };
 /** Lets a theme show the light and the weather of another day, or gives them back with null. */
 const sky = (day) => { daytime.lend(day); weather.blow(); };
 /** The page of a theme. It says the same things in the same order for every theme: what changes the map, what its colors mean, what there is to know, and where the data comes from. A phone shows only the first lines, and whoever sees colors on the map needs those first. */
 const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, theme, low: true, roomy: theme.roomy, body: () => {
-  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: (pose) => overlook(theme, looksAt(), pose), sky, pour, middle, ear, land, toast, hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
+  const { slider: steps, gauge: glasses, text, pick, choices, pictures: shots, swatches, legend = [], items: told = [], buttons: own = [], none, note } = theme.panel(city, { refresh: (how) => { sheet.fresh(theme.id, how); if (theme.now) showChips(); }, next: (wanted) => nextOf(theme, wanted), visit: (id) => visitIn(theme, id), look: (pose) => overlook(theme, looksAt(), pose), sky, pour, middle, ear, land, toast, fails: fails(theme), hint: (text) => hint(text, 7000), lookAround, globe: (ago) => openGlobe(ago), open: ({ note: words, items: list, ...page }) => sheet.push({ tab: "themen", theme, ...page, body: () => [small(words), items(list())] }), back: () => sheet.back() }), about = $(`about-${theme.id}`);
   const more = [...(theme.next && !none ? [{ name: theme.more, press: () => nextOf(theme) }] : []), ...raises(theme), ...own], list = make("ul", "", { className: "legend" });
   for (const { color, mark: sign, name, value, press, pressed } of legend) {
     const li = make("li"), row = press ? make("button", "", { onclick: press }) : li, dot = sign ?? make("i");
@@ -225,8 +227,8 @@ const panelOf = (theme) => ({ id: theme.id, tab: "themen", title: theme.name, th
     if (press) { row.setAttribute("aria-pressed", pressed); li.append(row); }
     list.append(li);
   }
-  // `pick` is a choice with too many names for buttons. Where there is room, the others stand beside it.
-  const times = make("div", "", { className: "swatches" }), picks = make("div", "", { className: "picks" }), chosen = choices ? [buttons(choices)] : [];
+  // `pick` is a choice with too many names for buttons. Where there is room, the others stand beside it. `whole` takes some of theirs, so that a name isn't cut off.
+  const times = make("div", "", { className: "swatches" }), picks = make("div", "", { className: pick?.whole ? "picks whole" : "picks" }), chosen = choices ? [buttons(choices)] : [];
   if (pick) picks.append(picker(pick), ...chosen);
   for (const { color, name, title, press, pressed } of swatches ?? []) { const b = make(press ? "button" : "span", name, { onclick: press, title }), dot = make("i"); dot.style.background = color; b.prepend(dot); if (press) b.setAttribute("aria-pressed", pressed); times.append(b); }
   const pulls = steps ? slider(steps) : [], asks = pick ? [picks] : chosen, colors = swatches ? [times] : [];

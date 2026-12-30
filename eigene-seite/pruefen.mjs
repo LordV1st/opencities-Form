@@ -102,7 +102,7 @@ import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
 import { open as toFind } from "./seite/denkmale.js";
 import { cornersOf } from "./seite/gitter.js";
-import { draftOf, frameOf, plotsOf, ZONES } from "./seite/bauland.js";
+import { draftOf, frameOf, plotsOf, QUARTERS, ZONES } from "./seite/bauland.js";
 import { minutesAt, STEP, sunAt, wordOf } from "./seite/licht.js";
 import { wordsOf } from "./seite/natur.js";
 import { titleOf } from "./seite/plaene.js";
@@ -2530,7 +2530,7 @@ if (what === "einwohner") {
 }
 
 if (what === "bauland") {
-  const device = process.env.GERAET ?? "handy", asked = [], read = (name) => JSON.parse(readFileSync(join(root, "eigene-seite", `${name}.json`), "utf8")), { at, free: day, ...rest } = read("bauland"), plots = plotsOf({ at, ...rest }), built = read("bauland-haeuser"), { houses } = built, free = plots.filter((p) => p.euro), { KINDS } = await import("../site/scripts/art/oelde-musterhaeuser.mjs"), flat = 111320 * Math.cos((at[0] * Math.PI) / 180);
+  const device = process.env.GERAET ?? "handy", asked = [], read = (name) => JSON.parse(readFileSync(join(root, "eigene-seite", `${name}.json`), "utf8")), { at, free: day, ...rest } = read("bauland"), plots = plotsOf({ at, ...rest }), built = read("bauland-haeuser"), { houses } = built, free = plots.filter((p) => p.euro), { KINDS } = await import("../site/scripts/art/oelde-musterhaeuser.mjs"), other = read("hammelmann"), others = { plots: plotsOf(other), houses: read("hammelmann-haeuser").houses }, flat = 111320 * Math.cos((at[0] * Math.PI) / 180);
   /** A spot on the grid of a model house, in latitude and longitude. */
   const onHouse = (nr, spot) => { const { kinds: [kind], at: [east, north], turn, flip } = houses.find((h) => h.nr === nr), [x, y] = spot(KINDS[kind]), a = (turn * Math.PI) / 180, side = flip ? -x : x; return [at[0] + (north + side * Math.sin(a) + y * Math.cos(a)) / 111320, at[1] + (east + side * Math.cos(a) - y * Math.sin(a)) / flat]; };
   /** Taps a spot so many meters above the ground. */
@@ -2541,7 +2541,7 @@ if (what === "bauland") {
     await page.waitForFunction(() => /^Grundstück/.test(document.querySelector("#title").textContent), null, { timeout: 20_000 }).catch(() => {});
     return page.textContent("#title");
   };
-  page.on("request", (r) => { const [, name] = r.url().match(/\/(bauland-haeuser|bauland-strassen|bauland|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
+  page.on("request", (r) => { const [, name] = r.url().match(/\/((?:bauland|hammelmann)(?:-haeuser|-strassen)?|draft)-[^/]*\.js$/) ?? []; if (name) asked.push(name); });
   /** Waits for the streets with so many model houses, or with `null` until neither is there. */
   const stand = async (many) => {
     // A computer without a graphics card may need two minutes for all of them. So this gives up only when a while went by without one more.
@@ -2566,17 +2566,17 @@ if (what === "bauland") {
   await find("Bauplatz");
   await says("So könnte das neue Viertel aussehen", "After a search for a plot to build on");
   await stand(houses.length); await areas(plots.length + 1, 0);
-  expect(new Set(asked).size === 4, `The files of the new quarter have other names now (${asked}), so nothing says any more that they load too early`);
+  expect(new Set(asked).size === 5, `The files of the new quarters have other names now (${asked}), so nothing says any more that they load too early`); expect(!asked.some((name) => /^hammelmann-/.test(name)), `The houses of the other quarter load before anybody asks for them: ${asked}`);
   await says(`${free.length}`, "In the legend");
   expect(await page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); }), "The six colors don't fit beside each other");
   await wait(1500); await arrived(); await shot(`${device}-viertel`);
   expect(await blades() === 0, `${await blades()} blades of grass are drawn for someone who sees the whole quarter from above`);
-  // The frame around the quarter shows as a whole, beside the panel or above the sheet.
-  const cut = await page.evaluate((ring) => {
+  /** Whether the frame around a quarter shows as a whole, beside the panel or above the sheet. */
+  const framed = async (quarter) => expect(await page.evaluate((ring) => {
     const [a, b] = window.oelde.place.center, map = document.querySelector("#city").getBoundingClientRect(), low = innerWidth < 900 ? document.querySelector("#sheet").getBoundingClientRect().top : innerHeight;
     return ring.filter(([lat, lon]) => { const { x, y } = window.oelde.inFront((lon - b) * 111320 * Math.cos((a * Math.PI) / 180), (a - lat) * 111320, 1); return Math.abs(x) > 1 || y > 1 || map.top + (0.5 - y / 2) * map.height > low; }).length;
-  }, frameOf({ at, ...rest }));
-  expect(!cut, `${cut} corners of the frame around the quarter are out of view`);
+  }, frameOf(quarter)) === 0, `The frame around the quarter at ${quarter.at} is partly out of view`);
+  await framed({ at, ...rest });
   await page.setViewportSize(size); await wait(600);
   // The green strip in the south lies in the frame and belongs to no plot, and the frame is no answer to a tap.
   await tapOn([at[0] - 98 / 111320, at[1] - 100 / flat], 0.1); await wait(600);
@@ -2608,9 +2608,27 @@ if (what === "bauland") {
   await begins("Für alle Grundstücke");
   await says("Merkblatt der Stadt", "On the page with the rules for every plot"); await says("drückendes Wasser", "On the page with the rules for every plot"); await shot(`${device}-alle`); await press("#back");
   // A second line of the title would touch the handle of the sheet.
-  for (const name of new Set(["Für alle Grundstücke", ...Object.values(ZONES).map((z) => z.name)])) { await begins(name); expect(await page.evaluate(() => document.querySelector("#title").offsetHeight <= 44), `The title of the rules under "${name}" takes two lines`); await press("#back"); }
-  await named("Musterhäuser"); await stand(houses.length);
-  await find("Grundstück 626"); await says("Zur Alten Eiche", "After a search for a plot"); expect(new Date(day) < new Date(), "The list of free plots is from tomorrow");
+  const titles = async ({ zones }) => { for (const name of new Set(["Für alle Grundstücke", ...zones.map((z) => ZONES[z].name)])) { await begins(name); expect(await page.evaluate(() => document.querySelector("#title").offsetHeight <= 44), `The title of the rules under "${name}" takes two lines`); await press("#back"); } };
+  await titles(QUARTERS.weitkamp);
+  // The list leads to the other quarter, in whichever of the two views people are.
+  await page.selectOption("#page .picks select", { label: QUARTERS.hammelmann.short }); await areas(others.plots.length * 2 + 1, others.plots.length); await stand(0); await titles(QUARTERS.hammelmann);
+  await arrived(); await wait(1500); await framed(other); await shot(`${device}-hammelmann-baufelder`);
+  // The search leads back from there, and the list follows. Here no houses have to be built each time.
+  const shows = () => page.evaluate(() => document.querySelector("#page .picks select").selectedOptions[0].text), room = ({ plots }) => areas(plots.length * 2 + 1, plots.length);
+  await find("Grundstück 626"); await room({ plots }); await press("#back"); expect(await shows() === QUARTERS.weitkamp.short, "The list names the other quarter after a search");
+  await find("Hammelmann"); await room(others); await says("Jeder Kasten zeigt", "After a search for the other quarter"); expect(await shows() === QUARTERS.hammelmann.short, "The list stays at the first quarter after a search for the other");
+  await named("Musterhäuser"); await stand(others.houses.length); await says("Gebaut wird dort seit 2026", "On the page of the other quarter");
+  expect(await page.evaluate(() => { const [select, ...buttons] = document.querySelectorAll("#page .picks :is(select, button)"), pen = document.createElement("canvas").getContext("2d"), { font, paddingLeft, paddingRight } = getComputedStyle(select); pen.font = font; return pen.measureText(select.selectedOptions[0].text).width <= select.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) && buttons.every((b) => b.scrollWidth <= b.offsetWidth && b.offsetTop === select.offsetTop); }), "The name of the quarter is cut off, or the buttons don't fit beside it");
+  await wait(1500); await shot(`${device}-hammelmann`);
+  const corner = others.plots.find((p) => p.kind === "ecke"), opened = await tapAt(corner.at, 0.5); expect(opened === `Grundstück ${corner.nr}`, `A tap on the corner of the other quarter opens ${opened}`);
+  await press("#back"); await named("Nächstes Grundstück"); await page.waitForFunction(() => /^Grundstück \d+$/.test(document.querySelector("#title").textContent), null, { timeout: 30_000 }); await says("Alpha 1984", "On the card of a plot that the town doesn't sell"); await arrived(); await wait(1500); await shot(`${device}-hammelmann-grundstueck`);
+  // Whoever sets out there starts beside its houses too, and the light of its frame goes out.
+  await press("#close"); await arrived(); await press("#go"); await onFoot(); await areas(others.plots.length, 0);
+  const [a1, b1] = await page.evaluate(() => window.oelde.place.center), start = await walker(), beside = Math.min(...others.plots.map(({ walk: [lat, lon] }) => Math.hypot((lon - b1) * 111320 * Math.cos((a1 * Math.PI) / 180) - start.x, (a1 - lat) * 111320 - start.z)));
+  expect(beside < 5, `Whoever sets out in the other quarter starts ${beside.toFixed(0)} m from the nearest plot`);
+  await page.waitForFunction(() => window.oelde.draftStatus().blades > 5000, null, { timeout: 60_000 }).catch(async () => wrong.push(`Only ${await blades()} blades of grass grow around someone who walks in the other quarter`));
+  await wait(1500); await shot(`${device}-hammelmann-fuss`); await press("#away"); await areas(others.plots.length + 1, 0);
+  await find("Grundstück 626"); await stand(houses.length); await says("Zur Alten Eiche", "After a search for a plot"); expect(new Date(day) < new Date(), "The list of free plots is from tomorrow");
   // Someone who walks stops at the wall of a model house, although the map knows nothing of it. The houses come while the figure is still loading, as for whoever sets out at once.
   await press("#close"); await arrived();
   const door = onHouse(626, ({ door }) => [door, 0]), before = onHouse(626, ({ door }) => [door, -7]);

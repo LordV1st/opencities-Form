@@ -1,0 +1,9 @@
+{
+  "id": "hammelmann-gelaende",
+  "name": "Hammelmann-Gelände",
+  "by": "LordV1st",
+  "checked": "2026-12-30",
+  "notes": "The last hall of the old factory was torn down. The land register of December 2026 has no building there any more, and the state's aerial photo of March 2026 shows bare ground. OpenStreetMap still had the hall on December 30, 2026.",
+  "sources": ["https://ogc-api.nrw.de/lika/v1", "https://www.wms.nrw.de/geobasis/wms_nw_dop"],
+  "clear": { "buildings": ["w135596442"] }
+}
