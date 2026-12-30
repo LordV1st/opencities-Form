@@ -69,7 +69,7 @@ export function readNear(file: ArrayBuffer) {
 
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. `astc` names the landmarks whose picture this phone gets packed. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void, astc = new Set<string>()) {
-  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), sight = new THREE.Matrix4(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN), /** Which way the view went when it last turned. */ facing = new THREE.Quaternion();
+  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), sight = new THREE.Matrix4(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN), /** Which way the view went when it last turned. */ facing = new THREE.Quaternion(), /** How far it reached to the side and up. Turning the phone upright changes that. */ lens = new THREE.Vector2();
   let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0, /** Runs while the view turns. */ turning: ReturnType<typeof setTimeout> | undefined;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
@@ -203,6 +203,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         // The picture may stand still by then, so this asks for another one.
         turning = setTimeout(() => { turning = undefined; calm.setX(NaN); wake(); }, REST);
       }
+      const { 0: side, 5: up } = camera.projectionMatrix.elements;
+      if (lens.x !== side || lens.y !== up) { lens.set(side, up); calm.setX(NaN); }
       // While nothing changes, a look around every two meters is enough.
       if (!loading && !(calm.distanceTo(eye) < 2 && known === spots.length)) {
         // Of those that will stay, the ones on the screen come first.

@@ -51,7 +51,7 @@ function phone(t, buildings) {
   t.after(() => near.dispose());
   /** Draws a picture so many milliseconds later, facing so many degrees to the left of north. */
   const look = async (degrees, ms) => { camera.rotation.y = (degrees * Math.PI) / 180; t.mock.timers.tick(ms); near.step(null, camera); await new Promise((done) => setImmediate(done)); };
-  return { spots, open, loads, look, woken: () => woken };
+  return { spots, camera, open, loads, look, woken: () => woken };
 }
 const ahead = [1, 0, -200, 60, 40], behind = [2, 0, 140, 60, 40];
 test("what people look at gets room before something closer behind them", async (t) => {
@@ -105,6 +105,17 @@ test("someone who turns slowly sees detail without having to stop", async (t) =>
   const { open, look } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
   for (let i = 0; i <= 180; i++) await look(i, 100);
   assert.deepEqual([...open], [2]);
+});
+test("turning the phone gives room to what comes into the picture, even if nothing moves", async (t) => {
+  // One stands 35 degrees to the right, out of an upright picture and inside a wide one, and the other is behind.
+  const { camera, open, look } = phone(t, [[1, 138, -197, 20, 60], [2, 0, 280, 60, 40]]), hold = (aspect) => { camera.aspect = aspect; camera.updateProjectionMatrix(); };
+  hold(0.5);
+  await look(0, 0);
+  await look(0, 1000);
+  assert.deepEqual([...open], [2]);
+  hold(2);
+  for (let i = 0; i < 3; i++) await look(0, 1000);
+  assert.deepEqual([...open], [1]);
 });
 test("a building that comes and goes at the edge of the picture doesn't keep trading places with another", async (t) => {
   // One stands 30 degrees to the right, and the other 20 degrees to the left, at all kinds of distances.
