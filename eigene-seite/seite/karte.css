@@ -598,7 +598,7 @@ dd{margin:0}
   /* In a low window they reach down to the hint. */
   #hint{right:var(--rail);max-width:calc(100% - var(--rail) - 10px)}
 }
-@media (min-width:900px){#msg .hello{display:none}#plan:not(.large){width:200px;height:200px}#street{left:224px;top:calc(15px + env(safe-area-inset-top));max-width:calc(100% - 450px)}}
+@media (min-width:900px){#msg .hello{display:none}#plan:not(.large){width:200px;height:200px}#street{left:244px;top:calc(18px + env(safe-area-inset-top));max-width:calc(100% - 470px)}}
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px){
   body{--side:calc(258px + env(safe-area-inset-left))}
   #menu{padding:8px 6px 6px calc(6px + env(safe-area-inset-left))}
