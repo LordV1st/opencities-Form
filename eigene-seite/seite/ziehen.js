@@ -11,6 +11,8 @@ const THROW = 0.25;
 const LATELY = 100;
 /** How far the sheet gives way above its highest stop, at most. */
 const GIVES = 32;
+/** How far a page rolls on by itself after a finger that moved it here, in pixels for each pixel in a millisecond. About as far as on phones. */
+export const ROLLS = 300;
 /** The first point of the curve of the glide. The sheet leaves the finger quickly and comes to rest softly, as sheets do on phones. */
 const [X, Y] = [0.32, 0.72];
 export const EASING = `cubic-bezier(${X},${Y},0,1)`;

@@ -8,7 +8,7 @@
 // takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
 import { $, badge, calm, focusOn, icon, link, make, number, refill } from "./bau.js";
-import { EASING, heightFor, REACH, restOf, SLOPS, speedOf, stepAt, timeFor } from "./ziehen.js";
+import { EASING, heightFor, REACH, restOf, ROLLS, SLOPS, speedOf, stepAt, timeFor } from "./ziehen.js";
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
@@ -19,9 +19,13 @@ let stack = [], out = false, home = null, /** The page that is on the screen. */
 
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
+/** So many milliseconds a phone has for the click after a tap, until the page presses the button by itself. */
+const OWED = 350;
+/** What scrolls sideways on a page. */
+const ASIDE = "#finds";
 
-/** On a phone: the glide of the sheet to the height `to`, the finger that is on it, and whether one has just moved it. Once the finger has `stops`, the sheet follows it. */
-let glides = null, finger = null, dragged = false;
+/** On a phone: the glide of the sheet to the height `to`, the finger that is on it, and whether the click that comes next isn't one, because the finger has moved the sheet. Once the finger has `stops`, the sheet follows it. */
+let glides = null, finger = null, dragged = false, /** Until a tap counts even without its click. */ owed = 0;
 /** What holds the sheet at a height, whatever its page needs. */
 const held = (high) => ({ height: `${high}px`, maxHeight: "none", alignSelf: "end" });
 /** Leaves the height of the sheet to its page again. */
@@ -174,7 +178,7 @@ $("close").onclick = () => sheet.close();
 const pull = (tall, speed) => { const { page } = sheet; if (!page?.low || wide.matches || Boolean(page.tall) === tall) return false; settle(page, { tall }, speed); return true; };
 $("pull").onclick = () => pull(!sheet.page?.tall);
 $("sheet").addEventListener("click", (e) => {
-  // The click after a pull isn't one.
+  if (e.detail) clearTimeout(owed);
   if (dragged && e.detail) { e.stopPropagation(); e.preventDefault(); return; }
   const meant = was && e.timeStamp < was.until && was.row.find(([, r]) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)?.[0];
   if (!meant) return;
@@ -199,7 +203,9 @@ const follow = (e) => {
   if (finger.reads) return;
   if (!finger.stops) {
     if (Math.max(aside, Math.abs(down)) < slop) return;
-    if (aside > Math.abs(down)) { finger = null; return; }
+    // A thumb often starts sideways, so its way counts anew from here. On the map that is a pull of its own.
+    if (aside > Math.abs(down)) { if (finger.map) finger = null; else Object.assign(finger, { x: e.clientX, spots: [spots.at(-1)], on: null }); return; }
+    if (finger.map) { const mine = finger; finger = null; mine.map.dispatchEvent(new PointerEvent("pointercancel", { pointerId: e.pointerId, bubbles: true })); finger = mine; }
     const high = $("sheet").offsetHeight, read = finger.inside ? $("page").scrollTop : 0;
     loosen();
     const from = $("sheet").offsetHeight;
@@ -217,17 +223,23 @@ const follow = (e) => {
 const release = (e) => {
   if (e.pointerId !== finger?.id) return;
   if (finger.stops && e.type === "pointerup") follow(e);
-  const { stops, from, high, spots } = finger;
+  const { stops, from, high, spots, inside, reads, read, on } = finger;
   finger = null;
-  if (!stops) return;
+  if (!stops) {
+    // Safari may keep the click of a finger that slipped back, once `hold` has told it not to scroll. A long press has none.
+    const button = inside && !reads && e.type === "pointerup" && e.timeStamp - spots[0].at < 500 && on?.closest("button, a, summary");
+    if (button) owed = setTimeout(() => { dragged = true; button.click(); }, OWED);
+    return;
+  }
   dragged = true;
   const speed = speedOf(spots, e.timeStamp), to = e.type === "pointerup" ? restOf({ stops, from, high, speed }) : from;
+  if (read && speed > 0 && !calm()) $("page").scrollBy({ top: speed * ROLLS, behavior: "smooth" });
   if (!to) { glide(high, speed, true); sheet.close(); } else if (to === from || !pull(to > from, speed)) glide(high, speed);
 };
 /** Whether a finger that comes down may pull the sheet. The first one there keeps it, while another may rest on the map, as that of the hand that holds the phone. */
-const may = (e) => { if (finger && !e.isPrimary) return false; dragged = false; return !e.button && !wide.matches && Boolean(sheet.page); };
+const may = (e) => { if (finger && !e.isPrimary) return false; dragged = false; clearTimeout(owed); return !e.button && !wide.matches && Boolean(sheet.page); };
 /** It has come down, maybe `inside` a page that scrolls. There it `reads` until it is clear that it means the sheet, except on a slider, where the browser does nothing, see `grab`. */
-const take = (e, slop, inside = false) => { finger = { id: e.pointerId, x: e.clientX, slop, inside, reads: inside && !e.target.closest("input"), spots: [{ y: e.clientY, at: e.timeStamp }] }; };
+const take = (e, slop, inside = false) => { finger = { id: e.pointerId, on: e.target, x: e.clientX, slop, inside, reads: inside && !e.target.closest("input"), spots: [{ y: e.clientY, at: e.timeStamp }] }; };
 $("sheet").addEventListener("pointerdown", (e) => {
   if (!may(e)) return;
   // Where the sheet covers the whole page, people scroll in the low one too.
@@ -236,20 +248,23 @@ $("sheet").addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse" && (inside || e.target.closest("input, select"))) return;
   take(e, (top && !e.target.closest("button")) || e.target.closest("input") ? SLOPS.top : SLOPS.page, inside);
 });
+// Just above the sheet a finger may mean the map as well, so that keeps it until the sheet follows. Two fingers there always mean the map.
 $("city").addEventListener("pointerdown", (e) => {
+  if (finger?.map && !finger.stops) finger = null;
   if (e.pointerType === "mouse" || !e.isPrimary || e.target.tagName !== "CANVAS" || !may(e)) return;
   const { left, right, top } = $("sheet").getBoundingClientRect();
   if (e.clientY < top - REACH || e.clientX < left || e.clientX > right) return;
-  // The map hears nothing of it.
-  e.stopPropagation(); take(e, SLOPS.top);
-}, true);
+  take(e, SLOPS.top); finger.map = e.target;
+});
 /** On its way down from the start of a page the finger takes the sheet along. Safari wants to know that with the first move, or it scrolls. */
 const hold = (e) => {
   if (!finger?.inside) return;
+  // Two fingers on the sheet make the page larger.
+  if (!finger.stops && [...e.touches].filter((t) => $("sheet").contains(t.target)).length > 1) { finger = null; return; }
   if (finger.reads) {
-    const down = e.changedTouches[0].clientY - finger.spots[0].y;
+    const down = e.targetTouches[0].clientY - finger.spots[0].y;
     if ($("page").scrollTop > 0 || down < -2) { finger = null; return; }
-    if (down < 0) return;
+    if (down < 0 || (e.target.closest(ASIDE) && Math.abs(e.targetTouches[0].clientX - finger.x) > down)) return;
     finger.reads = false;
   }
   if (e.cancelable) e.preventDefault();
@@ -257,7 +272,8 @@ const hold = (e) => {
 // Each scroll waits for that answer, so only a sheet that a finger can pull asks for it.
 const asks = () => $("sheet")[wide.matches ? "removeEventListener" : "addEventListener"]("touchmove", hold, { passive: false });
 asks(); wide.addEventListener("change", asks);
-addEventListener("pointermove", follow);
+// Before the map hears of it, which has nothing to do any more once the sheet follows.
+addEventListener("pointermove", follow, true);
 addEventListener("pointerup", release);
 addEventListener("pointercancel", release);
 /** Whoever comes by keyboard to something that the low sheet hides or fades out needs all of it. */
