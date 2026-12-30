@@ -44,15 +44,17 @@ test("above its highest stop the sheet gives way a little and comes back", () =>
 test("only the end of the way says how fast a finger was", () => {
   const spots = [0, 20, 40, 60].map((at) => ({ y: 600 - at, at }));
   assert.equal(speedOf(spots, 65), 1);
-  assert.equal(speedOf([{ y: 0, at: -900 }, ...spots], 65), 1);
+  assert.ok(speedOf([{ y: 600, at: -900 }, ...spots], 65) > 0.6);
   // Holding still before letting go is no throw.
   assert.equal(speedOf(spots, 300), 0);
   assert.equal(speedOf([{ y: 1, at: 5 }, { y: 9, at: 5 }], 6), 0);
   assert.equal(speedOf([], 6), 0);
 });
 test("a busy phone that reports only a few spots still notices a throw", () => {
-  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 520, at: 140 }], 145), 80 / 140);
-  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 540, at: 120 }, { y: 500, at: 230 }, { y: 500, at: 232 }], 232), 40 / 112);
+  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 520, at: 140 }], 145), 80 / 95);
+  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 540, at: 120 }, { y: 500, at: 230 }, { y: 500, at: 232 }], 232), 0.4);
+  // Whoever rests on the bar first throws it all the same.
+  assert.equal(speedOf([{ y: 600, at: 0 }, { y: 540, at: 440 }, { y: 540, at: 450 }], 450), 0.6);
 });
 test("a slider goes where the finger is, and its thumb stays on it", () => {
   const box = { width: 330, thumb: 30, last: 95 };

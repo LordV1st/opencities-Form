@@ -22,10 +22,10 @@ const [SHORT, LONG] = [160, 320];
 /** The height for a finger that asks for so much. Above the highest stop the sheet follows less and less. */
 export const heightFor = (asked, top) => { const over = asked - top; return over <= 0 ? Math.max(0, asked) : top + (GIVES * over) / (over + 3 * GIVES); };
 
-/** How fast a finger was at the end, from its spots `{ y, at }` and the time when it let go. A busy phone reports only a few of them. Then the last one before that end counts too. */
+/** How fast a finger was at the end, from its spots `{ y, at }` and the time when it let go. A busy phone reports only a few of them, so the last one before that end says where the finger was when it began. */
 export const speedOf = (spots, now) => {
-  const late = spots.filter(({ at }) => now - at <= LATELY), last = late.at(-1), first = (late.length < 3 && spots[spots.length - late.length - 1]) || late[0];
-  return last?.at > first?.at ? (first.y - last.y) / (last.at - first.at) : 0;
+  const begin = now - LATELY, first = spots.findLast(({ at }) => at < begin) ?? spots[0], last = spots.at(-1), time = last?.at - Math.max(first?.at, begin);
+  return time > 0 ? (first.y - last.y) / time : 0;
 };
 
 /** The stop where the sheet comes to rest, out of `stops` from low to high. A third of the way from one to the next is enough, and never more than 90 pixels. A throw takes it to the next one from where it stood, `from`, however short it is. */
