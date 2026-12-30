@@ -301,12 +301,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** How far away the view may go. A phone held upright shows less from side to side, so it may go farther for a whole city. */
   let widest = longest * (place.bounds ? 1.4 : 0.95);
   const sightsHere = place.kind === "park" ? get<{ sights: Record<string, Sight> }>("sights.json", { sights: {} }).catch(() => ({ sights: {} })) : { sights: {} };
-  /** The ground needs up to three large files, and no house stands without it. So the squares of the first view wait until those are here, or they would hold them up. They don't wait until those are read, which takes a phone a while. */
-  const grounds: Promise<void>[] = [];
-  const urgent = <T>(name: string, at = folder, request?: RequestInit) => {
-    let here = () => {};
-    grounds.push(new Promise((r) => { here = r; }));
-    return get<T>(name, undefined, request, at, async (r) => { const text = await r.text(); here(); return JSON.parse(text) as T; }).finally(here);
+  /** Finer ground and streams come in large files of their own, and no house stands without them. So the squares of the first view wait there until those and the base are here, or they would hold them up. */
+  const heavy = place.finer || place.water;
+  let missing = 0;
+  /** Loads a file of the ground. The last one asks for the squares before it is read, which takes a phone a while. */
+  const urgent = async <T>(name: string, at = folder, request?: RequestInit) => {
+    missing++;
+    return JSON.parse(await get(name, undefined, request, at, (r) => r.text()).finally(() => { if (!--missing && heavy) askFirst(); })) as T;
   };
   // Streams and lakes change the ground that everything stands on, so they are read along with it. Without them, the plain blue shapes stay.
   const waterHere = place.water ? Promise.all([urgent<import("./water.ts").WaterFile>("water.json"), import("./water.ts")]).then(([file, code]) => ({ file, code })).catch(() => null) : null;
@@ -362,9 +363,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     early.clear();
     return all.base;
   };
-  const baseHere = plan && urgent<Packed<SceneData>>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, files, plan.stream ? { integrity: plan.baseIntegrity } : undefined);
-  void Promise.all(grounds).then(askFirst);
-  const data: Packed<SceneData> = baseHere ? await baseHere.then((packed) => unpack(packed, Boolean(helperHere))).then((data) => {
+  if (!heavy) askFirst();
+  const data: Packed<SceneData> = plan ? await urgent<Packed<SceneData>>(`${within}/${plan.packed ? "base-packed" : "base"}.json`, files, plan.stream ? { integrity: plan.baseIntegrity } : undefined).then((packed) => unpack(packed, Boolean(helperHere))).then((data) => {
     if (plan.stream && (!data || data.reach !== place.reach || !["buildings", "stadiums", "roads", "green", "water", "land", "piers", "islands"].every((k) => Array.isArray(data[k as keyof SceneData])))) throw new Error("This map's base is invalid.");
     return data;
   }).catch((error) => {

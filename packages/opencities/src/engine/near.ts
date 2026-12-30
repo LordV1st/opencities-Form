@@ -69,8 +69,8 @@ export function readNear(file: ArrayBuffer) {
 
 /** Swaps a landmark's plain shape for its detailed one while the view is close, one download at a time. `spots` may grow as more of the map arrives. `astc` names the landmarks whose picture this phone gets packed. */
 export function nearby(spots: Spot[], folder: string, host: Host, wake: () => void, astc = new Set<string>()) {
-  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), sight = new THREE.Matrix4(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN), /** Which way the view went when it last turned. */ facing = new THREE.Quaternion(), /** How far it reached to the side and up. Turning the phone upright changes that. */ lens = new THREE.Vector2();
-  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0, /** Runs while the view turns. */ turning: ReturnType<typeof setTimeout> | undefined;
+  const shown = new Map<number, Shown>(), failed = new Set<number>(), eye = new THREE.Vector3(), device = host.small ? "small" : "large", costs = new Map<number, Cost>(), view = new THREE.Frustum(), size = new THREE.Vector3(), sight = new THREE.Matrix4(), /** Where the last look around found nothing more to load. */ calm = new THREE.Vector3(NaN, NaN, NaN), /** Which way the view went when it last turned. */ facing = new THREE.Quaternion();
+  let loading: { spot: Spot; stop: AbortController } | null = null, gone = false, stale = 0, known = 0, /** How far the picture reached to the side. Turning the phone upright changes that. */ lens = 0, /** Runs while the view turns. */ turning: ReturnType<typeof setTimeout> | undefined;
   const away = (s: Spot) => s.box.distanceToPoint(eye);
   // A long building fills more of the screen, so its detail shows from farther away.
   const longest = (s: Spot) => Math.max(...s.box.getSize(size).toArray()), reach = (s: Spot) => NEAR + longest(s) * 0.25;
@@ -84,16 +84,15 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
   };
 
   const costOf = (s: Spot): Cost => costs.get(s.index) ?? (s.sections ? { triangles: s.sections.triangles, bytes: s.sections.triangles * 130 } : GUESS[device]);
-  /** Which landmarks get room among those that are open, on their way or close. */
-  const worth = () => chosen(spots.filter((s) => shown.has(s.index) || s === loading?.spot || (!failed.has(s.index) && away(s) < reach(s))).map((spot) => ({ spot, cost: costOf(spot), far: seems(spot), open: shown.has(spot.index) })), ROOM[device]);
+  /** Which landmarks get room among those that are open, on their way or close. While the view turns, what is open comes first, so the others only get what is left. */
+  const worth = () => chosen(spots.filter((s) => shown.has(s.index) || s === loading?.spot || (!failed.has(s.index) && away(s) < reach(s))).map((spot) => ({ spot, cost: costOf(spot), far: turning && shown.has(spot.index) ? 0 : seems(spot), open: shown.has(spot.index) })), ROOM[device]);
   /** Whether this one fits only if others close. */
   const crowded = (spot: Spot) => (["triangles", "bytes"] as const).some((k) => [...shown.values()].reduce((n, s) => n + s.cost[k], costOf(spot)[k]) > ROOM[device][k]);
-  /** Closes what has no room beside this one, what looks smallest first. False when this one itself has none, which shows only once its file says what it takes, or while the view turns. */
-  const fits = (spot: Spot, all?: { spot: Spot }[]) => {
+  /** Closes what has no room beside this one, what looks smallest first. False when this one itself has none, which shows only once its file says what it takes. */
+  const fits = (spot: Spot, all = worth()) => {
     // Room was made before it loaded, so it opens even if someone has turned away since.
     if (!crowded(spot)) return true;
-    if (turning) return false;
-    const stays = new Set((all ?? worth()).map((o) => o.spot)), out = [...shown.values()].filter((s) => !stays.has(s.spot)).sort((a, b) => seems(a.spot) - seems(b.spot));
+    const stays = new Set(all.map((o) => o.spot)), out = [...shown.values()].filter((s) => !stays.has(s.spot)).sort((a, b) => seems(a.spot) - seems(b.spot));
     if (!stays.has(spot)) return false;
     while (out.length && crowded(spot)) drop(out.pop()!);
     return true;
@@ -203,8 +202,8 @@ export function nearby(spots: Spot[], folder: string, host: Host, wake: () => vo
         // The picture may stand still by then, so this asks for another one.
         turning = setTimeout(() => { turning = undefined; calm.setX(NaN); wake(); }, REST);
       }
-      const { 0: side, 5: up } = camera.projectionMatrix.elements;
-      if (lens.x !== side || lens.y !== up) { lens.set(side, up); calm.setX(NaN); }
+      const [side] = camera.projectionMatrix.elements;
+      if (lens !== side) { lens = side; calm.setX(NaN); }
       // While nothing changes, a look around every two meters is enough.
       if (!loading && !(calm.distanceTo(eye) < 2 && known === spots.length)) {
         // Of those that will stay, the ones on the screen come first.

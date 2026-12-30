@@ -74,6 +74,13 @@ test("nothing makes room while people turn quickly, and a map that stands still 
   assert.deepEqual([...open], [2]);
   assert.ok(woken() > before);
 });
+test("a small house beside someone who turns quickly doesn't wait for a large one that has no room yet", async (t) => {
+  const { spots, loads, look } = phone(t, [ahead, [2, 0, 200, 60, 40], [3, 0, 260, 60, 40]]);
+  spots[2].sections.triangles = 20_000;
+  await look(0, 0);
+  for (let i = 0; i < 4; i++) await look(180 + (i % 2) * 10, 100);
+  assert.deepEqual(loads, [1, 3]);
+});
 test("what was on its way opens, even if someone has turned away when it arrives", async (t) => {
   const { spots, open, loads, look } = phone(t, [ahead, [2, 0, 200, 60, 40]]);
   let arrive;
