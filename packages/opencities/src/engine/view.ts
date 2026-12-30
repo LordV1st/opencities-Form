@@ -280,7 +280,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let grown = season === undefined ? "summer" as const : season;
   /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
   let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, sports: import("./sports.ts").Sports | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -1244,6 +1244,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (parked?.step(camera)) wake();
     const others = person ? [...carts, { ...person.at, r: 0.3, pace: person.speed() }] : carts;
     passers?.step(flow, camera.position, look, others, pillars?.feet ?? null);
+    sports?.step(flow, camera.position, look);
     fauna?.step(flow, camera.position, look, others);
     solar?.step(still ? 0 : dt, camera.position);
     borderLine?.step();
@@ -1715,6 +1716,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     drafted?.dispose(); clearDraft();
     parked?.dispose();
     passers?.dispose();
+    sports?.dispose();
     solar?.dispose();
     borderLine?.dispose();
     streetNames?.dispose();
@@ -1778,7 +1780,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); passers?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); passers?.again(); sports?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -1827,6 +1829,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   if (place.strolls) void Promise.all([get<import("./passers.ts").StrollsFile | null>("strolls.json", null), import("./passers.ts")]).then(([file, { passersOf }]) => {
     if (!file || gone()) return;
     passers = passersOf({ file, renderer, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
+    wake();
+  }, () => {});
+  if (place.sports) void Promise.all([get<import("./sports-plan.ts").SportsFile | null>("sports.json", null), import("./sports.ts")]).then(([file, { sportsOf }]) => {
+    if (!file || gone()) return;
+    sports = sportsOf({ file, renderer, ground: city.surface, spot: spotOf, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
     wake();
   }, () => {});
   if (place.fauna) void Promise.all([get<import("./fauna-life.ts").FaunaFile | null>("fauna.json", null), import("./fauna.ts")]).then(([file, { faunaOf }]) => {

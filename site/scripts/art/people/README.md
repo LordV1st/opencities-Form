@@ -22,7 +22,8 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 | `clips.mjs` | Packs how it stands, walks, runs at three speeds and jumps, for the bones of the figure that is there |
 | `moves.mjs` | What each of these movements is. Steps come from `recorded.json`, standing from `people-pose.ts`, as for the others, and the jump from angles set by eye |
 | `record.py`, `recorded.json` | Reads how real people walk and run from open recordings, and what came out of it: the turn of every joint in one round of two steps |
-| `collected.py` | Reads movements of Booca All Sports, an open collection for 414 sports, for `record.py` |
+| `collected.py` | Reads movements of Booca All Sports, an open collection for 414 sports, for `record.py` and `sports.py` |
+| `sports.py`, `sports-balls.json` | Picks movements of athletes there and packs them for the viewer, as `engine/people/sports.ts`. Where the ball is in each of them is for the scripts that plan who plays where, such as `../oelde-sport.mjs` |
 | `glb.mjs` | Writes glTF files, for both |
 | `write.mjs` | Packs shapes and pictures into files the viewer can import, with the most detailed shapes in a file of their own, and the pictures in a size for computers and one for phones |
 
