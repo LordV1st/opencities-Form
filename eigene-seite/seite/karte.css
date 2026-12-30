@@ -49,7 +49,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 #view{grid-area:view;position:relative;overflow:hidden}
 #city,#walk{position:absolute;inset:0}
 #walk{z-index:1;touch-action:none;cursor:grab}
-/* The card of a stop: narrow enough to leave the buttons beside it free, with line numbers that a finger hits. */
+/* The card of a stop, which the map draws in these colors: narrow enough to leave the buttons beside it free, with line numbers that a finger hits. */
+#city{--card-back:var(--page);--card-ink:var(--ink);--card-soft:var(--soft);--card-line:var(--line);--card-button:var(--accent);--card-on-button:var(--on-accent);--card-round:var(--round)}
 #city [role=dialog]{width:248px!important}
 #city [role=dialog] button[aria-pressed]{min-height:34px}
 #poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(3px) brightness(.86);transform:scale(1.03);transition:opacity .8s}
@@ -447,6 +448,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(120px + env(safe-area-inset-to
 .legend li{min-height:30px;padding:3px 0}
 .legend button{width:calc(100% + 16px);padding:0 8px;margin:0 -8px;font-weight:400;text-align:left;background:none}
 .legend i{flex:none;width:18px;height:18px;border-radius:5px;border:1px solid var(--soft)}
+.legend .ring{border:5px solid #3385e0;border-radius:50%}
 .legend .ref{flex:none;min-width:46px;padding:2px 6px;border-radius:5px;color:#000;font-size:14px;text-align:center}
 .legend span{flex:1}
 .legend small{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
@@ -475,7 +477,7 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(120px + env(safe-area-inset-to
 .items span{flex:1;font-weight:600}
 .items small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
 .bars{list-style:none;padding:0}
-.bars li{display:grid;grid-template-columns:92px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
+.bars li{display:grid;grid-template-columns:98px 1fr 26px;align-items:center;gap:8px;white-space:nowrap;font-size:14.5px;line-height:1.55}
 .bars b{height:12px;border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px var(--soft)}
 .bars small{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
 /* Bars that go up and down from one line, with a number at the end of each. */

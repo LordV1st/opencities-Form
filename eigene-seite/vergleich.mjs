@@ -34,13 +34,13 @@ writeFileSync(join(place, "place.json"), JSON.stringify(own));
 
 const search = `<meta name="claude:search" content="Private Testseite: die 3D-Karte von Oelde mit den alten und den neuen Bäumen zum Umschalten, und ein Knopf, der misst, wie schnell das eigene Gerät beide zeichnet.">`;
 const style = `<style>
-#wahl{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--brick);z-index:5}
-#wahl a,#wahl button{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:var(--deep);color:var(--cream);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
-#wahl a[aria-current]{background:var(--gold);color:var(--ink)}
+#wahl{display:flex;gap:6px;align-items:center;padding:6px 10px;background:var(--page);z-index:5}
+#wahl a,#wahl button{display:grid;place-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:var(--fill);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
+#wahl a[aria-current]{background:var(--accent);color:var(--on-accent)}
 #wahl button{margin-inline-start:auto}
-#tempo{position:absolute;inset:62px 10px auto;max-width:560px;margin:auto;z-index:9;background:var(--cream);color:var(--ink);border-radius:14px;padding:14px 16px;box-shadow:0 10px 40px #0008}
+#tempo{position:absolute;inset:62px 10px auto;max-width:560px;margin:auto;z-index:9;background:var(--page);color:var(--ink);border-radius:14px;padding:14px 16px;box-shadow:0 10px 40px #0008}
 #tempo table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
-#tempo td,#tempo th{text-align:right;padding:5px 4px;border-top:1px solid #2a131022}
+#tempo td,#tempo th{text-align:right;padding:5px 4px;border-top:1px solid var(--line)}
 #tempo td:first-child,#tempo th:first-child{text-align:left}
 #tempo p{margin:0 0 8px}#tempo small{display:block;margin-top:8px}
 </style>`;

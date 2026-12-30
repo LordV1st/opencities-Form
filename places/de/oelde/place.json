@@ -424,6 +424,18 @@
       "license": "CC-BY-4.0",
       "url": "https://opendata.dwd.de/climate_environment/CDC/grids_germany/5_minutes/radolan/reproc/2017_002/",
       "used": "The rain of August 10, 2015, and how much falls once in a hundred years"
+    },
+    {
+      "name": "LANUK NRW, Genehmigungsmonitoring Windenergie",
+      "license": "Datenlizenz Deutschland Zero 2.0",
+      "url": "https://www.opengeodata.nrw.de/produkte/umwelt_klima/energie/ee/",
+      "used": "Which planned wind turbines have a permit, where they will stand and how high"
+    },
+    {
+      "name": "Kreis Warendorf, Windenergieanlagen",
+      "license": "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say",
+      "url": "https://geoportal.kreis-warendorf.de/",
+      "used": "The spots of three wind turbines that the register has kilometers away, and the height of two of them"
     }
   ],
   "pits": [

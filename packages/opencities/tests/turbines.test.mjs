@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { modelOf, towersOf, turbinesOf as listOf } from "../src/builder/turbines.mjs";
-import { checkTurbines } from "../src/check.mjs";
+import { modelOf, towersOf, turbinesOf as listOf, withPermits } from "../src/builder/turbines.mjs";
+import { checkPermits, checkTurbines } from "../src/check.mjs";
 import { MAKES } from "../src/engine/turbine-makes.ts";
 import { houseShape, rotorShape, towerShape as closeTower } from "../src/engine/turbine-models.ts";
 import { bladeShape, boxShape, capShape, dropShape, latticeShape, PAINT, radiusAt, sizesOf, towerShape } from "../src/engine/turbine-shapes.ts";
@@ -19,7 +19,7 @@ const file = () => ({ source: "Example Register", license: "CC0", read: "2026-12
 const about = { center, reach: 6000, sources: [{ name: "Example Register", license: "CC0" }] };
 
 test("a type gets its everyday name", () => {
-  for (const [maker, type, name] of [["Vestas Deutschland GmbH", "V80 / 2.000 kW", "Vestas V80"], ["Nordex Energy GmbH", "N149/4.0-4.5 NH164", "Nordex N149"], ["Nordex Germany GmbH", "N163/6.8/TCS164", "Nordex N163"], ["Nordex SE", "N-163 6.X", "Nordex N163"], ["Nordex Energy GmbH", "Nordex N 117", "Nordex N117"], ["Nordex Energy GmbH", "Südwind S46/600KW", "Südwind S46"], ["ENERCON GmbH", "E-82 E2", "Enercon E-82 E2"], ["ENERCON GmbH", "Enercon-58", "Enercon E-58"], ["GE Renewable Germany GmbH", "GE 6.0-164", "GE 6.0-164"], ["GE Wind Energy GmbH", "TW 1.5 sl", "Tacke TW 1.5 sl"], ["HSW Husumer Schiffswerft GmbH & Co. KG", "HSW 1000", "HSW 1000"]]) assert.equal(modelOf(maker, type), name);
+  for (const [maker, type, name] of [["Vestas Deutschland GmbH", "V80 / 2.000 kW", "Vestas V80"], ["HSW Husumer Schiffswerft GmbH & Co. KG", "HSW1000", "HSW 1000"], ["Nordex Energy GmbH", "N149/4.0-4.5 NH164", "Nordex N149"], ["Nordex Germany GmbH", "N163/6.8/TCS164", "Nordex N163"], ["Nordex SE", "N-163 6.X", "Nordex N163"], ["Nordex Energy GmbH", "Nordex N 117", "Nordex N117"], ["Nordex Energy GmbH", "Südwind S46/600KW", "Südwind S46"], ["ENERCON GmbH", "E-82 E2", "Enercon E-82 E2"], ["ENERCON GmbH", "Enercon-58", "Enercon E-58"], ["GE Renewable Germany GmbH", "GE 6.0-164", "GE 6.0-164"], ["GE Wind Energy GmbH", "TW 1.5 sl", "Tacke TW 1.5 sl"], ["HSW Husumer Schiffswerft GmbH & Co. KG", "HSW 1000", "HSW 1000"]]) assert.equal(modelOf(maker, type), name);
 });
 
 test("the register becomes a list without names of people", () => {
@@ -56,7 +56,7 @@ test("every part has its measured size", () => {
 
 const measured = (g) => { g.computeBoundingBox(); return g.boundingBox; };
 /** One turbine of every type that has its own shape, and two that have none, built and tall enough to warn pilots or not. */
-const types = [...Object.entries(MAKES).map(([model, make]) => ({ model, hub: /N1[46]|V172|GE|E-1/.test(model) ? 164 : 74, rotor: Number(model.match(/-(1\d\d)$/)?.[1] ?? model.match(/[NV-](\d{2,3})(?!\d)/)?.[1] ?? 60), make })), { model: "Enercon E-70 E4", hub: 98, rotor: 71 }, { hub: 100, rotor: 90 }];
+const types = [...Object.entries(MAKES).map(([model, make]) => ({ model, hub: /N1[467]|V172|GE|E-1/.test(model) ? 164 : 74, rotor: Number(model.match(/-(1\d\d)$/)?.[1] ?? model.match(/[NV-](\d{2,3})(?!\d)/)?.[1] ?? 60), make })), { model: "Enercon E-70 E4", hub: 98, rotor: 71 }, { hub: 100, rotor: 90 }];
 
 test("every type is as large up close as from far away", () => {
   for (const t of types) {
@@ -64,7 +64,7 @@ test("every type is as large up close as from far away", () => {
     assert.ok(Math.abs(rotor.max.y - t.rotor / 2) < 0.02, `${name}: a blade ends where its rotor does`);
     assert.ok(rotor.min.y > -t.rotor / 2 && rotor.max.z < size.nose + 2.5, `${name}: nothing stands in front of its nose`);
     assert.ok(house.min.z > size.back - 1 && house.max.z <= size.front + 0.7, `${name}: its house is as long as in the list`);
-    assert.ok(Math.abs(house.max.x - size.wide / 2) < 0.75 && house.max.y < size.high + 6, `${name}: and as wide`);
+    assert.ok(Math.abs(house.max.x - (size.ring ?? size.wide / 2)) < 0.75 && house.max.y < size.high + 6, `${name}: and as wide`);
     assert.ok(tower.max.y < t.hub && tower.max.y > t.hub + size.low - 0.6 && tower.min.y < 0, `${name}: its tower reaches from the ground into the house`);
     assert.ok(size.ahead - 0.024 * size.blade > size.neck, `${name}: its blades pass in front of the tower`);
   }
@@ -96,9 +96,9 @@ test("a tower of struts stands on four legs", () => {
   assert.ok(Math.abs(box.max.x - foot) < 0.3 && Math.abs(box.max.y - 76) < 0.2, "as wide as in the aerial photo");
 });
 
-const stand = (still = false, scene = new THREE.Scene()) => {
+const stand = (still = false, scene = new THREE.Scene(), list = file()) => {
   const uniforms = { uSun: { value: new THREE.Vector3(-0.6, 0.6, 0.5).normalize() }, uNight: { value: 0 } }, spot = ([lat, lon]) => [(lon - center[1]) * 68800, -(lat - center[0]) * 111320];
-  return turbinesOf({ file: file(), ground: (x) => x * 0.01, scene, uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
+  return turbinesOf({ file: list, ground: (x) => x * 0.01, scene, uniforms, scale: { value: 900 }, dense: () => 1, spot, still, wake() {} });
 };
 
 test("rotors turn, small ones faster, and stand still for people who prefer less motion", () => {
@@ -148,6 +148,18 @@ test("the chosen turbine is golden from far away and has its own colors up close
   t.step(0.1, 0.1, new THREE.Vector3(first.x + 40, first.y + 50, first.z)); assert.equal(gold(), 0); t.dispose();
 });
 
+test("each planned turbine shows only when it is in the list, and one that somebody only applied for stays paler", () => {
+  const f = file(), plan = f.turbines[2]; plan.permit = "2024-10-01"; f.turbines.push({ ...plan, id: "WEA1", at: [51.815, 8.15], permit: undefined, asked: "2026-04-30" });
+  const scene = new THREE.Scene(), t = stand(false, scene, f), looks = () => { for (let i = 0; i < 20; i++) t.step(0.1, 0); return t.status().map((s) => s.shows); };
+  assert.deepEqual(looks(), [1, 1, 0, 0]); assert.equal(t.planned, false);
+  t.plan(["WEA1"]); assert.deepEqual(looks(), [1, 1, 0, 1]); assert.equal(t.planned, true);
+  t.plan(["SEE2", "WEA1"]); assert.deepEqual(looks(), [1, 1, 1, 1]);
+  const faint = new Set(); scene.traverse((o) => { const a = o.material?.defines?.GHOST && o.geometry.getAttribute("aLook"); for (let i = 0; i < (a?.count ?? 0); i++) faint.add(a.getW(i)); }); assert.deepEqual([...faint].sort(), [0.5, 1]);
+  assert.equal(t.choose("WEA1").id, "WEA1"); t.plan(["SEE2"]); assert.equal(t.chosen, null, "one that goes away is let go"); assert.deepEqual(looks(), [1, 1, 1, 0]);
+  t.plan([]); t.choose("WEA1"); assert.deepEqual(looks(), [1, 1, 0, 1], "choosing one shows just that one");
+  t.plan([]); assert.deepEqual(looks(), [1, 1, 0, 0]); t.dispose();
+});
+
 test("while people look at the turbines, a dot over each one takes the tap from far away", () => {
   const t = stand(), camera = new THREE.PerspectiveCamera(50, 1, 4, 40_000), [first] = t.status(), all = file().turbines, high = first.y + all[0].hub + all[0].rotor / 2 + 12, tap = () => t.under(400, 400, camera, 800, 800, 4);
   camera.position.set(first.x, high, first.z + 9000); camera.lookAt(first.x, high, first.z); camera.updateMatrixWorld();
@@ -165,4 +177,30 @@ test("the check names what is wrong with a place's turbines", () => {
   assert.match(wrong((f) => { f.turbines[0].planned = true; }), /either the day it started/);
   assert.match(wrong((f) => { f.turbines[1].id = "SEE1"; }), /isn't in the list|number of its own/);
   assert.match(wrong((f) => { f.moved = { SEE1: { at: [51.83, 8.15] } }; }), /"why"/);
+});
+
+test("a permit says where a planned turbine will stand and how high, and what somebody applied for joins the list", () => {
+  // This spot is 51.82, 8.15 in the coordinates of the authorities.
+  const [, , plan] = file().turbines, utm = [441413.8, 5741360], row = (more) => ({ id: "WEA1", asked: "2024-05-01", permit: "2024-10-01", kw: 5560, hub: 166.6, rotor: 160, type: "Enercon E-160", utm, ...more });
+  const with_ = (rows, own = moved) => withPermits(file().turbines, rows, own);
+  const [, , known] = with_([row()]); assert.deepEqual([known.id, known.hub, known.rotor, known.permit, known.asked, known.planned], ["SEE2", 166.6, 160, "2024-10-01", undefined, plan.planned]); assert.ok(Math.hypot(known.at[0] - 51.82, known.at[1] - 8.15) < 0.0002);
+  assert.deepEqual(with_([row()]).length, 3, "the one that the register has too comes once"); assert.equal(with_([row()], { ...moved, SEE2: { hub: 160 } })[2].hub, 160, "what someone put right stays");
+  const old = with_([row({ utm: [utm[0] + 5000, utm[1]], permit: null, replaces: true })]).find((t) => t.id === "WEA1"); assert.deepEqual([old.planned, old.asked, old.replaces, old.permit], [true, "2024-05-01", true, undefined]);
+  assert.equal(with_([row({ utm: [utm[0] + 5000, utm[1]] })], { ...moved, WEA1: { hub: 140 } }).find((t) => t.id === "WEA1").hub, 140, "also for one that only the authorities know");
+  const built = file().turbines[0], over = withPermits([built], [row({ utm: [441426.8, 5742472.2], rotor: 80, hub: 100 })], {}); assert.deepEqual(over, [built], "one that runs has nothing to wait for");
+  assert.equal(withPermits([built], [row({ utm: [441426.8, 5742472.2], permit: null })], {}).length, 2, "a larger one on the spot of an old one is new");
+  assert.equal(with_([row({ replaces: true })])[2].replaces, true, "also with a permit");
+  const wish = row({ id: "WEA2", permit: null, asked: "2026-01-01", rotor: 175 }); for (const rows of [[row(), wish], [wish, row()]]) { const list = with_(rows); assert.deepEqual([list.length, list[2].rotor, list[2].permit, list[2].asked], [3, 160, "2024-10-01", undefined], "a permit counts more than a later wish for the same spot"); }
+  const near = { ...plan, id: "SEE7", at: [51.8206, 8.15] }, [a, b] = withPermits([plan, near], [row({ id: "W2", utm: [utm[0], utm[1] + 66], hub: 120 }), row()], {}).sort((x, y) => x.id.localeCompare(y.id)); assert.deepEqual([a.hub, b.hub], [166.6, 120], "each of two neighbors gets its own permit");
+  const [, , bare] = with_([row({ hub: null, rotor: null, kw: null, type: null })]); assert.deepEqual([bare.hub, bare.rotor, bare.kw, bare.model, bare.permit], [plan.hub, plan.rotor, plan.kw, plan.model, "2024-10-01"], "what the list leaves empty stays as the register has it");
+  assert.equal(with_([row({ utm: [utm[0] + 5000, utm[1]], hub: null })]).length, 3, "nobody can draw one without its size");
+});
+
+test("the check names what is wrong with the list of permits", () => {
+  const list = () => ({ source: "Example Register", license: "CC0", read: "2026-12-27", state: "2026-10-23", permits: [{ id: "WEA1", type: "Enercon E-160", kw: 5560, hub: 166.6, rotor: 160, asked: "2024-05-01", permit: null, utm: [441414, 5741360] }] });
+  const wrong = (change) => { const f = list(); change(f); return checkPermits(f, about)[0] ?? ""; };
+  assert.equal(wrong(() => {}), ""); assert.match(wrong((f) => { f.state = "soon"; }), /"state"/); assert.match(wrong((f) => { f.permits = []; }), /"permits"/);
+  assert.match(wrong((f) => { f.permits[0].asked = null; }), /WEA1 needs/); assert.equal(wrong((f) => { f.permits[0].hub = null; }), ""); assert.match(wrong((f) => { f.permits[0].utm = [441421]; }), /"utm"/);
+  const both = (change) => { const f = file(); change(f.turbines[2]); return checkTurbines(f, about)[0] ?? ""; };
+  assert.equal(both((t) => { t.permit = "2024-10-01"; }), ""); assert.match(both((t) => { t.permit = "2024-10-01"; t.asked = "2024-05-01"; }), /"permit"/);
 });

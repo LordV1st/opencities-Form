@@ -226,7 +226,7 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 | `sky` aus `panel` | Freiwillig: zeigt Licht und Wetter eines anderen Tages (`when`, `air`, `name`, `icon`) und gibt beides mit `null` zurück. `taken` sagt, dass jemand etwas anderes gewählt hat. Beim Ausschalten des Themas geschieht das von selbst |
 | `raise` | Bisher nur bei Flugzeugen: die Worte der Knöpfe, die `himmel.js` öffnen, `all` im Blatt und `one` auf der Infokarte. Sie stehen nur auf Geräten, die man in der Hand hält |
 | `panel` mit `slider`, `now()` | Freiwillig, für Themen mit Stufen: `slider` ist ein Regler mit `label`, `steps` (je ein `name`), `at`, `change` und `marks`, den Stufen, die darunter stehen (je `at` und `name`). Freiwillig sind `shown`, ein genauerer Text als der Name der Stufe, `ways`, die Namen der beiden Knöpfe, `track`, die Farben der Schiene (je `at` und `color`), und `sides`, zwei Knöpfe zum Umschalten links und rechts vom Namen der Stufe statt „Früher“ und „Später“, wie im Naturkalender. Mit `below` steht er unter dem Text. `now()` gibt das Wort für den Knopf unter der Suche, solange das Thema an ist. Vorbild ist `zeit.js` |
-| `over({ above, near, …Blick }, city)` | Der Blick beim Einschalten, damit das Thema gleich zu sehen ist: `above(1500)` steigt über derselben Stelle auf und schaut nach unten, `near(orte, 900)` zeigt die nächsten Orte zusammen, mit einer Höchstzahl und einer Neigung dahinter auch weniger und flacher. `null` lässt den Blick, wie er ist |
+| `over({ above, near, all, …Blick }, city)` | Der Blick beim Einschalten, damit das Thema gleich zu sehen ist: `above(1500)` steigt über derselben Stelle auf und schaut nach unten, `near(orte, 900)` zeigt die nächsten Orte zusammen, mit einer Höchstzahl und einer Neigung dahinter auch weniger und flacher. `all(orte, 1500)` zeigt alle auf einmal, auch die weit weg. `null` lässt den Blick, wie er ist |
 | `stays` | Freiwillig: das Thema bleibt beim Loslaufen an |
 | `roomy` | Freiwillig: Am Handy bekommt das Blatt mehr Platz und bleibt immer gleich hoch, damit ein ganzer Absatz zu lesen ist, ohne es aufzuziehen. Vorbild ist `tiefe.js` |
 | `moved(ride)`, `land` und `middle` aus `panel` | Nur beim Fahrstuhl: `moved` hört, wo die Kabine ist. `land()` beendet einen Flug der Karte, bevor die Kabine den Blick mitnimmt, und `middle()` sagt, wo die Mitte des freien Teils der Karte ist |
@@ -238,6 +238,25 @@ Neue Informationen bekommen keinen eigenen Knopf, sondern eine Kachel unter „T
 Am Handy öffnet das Blatt eines Themas nur mit seinen ersten Zeilen, damit die Karte zu sehen bleibt. Deshalb steht zuerst, was die Karte ändert (`slider`, `pick`, `choices` mit `pressed`), dann, was ihre Farben bedeuten (`swatches`), und erst danach `text`. Neben einem Regler kommen weitere Auswahlen und Farben zum Antippen erst nach dem Text. Kann der Text einen Fehler nennen, darf in dem Fall keine Farbskala vor ihm stehen, wie in `regen.js`. Der Pfeil oder ein Wischen zieht es auf. Eine Liste aus „Orte“ verhält sich wie ein Thema: Sie löst das vorige ab, und ihre Orte stehen mit Nummern auf der Karte.
 
 `--ohne=a2` lässt die A2 ganz weg, `--ohne=flug` die Flugzeuge und `--ohne=wetter` das Wetter: das Thema oder die Messwerte, die Abfrage bei Cloudflare und die Nennung in Hilfe, Datenschutz und Quellen. Texte, die nur dazu gehören, stehen in den Dateien zwischen `<!--nur a2-->` und `<!--/nur-->`. Das geht nur mit Quellen, bei denen `optional` steht, weil sonst nichts auf der Karte sie braucht. Ein anderer Name bricht den Bau ab. Beides zusammen heißt `--ohne=a2,wetter`.
+
+## Aussehen
+
+Alle Farben, Rundungen und Schatten stehen oben in `karte.css` als Variablen, einmal für den Tag und einmal für die Nacht. Neue Teile nehmen nur diese, dann stimmen sie von selbst in beiden Fassungen. `node --test eigene-seite/aussehen.test.mjs` prüft das und den Kontrast.
+
+| Variable | Wofür |
+| --- | --- |
+| `--page`, `--ink`, `--soft` | Fläche von Blatt, Menü und Karten, Schrift darauf und Schrift für Nebensachen |
+| `--glass`, `--blur` | Die halb durchsichtige Fläche kleiner Knöpfe über der Karte, mit der Klasse `float`. Für Blätter und Text ist sie nicht gedacht |
+| `--fill`, `--hover`, `--line` | Knöpfe und Kacheln in einem Blatt, dasselbe unter dem Mauszeiger, feine Linien |
+| `--accent`, `--on-accent` | Rot mit Schrift darauf: was gerade gewählt ist, und der eine wichtigste Knopf. Sonst nichts |
+| `--accent-ink` | Rote Schrift und Ringe auf `--page`. Nachts ist das ein helleres Rot, damit es zu lesen ist |
+| `--on` | Eine gewählte Zeile, mit einem Rand oder Haken dazu, denn Farbe allein reicht nicht |
+| `--round`, `--inner`, `--card`, `--sheet` | Rundungen: Knöpfe, Knöpfe in einer Gruppe, Kacheln und Zeilen, Blätter |
+
+- **Die dunkle Fassung** kommt mit dem Licht der Karte: Steht es auf „Nacht“, setzt `darken()` in `karte.js` die Klasse `night`. Der Fotomodus ist immer dunkel. Die Einstellung des Geräts zählt nicht, damit Karte und Knöpfe zusammenpassen.
+- **Knöpfe über der Karte** stehen in Gruppen nach ihrem Zweck (`class="group float"`). Was die Ansicht verändert, gehört hinter „Ansicht“ in eine der beiden Reihen von `#looks`. Am Computer stehen alle Gruppen untereinander.
+- **Mindestens 44 Pixel** hoch und breit ist alles, was ein Finger treffen soll, auch bei 320 Pixeln Breite.
+- **Alte Namen beim Mischen:** Bis zum 30. Dezember 2026 hießen die Farben anders. `--cream` ist jetzt `--page` (oder auf Rot `--on-accent`), `--brick` ist `--accent` (oder für Schrift `--accent-ink`), `#6b4a43` ist `--soft`, `#f3e3cb` ist `--fill`, `#ffe3a1` ist `--hover`. Der Test nennt übersehene Stellen.
 
 ## Texte auf der Karte
 
