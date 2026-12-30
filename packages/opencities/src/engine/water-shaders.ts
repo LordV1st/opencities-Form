@@ -331,7 +331,7 @@ export const solidFragment = /* glsl */ `
   uniform float uStorm; varying vec3 vColor; varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   void main() {
     vec3 n = normalize(vNormal2);
-    float lit = max(dot(n, uSun), 0.0) * reached(vPos, n), stain = soft2(vec2(vPos.x + vPos.z, vPos.y * 0.6) * 2.3) * 0.6 + soft2(vec2(vPos.x + vPos.z, vPos.y) * 7.0) * 0.4;
+    float lit = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75) * reached(vPos, n), stain = soft2(vec2(vPos.x + vPos.z, vPos.y * 0.6) * 2.3) * 0.6 + soft2(vec2(vPos.x + vPos.z, vPos.y) * 7.0) * 0.4;
     vec3 light = uShade * overcast(mix(vec3(0.46, 0.50, 0.56), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * n.y), uStorm) + uBeam * lit * 0.62;
     gl_FragColor = vec4(haze(vColor * (0.84 + 0.3 * stain) * light, vDist), 1.0);
   }
