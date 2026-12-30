@@ -286,8 +286,8 @@ export const buildingFragment = /* glsl */ `
         vec3 wall = paint;
         if (!attic && pane < 0.999 && abs(n.y) < 0.02) {
           vec2 meters = vec2(dot(vPos.xz, side), vWall.y);
-          // The material isn't known, only the color. Where that was recorded, a dark red or brown wall counts as brick.
-          if (known && paint.b < 0.68 * paint.r && dot(paint, vec3(0.3, 0.59, 0.11)) < 0.42) wall = bricks(paint, meters, pm, seed);
+          // The material isn't known, only the color. Where that was recorded, a dark red or brown wall counts as brick. That color is the mean of bricks and joints, so the bricks alone are a little redder.
+          if (known && paint.b < 0.68 * paint.r && dot(paint, vec3(0.3, 0.59, 0.11)) < 0.42) wall = bricks(max(paint * 0.5, (paint - vec3(0.048, 0.046, 0.043)) / 0.87), meters, pm, seed);
           else {
             // Plaster: faint stains, a darker foot where rain splashes up, and a fine grain.
             wall *= (1.0 + 0.07 * (cloud(meters * vec2(1.3, 0.35) + seed) - 0.5)) * (1.0 - 0.22 * (1.0 - smoothstep(0.32 - pm.y, 0.36 + pm.y, vWall.y)));
