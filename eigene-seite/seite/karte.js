@@ -78,14 +78,14 @@ const picked = (it) => {
   const note = it && NOTES.find((n) => n.building === it.id);
   if (note) return warn(note);
   if (!it) return quiet();
-  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], { address, website: page, made, hours } = names[it.id] ?? {}, height = it.edit?.facts?.height?.value;
+  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], { address, website: page, made, hours, lines, rows: numbers = [], foot: print } = names[it.id] ?? {}, height = it.edit?.facts?.height?.value;
   // A theme may know more about it, such as why it is a monument.
   const thing = knowing.house(it.id), { name, note: text, rows = [], foot } = thing ? knowing.card(thing, city, {}) : {};
   const built = made ?? it.edit?.made, at = it.at ?? it.business?.at;
   // Most houses have no name, and who lives there is nobody's business. How high they are answers the tap all the same.
   inform({
-    name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link, website: sight?.link ? null : page, hours, foot,
-    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", built ?? "vereinfacht"], ...rows],
+    name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link, website: sight?.link ? null : page, hours, lines, foot: foot ?? print,
+    rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", built ?? "vereinfacht"], ...rows, ...numbers],
     ...(known && { spot: { at, i } }),
     // Whoever has photos of a plain building can send them. It stands last and plain, because on a phone every line hides more of what the card is about.
     more: [...(thing ? [closer(knowing, thing)] : []), ...(!built && it.type === "building" ? [{ name: "Fotos zum Nachbauen schicken", quiet: true, press: () => write({ at, name: known ?? name ?? "", building: it.id }) }] : [])],
@@ -401,7 +401,7 @@ const showList = async (list) => {
   let all;
   try { all = await wanted(); } catch { return toast("Die Liste konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   const from = city && looksAt().at, near = all.filter((p) => list.kinds.includes(p.kind)).map((p) => [from ? apart(from, [p.lat, p.lon]) : 0, p]).sort((a, b) => a[0] - b[0]), shown = near.slice(0, 60);
-  const box = () => { const l = make("div", "", { className: "list many" }); for (const [i, [far, p]] of shown.entries()) { const b = make("button", "", { onclick: () => city && choose(p) }); b.append(make("i", String(i + 1)), make("span", p.name), make("small", [p.label ?? p.kind, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
+  const box = () => { const l = make("div", "", { className: "list many" }); for (const [i, [far, p]] of shown.entries()) { const b = make("button", "", { onclick: () => city && choose(p) }); b.append(make("i", String(i + 1)), make("span", p.name), make("small", [p.label ?? p.kind, p.short, city && farOf(far)].filter(Boolean).join(" · "))); l.append(b); } return l; };
   const page = { id: `liste-${list.id}`, tab: "orte", title: list.name, low: true, body: () => [make("p", near.length > 60 ? "Die 60 nächsten, von der Mitte der Karte aus." : "Das Nächste zuerst, von der Mitte der Karte aus.", { className: "note" }), box(), ...(list.hint ? [small([list.hint, ...(list.link ? [" ", linkTo(hostOf(list.link), list.link)] : [])])] : [])] };
   if (!city) return sheet.open(ORTE, page);
   clear();
@@ -696,7 +696,7 @@ const choose = (h) => {
   if (bare && !note) { if (!wide.matches) sheet.close(); toMap(); } else {
     // What people searched for belongs to the places, even if a theme was open before.
     sheet.base(ORTE);
-    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from });
+    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot });
   }
   // By now the card says how much room is left above it.
   glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
