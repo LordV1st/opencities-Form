@@ -185,7 +185,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   let besides: THREE.BufferGeometry[] = [];
   /** Everything that throws a shadow. */
   const solids = () => [...blocks(), ...besides];
-  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, skips: tooFar, gap: opened, year: () => year, conifers, ground, small, uniforms, sun: light.uSun as THREE.IUniform<THREE.Vector3>, used: light.uUsed as THREE.IUniform<number> }) : null;
+  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, skips: tooFar, gap: opened, year: () => year, conifers, ground, small, uniforms, light }) : null;
   if (around) { defines.SKYLIGHT = 1; Object.assign(uniforms, around.uniforms); owned.push(around); }
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
