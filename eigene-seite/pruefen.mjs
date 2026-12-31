@@ -2057,6 +2057,10 @@ if (what === "flug") {
   }, name);
   /** Looks at one from the side and taps it. */
   const tapPlane = async (id) => {
+    // A previous glide can still overwrite setCamera until its final animation frame.
+    await drawn(4);
+    // The previous card can cover the spot of the next tap on a phone.
+    if (device === "handy") await press("#close");
     const p = (await status()).all.find((p) => p.id === id), { at } = sky.find((one) => one.id === id);
     await page.evaluate(([at, lift]) => window.oelde.setCamera({ at, facing: 0, distance: 700, rise: 0.12, lift }), [at, p.y]);
     await wait(2500);
@@ -2079,10 +2083,27 @@ if (what === "flug") {
   await page.evaluate(() => [...document.querySelectorAll("#page .items button")].find((b) => /Lufthansa/.test(b.textContent)).click());
   await says("Lufthansa DLH2V", "After a tap in the list");
   await wait(4000);
+  // The target keeps moving, so wait for rendered frames instead of a stationary camera.
+  await drawn(5);
   expect(/Von\s+Hannover \(HAJ\)\s+Nach\s+Frankfurt \(FRA\), noch etwa \d+ km\s+Höhe\s+etwa 5\.600 m, steigt\s+Tempo\s+760 km\/h\s+Richtung\s+Süd\s+Gerade\s+\d+ km [a-zäöü]+lich von Oelde\s+Flugzeug\s+Airbus A319[^]*Rufzeichen[^]*adsb\.lol/.test(await words()), `The card of a flight says ${JSON.stringify(await words())}`);
   expect((await status()).chosen === "lh", "The map doesn't mark the flight whose card is open");
   expect(await inSight("DLH2V nach Frankfurt"), "The flight that someone chose isn't in sight beside its card");
   await shot(`${device}-flug`);
+  // The passenger sees from the aircraft's full height and can turn back to the town.
+  const boardFlight = async () => {
+    await named("Einsteigen");
+    await page.waitForSelector("#center-flight:visible");
+    await wait(1200);
+  };
+  await boardFlight();
+  expect((await status()).all.find((p) => p.id === "lh").y > 5000, "The passenger is still at map height");
+  await page.keyboard.press("ArrowRight");
+  await press("#center-flight");
+  await shot(`${device}-fensterblick`);
+  await press("#land");
+  await says("Lufthansa DLH2V", "After leaving the aircraft");
+  await wait(4000);
+  expect((await status()).all.find((p) => p.id === "lh").y < 2000, "Map height was not restored");
   // While the card is open, news keeps coming, it stays the same card, and the view turns with the aircraft.
   const before = asked;
   await wait(12_000);
@@ -2100,9 +2121,11 @@ if (what === "flug") {
   await says("Turkish Airlines THY3PJ", "After a tap on an airliner");
   await shot(`${device}-airliner`);
   // One that nobody hears any more.
+  await boardFlight();
   gone = "tk";
   await page.waitForFunction(() => window.oelde.planeStatus()?.all.length === 8, null, { timeout: 60_000 }).catch(() => wrong.push("An aircraft that flew out of reach stays on the map"));
   await wait(1000);
+  await page.waitForSelector("#center-flight", { state: "hidden" });
   expect((await status()).chosen === null && !/Turkish/.test(await words()), `The card of an aircraft that is gone stays open: ${JSON.stringify(await words())}`);
   // Below them, where they are as high as they really are.
   await press("#go");

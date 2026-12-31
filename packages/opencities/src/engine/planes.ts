@@ -97,7 +97,7 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
     /** Puts every aircraft where it should be, at once and at the right height, because the view jumps too. `walks` is that of `step`. */
     jump(walks: boolean) { k = walks ? 1 : LOWER; last = Date.now(); for (const f of all.values()) f.now.copy(shouldBe(f, last)); },
     /** `flow` is 0 while someone holds the city still, and then the aircraft wait too. For people who asked for less motion they only move on when the picture is drawn anew. `walks` says that people look up from the ground, where each stands at its real height. */
-    step(dt: number, flow: number, camera: THREE.Camera, walks: boolean) {
+    step(dt: number, flow: number, camera: THREE.Camera, walks: boolean, aboard?: string) {
       const now = Date.now(), ease = still ? 1 : 1 - Math.exp(-dt / CATCH);
       k += ((walks ? 1 : LOWER) - k) * (still ? 1 : 1 - Math.exp(-dt * 2));
       time += flow; uTurn.value = (time * 9) % (2 * Math.PI); uDense.value = dense(); many = 0;
@@ -108,9 +108,13 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
         if (flow > 0 || still) at.sub(shouldBe(f, last)).multiplyScalar(1 - ease).add(shouldBe(f, now));
         f.grown = Math.min(1, f.grown + dt / GROW);
         mesh.position.set(at.x, over(at.y), at.z);
-        const away = camera.position.distanceTo(mesh.position), big = Math.max(1, (LEAST[kind] * uDense.value * away) / (scale.value * size.long)) * (gold ? 1.3 : 1) * (0.05 + 0.95 * f.grown);
+        mesh.visible = id !== aboard;
+        if (!mesh.visible) continue;
+        const away = camera.position.distanceTo(mesh.position), big = aboard ? 1 : Math.max(1, (LEAST[kind] * uDense.value * away) / (scale.value * size.long)) * (gold ? 1.3 : 1) * (0.05 + 0.95 * f.grown);
         mesh.material = gold ? gilt : paint; f.tag.fame = gold ? 98 : f.rank;
         mesh.scale.setScalar(big); mesh.rotation.set(pitch, -turn, 0); mesh.updateMatrixWorld();
+        // From the cabin there are no enlarged targets, trails or other map markings.
+        if (aboard) continue;
         f.tag.at.copy(mesh.position).y += size.top * big + away * 0.004;
         const ink = gold ? GOLD : WHITE;
         // What floats has no trail.
@@ -137,6 +141,13 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
         if (off < least) { least = off; best = { id, far }; }
       }
       return best;
+    },
+    /** The same smoothed track as the model, always at full height above the map datum. */
+    eye(id: string, into: THREE.Vector3) {
+      const f = all.get(id);
+      if (!f) return false;
+      into.copy(f.now).y -= low;
+      return true;
     },
     /** Where the chosen one is drawn, or null. */
     where: () => { const f = chosen !== null && all.get(chosen); return f ? { x: f.now.x, z: f.now.z } : null; },
