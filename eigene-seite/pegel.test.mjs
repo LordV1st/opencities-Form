@@ -165,6 +165,11 @@ test("the page counts rain by its tips and says how the wind blows", () => {
   assert.equal(briefly(it), "2 mm/h · 7 km/h"); assert.equal(valuesOf(it).at(-1).heading, 88, "the arrow points to where the wind blows");
   // Each hour of the clock has its rain, and together they are the rain of the day.
   assert.equal(Math.round(it.rain.hours.reduce((all, [, mm]) => all + mm, 0) * 10) / 10, it.rain.day); assert.ok(it.rain.hours.every(([t]) => t % 3_600_000 === 1_800_000));
+  // It speaks every half hour. One message that got lost hides nothing, and without rain no silence does.
+  const after = (...list) => readingOf(id, { [rain]: list.map(([m, n]) => [at(m), n]) }, NOW).rain.hour;
+  assert.equal(after([-124, 10], [-94, 10], [-54, 15], [-24, 15]), Math.round(5 * tip * 10) / 10); assert.equal(after([-124, 1776], [-94, 1776], [-54, 1776], [-24, 1776]), 0); assert.equal(after([-400, 10], [-1, 10]), 0); assert.equal(after([-400, 10], [-70, 10]), null);
+  // After a longer silence with rain, or once the counter began anew, nobody knows.
+  assert.equal(after([-115, 10], [-1, 60]), null); assert.equal(after([-400, 1776], [-1, 0]), null);
   // What fell while the sensor was silent for hours is no rain of the last hour.
   const late = readingOf(id, { [rain]: [[at(-400), 10], [at(-1), 60]] }, NOW).rain;
   assert.deepEqual([late.hour, late.day], [null, Math.round(50 * tip * 10) / 10]);

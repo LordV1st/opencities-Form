@@ -53,15 +53,17 @@ const sinceOf = ({ at, day }) => { const hours = Math.round((at - day.find(([, n
 export const percentOf = (level, full) => Math.round(Math.min(1, level / full) * 100);
 /** How full it is, and with how many liters, to the thousand. One that counts as full holds all of them. */
 const tankOf = (level, full, liters) => { const filled = percentOf(level, full); return { filled, liters: filled === 100 ? liters : Math.round((liters * level) / full / 1000) * 1000 }; };
-/** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when the sensor was silent for so long that nobody knows when the rain fell. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. `hours` has the middle of each hour of the clock with rain or without, and what fell in it. Null without two numbers, because only the difference is rain. */
+/** The rain gauge speaks every half hour. With one message lost, it is silent for so long. */
+const HUSH = HOUR + 600_000;
+/** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when it rained while the sensor was silent for so long that nobody knows when. One lost message is fine (`HUSH`), and without any rain it is 0 after any silence. It is null too when the counter began anew, because what fell before that is `lost`. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. `hours` has the middle of each hour of the clock with rain or without, and what fell in it. Null without two numbers, because only the difference is rain. */
 function rainOf(list, now, tip) {
   const { day, old } = lastDay(list, now);
   if (day.length < 2) return null;
-  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => tenth(some.reduce((all, { mm }) => all + mm, 0));
-  const lately = fell.filter(({ t }) => t > now - HOUR), first = day[0][0], hours = new Map();
+  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], lost: more > JUMP, mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => tenth(some.reduce((all, { mm }) => all + mm, 0));
+  const lately = fell.filter(({ t }) => t > now - HOUR), last = sum(lately), known = lately.length && !lately.some(({ lost }) => lost) && (!last || lately[0].t - lately[0].before <= HUSH), first = day[0][0], hours = new Map();
   // What fell between two messages counts for the hour that lies in the middle of them.
   for (const { t, before, mm } of fell) { const middle = (Math.floor((before + t) / 2 / HOUR) + 0.5) * HOUR; hours.set(middle, tenth((hours.get(middle) ?? 0) + mm)); }
-  return { old, hour: lately.length && lately[0].before >= now - STALE ? sum(lately) : null, day: sum(fell), since: first > now - SPAN + HOUR ? first : null, hours: [...hours] };
+  return { old, hour: known ? last : null, day: sum(fell), since: first > now - SPAN + HOUR ? first : null, hours: [...hours] };
 }
 /** How the wind blows, in kilometers an hour, with its strongest gust of the day. `list` has `[time, [mean, gust, from where]]` in meters a second and degrees. Null without any number. */
 function windOf(list, now) {
