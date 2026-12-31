@@ -6,10 +6,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Oelde als 3D-Karte: Straßen suchen, Sehenswürdigkeiten anfliegen, durch die Stadt laufen und Busse und Züge nach Fahrplan fahren sehen. Kostenlos, ohne Anmeldung und ohne Cookies.">
 <meta name="theme-color" content="#8f2f23">
+<link rel="stylesheet" href="./{{KARTE_CSS}}">
+<script type="module" src="./{{KARTE_JS}}"></script>
 {{TEILEN}}
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./symbol.png">
-<link rel="stylesheet" href="./{{KARTE_CSS}}">
 </head>
 <body data-version="{{VERSION}}">
 <svg width="0" height="0" aria-hidden="true" class="vh"><defs>
@@ -420,6 +421,5 @@
     <p>Leistung, Zahl der Module und Beginn stehen im Marktstammdatenregister, hier mit Stand vom {{SOLARSTAND}}. Seinen Ort nennt das Register nur bei Anlagen ab 30 Kilowatt, die übrigen fehlen deshalb. Gezeigt sind Anlagen aus dem Oelder Stadtgebiet, die auf dieser Karte liegen. Wo die Module liegen, ist von Hand aus dem Luftbild vom {{LUFTBILDTAG}} abgelesen und nicht vermessen. Ist eine Anlage neuer als das Luftbild, ist ihre Lage auf dem Dach geschätzt. Farbe, Neigung, Zellen und Gestelle sind typisch für das Baujahr. Unter den Solarparks ist statt des Luftbilds Gras gezeichnet.</p>
 </template>
 <div id="toast" role="status"></div>
-<script type="module" src="./{{KARTE_JS}}"></script>
 </body>
 </html>
