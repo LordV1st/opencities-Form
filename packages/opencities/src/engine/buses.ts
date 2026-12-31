@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Boarded } from "./aboard.ts";
-import { alongAt, departuresAt, leavingAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Trip, type Way } from "./bus-times.ts";
+import { alongAt, departuresAt, leavingAt, NO_PICKUP, platformGroups, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Trip, type Way } from "./bus-times.ts";
 import { lineFragment, lineVertex, markFragment, markVertex, paneFragment, standFragment, standVertex } from "./bus-shaders.ts";
 import { benchShape, binShape, BODIES, onlyBusesShape, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
 import { yardOf } from "./bus-yard.ts";
@@ -196,7 +196,11 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   };
 
   // The marks on the map. The bus station gets one large mark for all its platforms.
-  const station = stops.map((s, i) => ({ s, i })).filter(({ s }) => s.letter), stationAt = station.map(({ s }) => at(s.at)), marks = [...stops.map((s, i) => ({ s, i })).filter(({ s }) => !s.letter).map(({ s, i }) => ({ stop: i, at: at(s.at), big: 0 })), ...(station.length ? [{ stop: station[0].i, at: middle(stationAt), big: 1 }] : [])];
+  const groups = platformGroups(stops);
+  const marks = groups.flatMap((group, stop) => group[0] === stop
+    ? [{ stop, at: middle(group.map((i) => at(stops[i].at))), big: stops[stop].letter ? 1 : 0 }]
+    : []);
+  const stationAt = stops.filter((s) => s.letter).map((s) => at(s.at));
   const points = keep(new THREE.BufferGeometry()), show = { value: 1 }, uDense = { value: 1 };
   points.setAttribute("position", new THREE.Float32BufferAttribute(marks.flatMap(({ at: [x, z] }) => [x, ground(x, z) + 5, z]), 3));
   points.setAttribute("aBig", new THREE.Float32BufferAttribute(marks.map((m) => m.big), 1));
@@ -361,7 +365,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     /** Where a stop's or a bus's card belongs. A bus that has gone gives null. */
     anchor(what: What, street: boolean): THREE.Vector3 | null {
       if ("bus" in what) { const m = moving.get(what.bus); return m ? new THREE.Vector3(m.x, m.y + 3.6 * m.size, m.z) : null; }
-      const m = marks.find((k) => k.stop === what.stop) ?? marks.find((k) => k.big && stops[what.stop].letter), [x, z] = street ? at(stops[what.stop].at) : m?.at ?? at(stops[what.stop].at);
+      const [x, z] = street ? at(stops[what.stop].at) : marks.find((k) => k.stop === groups[what.stop][0])!.at;
       return new THREE.Vector3(x, ground(x, z) + (street ? 3.4 : 8), z);
     },
     /** Which trip a bus is on, and how late it runs. */
@@ -373,7 +377,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       const [route, start] = trip.split(":").map(Number), r = routes[route];
       if (!r?.starts.includes(start)) return null;
       if (from) {
-        const [stop] = r.calls.filter(([, , , , due]) => due >= 0).sort((a, b) => farFrom(a[0], from) - farFrom(b[0], from));
+        const [stop] = r.calls.filter(([, , , , due]) => due !== NO_PICKUP).sort((a, b) => farFrom(a[0], from) - farFrom(b[0], from));
         if (!stop) return null;
         clock = start + Math.max(1, stop[3] - EARLY); set = true; speed = 1; moving.clear();
       }
@@ -390,7 +394,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     /** Every line with its color on the map and where its buses go. */
     lines: () => lines.map(({ ref }, i) => ({ ref, color: colorOf(i), to: [...new Set(routes.filter((r) => r.line === i).map((r) => r.to))] })),
     /** All platforms of the station that a stop belongs to, or the stop alone. */
-    together: (stop: number) => (stops[stop].letter ? station.map(({ i }) => i) : [stop]),
+    together: (stop: number) => groups[stop],
     buses: () => [...moving.values()].map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),
     drawn: fleet.drawn,
     dispose() { wipe(); fleet.dispose(); group.removeFromParent(); for (const t of trash) t.dispose(); },
