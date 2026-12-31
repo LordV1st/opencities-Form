@@ -31,3 +31,9 @@ export function bytesLater(get: () => Promise<Uint8Array>, wake: () => void) {
     return bytes;
   };
 }
+
+/** Lets the page answer after every 12 ms of work, through `rest`. */
+export function pacer(rest: () => Promise<void>) {
+  let since = performance.now();
+  return async () => { if (performance.now() - since > 12) { await rest(); since = performance.now(); } };
+}

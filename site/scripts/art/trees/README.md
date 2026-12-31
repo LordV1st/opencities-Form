@@ -1,6 +1,6 @@
 # How the trees are made
 
-The trees in `packages/opencities/src/engine/trees/` are grown and photographed in Blender, never while someone looks at the map. You only need this folder to change them.
+The trees in `packages/opencities/src/engine/trees/` are grown and photographed in Blender, never while someone looks at the map. Only the twigs of trees without leaves grow there, from the branches that `wood.py` writes down. You only need this folder to change them.
 
 1. **Get what is scanned** from [ambientCG](https://ambientcg.com) (CC0): LeafSet001, 004, 009, 010, 014, 016 and 024 as 1K PNG, and Bark001 as 1K JPG. Unpack each into its own folder, such as `/tmp/trees-made/leaves/LeafSet016/`.
 2. **Set up Python:** `pip install bpy numpy scipy pillow OpenEXR`. That is all of Blender, so nothing has to be installed on the computer, and it needs no graphics card.

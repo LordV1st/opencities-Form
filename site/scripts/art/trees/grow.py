@@ -5,7 +5,7 @@ import numpy as np
 try:
     import bpy
     from mathutils import Matrix, Vector
-except ImportError: bpy=None  # wood.py grows only the branches, which needs no Blender
+except ImportError: pass  # wood.py grows only the branches, which needs no Blender
 from scipy.spatial import cKDTree
 from scipy import ndimage
 
