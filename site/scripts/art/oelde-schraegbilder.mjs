@@ -1,6 +1,7 @@
-// Four buildings of Oelde whose roofs were plainly wrong on the map: an office beside the town hall, a row of shops and flats on Ruggestraße, the hall beside the church in Stromberg, and a home on Zur Axt.
+// Five buildings of Oelde that were plainly wrong on the map: an office beside the town hall, a row of shops and flats on Ruggestraße, the hall beside the church in Stromberg, a home on Zur Axt, and the gym of the Gesamtschule.
 // Nobody published a free photo of them. Their walls are measured in the oblique aerial photos that the district of Warendorf shows on its map portal, straightened into meters. Roofs and their heights come from the district's 3D mesh of 2019, and their colors from the state's aerial photo of March 2026.
 import { house, line, PANE, shade, ZINC } from "./oelde-strassen.mjs";
+import { inset, site, WHITE } from "./oelde-schule-kit.mjs";
 import { rect } from "./oelde-tools.mjs";
 
 /** The district's map portal, whose oblique photos and 3D mesh show all of them, and the state's aerial photos. */
@@ -194,4 +195,31 @@ export function zur_axt_30() {
   const f = wall([LEFT, 0], [W, 0]); block(4.75, 7.75, -1.05, 0.02, 2.08, 2.22, WHITE); f.box(0.7, 2.6, 0, 0.12, 0.9, "#b4ada0", { back: 0 });
   f.door(1.5, 1, 0.12, 2.06, FRAME, { pane: PANE }); window(f, 4.8, 1.6, 0.95, 2.25); window(wall([0, NOTCH], [LEFT, NOTCH]), 2.2, 1.9, 0.95, 2.4);
   return { id: "w348389901", zero: 86.43, brick: BRICK, name: "Haus", shapeSources: sources(348389901), notes: `${HEIGHTS} The ridge has the height of the state's 3D model LoD2. The roof, the balcony, the chimney and the canopy are measured. Windows and doors lie in the shade in every photo, so they are estimated, and so are the posts of the balcony. The low roofs that join the house in the garden and at its side are left out.`, sections: b.out };
+}
+
+/** The gym of the Gesamtschule at Bultstraße: a tall hall between white pillars, with glass along both sides, and the low rooms that wrap around two of its sides. They are two buildings on the map, and are drawn together so that they look like one. */
+export function turnhalle_bultstrasse() {
+  const SEA = 87.5, GYM = site(441317.16, 5742121.01, -27.1155, SEA), W = 27.95, D = 15.85, BRICK = "#a98b80", FASCIA = "#dcded9", GRAVEL = "#85796b", FRAME = "#dfe1dd", SKY = "#5f6e76", DOME = "#dfe5e6";
+  // The two roofs with their raised edges, the foot of the hall's white band, and the white band of the low rooms
+  const HIGH = 7.31, HIGH_EDGE = 0.26, BAND = 5.5, LOW = 3.28, LOW_EDGE = 0.18, LOW_BAND = 0.55;
+  const wallsOf = (b, ring) => ring.map((p, i) => b.wall(p, ring[(i + 1) % ring.length]));
+  const gym = GYM.draw(), hall = rect(0, W, 0, D), [south, east, north, west] = wallsOf(gym, hall);
+  gym.add(hall, 0, BAND + 0.05, BRICK); gym.flat(inset(hall, -0.1), HIGH, FASCIA, { base: BAND, roof: "#8d918f", edge: WHITE, high: HIGH_EDGE, fascia: 0.36, out: 0.06, thick: 0.35 });
+  gym.lights([4.45, 13.95, 23.55].flatMap((x) => [5, 11].map((y) => [x, y])), 1.3, 1.3, HIGH - HIGH_EDGE, { glass: DOME, high: 0.35 });
+  // Pillars stand in front of the walls and end halfway up the white band. Between those of the long sides everything is glass, down to a sill or to the low roof.
+  const HALF = 0.2, BAY = 5.41, bays = [0, 1, 2, 3, 4, 5].map((i) => 0.45 + i * BAY), pillars = (f, spots, foot) => { for (const u of spots) f.box(u - HALF, u + HALF, foot, 6.35, 0.36, WHITE); };
+  pillars(south, bays, 0); pillars(north, bays, LOW - 0.1); pillars(east, [5.15, 10.5], 0); pillars(west, [5.35, 10.7], 0);
+  for (const u of bays.slice(0, -1)) for (const [f, sill] of [[south, 1.05], [north, LOW + 0.12]]) { const from = u + HALF, to = u + BAY - HALF; f.shop(from, to, sill, BAND, { n: 4, over: 0.62, frame: FRAME, pane: SKY, d: 0.03, t: 0.07 }); f.box(from, to, sill - 0.14, sill, 0.2, WHITE); }
+
+  const low = GYM.draw(), ring = [[W, 0.95], [33.1, 0.95], [33.1, 11.1], [30.5, 11.1], [30.5, 20.63], [0, 20.63], [0, D], [W, D]], [end, front, , court, yard] = wallsOf(low, ring);
+  low.flat(ring, LOW, BRICK, { roof: GRAVEL, edge: WHITE, high: LOW_EDGE, fascia: LOW_BAND, out: 0.06 }); low.block(W, 28.15, D, 20.4, 3, LOW, WHITE); low.block(W, 30.5, 11, 11.2, 3, LOW, WHITE);
+  low.lights([[3.9, 18.5], [7.9, 18.5], [11.9, 18.5], [19.5, 18.6], [26.5, 16.7], [30.7, 5.35]], 0.75, 0.75, LOW - LOW_EDGE, { glass: DOME, high: 0.25 });
+  // High strips of windows over a white band, toward the bicycles and toward the yard
+  for (const [f, u0, u1] of [[front, 1.9, 9.6], [yard, 6.4, 14]]) { f.shop(u0, u1, 2.28, LOW - LOW_BAND, { n: 8, frame: FRAME, d: 0.03, t: 0.07 }); f.panel(u0, u1, 1.85, 2.28, WHITE, 0.05); }
+  const door = (f, u, w, leaves) => f.door(u, w, 0.2, 2.4, FRAME, { pane: PANE, leaves, d: 0.05 });
+  court.shop(1.3, 6.5, 1.05, 2.45, { n: 5, frame: FRAME, d: 0.04 }); door(court, 0.7, 1, 1); door(court, 8.2, 1.9, 2); door(end, 0.95, 1, 1); door(yard, 4.3, 1.9, 2);
+  yard.canopy(2.4, 6.2, 2.75, 1.6, "#a3abad", { thick: 0.14 }); for (const u of [2.6, 6]) yard.post(u, 1.45, 0, 2.65, "#6d7376", 0.06);
+
+  const about = (way, s) => ({ id: `w${way}`, zero: SEA, brick: BRICK, name: "Gesamtschule Oelde, Turnhalle", shapeSources: sources(way), notes: `${HEIGHTS} Pillars, bands, strips of windows and roof lights are measured. Estimated are the color of the brick, how glass is divided, the doors, the posts of the canopy and what trees hide. The roof that led to the school in 2019 is gone in 2026.`, sections: s.out });
+  return [about(348383654, gym), about(1347049516, low)];
 }
