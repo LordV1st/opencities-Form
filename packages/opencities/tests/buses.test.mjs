@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cells, evenly, laneBeside, laneOf, passing, runsOn, simple, spread, standIn, yardAt } from "../src/builder/buses.mjs";
+import { cells, entryTime, evenly, fillTimes, locateCalls, laneBeside, laneOf, passing, runsOn, simple, spread, standIn, yardAt } from "../src/builder/buses.mjs";
 import { checkBuses } from "../src/check.mjs";
-import { alongAt, clockOf, departuresAt, needed, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf } from "../src/engine/bus-times.ts";
+import { alongAt, clockOf, departuresAt, needed, platformGroups, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf } from "../src/engine/bus-times.ts";
 
 const along = (line) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])); return at; };
 /** Two stops on a straight road of 600 meters, with a bus every hour. */
@@ -87,4 +87,50 @@ test("buses.json must fit together and credit its source", () => {
   const far = file(); far.stops[0].at = [90000, 0]; assert.match(checkBuses(far, about)[0], /spot on the map/);
   assert.match(checkBuses({ ...file(), timeZone: "Oelde" }, about)[0], /timeZone/);
   assert.match(checkBuses({ ...file(), routes: undefined }, about)[0], /routes/);
+});
+
+test("boarding just before map entry is distinct from a drop-off-only stop", () => {
+  const f = file(), r = f.routes[0];
+  r.calls[0][4] = -45;
+  r.starts = [26685, 26685];
+  assert.deepEqual(departuresAt(f, 0, 0, 5).map((d) => clockOf(d.at)), ["07:24"]);
+  assert.deepEqual(departuresAt(f, 1, 0, 5), []);
+  assert.equal(entryTime(101, [{ in: true, due: 100 }]), 100);
+  assert.equal(entryTime(101, [{ in: false, due: 100 }]), 101);
+});
+
+test("only platforms of the same station share a departure board", () => {
+  const stops = [{ name: "Central", letter: "A" }, { name: "West", letter: "A" }, { name: "Central", letter: "B" }, { name: "Central" }];
+  assert.deepEqual(platformGroups(stops), [[0, 2], [1], [0, 2], [3]]);
+});
+
+test("missing GTFS distances and intermediate times use the route and exclude dwell time", () => {
+  const line = [[0, 0], [100, 0]], poles = new Map([0, 25, 50, 100].map((x, i) => [i, { at: [x, 2] }]));
+  const calls = [0, 1, 2, 3].map((stop) => ({ stop, s: null, come: null, go: null }));
+  Object.assign(calls[0], { come: 0, go: 20 });
+  Object.assign(calls[3], { come: 100, go: 120 });
+  locateCalls(calls, line, along(line), poles);
+  fillTimes(calls, "example");
+  assert.deepEqual(calls.map((c) => [c.s, c.come, c.go]), [[0, 0, 20], [25, 40, 40], [50, 60, 60], [100, 100, 120]]);
+  calls[3].come = 35;
+  assert.throws(() => fillTimes(calls, "example"), /example/);
+  calls[0].come = null;
+  assert.throws(() => fillTimes(calls, "example"), /example/);
+});
+
+test("broken timetables are reported before the viewer loads them", () => {
+  const about = { reach: 1000, sources: [{ name: "Example Transit" }] };
+  for (const change of [
+    { day: "2027-02-29" }, { source: [] }, { source: [null] }, { license: "" }, { routes: [] },
+    { paths: [null] }, { paths: [[0, 0, 0, 0]] }, { shelters: null }, { shelters: [[]] },
+    { stops: [{ ...file().stops[0], lane: [[0, 0], [0, 0]] }, file().stops[1]] },
+  ]) assert.ok(checkBuses({ ...file(), ...change }, about).length, JSON.stringify(change));
+  for (const change of [
+    { long: 0 }, { long: 159 }, { ends: null }, { starts: [] }, { line: "0" },
+    { calls: [null] }, { calls: [[0, null, 0, 60, 60]] }, { calls: [[0, 0, 0, 60, null]] },
+  ]) {
+    const f = file();
+    Object.assign(f.routes[0], change);
+    assert.ok(checkBuses(f, about).length, JSON.stringify(change));
+  }
 });

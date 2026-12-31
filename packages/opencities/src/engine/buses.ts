@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { alongAt, departuresAt, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Way } from "./bus-times.ts";
+import { alongAt, departuresAt, platformGroups, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf, type BusFile, type Ride, type Way } from "./bus-times.ts";
 import { beamFragment, busFragment, busVertex, lineFragment, lineVertex, markFragment, markVertex, paneFragment, poolVertex, shadowFragment } from "./bus-shaders.ts";
 import { benchShape, binShape, BODIES, onlyBusesShape, platformShape, poleShape, shelterShape, type Body as Shape } from "./bus-shapes.ts";
 import { yardOf } from "./bus-yard.ts";
@@ -180,7 +180,10 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
   };
 
   // The marks on the map. The bus station gets one large mark for all its platforms.
-  const station = stops.map((s, i) => ({ s, i })).filter(({ s }) => s.letter), marks = [...stops.map((s, i) => ({ s, i })).filter(({ s }) => !s.letter).map(({ s, i }) => ({ stop: i, at: at(s.at), big: 0 })), ...(station.length ? [{ stop: station[0].i, at: middle(station.map(({ s }) => at(s.at))), big: 1 }] : [])];
+  const groups = platformGroups(stops);
+  const marks = groups.flatMap((group, stop) => group[0] === stop
+    ? [{ stop, at: middle(group.map((i) => at(stops[i].at))), big: stops[stop].letter ? 1 : 0 }]
+    : []);
   const points = keep(new THREE.BufferGeometry()), show = { value: 1 }, uDense = { value: 1 };
   points.setAttribute("position", new THREE.Float32BufferAttribute(marks.flatMap(({ at: [x, z] }) => [x, ground(x, z) + 5, z]), 3));
   points.setAttribute("aBig", new THREE.Float32BufferAttribute(marks.map((m) => m.big), 1));
@@ -325,13 +328,13 @@ export function busesOf({ file, ground, scene, uniforms, scale, dense, decks, ca
     /** Where a stop's or a bus's card belongs. A bus that has gone gives null. */
     anchor(what: { stop: number } | { bus: string }, street: boolean): THREE.Vector3 | null {
       if ("bus" in what) { const m = moving.get(what.bus); return m ? new THREE.Vector3(m.x, m.y + 3.6 * m.size, m.z) : null; }
-      const m = marks.find((k) => k.stop === what.stop) ?? marks.find((k) => k.big && stops[what.stop].letter), [x, z] = street ? at(stops[what.stop].at) : m?.at ?? at(stops[what.stop].at);
+      const m = marks.find((k) => k.stop === groups[what.stop][0]), [x, z] = street ? at(stops[what.stop].at) : m?.at ?? at(stops[what.stop].at);
       return new THREE.Vector3(x, ground(x, z) + (street ? 3.4 : 8), z);
     },
     /** Which trip a bus is on, and how late it runs. */
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
     /** All platforms of the station that a stop belongs to, or the stop alone. */
-    together: (stop: number) => (stops[stop].letter ? station.map(({ i }) => i) : [stop]),
+    together: (stop: number) => groups[stop],
     buses: () => order.map((m) => ({ key: m.key, x: m.x, y: m.y, z: m.z, turn: m.turn, line: lines[routes[m.route].line].ref, to: routes[m.route].to, late: m.late })),
     dispose() { wipe(); group.removeFromParent(); for (const t of trash) t.dispose(); },
   };
