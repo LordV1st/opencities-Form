@@ -7,7 +7,7 @@ import { CAPITAL, DEEP, FONT, NOMINAL, pillarShape, wordsOf } from "./pillar-sha
 export type Layer = { color: string; name?: string; value?: string };
 /** An upright block that says something by its height and its color, such as how warm a year was, and more up close. All sizes are in meters. */
 export type Pillar = {
-  id: string; at: [lat: number, lon: number]; /** The compass direction in degrees that its front looks at. The back looks the same. */ facing: number;
+  id: string; at: [lat: number, lon: number]; /** The compass direction in degrees that its front looks at. The back looks the same. */ facing: number; /** How many meters above the ground it stands, for one on a flat roof. */ up?: number;
   /** Less than half a meter leaves no room for the plate with the number. */ tall: number; wide: number; /** Such as "#2171b5". */ color: string;
   /** A whole number that stands on its plate, such as a year. At most four digits. */ number?: number; /** A few letters below the number, such as "7,6 °C". */ text?: string; /** A few more at the foot of its plate, such as "636 mm". */ below?: string;
   /** What to write over it while it is marked. */ name?: string;
@@ -78,7 +78,7 @@ export function pillarsOf(host: Host) {
   shape.instanceCount = many;
   const seats = attribute("aSeat", 3), turns = attribute("aTurn", 3), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
   // The plinth goes on below the ground, so a slope leaves no gap.
-  const feet = list.map(({ at, facing }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z), turn: Math.PI - (facing * Math.PI) / 180 }; });
+  const feet = list.map(({ at, facing, up = 0 }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z) + up, turn: Math.PI - (facing * Math.PI) / 180 }; });
   feet.forEach(({ turn }, i) => turns.setXY(i, Math.sin(turn), Math.cos(turn)));
   /** Writes down what all of them say, on a new picture, and gives that and their layers. */
   const written = () => {
@@ -142,7 +142,7 @@ export function pillarsOf(host: Host) {
     get title() { const p = up ? list[marked] : undefined; return p?.name ? { name: p.name, at: v.set(feet[marked].x, feet[marked].y + p.tall * outOf(marked) + (p.snow ?? 0) + 0.3, feet[marked].z) } : null; },
     /** Lets the same pillars say something else, such as a new number, without rising again. The one that people chose stays chosen. It gives false, and changes nothing, when the list has others, when one has another place or size, or when they are sinking. */
     say(next: Pillar[]) {
-      const stands = (all: Pillar[]) => JSON.stringify(all.map(({ id, at, facing, tall, wide }) => [id, at, facing, tall, wide]));
+      const stands = (all: Pillar[]) => JSON.stringify(all.map(({ id, at, facing, up, tall, wide }) => [id, at, facing, up, tall, wide]));
       if (!up || stands(next) !== stands(list)) return false;
       list = next;
       picture.texture.dispose(); layers.texture.dispose();

@@ -125,7 +125,7 @@ import { SIGHTS } from "./seite/ziele.js";
 import { stepAt } from "./seite/ziehen.js";
 import { GAUGE_PASSWORD, PASSWORD, serve } from "./zeigen.mjs";
 import { DEVICES, keyOf as gaugeKey } from "./live/pegel.js";
-import { exampleAt, GAUGES, signOf } from "./seite/pegel.js";
+import { exampleAt, GAUGES, readingOf, signOf } from "./seite/pegel.js";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
@@ -2930,6 +2930,12 @@ if (what === "pegel") {
   expect(await page.evaluate(() => [...document.querySelectorAll("#page a")].some((a) => a.hostname === "www.hochwasserportal.nrw")), "The link to the official gauges is missing");
   expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
   // The list leads to a place with rain and wind, and back.
+  const [tankId, tank] = Object.entries(GAUGES).find(([, g]) => g.full), inTank = readingOf(tankId, data, Date.now());
+  await page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), tank.name);
+  await says(`${inTank.filled} %`, "The card of the cistern"); await says(`rund ${inTank.liters.toLocaleString("de-DE")} Liter`, "The card of the cistern");
+  await shot(`${device}-zisterne`);
+  await press("#back");
+  await says(last, "After the way back from the cistern");
   const weather = Object.values(GAUGES).find((g) => g.kind === "weather");
   await page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), weather.name);
   await says("in der letzten Stunde", "The card of the rain and wind"); await says("km/h aus", "The card of the rain and wind"); await says("Stärkste Bö", "The card of the rain and wind");

@@ -2051,12 +2051,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       wake();
     },
-    /** Shows what sensors measure, each on a sign that keeps its size, so that people see it from far away too: its `name` for screen readers, a short `text` such as "33 cm", a `color` behind white letters and an `icon`. A tap on one goes to `onReading`. A new list takes the place of the last one, and an empty one takes them away. It gives the ids of those that are in the picture. */
-    readings(list?: { id: string; name: string; at: [lat: number, lon: number]; text: string; color: string; icon?: Element }[]): string[] {
+    /** Shows what sensors measure, each on a sign that keeps its size, so that people see it from far away too: its `name` for screen readers, a short `text` such as "33 cm", a `color` behind white letters and an `icon`. `up` is how many meters above the ground it is, for one on a roof. A tap on one goes to `onReading`. A new list takes the place of the last one, and an empty one takes them away. It gives the ids of those that are in the picture. */
+    readings(list?: { id: string; name: string; at: [lat: number, lon: number]; up?: number; text: string; color: string; icon?: Element }[]): string[] {
       if (list && !gone()) {
         for (const [id, tag] of meters) if (!list.some((r) => r.id === id)) { untag(tag); meters.delete(id); }
-        for (const { id, name, at, text, color, icon } of list) {
-          const [x, z] = spotOf(at), spot = new THREE.Vector3(x, groundAt(x, z) + 5, z);
+        for (const { id, name, at, up = 0, text, color, icon } of list) {
+          const [x, z] = spotOf(at), spot = new THREE.Vector3(x, groundAt(x, z) + up + 5, z);
           let tag = meters.get(id);
           if (!tag) {
             const tap = () => { select(null); onReading?.(id); };

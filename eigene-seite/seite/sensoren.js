@@ -28,5 +28,5 @@ export const sensors = {
   use(tell) { users.add(tell); live().start(); },
   leave(tell) { users.delete(tell); if (!users.size) live().stop(); },
   /** The signs over the map, for `readings` of the map. */
-  signs: () => readings().map((one) => ({ id: one.id, at: signOf(one).at, name: one.name, color: BLUE, icon: icon(iconOf(one)), text: valueOf(one) })),
+  signs: () => readings().map((one) => ({ id: one.id, ...signOf(one), name: one.name, color: BLUE, icon: icon(iconOf(one)), text: valueOf(one) })),
 };

@@ -3,7 +3,7 @@
 import { link, number } from "../bau.js";
 import { standing } from "../blick.js";
 import { age, clock } from "../laden.js";
-import { centimeters, GAUGES, millimeters, signOf, SPAN, STALE, trendOf, windIn } from "../pegel.js";
+import { centimeters, GAUGES, millimeters, percentOf, signOf, SPAN, STALE, trendOf, windIn } from "../pegel.js";
 import { BLUE, sensors, valueOf } from "../sensoren.js";
 
 /** How tall and how wide the sign beside the water is, in meters, and how often the end of the line moves on, in milliseconds. */
@@ -13,15 +13,16 @@ let tell = () => {};
 
 /** What stands on a sign: the height of the water, or the wind. */
 const onSign = ({ reading, example }) => {
-  const [number, unit] = !reading || reading.old ? [] : reading.level !== undefined ? [Math.round(reading.level), "cm"] : reading.wind && !reading.wind.old ? [reading.wind.speed, "km/h"] : [];
+  const [number, unit] = !reading || reading.old ? [] : reading.filled !== undefined ? [reading.filled, "% voll"] : reading.level !== undefined ? [Math.round(reading.level), "cm"] : reading.wind && !reading.wind.old ? [reading.wind.speed, "km/h"] : [];
   return number === undefined ? { text: "–" } : { number, text: example ? `${unit}, Beispiel` : unit };
 };
 /** The signs with the number of each place while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
 const paint = (city) => city.pillars({ list: readings().map((one) => ({ id: one.id, ...signOf(one), tall: TALL, wide: WIDE, color: BLUE, name: one.name, ...onSign(one) })) });
 
 /** The last day as a line, for the page and the card: the height of the water, or the wind. Nothing when a place has no number for it. */
-function curve({ reading, example, now, stale = STALE }) {
+function curve({ reading, example, now, full, stale = STALE }) {
   const { wind } = reading, frame = { now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: stale, color: BLUE }, title = (old, words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words);
+  if (reading.filled !== undefined) return { ...frame, title: title(reading.old, "voll"), shown: reading.old ? "–" : `${reading.filled} %`, unit: "%", scale: [0, 100], points: reading.day.map(([t, n]) => [t, n === null ? null : percentOf(n, full)]) };
   if (reading.level !== undefined) return { ...frame, title: title(reading.old, trendOf(reading)), shown: reading.old ? "–" : centimeters(reading.level), unit: "cm", points: reading.day };
   return wind && { ...frame, title: title(wind.old, `Wind, Böen bis ${number(wind.gust)} km/h`), shown: wind.old ? "–" : `${number(wind.speed)} km/h`, unit: "km/h", points: wind.day };
 }
@@ -35,7 +36,7 @@ const warning = ({ kind }) => ({
 /** The numbers of a place in rows, for its card. */
 function rowsOf({ reading }) {
   const { rain, wind } = reading;
-  if (reading.level !== undefined) return [["Niedrigster", centimeters(reading.low)], ["Höchster", centimeters(reading.high)], ...(reading.gaps ? [["Lücken", GAPS]] : [])];
+  if (reading.level !== undefined) return [...(reading.filled !== undefined && !reading.old ? [["Wasser", `${centimeters(reading.level)} hoch, rund ${number(reading.liters)} Liter`]] : []), ["Niedrigster", centimeters(reading.low)], ["Höchster", centimeters(reading.high)], ...(reading.gaps ? [["Lücken", GAPS]] : [])];
   // Rain of a day that isn't whole yet says since when it was counted.
   return [...(wind ? [["Wind", wind.old ? "kein aktueller Wert" : windIn(wind)], ["Stärkste Bö", `${number(wind.most)} km/h in 24 Stunden`]] : []), ...(rain ? [["Regen", `${rain.old ? "kein aktueller Wert" : rain.hour === null ? "letzte Stunde unbekannt" : `${millimeters(rain.hour)} in der letzten Stunde`}, ${millimeters(rain.day)} ${rain.since ? `seit ${clock(rain.since)} Uhr` : "in 24 Stunden"}`]] : [])];
 }
@@ -70,6 +71,6 @@ export const pegel = {
     };
   },
   entries: () => Object.entries(GAUGES).map(([id, { name, kind, at: [lat, lon] }]) => ({ name: kind === "stream" ? `Pegel ${name}` : name, kind: "Messstelle", inside: id, lat, lon })),
-  visit: (city, id, room) => { const sign = signOf(GAUGES[id]); return { pose: standing({ ...sign, facing: (sign.facing + 180) % 360, high: TALL, ground: city.knoll(sign.at) }, room(), 9), choose: () => city.pillars({ choose: id }) }; },
+  visit: (city, id, room) => { const sign = signOf(GAUGES[id]); return { pose: standing({ ...sign, facing: (sign.facing + 180) % 360, high: TALL, ground: city.knoll(sign.at) + sign.up }, room(), 9), choose: () => city.pillars({ choose: id }) }; },
   onPhoto: () => ({ theme: "Messstellen", credit: readings()[0].example ? EXAMPLE : "Eigene Sensoren" }),
 };

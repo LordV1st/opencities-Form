@@ -12,19 +12,20 @@ const CALM = 2;
 const ROUND = 4096, JUMP = 500;
 
 /**
- * Each place where something is measured, by its id. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `sign` moves the sign.
+ * Each place where something is measured, by its id. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `sign` moves the sign, and `up` is how many meters above the ground it stands, on a roof.
  *   kind   "stream", "tank" for one that nobody needs to fear a flood from, or "weather" for rain and wind. Then `rain` and `wind` are the ids of its two sensors, and `tip` is how many millimeters of rain one tip of the bucket stands for
+ *   full   only for a tank: how high the water stands in centimeters when it is full, and `liters` how much it holds then. Between that the page counts evenly, as for a tank with upright walls
  *   stale  after how long its number is too old. The one in the stream speaks once an hour, and about every second message got lost on the way in December 2026
  * Where the cistern lies comes from an arrow that its operator drew on a picture of the map, so it is by some 3 m wrong.
  */
 export const GAUGES = {
   "klipp-klapp": { kind: "stream", stale: 4 * HOUR, name: "Axtbach am Klipp Klapp", place: "Vier-Jahreszeiten-Park", at: [51.81832, 8.1434], sign: [51.81834, 8.14334], facing: 180 },
-  zisterne: { kind: "tank", name: "Zisterne an der Axtbach-Arena", place: "Unter der Erde vor der Halle", at: [51.82753, 8.15605], facing: 165 },
-  "wetter-1": { kind: "weather", rain: "regen-1", wind: "wind-1", tip: 0.2, name: "Wetterstation Feuerwehr", place: "Auf dem Dach der Feuerwehr, Standort auf der Karte vorläufig", at: [51.82202, 8.10788], facing: 180 },
-  "wetter-2": { kind: "weather", rain: "regen-2", wind: "wind-2", tip: 0.2, name: "Wetterstation im Park", place: "Vier-Jahreszeiten-Park, Standort auf der Karte vorläufig", at: [51.8175, 8.1425], facing: 180 },
+  zisterne: { kind: "tank", name: "Zisterne an der Axtbach-Arena", place: "Unter der Erde vor der Halle", full: 136.3, liters: 258_000, at: [51.82753, 8.15605], facing: 165 },
+  "wetter-1": { kind: "weather", rain: "regen-1", wind: "wind-1", tip: 0.2, name: "Wetterstation Feuerwehr", place: "Auf dem Dach der Feuer- und Rettungswache", at: [51.82872, 8.16019], up: 11, facing: 180 },
+  "wetter-2": { kind: "weather", rain: "regen-2", wind: "wind-2", tip: 0.2, name: "Wetterstation im Park", place: "Vier-Jahreszeiten-Park, Standort auf der Karte vorläufig", at: [51.81727, 8.14125], facing: 180 },
 };
 /** Where the sign of a place stands. */
-export const signOf = ({ at, sign = at, facing }) => ({ at: sign, facing });
+export const signOf = ({ at, sign = at, facing, up = 0 }) => ({ at: sign, facing, up });
 /** The ids of all sensors of a place, as live/pegel.js calls them. */
 export const sensorsOf = (id) => { const { rain, wind } = GAUGES[id]; return rain ? [rain, wind] : [id]; };
 
@@ -42,6 +43,10 @@ function waterOf(list, now, stale) {
   const [before] = heights.filter(([t]) => Math.abs(at - HOUR - t) < HOUR / 2).sort(([a], [b]) => Math.abs(at - HOUR - a) - Math.abs(at - HOUR - b));
   return { at, level, day, old: old || last !== day.at(-1), gaps: heights.length < day.length, change: before ? level - before[1] : null, low: Math.min(...levels), high: Math.max(...levels) };
 }
+/** How full a tank is with so many centimeters of water, in percent. */
+export const percentOf = (level, full) => Math.round(Math.min(1, level / full) * 100);
+/** How full it is, and with how many liters, to the thousand. */
+const tankOf = (level, full, liters) => ({ filled: percentOf(level, full), liters: Math.round((liters * Math.min(1, level / full)) / 1000) * 1000 });
 /** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when the sensor was silent for so long that nobody knows when the rain fell. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. Null without two numbers, because only the difference is rain. */
 function rainOf(list, now, tip) {
   const { day, old } = lastDay(list, now);
@@ -59,15 +64,15 @@ function windOf(list, now) {
 }
 /** What a place says right now, from the lists of all sensors, or null when none has a number of the last day. */
 export function readingOf(id, lists, now) {
-  const { kind, stale, rain: rains, wind: winds, tip } = GAUGES[id];
-  if (kind !== "weather") return waterOf(lists[id], now, stale);
+  const { kind, stale, rain: rains, wind: winds, tip, full, liters } = GAUGES[id];
+  if (kind !== "weather") { const water = waterOf(lists[id], now, stale); return water && full ? { ...water, ...tankOf(water.level, full, liters) } : water; }
   const rain = rainOf(lists[rains], now, tip), wind = windOf(lists[winds], now), at = Math.max(...[rains, winds].map((s) => lists[s]?.at(-1)?.[0] ?? 0));
   return rain || wind ? { at, old: (rain?.old ?? true) && (wind?.old ?? true), rain, wind } : null;
 }
 /** How the wind blows, in words. */
 export const windIn = ({ speed, from }) => (speed < 1 ? "windstill" : `${number(speed)} km/h aus ${wayOf(from)}`);
 /** The numbers of right now in a few words, for a sign over the map. */
-export const briefly = ({ level, rain, wind }) => (level === undefined ? [wind && !wind.old && `${number(wind.speed)} km/h`, rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · ") : centimeters(level));
+export const briefly = ({ level, filled, rain, wind }) => (filled !== undefined ? `${filled} % voll` : level === undefined ? [wind && !wind.old && `${number(wind.speed)} km/h`, rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · ") : centimeters(level));
 /** Whether the water rises, in words, or nothing when nobody knows. */
 export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) < CALM ? "etwa gleich seit einer Stunde" : `${centimeters(Math.abs(change))} ${change > 0 ? "mehr" : "weniger"} als vor einer Stunde`);
 
@@ -75,6 +80,7 @@ export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) 
 export function exampleAt(now) {
   const step = 600_000, last = Math.floor(now / step) * step, made = (of) => Array.from({ length: 144 }, (_, i) => [last - (143 - i) * step, of(i / 6, i)]);
   const water = made((h, i) => Math.round(136 + 27 * (h < 9 ? 0 : h < 12 ? ((h - 9) / 3) ** 2 : Math.exp((12 - h) / 5)) + Math.sin(i * 1.7) * 0.7));
+  const { full } = GAUGES.zisterne, tank = water.map(([t, n]) => [t, Math.min(full, full + n - 163)]);
   const rain = made((h) => Math.round(4080 + 40 * Math.min(1, Math.max(0, (h - 9) / 3))) % ROUND), wind = made((h, i) => { const mean = 2 + 3 * Math.exp(-(((h - 11) / 3) ** 2)) + Math.sin(i * 1.3) * 0.4; return [mean, mean * 1.7, 250 + Math.round(Math.sin(i) * 15)]; });
-  return Object.fromEntries(Object.entries(GAUGES).flatMap(([id, { rain: r, wind: w }]) => (r ? [[r, rain], [w, wind]] : [[id, water]])));
+  return Object.fromEntries(Object.entries(GAUGES).flatMap(([id, { kind, rain: r, wind: w }]) => (r ? [[r, rain], [w, wind]] : [[id, kind === "tank" ? tank : water]])));
 }

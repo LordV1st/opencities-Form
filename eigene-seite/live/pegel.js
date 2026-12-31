@@ -64,15 +64,16 @@ export const meteowind = (up) => {
  *   device  the "End device ID" in The Things Network
  *   read    takes what it measured out of its `uplink_message`: centimeters, or whatever seite/pegel.js can read. Null when the sensor says that it couldn't measure, undefined when the message has nothing
  *   apart   what comes sooner after the last one is left out, in milliseconds. The free plan writes a thousand times a day for all sensors together, and the letters of visitors need some of that. So each one gets as much as it needs: every message of the wind, because each has a gust of its own, but only every second one of the rain, which is counted up, so nothing of it gets lost
- *   range   only for water: the lowest and the highest in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds
+ *   range   only for water: the lowest and the highest in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds. An empty tank can come out a little below 0, because nobody knows to the centimeter where its bed is, and counts as 0
  *   hangs   only for a sensor that measures down to the water: how many centimeters it hangs over the bed. Null while nobody has measured that. Then none of its messages is kept
  * The first one is a Dragino PS-LB, a probe that lies in the water and feels its pressure, up to 5 m deep and by 1 cm wrong, so that one that lies dry may say a little more than 0.
  * It sends once an hour. https://wiki.dragino.com/docs/LoRaWAN-End-Node/flow-pressure-weight-sensors/ps-lb-ps-ls/
+ * The cistern was full with 136.3 cm of water on 31 December 2026, as its operator says, while its sensor looked down 30.4 cm. So it hangs 166.7 cm over the bed.
  * All are known from real messages of 31 December 2026.
  */
 export const DEVICES = {
   "klipp-klapp": { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500], apart: 29.5 * MINUTE },
-  zisterne: { device: "apollon-q-01", read: apollon, hangs: null, range: [0, 1000], apart: 19.5 * MINUTE },
+  zisterne: { device: "apollon-q-01", read: apollon, hangs: 166.7, range: [-5, 1000], apart: 19.5 * MINUTE },
   "regen-1": { device: "meteorain-002", read: meteorain, apart: 14.5 * MINUTE },
   "wind-1": { device: "meteowind-001", read: meteowind, apart: 9.5 * MINUTE },
   "regen-2": { device: "meteorain-003", read: meteorain, apart: 14.5 * MINUTE },
@@ -86,7 +87,7 @@ export function measured({ read, hangs, range }, up) {
   if (said === null || !range) return said;
   if (typeof said !== "number") return undefined;
   const level = tenth(hangs === undefined ? said : hangs - said);
-  return level > range[0] && level < range[1] ? level : null;
+  return level > range[0] && level < range[1] ? Math.max(0, level) : null;
 }
 
 /** What a gauge is called in the storage. worker.js lets `load` read only what begins with the name of its source. */

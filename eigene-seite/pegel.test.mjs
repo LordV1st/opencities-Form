@@ -88,7 +88,8 @@ test("the real messages of 31 December say how deep the probe lies, and one that
 test("the cistern: its real message says 304 mm, and no height comes out before somebody has measured how high the sensor hangs", () => {
   const { zisterne } = DEVICES, real = { f_port: 1, frm_payload: "ERHODWiQAAEwAAEwAA==", decoded_payload: { distance: 12288, signal_quality: 304, temperature: 16 } };
   const with9 = (status) => btoa(String.fromCharCode(...[...atob(real.frm_payload)].map((c, i) => (i === 9 ? status : c.charCodeAt(0)))));
-  assert.equal(gauge.apollon(real), 30.4); assert.equal(measured({ ...zisterne, hangs: 250 }, real), 219.6);
+  assert.equal(gauge.apollon(real), 30.4); assert.equal(measured(zisterne, real), GAUGES.zisterne.full, "it was full on that day");
+  const away = (cm) => measured({ ...zisterne, read: () => cm }, real); assert.deepEqual([away(166), away(168), away(400)], [0.7, 0, null], "an empty one says 0");
   assert.equal(measured({ ...zisterne, hangs: null }, real), undefined, "nothing is kept");
   assert.equal(gauge.apollon({ frm_payload: with9(2) }), null, "the sensor itself says that it saw nothing");
   for (const bad of [undefined, 5, "", "?", "ERHO", "ERHODWiQAAEwAAEwA"]) assert.equal(gauge.apollon({ frm_payload: bad }), undefined, bad);
@@ -113,6 +114,12 @@ test("the real messages of the rain and wind sensors are read from their bytes",
   const { env, send } = service();
   assert.equal((await send({ end_device_ids: { device_id: "meteowind-002" }, received_at: new Date(NOW).toISOString(), uplink_message: { frm_payload: inBase64(WIND[2][0]) } })).taken, true);
   assert.deepEqual((await pegel.load(null, NOW, {}, (id) => env.BRIEFKASTEN.get(`pegel-${id}`, "json")))["wind-2"], [[NOW, [1.7, 2.9, 273]]]);
+});
+
+test("the page says how full the cistern is", () => {
+  const now = (n) => readingOf("zisterne", { zisterne: [[NOW - MINUTE, n]] }, NOW), { full, liters } = GAUGES.zisterne;
+  assert.deepEqual([briefly(now(full)), now(full).liters, now(full).level], ["100 % voll", liters, full]);
+  assert.deepEqual([now(full / 2).filled, now(full / 2).liters, now(full + 20).filled, now(0.4).filled], [50, liters / 2, 100, 0]);
 });
 
 test("the page counts rain by its tips and says how the wind blows", () => {
