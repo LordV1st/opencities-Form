@@ -51,10 +51,13 @@ def sheet_of(path, short):
     for view, im in zip(VIEWS, halves(np.asarray(Image.open(path), dtype=np.float32) / 255)):
         im, locks = np.split(im, [3], 2)
         someone, locks = someone_in(im, .10), locks[..., 0] > .5
-        lum = luma(np.stack([gaussian_filter(im[..., c], 2) for c in range(3)], -1))
-        # What lies in the shade of long hair goes with it.
-        bare = someone if short else someone & ~binary_dilation(locks, iterations=7)
-        skin[view] = spill(im, binary_erosion(bare, iterations=5), good=short or lum > .7 * np.median(lum[bare]))
+        bare = good = someone
+        if locks.any() and not short:
+            # What lies in the shade of long hair goes with it, and so does the shirt of a child: skin is never blue, nor a strong orange.
+            soft = np.stack([gaussian_filter(im[..., c], 2) for c in range(3)], -1)
+            bare = someone & ~binary_dilation(locks, iterations=7) & (np.abs(soft[..., 2] / soft[..., 0] - .65) < .3)
+            good = luma(soft) > .7 * np.median(luma(soft)[bare])
+        skin[view] = spill(im, binary_erosion(bare, iterations=5), good)
         hair[view] = spill(im, binary_erosion(locks, iterations=5), mirror=True) if locks.any() else im
         where[view] = spill(locks[..., None].astype(np.float32), binary_erosion(someone, iterations=5))
     return skin, hair, where
@@ -141,12 +144,12 @@ def lifted(hair, body, front, air=.004, deep=.022):
 
 
 def sunk(body, hair, low, deep=.008):
-    """Lets the skin below hair, given as a tree, go in, or it would come through the simpler shapes. Not at the edge of the hair, where both meet, nor below `low`."""
+    """Lets the skin below hair, given as a tree, go in, or it would come through the simpler shapes. Not within 2 cm of its edge, or a gap would show there, nor below `low`."""
     v = body.data.vertices
     under = np.array([x.co.z > low and hair.ray_cast(x.co, x.normal, .03)[0] is not None for x in v])
     at = corners(body)
     for i, far in zip(np.flatnonzero(under), cKDTree(at[~under]).query(at[under])[0]):
-        v[i].co -= v[i].normal * min(deep, max(0, far - .004))
+        v[i].co -= v[i].normal * min(deep, max(0, far - .02) * .4)
     body.data.update()
 
 

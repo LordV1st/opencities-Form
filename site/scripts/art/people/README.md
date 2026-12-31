@@ -42,12 +42,18 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 
 1. Give them a better shape first, with `face` and `hair` in `PEOPLE`. Look at the hair of all packs. Long hair needs a smooth shape. Short hair may be made of strips, with `shell=True`, which lays one skin over them. `fringe` keeps hair out of the eyes, and `slim` brings hair that stands off like a hat closer to the head. Without `hair`, it is painted on the skin, for whoever has it cropped.
 2. `python guide.py karin` draws four views on one square: front, back, left and right. A second picture shows where the hair is.
-3. Have the first one painted over. Ask for a made-up person who resembles nobody, the same person in all four views, every head at the same place and size, even light without shadows, and no jewelry. Never upload a photo of anybody.
-4. Put the heads back where the guide has them, because no painter keeps to the lines: `python match.py karin-guide.png painted.png faces/karin.webp check.png`. It needs `pip install mediapipe matplotlib opencv-python-headless`, on Linux also `apt-get install libegl1 libgles2`, and [MediaPipe's model for faces](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task), with its path in `FACE_MARKS`. It moves each head by its outline, then eyes, nose and mouth in front, and nose, lips and chin from the side. The last picture shows both on top of each other, and which parts count as hair.
+3. Have the first one painted over. Ask for the character sheet of a made-up person in a game about a town, who resembles nobody: the same person in all four views, every head at the same place and size, even light without shadows, and no jewelry. If no picture comes, ask again. If only one profile fails, mirror the other one. Never upload a photo of anybody.
+4. Put the heads back where the guide has them, because no painter keeps to the lines: `python match.py karin-guide.png painted.png faces/karin.webp check.png`, with `karin-hair.png` beside the guide. It needs `pip install mediapipe matplotlib opencv-python-headless`, on Linux also `apt-get install libegl1 libgles2`, and [MediaPipe's model for faces](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task), with its path in `FACE_MARKS`. It moves each head by its outline, then eyes, nose and mouth in front, and nose, lips, chin and ear from the side. The last picture shows both on top of each other, and which parts count as hair.
 5. Set `hairs` close to the painted color, because the hairline is painted on the skin, which isn't tinted.
 6. Make and pack them as above. Whoever has a picture in `faces/` gets no flaps for brows and lashes.
+7. Look at all three shapes, from every side. What is wrong in the simpler ones is easy to miss.
 
-Finding the spots by optical flow bent the mouth and made the eyes squint. Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
+Lessons:
+
+- Finding the spots by optical flow bent the mouth and made the eyes squint. So did moving each hairline to the one in the guide, which cut the picture. Hair is laid to where it was painted instead: `shell` ends there.
+- Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
+- A thinner shape folds over itself in a few spots, beside an eye or behind an ear, and no light gets there, so a black triangle is baked into the sheet. `unfold` turns those edges.
+- Skin comes through simpler hair as bright dots. `sunk` lets it go in below the hair, but not close to the hairline, where it would leave a dark gap.
 
 **The steps** are from [recordings of 30 people](https://doi.org/10.6084/m9.figshare.25592865) that Riglet and others made for research in 2024. They are CC0, which we checked on December 30, 2026, on that page. We keep only the turns of the joints, and nothing in them says who it was.
 

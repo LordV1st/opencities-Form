@@ -172,8 +172,10 @@ def matched(guide, painted, hair):
 
 
 if __name__ == "__main__":
+    if not sys.argv[1].endswith("-guide.png"):
+        sys.exit("The guide has to be called NAME-guide.png, with NAME-hair.png beside it, as guide.py writes them.")
     read = lambda path: cv2.resize(cv2.imread(path), (2 * VIEW, 2 * VIEW), interpolation=cv2.INTER_AREA)
-    guide, painted, hair = (read(path) for path in (sys.argv[1], sys.argv[2], sys.argv[1].replace("-guide.", "-hair.")))
+    guide, painted, hair = (read(path) for path in (sys.argv[1], sys.argv[2], sys.argv[1].removesuffix("-guide.png") + "-hair.png"))
     hair = hair[..., 0] > 127
     sheet = matched(guide, painted, hair)
     locks = hair_in(sheet, hair)
