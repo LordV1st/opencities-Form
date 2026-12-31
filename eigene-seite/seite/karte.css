@@ -138,6 +138,8 @@ body:not(.roams,.shoots,.skies,.places,.watches):has(#warn>*){--warn:69px}
 #moves [aria-pressed=true]{background:var(--gold);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),var(--shade)}
 /* Beside the buttons, never under them. */
 .roams{--moves:134px}
+/* With the small car, the only button left is a wider one. */
+.roams:has(#hover[hidden]){--moves:162px}
 .roams #hint{bottom:160px;right:var(--moves);max-width:calc(100% - var(--moves) - 10px)}
 /* What people read stands in the middle, such as the year on a pillar. So the words go beside the small map. */
 @media (max-width:899px){.roams.before #hint{top:calc(98px + env(safe-area-inset-top));bottom:auto;right:138px;max-width:calc(100% - 148px)}}
