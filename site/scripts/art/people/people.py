@@ -9,8 +9,8 @@ import bpy, numpy as np
 import addon_utils, bmesh
 from mathutils import Quaternion, Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.kdtree import KDTree
 from PIL import Image, ImageFilter
+from scipy.spatial import cKDTree
 
 from drape import drape
 from faces import filled, fringe, laid, lifted, middle_of, off_skin, sheet_of, shell, tree_of
@@ -46,13 +46,13 @@ NARROW = {"female_casualsuit01"}
 WARMER = {"young_caucasian_female": (.97, .90, .84)}
 #: What athletes wear: a shirt with short sleeves, trousers that end above the knee, high socks and black shoes.
 KIT = dict(lifts=True, plain=True, short=.16, wear=["male_casualsuit04", "joepal_crude_high_socks", "shoes04"])
-#: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0), and `takes` which parts of a suit someone wears, and as what, if not all of it. `tall` is in meters. Who `lifts` an arm higher than the shoulder, for balloons or the buttons of a lift, needs softer armpits. The others only walk.
+#: Nobody here is a real person. `wear` lists MakeHuman's own clothes (CC0), and `takes` which parts of a suit someone wears, and as what, if not all of it. `tall` is in meters. Who `lifts` an arm higher than the shoulder, for balloons or the buttons of a lift, needs softer armpits, and so does Anna, whose jacket is not from the suit of her shirt. The others only walk.
 #: The viewer reads how fast passers like to walk, in meters a second, which colors of hair suit them, who is a child, and whose clothes have silver bands. It also colors their tops, trousers and hair, except where `dyed` says how they are.
 PEOPLE = {
     "loader": dict(lifts=True, tall=1.80, gender=1, age=.68, muscle=.62, weight=.62, race=WHITE, skin="middleage_caucasian_male", eyes="blue", wear=["male_worksuit01", "shoes03"], hair="short04", crew={"trousers": ORANGE, "shirt": ORANGE, "sleeve": NAVY, "hair": (.36, .28, .20)}, cap=NAVY),
     "mate": dict(lifts=True, tall=1.77, gender=1, age=.52, muscle=.62, weight=.5, race={"african": .55, "caucasian": .45}, skin="young_african_male", eyes="brown", wear=["male_casualsuit05", "shoes03"], hair="culturalibre_hair_02", crew={"trousers": ORANGE, "coat": ORANGE, "shirt": NAVY, "hair": (.10, .085, .075)}),
-    "anna": dict(tall=1.70, gender=0, age=.5, muscle=.5, weight=.46, race=WHITE, skin="young_caucasian_female", eyes="green", wear=["male_casualsuit05", "shoes01"], hair="ponytail01", pace=1.3, hairs=["#7a5636", "#b08a55", "#3b2a20"]),
-    "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear=["male_casualsuit03", "shoes04"], hair="toigo_curled_under_bob", pace=1.08, hairs=["#d3d1cc", "#a9a6a0", "#8d8078"]),
+    "anna": dict(lifts=True, tall=1.70, gender=0, age=.5, muscle=.5, weight=.46, race=WHITE, skin="young_caucasian_female", eyes="green", wear=["female_casualsuit01", "male_casualsuit05", "shoes01"], takes={"female_casualsuit01": {"coat": "shirt", "trousers": "trousers"}, "male_casualsuit05": {"coat": "coat"}}, hair="ponytail01", pace=1.3, hairs=["#7a5636", "#b08a55", "#3b2a20"]),
+    "helga": dict(tall=1.63, gender=0, age=.84, muscle=.42, weight=.6, race=WHITE, skin="old_caucasian_female", eyes="grey", wear=["female_casualsuit01", "female_elegantsuit01", "shoes04"], takes={"female_casualsuit01": {"trousers": "trousers"}, "female_elegantsuit01": {"coat": "coat"}}, hair="toigo_curled_under_bob", pace=1.08, hairs=["#d3d1cc", "#a9a6a0", "#8d8078"]),
     "karin": dict(face={"eyes/l-eye-scale-incr": .45, "eyes/l-eye-height2-incr": .4, "eyes/l-eye-corner2-up": .2, "nose/nose-scale-horiz-decr": .4, "nose/nose-scale-vert-decr": .2, "nose/nose-width3-decr": .3, "nose/nose-point-up": .25, "nose/nose-hump-decr": .3, "mouth/mouth-upperlip-volume-incr": .35, "mouth/mouth-lowerlip-volume-incr": .35, "mouth/mouth-upperlip-height-incr": .25, "mouth/mouth-lowerlip-height-incr": .2, "mouth/mouth-cupidsbow-incr": .3, "chin/chin-width-decr": .3, "chin/chin-triangle": .2, "head/head-oval": .4, "neck/neck-scale-horiz-decr": .5, "eyebrows/eyebrows-trans-up": .3, "cheek/l-cheek-bones-incr": .4, "forehead/forehead-scale-vert-decr": .5}, tall=1.68, gender=0, age=.58, muscle=.48, weight=.50, race=WHITE, skin="middleage_caucasian_female", eyes="brownlight", wear=["female_elegantsuit01", "shoes03"], hair="toigo_blunt_bob", pace=1.3, hairs=["#3b2a20", "#5e4630", "#553226"]),
     "willi": dict(tall=1.74, gender=1, age=.84, muscle=.45, weight=.62, race=WHITE, skin="old_caucasian_male", eyes="lightblue", wear=["male_casualsuit05", "shoes01", "jujube_newsboy_cap"], hat=(.33, .30, .26), pace=1.08),
     "jan": dict(tall=1.83, gender=1, age=.5, muscle=.58, weight=.5, race=WHITE, skin="young_caucasian_male", eyes="blue", wear=["male_casualsuit02", "shoes04"], hair="culturalibre_hair_02", pace=1.3, hairs=["#5e4630", "#2b2320", "#a07c4f"]),
@@ -125,12 +125,9 @@ def grow(p):
 def uncover(body, whole, suit, p):
     """Gives back the skin below the parts of a suit that someone leaves off. The rest stays away, or it would poke through narrow clothes."""
     cloth = flat(next(o for o in bpy.data.objects if suit in o.name.lower() and o.type == "MESH"))
-    worn, tree = parts_at(cloth, order_of(suit, p)) != "", KDTree(len(cloth.data.vertices))
-    for i, x in enumerate(corners(cloth)):
-        tree.insert(x, i)
-    tree.balance()
+    worn = parts_at(cloth, order_of(suit, p)) != ""
     # `whole` lacks only MakeHuman's helpers, which come after the skin, so its corners have the same numbers as those of the body.
-    body.vertex_groups[f"Delete.{suit}"].remove([i for i, x in enumerate(corners(whole)) if not worn[tree.find(x)[1]]])
+    body.vertex_groups[f"Delete.{suit}"].remove(np.flatnonzero(~worn[cKDTree(corners(cloth)).query(corners(whole))[1]]).tolist())
     bpy.data.objects.remove(cloth)
 
 
@@ -222,11 +219,18 @@ def shorn(o, z):
     b.free()
 
 
+def less(o, stays):
+    """Leaves only some faces of a mesh: `stays` says for each whether it does."""
+    some = only(o, stays)
+    o.data = some.data
+    bpy.data.objects.remove(some)
+
+
 def lowered(o, z):
     """Takes out every loose piece of a mesh that rises above a height, such as the thin socks that come with shoes."""
     label = pieces(o)
     tall = set(label[corners(o)[:, 2] > z])
-    o.data = only(o, [label[f.vertices[0]] not in tall for f in o.data.polygons]).data
+    less(o, [label[f.vertices[0]] not in tall for f in o.data.polygons])
 
 
 def cap_of(body, hair, top):
@@ -612,11 +616,11 @@ def joined(name, p):
     parts, (hip, knee, ankle) = {kind: o for o, kind, _ in made}, (joints[k][2] for k in ("thigh_l", "calf_l", "foot_l"))
     suits = {kind: pictures[n][2] for _, kind, n in made}
     narrow = {kind for kind, suit in suits.items() if suit in NARROW}
-    if "shirt" in narrow:
-        # Its sleeves would come through those of the coat.
-        i = next(i for i, (_, kind, _) in enumerate(made) if kind == "shirt")
-        made[i] = (only(parts["shirt"], [abs(f.center.x) < joints["upperarm_l"][0] for f in parts["shirt"].data.polygons]), *made[i][1:])
-        bpy.data.objects.remove(parts["shirt"])
+    # A coat wasn't made to lie over the shirt or the trousers of another suit.
+    mixed = [kind for kind in ("shirt", "trousers") if "coat" in suits and suits.get(kind, suits["coat"]) != suits["coat"]]
+    if "shirt" in mixed:
+        # The sleeves of the coat shall not fall onto those of the shirt.
+        less(parts["shirt"], [abs(f.center.x) < joints["upperarm_l"][0] for f in parts["shirt"].data.polygons])
     if "short" in p:
         shorn(parts["trousers"], knee + p["short"] * (hip - knee))
     if "socks" in parts or "trousers" in narrow:
@@ -634,6 +638,12 @@ def joined(name, p):
         loosen([o for o, kind, _ in made if kind != "hair"], whole, joints)
     bpy.data.objects.remove(whole)
     p["folds"] = drape(made, joints, suits.get("coat") in BUTTONED, "short" in p, narrow)
+    if mixed:
+        # In the simpler shapes, what a coat covers would come through it. Some of it stays along the edge, for the steps.
+        coat = tree_of(corners(parts["coat"]), triangles(parts["coat"])[0])
+        for o in (parts[kind] for kind in mixed):
+            shows = cKDTree([v.co for v in o.data.vertices if not coat.ray_cast(v.co, v.normal, .08)[0]])
+            less(o, shows.query([f.center for f in o.data.polygons])[0] < .045)
     todo = []
     for f, kind, n in made:
         kinds = bare if f == body else [kind] * len(f.data.polygons)
