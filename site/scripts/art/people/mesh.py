@@ -20,6 +20,23 @@ def smooth(a, b, x):
     return k * k * (3 - 2 * k)
 
 
+def unit(x):
+    return x / np.maximum(1e-9, np.linalg.norm(x, axis=-1, keepdims=True))
+
+
+def luma(c):
+    return c[..., 0] * .30 + c[..., 1] * .59 + c[..., 2] * .11
+
+
+def look_up(picture, uv):
+    h, w = picture.shape[:2]
+    x, y = (uv[:, 0] % 1) * w - .5, (uv[:, 1] % 1) * h - .5
+    i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+    fx, fy = (x - i)[:, None], (y - j)[:, None]
+    at = lambda a, b: picture[b % h, a % w].astype(np.float32) / 255
+    return (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy
+
+
 def corners(o):
     v = np.empty(len(o.data.vertices) * 3)
     o.data.vertices.foreach_get("co", v)
