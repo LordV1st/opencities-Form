@@ -1678,8 +1678,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (e.timeStamp - rolled.at > 400 || Math.hypot(x - rolled.x, y - rolled.y) > 20) { closer.begin(); rolled = { at: e.timeStamp, x, y }; } else rolled.at = e.timeStamp;
     zoomBy(by, [x, y]);
   }, { passive: false });
-  // A new size empties the canvas. A map that rests behind something of the page gets its picture back, and nothing loads for it. One that lies hidden under another map doesn't need it.
-  const sizes = new ResizeObserver(() => { resize(); if (!resting) wake(); else if (opened && visible && !worn && !gone() && !box.closest("[inert]")) present(); });
+  // A new size empties the canvas after this moment's picture is drawn, so it is drawn again right away and nothing flashes. A map that rests behind something of the page gets its picture back too, and nothing loads for it. One that lies hidden under another map doesn't need it.
+  const sizes = new ResizeObserver(() => { resize(); if (opened && visible && !worn && !gone() && !box.closest("[inert]")) present(); wake(); });
   sizes.observe(box);
   const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); else { cancelAnimationFrame(frame); frame = 0; } });
   watch.observe(box);

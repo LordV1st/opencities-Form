@@ -909,6 +909,12 @@ if (what === "falten") {
   await page.goto(`${home}/#blick=51.8262,8.1437,60,700,0.9,5`);
   await page.waitForFunction(() => window.oelde?.buses() && !document.querySelector("#go").disabled, null, { timeout: 240_000 });
   await shows("At first", 340, "#folds", "#menu", "#sheet"); await overlaps("At first"); await wait(1500); await shot("ganz");
+  // Every new width of the map empties it. This looks after the map itself has heard of it and before the browser shows anything.
+  await page.evaluate(() => {
+    const canvas = document.querySelector("#city canvas"), small = Object.assign(document.createElement("canvas"), { width: 16, height: 16 }).getContext("2d", { willReadFrequently: true });
+    window.widths = [];
+    new ResizeObserver(() => { small.clearRect(0, 0, 16, 16); small.drawImage(canvas, 0, 0, 16, 16); window.widths.push(new Set(new Uint32Array(small.getImageData(0, 0, 16, 16).data.buffer)).size > 1); }).observe(document.querySelector("#city"));
+  });
   // A list that people opened waits while the menu is a strip, and comes back with it.
   await press("#t-themen");
   await press("#narrow");
@@ -966,6 +972,9 @@ if (what === "falten") {
   expect((await page.evaluate(() => document.querySelector("#city canvas").getBoundingClientRect().left)) === 92, "The strip is gone after a small window");
   // The first stop of the Tab key leads to the menu, even if that is folded away.
   await press("#fold"); await press("#skip"); expect(await on() === "t-orte", `The way to the menu leads to "${await on()}"`);
+  // The first one is from before anything changed.
+  const [, ...widths] = await page.evaluate(() => window.widths);
+  expect(widths.length > 10 && widths.every(Boolean), `The map was empty after ${widths.filter((full) => !full).length} of ${widths.length} new widths`);
   expect(!(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)), "The page keeps something on the device");
   await finish();
 }
