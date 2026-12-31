@@ -445,9 +445,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   await breath();
   if (gone()) { disposeRenderer(); life.signal.throwIfAborted(); }
   const from = (a: [number, number]): [number, number] => { const [x, y] = flatten(place.center)(a); return [x / 2, y / 2]; }, { near, mid } = place.photoSpots ?? {};
-  const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) }, looked = [near, mid, place.view?.at, place.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([x, y]): [number, number] => [x, -y]);
+  const taken = { ...(near && { near: from(near) }), ...(mid && { mid: from(mid) }) };
   const counts = await countsHere;
-  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, ...(place.photoSpots && looked.length && { focus: looked }), left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), lamps: Boolean(place.things), skylight: await skylightHere, water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
+  const extras = { wide: Boolean(place.bounds), base: files, photos: place.photos, spots: taken, left: drivesLeft(place.id), ...(place.merry && { christmas: place.center }), first: Boolean(plan), stream: streaming, scenery: streaming ? sceneryPlan(plan?.scenery, Boolean(place.photos)) : undefined, sharp: place.ground, paved: Boolean(place.paving), parked: Boolean(place.parking), cleared: Boolean(place.cars), lamps: Boolean(place.things), skylight: await skylightHere, water: await waterHere, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts.code.flowsOf(counts.file, routes, counts.find) }), relief: await reliefHere, beside };
   const city = await buildCity(data, style, extras, breath).catch((error) => {
     disposeRenderer(); throw error;
   });

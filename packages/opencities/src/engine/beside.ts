@@ -168,8 +168,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     await rest();
     if (quit()) return;
     const from = (a: [number, number]): [number, number] => { const [e, n] = flatten(theirPlace.center)(a); return [e / 2, n / 2]; }, { near: close, mid } = theirPlace.photoSpots ?? {};
-    const looked = [close, mid, theirPlace.view?.at, theirPlace.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([e, n]): [number, number] => [e, -n]);
-    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), first: true, stream: plan.stream === true, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts[1].flowsOf(counts[0], routes) }) }, rest);
+    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), first: true, stream: plan.stream === true, ...(counts && { flows: (routes: import("./routes.ts").Route[]) => counts[1].flowsOf(counts[0], routes) }) }, rest);
     if (quit()) return city.dispose();
     let shown = false;
     const coming = bringIn({
