@@ -16,7 +16,7 @@ import { BUSY } from "./builder/roads.mjs";
 import { LANGUAGES } from "./builder/languages.mjs";
 import { NORTHMOST } from "./engine/grid.ts";
 import { PARKED } from "./engine/parked-cars.ts";
-import { sideOf } from "./engine/parts.ts";
+import { isDoor, sideOf } from "./engine/parts.ts";
 import { EDGES } from "./engine/pit.ts";
 import { LOOKS as POST_LOOKS, MAKES } from "./engine/charging-models.ts";
 import { ROOF, WINDOWS } from "./engine/data.ts";
@@ -527,10 +527,12 @@ export function checkFronts(b, { sources = [] }, standing = []) {
     if (color && own.some((s) => s.plain)) bad.push(`${wall} belongs to a plain block, which takes its colors from its number, so its color has to be ""`);
     if (holes.length % 5) bad.push(`${wall} needs five numbers for each window or door`);
     else for (let k = 0; k < holes.length; k += 5) {
-      const [left, low, wide, high, kind] = holes.slice(k, k + 5), far = (left + wide / 2) / long;
-      if (!(whole(left, 0, Infinity) && whole(low, 0, 400) && whole(wide, 3, 400) && left + wide <= long + 1 && whole(high, 3, 99) && whole(kind, 0, 3))) bad.push(`window ${k / 5 + 1} on ${wall} doesn't fit on it`);
+      const [left, low, wide, high, kind] = holes.slice(k, k + 5), at = `window ${k / 5 + 1} on ${wall}`, far = (left + wide / 2) / long;
+      if (!(whole(left, 0, Infinity) && whole(low, 0, 400) && whole(wide, 3, 400) && left + wide <= long + 1 && whole(high, 3, 99) && whole(kind, 0, 6))) bad.push(`${at} doesn't fit on it`);
       // Five centimeters in front of it, there may be no other section of its building.
-      else if (own.some(({ top, ring }) => top * 5 > low + high / 2 && inside([ax + (bx - ax) * far + ((by - ay) / long) * 0.5, ay + (by - ay) * far - ((bx - ax) / long) * 0.5], cornersOf(ring)))) bad.push(`window ${k / 5 + 1} on ${wall} is hidden behind another section, so put it on that one`);
+      else if (own.some(({ top, ring }) => top * 5 > low + high / 2 && inside([ax + (bx - ax) * far + ((by - ay) / long) * 0.5, ay + (by - ay) * far - ((bx - ax) / long) * 0.5], cornersOf(ring)))) bad.push(`${at} is hidden behind another section, so put it on that one`);
+      if (isDoor(kind) && low > 9) bad.push(`${at} is a front door above the ground. Make a door to a balcony a window, so 0`);
+      for (let j = 0; j < k; j += 5) if (left < holes[j] + holes[j + 2] && holes[j] < left + wide && low < holes[j + 1] + holes[j + 3] && holes[j + 1] < low + high) bad.push(`${at} lies over window ${j / 5 + 1}, and both would flicker`);
     }
   });
   return bad;

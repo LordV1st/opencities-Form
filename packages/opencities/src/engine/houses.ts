@@ -4,7 +4,7 @@ import { cornersOf } from "./corners.ts";
 import { areaOf, BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import { modelGeometry } from "./models.ts";
-import { type Front, holeOf, holesOn, type Part, partGeometry, sideOf } from "./parts.ts";
+import { type Front, openingsOf, type Part, partGeometry, sideOf } from "./parts.ts";
 import { FACADE } from "./shaders.ts";
 import { numbersOf, type Rows } from "./squares.ts";
 
@@ -72,10 +72,7 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
       // A wall whose windows are known is drawn without any, and each of them stands on it on its own.
       const n = [(b.y - a.y) / len, (b.x - a.x) / len], real = fronts[id]?.find((f) => sideOf(flat, f) === i);
       wall(a.x, -a.y, b.x, -b.y, 0, h, n[0], n[1], from, to, 0, h, real ? [s, k + 4 * real[4], FACADE.punched, h] : about);
-      if (real) for (const hole of holesOn(real, a, b, under, ground, () => h)) {
-        const own = holeOf(n, about, ...hole);
-        for (const [x, y, z, u] of own.corners) put(x, z, -y, [n[0], 0, n[1]], u, z, own.about);
-      }
+      if (real) for (const face of openingsOf(real, a, b, about, under, ground, () => h)) for (const [x, y, up, u] of face.corners) put(x, up, -y, face.n, u, Math.max(0, up), face.about);
       bays = to;
     });
     // Most flat roofs sit a little below the top of the wall.
@@ -119,7 +116,7 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
 }
 
 /** What the paint of a shape has to know: whether it brings its own colors, whether it is a landmark's own model, and whether its bricks and tiles come from a picture. */
-export type Defines = { PAINT?: number; MODEL?: number; LAID?: number };
+export type Defines = { PAINT?: number; MODEL?: number; LAID?: number; /** Its front doors are known, so their shader draws them. */ DOORS?: number };
 /** Some of what stands on a square: how to make its shape, and which landmark it is, where it is one. */
 export type House = { make: () => THREE.BufferGeometry; defines: Defines; model?: number; /** No water is close to any of them. */ dry?: boolean };
 /** What all houses of a map share. */
@@ -163,9 +160,9 @@ export function plainOn(rows: Plain, { ground, glass, joinedFrom, stream }: Town
 }
 /** Everything on a square but its raised roads, in shapes that take a moment each, the ordinary houses first. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
 export function housesOn(rows: Rows, town: Town): House[] {
-  const { p, m = [], x = [], f } = rows, { ground, glass } = town, known = knownIn(rows), PAINT = 1;
+  const { p, m = [], x = [], f, w } = rows, { ground, glass } = town, known = knownIn(rows), PAINT = 1;
   return [
-    ...plainOn(plainIn(rows), town, () => f),
+    ...plainOn(plainIn(rows), town, () => f).map((house) => (f || w ? { ...house, defines: { ...house.defines, DOORS: 1 } } : house)),
     // These stand alone, so their detailed version can take their place.
     ...x.map(([model]) => { const simple = p.filter((r) => r[8] === model); return { make: () => partGeometry(simple, known, ground, glass), defines: { PAINT }, model }; }),
     ...m.map(([index, model]) => ({ make: () => modelGeometry([model], known, [index]), defines: { PAINT, MODEL: 1 }, model: index })),
