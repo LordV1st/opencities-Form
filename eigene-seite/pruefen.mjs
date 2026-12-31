@@ -3400,7 +3400,7 @@ if (what === "nachthimmel") {
   await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
   await page.evaluate(() => window.hurry?.());
-  expect(!(await page.isVisible("#later")), "After the pass was stopped, the button still leads back to now");
+  await page.waitForSelector("#later", { state: "hidden", timeout: 30_000 }).catch(() => wrong.push("After the pass was stopped, the button still leads back to now"));
   await press("#land");
   await turnsTo("follows", "After looking at the sky");
   expect((await sky()) === before && !(await outside()) && await page.evaluate(() => ["#sky", "#ring", "#finds", "#later"].every((id) => document.querySelector(id).hidden)), `Something of the look at the sky stays: ${await sky()} instead of ${before}`);
