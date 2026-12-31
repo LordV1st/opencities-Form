@@ -436,6 +436,12 @@
       "license": "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say",
       "url": "https://geoportal.kreis-warendorf.de/",
       "used": "The spots of three wind turbines that the register has kilometers away, and the height of two of them"
+    },
+    {
+      "name": "Booca All Sports",
+      "license": "CC-BY-4.0",
+      "url": "https://booca.org",
+      "used": "How the people on the pitch in Lette move. Some of it is from recordings of mocap.cs.cmu.edu, a database created with funding from NSF EIA-0196217"
     }
   ],
   "pits": [

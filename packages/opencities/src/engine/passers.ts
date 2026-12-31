@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { spotAt, wayOf, type Way } from "./bus-times.ts";
-import { crowdLater } from "./crowd.ts";
+import { crowdLater, FADES, FAR, LEAVES, LOADS, rgb, usualOf } from "./crowd.ts";
 import { rollOf } from "./facades.ts";
 import type { Ground } from "./hills.ts";
 import type { Figure } from "./people-pose.ts";
@@ -16,8 +16,6 @@ type Stands = readonly { x: number; z: number }[] | null;
 /** Those who take a way together, one beside the other, and how: when they set out, how fast they walk, how long they stay inside, and from which share of the usual crowd on they are out. */
 export type Party = { way: Way; /** Meters of free ground to each side of every piece of the way. */ room: number[]; who: { figure: number; beside: number; size: number; seed: number; child: boolean; top: Triple; legs: Triple; hair?: Triple }[]; starts: number; speed: number; stays: number; rank: number };
 
-/** Meters from the eye within which people are drawn, and within which they are loaded. */
-const FAR = 330, LOADS = 420;
 /** Who walks together, by the names of the figures. The ways take these in turn. */
 const TOGETHER = [["karin"], ["jan"], ["anna", "mia"], ["willi"], ["helga", "willi"], ["anna"], ["helga"], ["jan", "karin"], ["karin"], ["jan"], ["willi"], ["helga", "karin"]];
 /** Someone keeps this far to the right of their line, two people are this far apart, and half of someone is this wide. */
@@ -26,13 +24,10 @@ const RIGHT = 0.3, APART = 0.62, HALF = 0.25;
 export const NEEDS = RIGHT + APART + HALF;
 /** Meters over which someone turns up at a door, and over which their direction is taken. */
 const DOOR = 0.9, AHEAD = 0.7;
-/** Seconds that people take to go when a page puts something up in their way. */
-const FADES = 0.6;
 /** Meters ahead from which they step aside for someone in their way, how far away they stay from the edge of that one, how close they come before they wait, and how much shorter the other side must be for them to change their mind. */
 const SEES = 3, ROOM = 0.5, WAITS = 0.8, TURNS = 0.5;
 /** Meters a second at which they step aside at most, and how far to both sides they look for walls. */
 const ASIDE = 1.1, ALONG = 3;
-const rgb = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace).toArray() as Triple;
 const TOPS = ["#33475c", "#7c2f33", "#5d5f4a", "#2f4a3d", "#8a8f94", "#c9b48e", "#3b3d42", "#a9553f", "#5b6f86", "#6b4f63", "#d5d2ca", "#2b3447"].map(rgb), LEGS = ["#34435c", "#2b2d33", "#54524e", "#46597a", "#6d6354", "#3a3a40"].map(rgb), KID = ["#c0584a", "#3f7f93", "#d0a23c"].map(rgb);
 const pick = <T>(list: readonly T[], n: number) => list[Math.floor(rollOf(n, 9) * list.length)], { sin, cos, min, max, abs } = Math;
 
@@ -78,9 +73,9 @@ export const barred = (ways: readonly Way[], stands: readonly { x: number; z: nu
 
 /** People who stroll through the pedestrian streets. They are made up, and their shapes come only when someone looks at such a street from close by. */
 export function passersOf({ file, scene, ground, ...host }: Host) {
-  const group = new THREE.Group(), ways = file.ways.map(wayOf), { uNight, uStorm } = host.uniforms, /** Who goes out at all right now. That is settled while they are inside. */ out: boolean[] = [], steps: Step[] = [], /** Seconds that each party has waited for others. */ waited = ways.map(() => 0), /** How much of each party shows. Those in the way of what a page put up are gone until it is away again. */ there = ways.map(() => 1);
+  const group = new THREE.Group(), ways = file.ways.map(wayOf), /** Who goes out at all right now. That is settled while they are inside. */ out: boolean[] = [], steps: Step[] = [], /** Seconds that each party has waited for others. */ waited = ways.map(() => 0), /** How much of each party shows. Those in the way of what a page put up are gone until it is away again. */ there = ways.map(() => 1);
   const boxes = ways.map(({ x, y }) => { const high = Array.from(x, (e, i) => ground(e, -y[i])); return new THREE.Box3(new THREE.Vector3(min(...x), min(...high), -max(...y)), new THREE.Vector3(max(...x), max(...high), -min(...y))); });
-  const later = crowdLater({ shapes: () => import("./people/passers.ts"), close: () => import("./people/passers-close.ts"), sheets: () => (host.small ? import("./people/passers-small.ts") : import("./people/passers-large.ts")) }, { ...host, group, most: ways.length * 2 });
+  const later = crowdLater("passers", { ...host, group, most: ways.length * 2 });
   let clock = 0, parties: Party[] | null = null, /** What stood in the street last time, and the ways that it bars. */ stood: Stands = null, bars: boolean[] = [];
   scene.add(group);
   return {
@@ -91,11 +86,10 @@ export function passersOf({ file, scene, ground, ...host }: Host) {
       there.forEach((n, i) => { there[i] = max(0, min(1, n + (bars[i] ? -1 : 1) * (flow ? flow / FADES : 1))); });
       const away = boxes.map((b) => b.distanceToPoint(eye)), near = min(...away), crowd = later.here;
       group.visible = near < FAR;
-      if (near < LOADS) later.call();
+      if (near < LOADS) later.call(); else if (near > LEAVES && crowd) later.again();
       if (!crowd || !group.visible) return;
       parties ??= partiesOf(ways, file.room, crowd.figures);
-      // In the dark and in bad weather most people stay at home.
-      const usual = (1 - 0.8 * uNight.value) * (1 - 0.6 * uStorm.value);
+      const usual = usualOf(host.uniforms);
       crowd.begin(eye, look);
       parties.forEach((p, i) => {
         const now = partyAt(p, clock - waited[i]);

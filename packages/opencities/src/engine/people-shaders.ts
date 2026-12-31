@@ -4,7 +4,7 @@ import { fog, sunlight } from "./shaders.ts";
 /** The joints whose spots make the shadow: head, chest, hips, shoulders, elbows, wrists, knees, ankles and toes. */
 export const CASTS = [5, 3, 0, 7, 12, 8, 13, 9, 14, 17, 21, 18, 22, 19, 23];
 /** The shadow of someone on the ground: the head, the trunk and every limb, as lines with a width from one place in `CASTS` to another. */
-const LIMBS: [from: number, to: number, wide: number][] = [[0, 0, 0.105], [1, 2, 0.15], [3, 5, 0.055], [4, 6, 0.055], [5, 7, 0.045], [6, 8, 0.045], [2, 9, 0.09], [2, 10, 0.09], [9, 11, 0.06], [10, 12, 0.06], [11, 13, 0.05], [12, 14, 0.05]], FEET = [11, 12, 13, 14];
+const LIMBS: [from: number, to: number, wide: number][] = [[0, 0, 0.105], [1, 2, 0.15], [3, 5, 0.055], [4, 6, 0.055], [5, 7, 0.045], [6, 8, 0.045], [2, 9, 0.09], [2, 10, 0.09], [9, 11, 0.06], [10, 12, 0.06], [11, 13, 0.05], [12, 14, 0.05]], FEET = [11, 12, 13, 14], HIPS = 2;
 /** What the picture of everybody holds, one row for each: three numbers of four for each joint, and then where they are, how large, how much of them shows and how the ground rises to the east and south, their colors, and the spots of `CASTS`. */
 export const COLUMNS = NUMBERS / 4, SPOTS = COLUMNS + 5, WIDE = SPOTS + CASTS.length;
 /** How bright a top, trousers and hair are in the picture before they get their color, as in `site/scripts/art/people`. */
@@ -83,18 +83,29 @@ export const shadowVertex = /* glsl */ `
   vec3 fall(vec3 p, vec3 place, vec2 rise, vec2 slant) { float far = (p.y - place.y - dot(rise, p.xz - place.xz)) / max(1.0 + dot(rise, slant), 0.3); return vec3(p.xz + slant * far, far); }
   void main() {
     vec4 place = of(aWho, ${COLUMNS}), self = of(aWho, ${COLUMNS + 1});
-    // The head comes first, and is the highest.
-    vec2 slant = -uSun.xz / max(uSun.y, 0.25), far = fall(of(aWho, ${SPOTS}).xyz + vec3(0.0, 0.15, 0.0), place.xyz, self.zw, slant).xy - place.xz, way = length(far) > 0.01 ? normalize(far) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
-    vec2 at = place.xz + side * position.x * 0.9 + way * mix(-0.7, length(far) + 0.5, position.z);
+    // It starts below the hips, which can be meters away from where someone's movement starts. The head comes first in the list, and is the highest.
+    vec2 slant = -uSun.xz / max(uSun.y, 0.25), from = of(aWho, ${SPOTS + HIPS}).xz, far = fall(of(aWho, ${SPOTS}).xyz + vec3(0.0, 0.15, 0.0), place.xyz, self.zw, slant).xy - from, way = length(far) > 0.01 ? normalize(far) : vec2(0.0, 1.0), side = vec2(way.y, -way.x);
+    vec2 at = from + side * position.x * 0.9 + way * mix(-0.7, length(far) + 0.5, position.z);
     vec3 p; vWorld = vec3(at.x, place.y + 0.03 + dot(self.zw, at - place.xz), at.y);
     ${CASTS.map((_, i) => `p = fall(of(aWho, ${SPOTS + i}).xyz, place.xyz, self.zw, slant); ${[0, 1, 2].map((k) => `${packed(i * 3 + k)} = p.${"xyz"[k]};`).join(" ")}`).join("\n    ")}
     ${SHOW} = self.y;
     vec4 mv = viewMatrix * vec4(vWorld, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv;
   }`;
-export const shadowFragment = /* glsl */ `
+/** How any shadow lies on the ground: `dark` says how much of the sun something keeps away, and `near` how close above the ground it is, where it is dark without any sun too. */
+export const ink = /* glsl */ `
   ${fog}
   ${sunlight}
-  uniform float uStorm; varying vec3 vWorld; varying float vDist; flat varying vec4 vSpot[${FOURS}];
+  uniform float uStorm; varying vec3 vWorld; varying float vDist;
+  vec4 ink(float dark, float near, float show) {
+    float sun = dark * uDark * 1.25 * (1.0 - uStorm * 0.85);
+    #ifdef PHOTO
+    if (sun > 0.0) sun *= unblocked(vWorld, vec3(0.0, 1.0, 0.0));
+    #endif
+    return vec4(vec3(0.03, 0.035, 0.05), (1.0 - (1.0 - 0.5 * near) * (1.0 - min(0.6, sun))) * show * (1.0 - 0.35 * uNight) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)));
+  }`;
+export const shadowFragment = /* glsl */ `
+  ${ink}
+  flat varying vec4 vSpot[${FOURS}];
   float limb(vec3 p, vec3 q, float wide) {
     vec2 way = q.xy - p.xy, to = vWorld.xz - p.xy;
     float t = clamp(dot(to, way) / max(dot(way, way), 1e-5), 0.0, 1.0), soft = 0.012 + 0.03 * mix(p.z, q.z, t);
@@ -104,12 +115,6 @@ export const shadowFragment = /* glsl */ `
   void main() {
     float dark = 0.0; vec2 slant = -uSun.xz / max(uSun.y, 0.25);
     ${LIMBS.map(([a, b, r]) => `dark = max(dark, limb(${spot(a)}, ${spot(b)}, ${r.toFixed(3)}));`).join("\n    ")}
-    // Right below the feet it is dark without any sun too.
     float near = ${FEET.reduce((least, i) => `min(${least}, under(${spot(i)}, slant))`, "9.0")};
-    float sun = dark * uDark * 1.25 * (1.0 - uStorm * 0.85);
-    #ifdef PHOTO
-    if (sun > 0.0) sun *= unblocked(vWorld, vec3(0.0, 1.0, 0.0));
-    #endif
-    float a = 1.0 - (1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.26, near))) * (1.0 - min(0.6, sun));
-    gl_FragColor = vec4(vec3(0.03, 0.035, 0.05), a * ${SHOW} * (1.0 - 0.35 * uNight) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)));
+    gl_FragColor = ink(dark, 1.0 - smoothstep(0.02, 0.26, near), ${SHOW});
   }`;
