@@ -13,7 +13,7 @@ const within = ([from, , , until]: typeof LIE | typeof FALL) => ({ day, trees }:
 export const lyingOn = within(LIE), fallingOn = within(FALL);
 
 /** How close people come before leaves on the ground show one by one, in meters, and for how many trees in each picture the page looks up the ground around them. */
-const CLOSE = 300, STEPS = 150;
+const CLOSE = 150, STEPS = 150;
 /** The spots around a tree where the page knows the ground, with their number: its foot and the two rings. */
 const PATCH = { position: new THREE.Float32BufferAttribute([0, 0, 0, ...RINGS.flatMap(([x, y], i) => [x, y, i + 1])], 3), index: RINGS.slice(0, 8).flatMap((_, i) => { const next = (i + 1) % 8; return [0, i + 1, next + 1, i + 1, i + 9, next + 9, i + 1, next + 9, next + 1]; }) };
 /** What lies under the trees of one square: the shape for up close, once the page has worked it out, and how many trees it did so far. */
