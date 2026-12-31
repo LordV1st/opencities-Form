@@ -741,7 +741,9 @@ def tucked(o):
             stays[own] = (far.query(spots)[0].reshape(-1, len(parts)) < .045).any(1)
             for i in np.unique(tri[own]):
                 o.data.vertices[i].co -= Vector(normals[i]) * min(far.query(v[i])[0] * .4, .015)
-    less(o, stays)
+    # A face can have more than three corners.
+    keep = {t.polygon_index for t, one in zip(o.data.loop_triangles, stays) if one}
+    less(o, [f.index in keep for f in o.data.polygons])
 
 
 def outward(v, tri):
