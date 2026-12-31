@@ -1,33 +1,58 @@
 // What our own sensors measure right now: how high the water stands, what the weather is like and how wet the soil is. The numbers come only
 // while someone looks at the theme.
-import { link, number } from "../bau.js";
+import { link, number, wayOf } from "../bau.js";
 import { standing } from "../blick.js";
 import { age, clock } from "../laden.js";
-import { centimeters, degreesIn, GAUGES, mainIn, mainOf, millimeters, percentOf, signOf, SPAN, STALE, trendOf, windIn } from "../pegel.js";
-import { BLUE, sensors, valueOf } from "../sensoren.js";
+import { centimeters, degreesIn, GAUGES, mainIn, mainOf, millimeters, percentOf, signOf, SPAN, STALE, trendOf, valuesOf } from "../pegel.js";
+import { BLUE, iconOf, sensors, valueOf } from "../sensoren.js";
 
 /** How tall and how wide the sign of a place is, in meters, and how often the end of the line moves on, in milliseconds. */
 const TALL = 2.2, WIDE = 0.8, STEP = 300_000, EXAMPLE = "Beispielwerte, nicht gemessen.", GAPS = "Zeitweise konnte der Sensor nichts messen.", { readings } = sensors;
 /** Hears new numbers while the theme is on. */
 let tell = () => {};
 
-/** What stands on a sign: the number that matters most there. */
+/** What stands on a sign: the number that matters most there, and at a weather station the wind below it. */
 const onSign = ({ reading, example }) => {
-  const main = reading && mainOf(reading);
-  if (!main) return { text: "–" };
-  const words = reading.rose ? mainIn(reading) : `${main[1]} ${reading.word ?? ""}`.trim();
-  return { ...(!reading.rose && { number: Math.round(main[0]) }), text: example ? `${words}, Beispiel` : words };
+  const main = reading && mainOf(reading), all = reading && !reading.old ? valuesOf(reading) : [], marked = (words) => (example ? `${words}, Beispiel` : words);
+  if (!all.length) return { text: "–" };
+  if (reading.level === undefined) return { text: marked(all[0].text), ...(all.length > 1 && { below: all.at(-1).text }) };
+  return reading.rose ? { text: marked(mainIn(reading)) } : { number: Math.round(main[0]), text: marked(`${main[1]} ${reading.word}`.trim()) };
 };
 /** The small signs that keep their size, and the ones beside each place with its number while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
 const paint = (city) => { sensors.signs(city, "theme", true); return city.pillars({ list: readings().map((one) => ({ id: one.id, ...signOf(one), tall: TALL, wide: WIDE, color: BLUE, name: one.name, ...onSign(one) })) }); };
 
-/** The last day as a line, for the page and the card: the water, the soil or the wind. Nothing when a place has no number for it. */
-function curve({ kind, reading, example, now, full, stale = STALE }) {
-  const { wind, unit } = reading, shown = mainIn(reading) ?? "–", frame = { now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: stale, color: BLUE }, title = (old, words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words);
-  if (reading.filled !== undefined) return { ...frame, title: title(reading.old, reading.word), shown, unit: "%", scale: [0, 100], points: reading.day.map(([t, n]) => [t, n === null ? null : percentOf(n, full)]) };
-  if (reading.level !== undefined) return { ...frame, title: title(reading.old, kind === "soil" ? "Wasser im Boden" : reading.rose ? reading.word : trendOf(reading)), shown, unit, points: reading.day };
-  return wind && { ...frame, title: title(wind.old, `Wind, Böen bis ${number(wind.gust)} km/h`), shown, unit: "km/h", points: wind.day };
+/** What every line of a place has: its end, how far it goes back and over which silence it goes on. */
+const frameOf = ({ now, stale = STALE }) => ({ now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: stale, color: BLUE });
+/** The words beside the number over a line. */
+const titled = ({ example }, old, words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words);
+/** The last day of the water or the soil as a line, for the page and the card. */
+function curve(one) {
+  const { kind, reading, full } = one, { unit, old, day } = reading, line = { ...frameOf(one), shown: mainIn(reading) ?? "–" };
+  if (reading.filled !== undefined) return { ...line, title: titled(one, old, reading.word), unit: "%", scale: [0, 100], points: day.map(([t, n]) => [t, n === null ? null : percentOf(n, full)]) };
+  return { ...line, title: titled(one, old, kind === "soil" ? "Wasser im Boden" : reading.rose ? reading.word : trendOf(reading)), unit, points: day };
 }
+/** The ends of a scale around some numbers, for lines that would look flat otherwise. Its middle is a whole number too. */
+const around = (points, step) => { const all = points.map(([, n]) => n), from = Math.floor(Math.min(...all) / step) * step; return [from, from + Math.max(1, Math.ceil((Math.max(...all) - from) / (2 * step))) * 2 * step]; };
+/** Everything that a weather station measures, what matters most first. Each has a `name`, its number with its unit as `value`, a `note` and its last day as `curve`. */
+function measured(one) {
+  const { air, rain, wind } = one.reading, frame = frameOf(one);
+  const it = (id, name, { old }, value, note, line) => ({ id, name, value: old ? "–" : value, note: old ? "kein Wert" : note, curve: { ...frame, shown: old ? "–" : value, ...line, title: titled(one, old, line.title) } });
+  const ofAir = (id, name, place, unit, { digits = 0, where = "", ...line } = {}) => {
+    const points = (air?.day ?? []).map(([t, all]) => [t, all[place]]).filter(([, n]) => n !== null), all = points.map(([, n]) => n), last = air?.day.at(-1)[1][place] ?? null, words = (n) => number(n, digits);
+    // One that the last message left out has no number of right now.
+    return points.length ? [it(id, name, { old: air.old || last === null }, `${words(last)} ${unit}`, "", { title: `${where}${words(Math.min(...all))} bis ${words(Math.max(...all))} ${unit} in 24 Stunden`, unit, digits, points, ...line, ...(line.step && { scale: around(points, line.step) }) })] : [];
+  };
+  return [
+    ...ofAir("temperature", "Temperatur", 0, "°C", { digits: 1, step: 5 }),
+    ...(rain ? [it("rain", "Regen", rain, rain.hour === null ? "–" : millimeters(rain.hour), "letzte Stunde", { shown: millimeters(rain.day), title: rain.since ? `seit ${clock(rain.since)} Uhr` : "in 24 Stunden", unit: "mm", digits: 1, bars: 3_600_000, scale: [0, around([[0, 0], ...rain.hours], 1)[1]], points: rain.hours })] : []),
+    ...(wind ? [{ ...it("wind", "Wind", wind, `${number(wind.speed)} km/h`, wind.speed < 1 ? "windstill" : `aus ${wayOf(wind.from)}`, { title: `Böen bis ${number(wind.gust)}, stärkste des Tages ${number(wind.most)} km/h`, unit: "km/h", points: wind.day }), ...(!wind.old && wind.speed >= 1 && { heading: wind.from + 180 }) }] : []),
+    ...ofAir("humidity", "Luftfeuchte", 1, "%", { scale: [0, 100] }),
+    ...ofAir("pressure", "Luftdruck", 2, "hPa", { where: "auf dieser Höhe, ", step: 5 }),
+    ...ofAir("sun", "Sonne", 3, "W/m²"),
+  ];
+}
+/** Which of them people look at. It stays for the next station, so that they can compare the two. */
+let looked = "temperature";
 /** Between which heights the water stood, or at which one. */
 const between = ({ low, high }) => { const [from, to] = [low, high].map(centimeters); return from === to ? `bei ${from}` : `zwischen ${from} und ${to}`; };
 const silent = ({ never }) => (sensors.state.loading ? "Die Messwerte werden abgefragt …" : sensors.state.failed ? "Die Messwerte lassen sich gerade nicht abrufen." : never ? "Noch kein Messwert." : "Seit einem Tag gibt es keinen brauchbaren Messwert.");
@@ -40,12 +65,10 @@ const warning = ({ kind }) => ({
 })[kind]();
 /** The numbers of a place in rows, for its card. */
 function rowsOf({ reading }) {
-  const { air, rain, wind } = reading, inUnit = (n) => `${number(n)} ${reading.unit}`;
-  if (reading.rose) return [["Schwankung", `${centimeters(reading.high - reading.low)} in dieser Zeit`], ["Wassertiefe", "nicht gemessen, die Zahl sagt nur, wie das Wasser gestiegen oder gefallen ist"], ...(reading.gaps ? [["Lücken", GAPS]] : [])];
-  if (reading.level !== undefined) return [...(reading.filled !== undefined && !reading.old ? [["Wasser", `${centimeters(reading.level)} hoch, rund ${number(reading.liters)} Liter`]] : []), ["Niedrigster", inUnit(reading.low)], ["Höchster", inUnit(reading.high)], ...(reading.gaps ? [["Lücken", GAPS]] : [])];
-  const known = (name, n, words) => (n === null ? [] : [[name, words]]);
-  // Rain of a day that isn't whole yet says since when it was counted.
-  return [...(!air ? [] : air.old ? [["Luft", "kein aktueller Wert"]] : [...known("Temperatur", air.degrees, degreesIn(air)), ...known("Luftfeuchte", air.humidity, `${number(air.humidity)} %`), ...known("Luftdruck", air.pressure, `${number(air.pressure)} hPa auf dieser Höhe`), ...known("Sonne", air.sun, `${number(air.sun)} Watt je Quadratmeter`)]), ...(wind ? [["Wind", wind.old ? "kein aktueller Wert" : windIn(wind)], ["Stärkste Bö", `${number(wind.most)} km/h in 24 Stunden`]] : []), ...(rain ? [["Regen", `${rain.old ? "kein aktueller Wert" : rain.hour === null ? "letzte Stunde unbekannt" : `${millimeters(rain.hour)} in der letzten Stunde`}, ${millimeters(rain.day)} ${rain.since ? `seit ${clock(rain.since)} Uhr` : "in 24 Stunden"}`]] : [])];
+  const inUnit = (n) => `${number(n)} ${reading.unit}`, gaps = reading.gaps ? [["Lücken", GAPS]] : [];
+  if (reading.level === undefined) return [];
+  if (reading.rose) return [["Schwankung", `${centimeters(reading.high - reading.low)} in dieser Zeit`], ["Wassertiefe", "nicht gemessen, die Zahl sagt nur, wie das Wasser gestiegen oder gefallen ist"], ...gaps];
+  return [...(reading.filled !== undefined && !reading.old ? [["Wasser", `${centimeters(reading.level)} hoch, rund ${number(reading.liters)} Liter`]] : []), ["Niedrigster", inUnit(reading.low)], ["Höchster", inUnit(reading.high)], ...gaps];
 }
 
 export const pegel = {
@@ -69,10 +92,10 @@ export const pegel = {
       ...rest,
     };
   },
-  card(id, city, { visit }) {
-    const one = readings().find((r) => r.id === id), { name, place, reading, example, now } = one;
+  card(id, city, { visit, refresh }) {
+    const one = readings().find((r) => r.id === id), { name, place, reading, example, now } = one, all = reading && reading.level === undefined ? measured(one) : [], shown = all.find((it) => it.id === looked) ?? all[0];
     return {
-      name, low: true, note: reading ? "" : silent(one), curve: reading && curve(one),
+      name, icon: iconOf(one), low: true, note: reading ? "" : silent(one), values: all.map((it) => ({ ...it, pressed: it === shown, press: () => { looked = it.id; refresh(); } })), curve: shown?.curve ?? (reading?.level === undefined ? undefined : curve(one)),
       rows: [["Ort", place], ...(reading ? [["Messung", example ? "erfunden, nur als Beispiel" : age(reading.at, now)], ...rowsOf(one)] : [])],
       // Whoever tapped the sign over the map may still be far away.
       more: city.gaze().goal.distance > 40 ? [{ name: "Heranzoomen", press: () => visit(id) }] : [],

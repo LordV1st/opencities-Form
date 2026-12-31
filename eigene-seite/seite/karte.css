@@ -504,6 +504,8 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .curve svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .curve path{stroke:var(--tint);stroke-width:2;vector-effect:non-scaling-stroke}
 .curve small{position:absolute;right:calc(100% + 6px);transform:translateY(-50%);font-size:12px;line-height:1;color:#6b4a43}
+.curve.fills path{fill:var(--tint);stroke-width:1}
+.curve.fills:not(.asked) i{display:none}
 .curve i{position:absolute;left:var(--at);width:12px;height:12px;margin:-6px;border:2px solid var(--cream);border-radius:50%;background:var(--tint);pointer-events:none}
 .curve.asked>div::before{content:"";position:absolute;left:var(--at);top:0;bottom:0;border-left:1px solid #6b4a43}
 .curve p{display:flex;justify-content:space-between;margin:0 0 0 30px}
@@ -532,6 +534,13 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
   .gauge:has(div>b) p{font-size:12px;white-space:nowrap}
 }
 @media (max-width:359px){.gauge{gap:8px}.gauge li{width:60px;font-size:12px}.gauge div>span{font-size:12px}}
+/* What one place measures. The one whose line shows below is gold, like everything that is chosen. */
+.values{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0}
+.values button{display:grid;align-content:start;gap:1px;width:100%;height:100%;padding:7px 8px 8px;line-height:1.2;text-align:left;color:var(--ink);background:#f3e3cb}
+.values button[aria-pressed=true]{background:var(--gold)}
+.values span,.values small{font-size:13px;font-weight:400;overflow-wrap:anywhere}
+.values strong{font-size:19px;color:inherit!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.values svg{width:14px;height:14px;margin-left:6px;vertical-align:-2px;fill:currentColor}
 .rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:15px}
 .rows dt{margin:0;font-weight:400;color:#6b4a43}
 .rows dd{font-weight:600}

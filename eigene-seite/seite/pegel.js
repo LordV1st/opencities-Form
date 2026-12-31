@@ -53,13 +53,15 @@ const sinceOf = ({ at, day }) => { const hours = Math.round((at - day.find(([, n
 export const percentOf = (level, full) => Math.round(Math.min(1, level / full) * 100);
 /** How full it is, and with how many liters, to the thousand. One that counts as full holds all of them. */
 const tankOf = (level, full, liters) => { const filled = percentOf(level, full); return { filled, liters: filled === 100 ? liters : Math.round((liters * level) / full / 1000) * 1000 }; };
-/** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when the sensor was silent for so long that nobody knows when the rain fell. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. Null without two numbers, because only the difference is rain. */
+/** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when the sensor was silent for so long that nobody knows when the rain fell. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. `hours` has the middle of each hour of the clock with rain or without, and what fell in it. Null without two numbers, because only the difference is rain. */
 function rainOf(list, now, tip) {
   const { day, old } = lastDay(list, now);
   if (day.length < 2) return null;
   const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => tenth(some.reduce((all, { mm }) => all + mm, 0));
-  const lately = fell.filter(({ t }) => t > now - HOUR), first = day[0][0];
-  return { old, hour: lately.length && lately[0].before >= now - STALE ? sum(lately) : null, day: sum(fell), since: first > now - SPAN + HOUR ? first : null };
+  const lately = fell.filter(({ t }) => t > now - HOUR), first = day[0][0], hours = new Map();
+  // What fell between two messages counts for the hour that lies in the middle of them.
+  for (const { t, before, mm } of fell) { const middle = (Math.floor((before + t) / 2 / HOUR) + 0.5) * HOUR; hours.set(middle, tenth((hours.get(middle) ?? 0) + mm)); }
+  return { old, hour: lately.length && lately[0].before >= now - STALE ? sum(lately) : null, day: sum(fell), since: first > now - SPAN + HOUR ? first : null, hours: [...hours] };
 }
 /** How the wind blows, in kilometers an hour, with its strongest gust of the day. `list` has `[time, [mean, gust, from where]]` in meters a second and degrees. Null without any number. */
 function windOf(list, now) {
@@ -71,7 +73,7 @@ function windOf(list, now) {
 /** What the air is like, from `[time, [degrees, percent of humidity, hectopascals, watts per square meter]]`. Null without any number. */
 function airOf(list, now) {
   const { day, old } = lastDay(list, now), [degrees, humidity, pressure, sun] = day.at(-1)?.[1] ?? [];
-  return day.length ? { old, degrees, humidity, pressure, sun } : null;
+  return day.length ? { old, degrees, humidity, pressure, sun, day } : null;
 }
 /** What a place says right now, with one `word` for what a number in percent is a part of, from the lists of all sensors, or null when none has a number of the last day. */
 export function readingOf(id, lists, now) {
@@ -87,10 +89,16 @@ export const degreesIn = ({ degrees }) => `${number(degrees, 1)} °C`;
 export const mainOf = ({ old, level, unit, filled, wind }) => (level === undefined ? (wind && !wind.old ? [wind.speed, "km/h"] : null) : old ? null : filled === undefined ? [level, unit] : [filled, "%"]);
 /** The same as words, such as "82 %", or "+3 cm" for a change. */
 export const mainIn = (it) => { const main = mainOf(it), n = main && (Math.round(main[0]) || 0); return main && `${it.rose && n > 0 ? "+" : ""}${number(n)} ${main[1]}`; };
-/** The numbers of right now in a few words, for a sign over the map. */
-export const briefly = (it) => { const main = mainIn(it), { air, rain } = it; return [air && !air.old && air.degrees !== null && degreesIn(air), main && [main, it.word].filter(Boolean).join(" "), rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · "); };
+/** What a place says right now, what matters most first. Where it measures several things, each has an `icon`, and that of the wind points to where it blows, in the compass direction `heading`. */
+export const valuesOf = (it) => {
+  const main = mainIn(it), { level, air, rain, wind } = it;
+  if (level !== undefined) return main ? [{ text: [main, it.word].filter(Boolean).join(" ") }] : [];
+  return [air && !air.old && air.degrees !== null && { icon: "i-heat", text: degreesIn(air) }, rain && !rain.old && rain.hour !== null && { icon: "i-rain", text: `${number(rain.hour, 1)} mm/h` }, main && { icon: "i-flow", text: main, heading: (wind.from + 180) % 360 }].filter(Boolean);
+};
+/** All of them in a few words, for a list. */
+export const briefly = (it) => valuesOf(it).map(({ text }) => text).join(" · ");
 /** The one of them that says the most, for the signs over the map. They are short, so that many fit beside each other. */
-export const shortly = (it) => (it.rose ? mainIn(it) : briefly(it).split(" · ")[0]);
+export const shortly = (it) => (it.rose ? mainIn(it) : valuesOf(it)[0]?.text) ?? "";
 /** Whether the water rises, in words, or nothing when nobody knows. */
 export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) < CALM ? "etwa gleich seit einer Stunde" : `${centimeters(Math.abs(change))} ${change > 0 ? "mehr" : "weniger"} als vor einer Stunde`);
 

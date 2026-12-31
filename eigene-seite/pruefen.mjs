@@ -2944,7 +2944,10 @@ if (what === "pegel") {
   await press("#back");
   await says(last, "After the way back from the pond");
   await open("weather");
-  await says("in der letzten Stunde", "The card of the rain and wind"); await says("km/h aus", "The card of the rain and wind"); await says("Stärkste Bö", "The card of the rain and wind"); await says("hPa auf dieser Höhe", "The card of the rain and wind");
+  // Each number of a station can be chosen, and then its last day shows below them.
+  for (const said of ["letzte Stunde", "aus ", "Luftfeuchte", "°C in 24 Stunden"]) await says(said, "The card of the weather");
+  const look = async (name, said) => { await page.evaluate((name) => [...document.querySelectorAll("#page .values button")].find((b) => b.textContent.startsWith(name)).click(), name); await says(said, `After a tap on ${name}`); expect((await page.evaluate(() => [...document.querySelectorAll("#page .values [aria-pressed=true]")].map((b) => b.querySelector("span").textContent).join())) === name, `${name} isn't the one that is chosen`); };
+  await look("Wind", "stärkste des Tages"); await shot(`${device}-wind`); await look("Luftdruck", "auf dieser Höhe"); await look("Regen", "in 24 Stunden"); await shot(`${device}-regen`); await look("Temperatur", "°C in 24 Stunden");
   await shot(`${device}-wetter`);
   await press("#back");
   await says(last, "After the way back");
