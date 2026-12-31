@@ -3,7 +3,7 @@ import { CONTRIBUTED, ROOF, WINDOWS } from "./data.ts";
 import { pairs } from "./facades.ts";
 import type { Ground } from "./hills.ts";
 import type { Part } from "./parts.ts";
-import { boxOf, squared } from "./water-shapes.ts";
+import { shared, squared } from "./water-shapes.ts";
 
 /** One piece of a house, in meters on the grid of its house: x to the right along the front, as seen from the street, and y into the house. The way that a roof slopes is an angle in degrees from the y axis toward the x axis. */
 export type DraftPart = [top: number, base: number, roof: keyof typeof ROOF, rise: number, turn: number, windows: keyof typeof WINDOWS, wall: string, roofColor: string, ...ring: number[]];
@@ -42,37 +42,25 @@ const PIECE = 3;
 /** After how many pieces of ground the page may answer in between. */
 const STEP = 40;
 
-/** The ground of a draft as one shape on the hills, in the order of the list. `aFloor` is what it is made of, which way its pattern runs, in radians, and a number between 0 and 1 of each piece's own. Pieces close to water, which `wet` knows, come last, and the first group of the shape holds all others. */
-export async function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly [number, number], ground: Ground, rest?: () => Promise<void>, wet?: Ground["wet"]) {
-  const position: number[] = [], floor: number[] = [], index: number[] = [], late: number[] = [];
-  // All pieces in a square of the grid go together, or one could end up under what it lies on.
-  const byWater = (piece: [number, number][]) => {
-    if (!wet) return false;
-    const [a, b, c, d] = boxOf(piece), x = x0 + Math.floor((a + c) / 2 / PIECE) * PIECE, z = z0 - Math.floor((b + d) / 2 / PIECE) * PIECE;
-    return wet(x, z - PIECE, x + PIECE, z);
-  };
+/** The ground of a draft as one shape on the hills, in the order of the list. `aFloor` is what it is made of, which way its pattern runs, in radians, and a number between 0 and 1 of each piece's own. */
+export async function groundOfDraft(floors: Draft["floors"], [x0, z0]: readonly [number, number], ground: Ground, rest?: () => Promise<void>) {
+  const position: number[] = [], floor: number[] = [], index: number[] = [];
   const cornersOf = (flat: number[]) => { const out: THREE.Vector2[] = []; for (let i = 0; i < flat.length; i += 2) out.push(new THREE.Vector2(flat[i], flat[i + 1])); return out; };
   for (const [i, { kind, turn, ring, holes = [] }] of floors.entries()) {
     if (i && i % STEP === 0) await rest?.();
-    const outline = cornersOf(ring), inner = holes.map(cornersOf), all = [outline, ...inner].flat(), own = [FLOORS.indexOf(kind), (turn * Math.PI) / 180, (i * 0.618034) % 1], known = new Map<number, number>();
-    /** The number of a corner. Pieces side by side share theirs, to a millimeter. */
-    const corner = ([east, north]: [number, number]) => {
-      const key = Math.round(east * 1000) * 1e8 + Math.round(north * 1000), [x, z] = [x0 + east, z0 - north];
-      let at = known.get(key);
-      if (at === undefined) { known.set(key, at = position.length / 3); position.push(x, ground(x, z) + 0.05, z); floor.push(...own); }
-      return at;
-    };
+    const outline = cornersOf(ring), inner = holes.map(cornersOf), all = [outline, ...inner].flat(), own = [FLOORS.indexOf(kind), (turn * Math.PI) / 180, (i * 0.618034) % 1];
+    // To a millimeter, because joints between slabs are narrow.
+    const corner = shared((east, north) => { const x = x0 + east, z = z0 - north; position.push(x, ground(x, z) + 0.05, z); floor.push(...own); return position.length / 3 - 1; }, 1000);
     for (const t of THREE.ShapeUtils.triangulateShape(outline, inner)) {
       for (const piece of squared(t.map((k): [number, number] => [all[k].x, all[k].y]), PIECE)) {
-        const at = piece.map(corner), to = byWater(piece) ? late : index;
-        for (let k = 2; k < at.length; k++) to.push(at[0], at[k - 1], at[k]);
+        const at = piece.map(corner);
+        for (let k = 2; k < at.length; k++) index.push(at[0], at[k - 1], at[k]);
       }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute("aFloor", new THREE.Float32BufferAttribute(floor, 3));
-  g.addGroup(0, index.length, 0);
-  g.setIndex(index.concat(late));
+  g.setIndex(index);
   return g;
 }

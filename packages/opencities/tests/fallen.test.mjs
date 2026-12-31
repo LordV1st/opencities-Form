@@ -5,7 +5,7 @@ import { FLYING, LONGEST, RINGS, RISE, ROUND } from "../src/engine/fallen-shader
 import { fallenOf, fallingOn, lyingOn } from "../src/engine/fallen.ts";
 import { leavesOn } from "../src/engine/seasons.ts";
 import { KINDS } from "../src/engine/tree-shaders.ts";
-import { LITTER, NEW_LAND } from "../src/engine/turns.ts";
+import { LITTER } from "../src/engine/turns.ts";
 
 const NAMES = ["oak", "lime", "maple", "young", "beech", "birch", "alder", "poplar", "larch"], on = (day) => leavesOn({ day });
 const kit = (small = false, heights) => {
@@ -72,7 +72,7 @@ test("leaves on the ground belong to the shadows of their square, and show only 
   assert.ok(litter.geometry === oaks.geometry && !litter.material.visible && !firs.children.length);
   fallen.show(on(320)); assert.ok(litter.material.visible);
   fallen.show(on(200)); assert.ok(!litter.material.visible);
-  assert.ok(litter.renderOrder === LITTER && LITTER > 5.5 && LITTER < 5.65 && LITTER < NEW_LAND.first[2], "after the ground and water, before standing crops and new ground");
+  assert.ok(litter.renderOrder === LITTER && LITTER > 5.5 && LITTER < 5.65, "after the ground and water, before standing crops, and new ground, which has 5.7");
 });
 
 test("up close the leaves on the ground follow it, a few trees in each picture", () => {
