@@ -1,3 +1,4 @@
+import { motionResolution } from "./motion-resolution.ts";
 import { meaning } from "./gesture.ts";
 import { carVertex } from "./shaders.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
@@ -580,17 +581,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let width = 1, height = 1, frame = 0, before = 0, visible = true;
   /** Someone wears a headset. It has its own pictures and its own clock, so the page's wait until `worn` ends. */
   let headset: Awaited<ReturnType<typeof wear>> | null = null, worn: XRSession | null = null;
+  const resolution = id === "de/oelde" && !still ? motionResolution() : null;
+  let fullRatio = 1;
+  const setResolution = (ratio: number) => {
+    renderer.setDrawingBufferSize(width, height, ratio);
+    city.scale.value = (height * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  };
   const resize = () => {
     if (worn) return;
     width = Math.max(1, box.clientWidth);
     height = Math.max(1, box.clientHeight);
-    const ratio = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
+    fullRatio = Math.min(devicePixelRatio, 2);
     camera.aspect = width / height;
     camera.fov = person || vehicle?.frame ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (person || vehicle?.frame) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
-    city.scale.value = (height * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    setResolution(fullRatio);
   };
   /** The ground's height around a spot, averaged so the view glides over hills instead of bouncing. */
   const level = (x: number, z: number, wide = 1) => [[0, 0], [250, 0], [-250, 0], [0, 250], [0, -250], [180, 180], [-180, 180], [180, -180], [-180, -180]].reduce((sum, [a, b]) => sum + groundAt(x + a * wide, z + b * wide), 0) / 9;
@@ -723,6 +728,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     else if (vehicle?.frame) chase(vehicle.frame);
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air); city.follow(camera.position, look, cam.distance); }
+    if (resolution && !worn) {
+      const ratio = resolution(camera, now, fullRatio);
+      if (ratio !== renderer.getPixelRatio()) setResolution(ratio);
+    }
     updateDemand();
     checkLanding();
     if (changedSquares) {
