@@ -68,7 +68,7 @@ async function open(head, folder, place) {
     if (rows.s) rows.p.push(...json(join(files, `${key}-small.json`)).p);
     Object.assign(known, rows.k);
     if (rows.m?.length) throw new Error(`${head.id} has 3D landmarks, which the shared map can't show yet`);
-    if (rows.f) throw new Error(`${head.id} has walls with real windows, which the shared map can't show yet`);
+    if (rows.f || rows.w) throw new Error(`${head.id} has walls with real windows, which the shared map can't show yet`);
     for (const r of rows.b) add("b", r[1], [r], two(r.slice(3)), r[2] / 2);
     for (const kind of ["p", "t"]) {
       const groups = new Map();

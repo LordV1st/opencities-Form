@@ -10,7 +10,9 @@ export type Coated = { mesh: THREE.Object3D; material: THREE.ShaderMaterial; bel
 /** Lays coats over the ground, for what is drawn on it and has no shape of its own, such as water after heavy rain or a color for every spot. The first of `paints` is drawn first. */
 export function coatsOver({ mesh, material, below }: Coated, paints: THREE.ShaderMaterial[], order: number) {
   // Where the ground is cut open, a coat ends as the ground does and lies on the floor of the opening instead. There it must not end, so it has a paint of its own that shares every number and picture.
-  const floors = below ? paints.map((paint) => Object.assign(paint.clone(), { uniforms: paint.uniforms })) : [];
+  // A clone would copy all of these first, and three.js can't do that with a picture that the graphics chip has drawn itself.
+  const twin = (paint: THREE.ShaderMaterial) => { const { uniforms } = paint; paint.uniforms = {}; const copy = paint.clone(); copy.uniforms = paint.uniforms = uniforms; return copy; };
+  const floors = below ? paints.map(twin) : [];
   if (below) for (const paint of paints) {
     const { defines: { PITS, PIT_BOXES }, uniforms: { uPit, uPitBox, uPitEnd } } = material;
     paint.defines = { ...paint.defines, PITS, PIT_BOXES }; Object.assign(paint.uniforms, { uPit, uPitBox, uPitEnd });

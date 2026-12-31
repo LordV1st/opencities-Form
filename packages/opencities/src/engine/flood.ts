@@ -1,17 +1,20 @@
 import * as THREE from "three";
-import { CLASS_STEP, FLOOD_SIZE, FLOOD_TILE, wholeBlock } from "./flood-format.mjs";
+import { FLOOD_FLOW, FLOOD_SIZE, FLOOD_TILE, pixelsAt, waterOf, wholeBlock } from "./flood-format.mjs";
 import { floodFragment, floodVertex } from "./flood-shaders.ts";
 import { COAT, type Coated, coatsOver } from "./coat.ts";
+import { noisePicture } from "./noise-picture.ts";
 import { bitmapOf, handOver } from "./pictures.ts";
 import { tilesAround, wrap } from "./sharp-format.mjs";
 
 /** The maps of heavy rain: the folder they are in, how far the pictures of the whole map reach from the center, in meters, and how many tiles there are each way from there. The site adds this to `place.json` when a place has a `flood.json`. */
 export type FloodMaps = { made: string; reach: number; tiles: number };
+/** What the maps say about the water at one spot, in their classes. They give no speed for shallow water. */
+export type Water = { depth: number; speed: number | null };
 type Uniforms = Record<string, THREE.IUniform>;
 type Host = {
   maps: FloodMaps; /** The folder with the pictures. */ base: string; renderer: THREE.WebGLRenderer; scene: THREE.Scene;
   /** The ground as it is drawn, whose shapes the water borrows. */ terrain: Coated;
-  defines: Record<string, number>; uniforms: Uniforms; /** On a phone. */ small: boolean; still: boolean; wake: () => void;
+  defines: Record<string, number>; uniforms: Uniforms; /** On a phone. */ small: boolean; still: boolean; /** Dots of the picture for each pixel of the page. */ dense: () => number; wake: () => void;
 };
 
 /** After everything solid in the city, and before the rain, the names and the lines over it. */
@@ -27,9 +30,9 @@ const NOWHERE = [1e9, 1e9, -1e9, -1e9] as const;
 
 /**
  * Water on the ground, as deep as the federal maps of heavy rain say. It rises from dry ground to the lighter rain and then to the heavier one.
- * It is one more coat over the shapes of the ground, lifted to the surface of the water, so it needs no shapes of its own and follows them when they get finer.
+ * Foam on it goes the way that the water does, about as fast. It is one more coat over the shapes of the ground, lifted to the surface of the water, so it needs no shapes of its own and follows them when they get finer.
  */
-export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, terrain, defines, uniforms, small, still, wake }: Host) {
+export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, terrain, defines, uniforms, small, still, dense, wake }: Host) {
   const stop = new AbortController(), wide = WIDE[small ? 0 : 1], step = FLOOD_TILE * FLOOD_SIZE;
   const get = async (name: string) => {
     const r = await fetch(`${base}/${name}.webp`, { signal: stop.signal });
@@ -47,15 +50,17 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
   };
   const sheets = () => Promise.all([sheet(`whole${small ? "-small" : ""}`, THREE.RGFormat, true), sheet("lift", THREE.RedFormat, false)]);
   const [first, height] = await sheets();
-  const near = new THREE.DataTexture(null, wide * FLOOD_TILE, wide * FLOOD_TILE, THREE.RGFormat);
-  Object.assign(near, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  // Only room for it. The tiles bring the pixels.
-  near.source.dataReady = false;
-  near.needsUpdate = true;
-  const uNow = { value: 0 }, uTime = { value: 0 }, uWhole = { value: first }, uLift = { value: height }, box = new THREE.Vector4(...NOWHERE);
+  /** Room for one part of the tiles around here, which bring the pixels. The number is how many of them each tile has along one side. */
+  const room = (tile: number, format: THREE.PixelFormat) => {
+    const t = Object.assign(new THREE.DataTexture(null, wide * tile, wide * tile, format), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+    t.source.dataReady = false;
+    return t;
+  };
+  const near = room(FLOOD_TILE, THREE.RGFormat), flows = room(FLOOD_FLOW.tile, THREE.RGBAFormat), noise = noisePicture();
+  const uNow = { value: 0 }, uTime = { value: 0 }, uDense = { value: 1 }, uWhole = { value: first }, uLift = { value: height }, box = new THREE.Vector4(...NOWHERE);
   const paint = new THREE.ShaderMaterial({
     defines, vertexShader: floodVertex, fragmentShader: floodFragment, ...COAT,
-    uniforms: { ...uniforms, uNow, uTime, uWhole, uLift, uNear: { value: near }, uReach: { value: reach }, uWide: { value: wide * step }, uBox: { value: box } },
+    uniforms: { ...uniforms, uNow, uTime, uDense, uWhole, uLift, uNear: { value: near }, uFlows: { value: flows }, uNoise: { value: noise }, uReach: { value: reach }, uWide: { value: wide * step }, uBox: { value: box } },
     // Laid over what is there. The picture itself stays solid, or the page would shine through the water.
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   }), { group, dress, dispose } = coatsOver(terrain, [paint], ORDER);
@@ -75,9 +80,11 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
     try {
       const image = await get(key);
       if (within(x, z)) {
-        const slot = slotOf(x, z), from = new THREE.Texture(image, undefined, undefined, undefined, undefined, undefined, THREE.RGFormat);
-        Object.assign(from, { flipY: false, generateMipmaps: false });
-        renderer.copyTextureToTexture(from, near, new THREE.Box2(new THREE.Vector2(0, 0), new THREE.Vector2(FLOOD_TILE, FLOOD_TILE)), new THREE.Vector2((slot % wide) * FLOOD_TILE, Math.floor(slot / wide) * FLOOD_TILE));
+        const slot = slotOf(x, z), from = Object.assign(new THREE.Texture(image), { flipY: false, generateMipmaps: false });
+        /** Copies a square of the tile, which begins that many rows down in it. */
+        const copy = (to: THREE.Texture, top: number, side: number) => renderer.copyTextureToTexture(from, to, new THREE.Box2(new THREE.Vector2(0, top), new THREE.Vector2(side, top + side)), new THREE.Vector2((slot % wide) * side, Math.floor(slot / wide) * side));
+        copy(near, 0, FLOOD_TILE);
+        copy(flows, FLOOD_TILE, FLOOD_FLOW.tile);
         slots[slot] = key;
         measure();
       }
@@ -108,20 +115,22 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
     rise(to: 0 | 1 | 2) { goal = to; if (still) uNow.value = to; wake(); },
     get chosen() { return chosen; },
     choose(spot: true | null) { chosen = spot; },
-    /** The class of the water at a spot with the rain that people chose, from 0 for less than 10 centimeters to 6. */
-    async at({ x, z }: { x: number; z: number }) {
+    /** The water at a spot with the rain that people chose: the class of its depth, from 0 for less than 10 centimeters to 6, and that of its speed, from 0 for less than 0.2 m/s to 4, or null below 10 centimeters. */
+    async at({ x, z }: { x: number; z: number }): Promise<Water> {
       const tile = [Math.floor(x / step), Math.floor(z / step)], rain = goal;
-      if (!rain || !exists(tile[0], tile[1])) return 0;
-      const image = await get(tile.join("_")), dot = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
-      dot.drawImage(image, -Math.floor((x - tile[0] * step) / FLOOD_SIZE), -Math.floor((z - tile[1] * step) / FLOOD_SIZE));
+      if (!rain || !exists(tile[0], tile[1])) return { depth: 0, speed: null };
+      const image = await get(tile.join("_")), two = Object.assign(document.createElement("canvas"), { width: 2, height: 1 }).getContext("2d")!;
+      pixelsAt(x - tile[0] * step, z - tile[1] * step).forEach(([px, pz], i) => two.drawImage(image, px, pz, 1, 1, i, 0, 1, 1));
       image.close();
-      return Math.round(dot.getImageData(0, 0, 1, 1).data[rain - 1] / CLASS_STEP);
+      const said = two.getImageData(0, 0, 2, 1).data;
+      return waterOf(said, said.subarray(4), rain);
     },
     /** `dt` runs always, and `flow` only while the city moves. `x` and `z` are where people look. It gives false once the ground is dry again, and then nothing of this is needed any more. */
     step(dt: number, flow: number, x: number, z: number) {
       const now = uNow.value;
       uNow.value += Math.sign(goal - now) * Math.min(Math.abs(goal - now), dt / RISE);
       uTime.value += flow;
+      uDense.value = dense();
       group.visible = uNow.value > 0;
       if (group.visible) { follow({ x, z }); dress(); }
       return group.visible || goal > 0;
@@ -131,7 +140,7 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
       slots.fill(null);
       full = false;
       measure();
-      near.needsUpdate = true;
+      for (const t of [near, flows, noise]) t.needsUpdate = true;
       for (let wait = AGAIN[0]; !stop.signal.aborted; wait = Math.min(AGAIN[1], wait * 2)) try {
         const [next, lift] = await sheets();
         uWhole.value.dispose(); uLift.value.dispose();
@@ -140,7 +149,7 @@ export async function floodOf({ maps: { reach, tiles }, base, renderer, scene, t
       } catch { await new Promise((done) => setTimeout(done, wait)); }
     },
     status: () => ({ now: uNow.value, tiles: slots.filter(Boolean).length, full }),
-    dispose() { stop.abort(); dispose(); near.dispose(); uWhole.value.dispose(); uLift.value.dispose(); },
+    dispose() { stop.abort(); dispose(); near.dispose(); flows.dispose(); noise.dispose(); uWhole.value.dispose(); uLift.value.dispose(); },
   };
 }
 export type Flood = Awaited<ReturnType<typeof floodOf>>;

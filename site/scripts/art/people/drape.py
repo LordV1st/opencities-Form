@@ -11,6 +11,8 @@ CLOTH = {
     "trousers": dict(frames=50, wide=.04, stretch=30, bend=60, keeps=0),
     "coat": dict(frames=45, wide=.01, stretch=40, bend=200, keeps=.06),
 }
+#: Trousers that end above the knee are cut wider.
+SHORT = CLOTH["trousers"] | dict(wide=.10)
 #: Sleeves bend more easily than the trunk of a coat with its pockets.
 SLEEVES = 60
 #: How wide the picture of the folds is.
@@ -107,17 +109,17 @@ def folds(o):
     return np.where(face >= 0, out[..., 0], 1)
 
 
-def drape(made, J, buttoned):
-    """Lets the coat and the trousers fall that are among `made`, and gives the light of their folds. `buttoned` says that the coat is a shirt that is closed in front."""
+def drape(made, J, buttoned, short=False):
+    """Lets the coat and the trousers fall that are among `made`, and gives the light of their folds. `buttoned` says that the coat is a shirt that is closed in front, and `short` that the trousers end above the knee."""
     how, parts = standing(J), {kind: o for o, kind, _ in made}
-    solid = [parts[k] for k in ("skin", "shoes", "shirt", "trousers", "coat", "button") if k in parts]
+    solid = [parts[k] for k in ("skin", "shoes", "socks", "shirt", "trousers", "coat", "button") if k in parts]
     for o in solid:
         pose(o, how)
     firm(parts["skin"]), firm(parts["shoes"])
     v = finer(parts["trousers"])
     # Dungarees reach higher than the waist, and all of that hangs from the shoulders.
     waist = min(v[:, 2].max(), J["spine_01"][2] + .04)
-    went = [fall(parts["trousers"], smooth(waist - .10, waist - .04, v[:, 2]), np.zeros(len(v)), **CLOTH["trousers"])]
+    went = [fall(parts["trousers"], smooth(waist - .10, waist - .04, v[:, 2]), np.zeros(len(v)), **(SHORT if short else CLOTH["trousers"]))]
     firm(parts["trousers"])
     if "shirt" in parts:
         firm(parts["shirt"])

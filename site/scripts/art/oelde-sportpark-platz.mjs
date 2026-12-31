@@ -3,7 +3,7 @@
 // Run with: node site/scripts/art/oelde-sportpark-platz.mjs, or name some parts: node site/scripts/art/oelde-sportpark-platz.mjs platz tennis huette terrasse
 import { BRICK, DULL, METAL, PAINT, STONE } from "./oelde-park-kit.mjs";
 import { arc, disc, LOOK, putYard, rect, turned, wire } from "./oelde-schulhof-kit.mjs";
-import { BRICK as BRICKS, CLUB, SPORTPARK, trim } from "./oelde-sportpark-lette.mjs";
+import { BRICK as BRICKS, CLUB, PITCH, SPORTPARK, trim } from "./oelde-sportpark-lette.mjs";
 
 const { ceil, hypot, max, round, sin } = Math;
 const MAST = [METAL, "#a9aeb0"], DARK = [METAL, "#3b4246"], ALU = [METAL, "#c3c8ca"], LINE = [PAINT, "#f1f2ee"], CLAYLINE = [PAINT, "#efe9e2"], MINT = [PAINT, "#a9cdbd"], CLUBGREEN = [PAINT, "#1f7a4d"], TABLE = [DULL, "#c9a56c"], PALE = [STONE, "#cfcac2"], VERGE = [PAINT, "#efefea"], FENCE = "#3e4549", NET = "#eef1f0";
@@ -39,12 +39,12 @@ function platz(Y, light) {
   if (light) return;
   // The turf and its lines.
   Y.area(LOOK.turf, rect(-33.3, -53.5, 34.9, 54), 0.03);
-  const S = (list) => Y.stripe(LINE, list, 0.12, LINES), [L, R, M] = [-31.2, 32.8, 0.8];
+  const S = (list) => Y.stripe(LINE, list, 0.12, LINES), { left: L, right: R, middle: M } = PITCH;
   S([[L, -50], [R, -50], [R, 50], [L, 50], [L, -50]]); S([[L, 0], [R, 0]]); Y.ringed(LINE, M, 0, 9.15, 0.12, LINES, 56); Y.area(LINE, disc(M, 0, 0.14, 10), LINES);
   for (const k of [-1, 1]) {
     for (const [w, d] of [[20.16, 33.5], [9.16, 44.5]]) S([[M - w, 50 * k], [M - w, d * k], [M + w, d * k], [M + w, 50 * k]]); Y.area(LINE, disc(M, 39 * k, 0.14, 10), LINES);
     S(arc(M, 39 * k, 9.15, -90 * k - 53, -90 * k + 53, 18)); for (const [x, mid] of [[L, -45 * k], [R, 180 + 45 * k]]) S(arc(x, 50 * k, 1, mid - 45, mid + 45, 6));
-    Y.goal(M, 50.05 * k, k > 0 ? 0 : 180, GOAL); for (const x of [L, R]) { Y.rod(LOOK.yellow, [[x, 50 * k, 0], [x, 50 * k, 1.5]], 0.018, { sides: 5 }); Y.box(CLUBGREEN, turned(x, 50 * k, 30), [0.02, -0.006, 1.15], [0.42, 0.006, 1.48]); }
+    Y.goal(M, PITCH.goal * k, k > 0 ? 0 : 180, GOAL); for (const x of [L, R]) { Y.rod(LOOK.yellow, [[x, 50 * k, 0], [x, 50 * k, 1.5]], 0.018, { sides: 5 }); Y.box(CLUBGREEN, turned(x, 50 * k, 30), [0.02, -0.006, 1.15], [0.42, 0.006, 1.48]); }
   }
   // Paving on all sides, with a curb toward the turf.
   Y.area(LOOK.slabs, [[34.9, -56], [37.1, -56], [37.1, 13.8], [37.1, 48], [44, 48], [44, 55], [34.9, 58], [-33.5, 58], [-34, 54], [34.9, 54]], 0.035); Y.area(LOOK.slabs, rect(-34.1, -55, -33.3, 54), 0.035); Y.area(LOOK.slabs, rect(-33.3, -55, 34.9, -53.5), 0.035);

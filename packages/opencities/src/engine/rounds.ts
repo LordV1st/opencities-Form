@@ -114,7 +114,7 @@ export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defin
     fleet.put(kind, poseAt(at.x + sin(at.turn) * ahead, lift, at.y + cos(at.turn) * ahead, at.turn, { pitch, ...more }), false, 0, shade);
   };
   /** The crew. They come when someone gets near a cart for the first time, and without them the carts go on alone. */
-  const crew = crowdLater({ shapes: () => import("./people/crew.ts"), close: () => import("./people/crew-close.ts"), sheets: () => (small ? import("./people/crew-small.ts") : import("./people/crew-large.ts")) }, { renderer, group: onRoad, uniforms, defines, small, scale, most: 24, wake });
+  const crew = crowdLater("crew", { renderer, group: onRoad, uniforms, defines, small, scale, most: 24, wake });
   /** One of the crew. They breathe by the clock of the tours, so that they hold still together with the carts. */
   const person = (at: Place, up: number, who: number, act: Partial<Act>, show = 1, shade = true) => crew.here?.put({ who, x: at.x, y: up, z: -at.y, turn: PI - at.turn, size: 1, show, shade, gone: 0, walk: 0, time: clock, seed: 0.2 + who * 0.4, ...act });
   /** A hand at a spot that is counted like the place of someone who stands `up` high, `high` over the same zero as `up`. */
