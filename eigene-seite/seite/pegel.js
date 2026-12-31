@@ -1,38 +1,80 @@
-// The gauges in the waters of Oelde: where they are, and what their numbers say in words. Works without the page, so it can be
-// tested.
-import { number } from "./bau.js";
+// What our own sensors measure: where they are, and what their numbers say in words. Works without the page, so it can be tested.
+import { number, wayOf } from "./bau.js";
 
 const HOUR = 3_600_000;
 /** How far back the numbers go, in milliseconds. */
 export const SPAN = 24 * HOUR;
-/** A number older than this doesn't say how high the water stands now, in milliseconds. The sensor speaks once an hour, and about every second message got lost on the way in December 2026. */
-export const STALE = 4 * HOUR;
+/** A number older than this doesn't say how it is now, in milliseconds, unless a gauge has a time of its own in `stale`. Most sensors speak every ten or twenty minutes. */
+export const STALE = 1.5 * HOUR;
 /** Water that changed by less than this within an hour stays as it is, in centimeters. Waves alone move it by one. */
 const CALM = 2;
+/** A rain gauge counts up to 4095 and begins again. More than `JUMP` between two messages is no rain, but a new battery or a new device. */
+const ROUND = 4096, JUMP = 500;
 
-/** Where the cistern lies in front of the Axtbach-Arena, from an arrow that its operator drew on a picture of the map, so by some 3 m wrong. */
-const CISTERN = [51.82753, 8.15605];
-/** Each gauge by its id. `at` is where it measures, and `sign` where the map puts up a sign for it, on the bank. `tank` is for one that nobody needs to fear a flood from. */
+/**
+ * Each place where something is measured, by its id. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `sign` moves the sign.
+ *   kind   "stream", "tank" for one that nobody needs to fear a flood from, or "weather" for rain and wind. Then `rain` and `wind` are the ids of its two sensors, and `tip` is how many millimeters of rain one tip of the bucket stands for
+ *   stale  after how long its number is too old. The one in the stream speaks once an hour, and about every second message got lost on the way in December 2026
+ * Where the cistern lies comes from an arrow that its operator drew on a picture of the map, so it is by some 3 m wrong.
+ */
 export const GAUGES = {
-  "klipp-klapp": { name: "Axtbach am Klipp Klapp", place: "Vier-Jahreszeiten-Park", at: [51.81832, 8.1434], sign: { at: [51.81834, 8.14334], facing: 180 } },
-  zisterne: { name: "Zisterne an der Axtbach-Arena", place: "Unter der Erde vor der Halle", tank: true, at: CISTERN, sign: { at: CISTERN, facing: 165 } },
+  "klipp-klapp": { kind: "stream", stale: 4 * HOUR, name: "Axtbach am Klipp Klapp", place: "Vier-Jahreszeiten-Park", at: [51.81832, 8.1434], sign: [51.81834, 8.14334], facing: 180 },
+  zisterne: { kind: "tank", name: "Zisterne an der Axtbach-Arena", place: "Unter der Erde vor der Halle", at: [51.82753, 8.15605], facing: 165 },
+  "wetter-1": { kind: "weather", rain: "regen-1", wind: "wind-1", tip: 0.2, name: "Wetterstation Feuerwehr", place: "Auf dem Dach der Feuerwehr, Standort auf der Karte vorläufig", at: [51.82202, 8.10788], facing: 180 },
+  "wetter-2": { kind: "weather", rain: "regen-2", wind: "wind-2", tip: 0.2, name: "Wetterstation im Park", place: "Vier-Jahreszeiten-Park, Standort auf der Karte vorläufig", at: [51.8175, 8.1425], facing: 180 },
 };
+/** Where the sign of a place stands. */
+export const signOf = ({ at, sign = at, facing }) => ({ at: sign, facing });
+/** The ids of all sensors of a place, as live/pegel.js calls them. */
+export const sensorsOf = (id) => { const { rain, wind } = GAUGES[id]; return rain ? [rain, wind] : [id]; };
 
-export const centimeters = (n) => `${number(n)} cm`;
-/** What the numbers of a gauge say: the last one with its time, how it changed within an hour, and the lowest and the highest. `old` means that nobody knows how high the water is now, because the last number is from long ago or the sensor has not been able to measure since. `gaps` means that it could not for some of the day, so the water may have been lower than `low` or higher than `high`. Null without any number. `list` has `[time, centimeters]`, the oldest first, with null from when on it could not measure. */
-export function readingOf(list, now) {
-  const day = (list ?? []).filter(([t]) => t > now - SPAN), heights = day.filter(([, n]) => n !== null), last = heights.at(-1);
+export const centimeters = (n) => `${number(n)} cm`, millimeters = (n) => `${number(n, 1)} mm`;
+const KMH = 3.6;
+/** The entries of the last day, and whether the last one is too old. */
+const lastDay = (list, now, stale = STALE) => { const day = (list ?? []).filter(([t]) => t > now - SPAN), at = day.at(-1)?.[0]; return { day, old: !(now - at <= stale) }; };
+
+/** What the numbers of a water gauge say: the last one with its time, how it changed within an hour, and the lowest and the highest. `old` means that nobody knows how high the water is now, because the last number is from long ago or the sensor has not been able to measure since. `gaps` means that it could not for some of the day, so the water may have been lower than `low` or higher than `high`. Null without any number. `list` has `[time, centimeters]`, the oldest first, with null from when on it could not measure. */
+function waterOf(list, now, stale) {
+  const { day, old } = lastDay(list, now, stale), heights = day.filter(([, n]) => n !== null), last = heights.at(-1);
   if (!last) return null;
   const [at, level] = last, levels = heights.map(([, n]) => n);
   // The number that lies closest to an hour before, if there is one.
   const [before] = heights.filter(([t]) => Math.abs(at - HOUR - t) < HOUR / 2).sort(([a], [b]) => Math.abs(at - HOUR - a) - Math.abs(at - HOUR - b));
-  return { at, level, day, old: now - at > STALE || last !== day.at(-1), gaps: heights.length < day.length, change: before ? level - before[1] : null, low: Math.min(...levels), high: Math.max(...levels) };
+  return { at, level, day, old: old || last !== day.at(-1), gaps: heights.length < day.length, change: before ? level - before[1] : null, low: Math.min(...levels), high: Math.max(...levels) };
 }
+/** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when the sensor was silent for so long that nobody knows when the rain fell. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. Null without two numbers, because only the difference is rain. */
+function rainOf(list, now, tip) {
+  const { day, old } = lastDay(list, now);
+  if (day.length < 2) return null;
+  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => Math.round(some.reduce((all, { mm }) => all + mm, 0) * 10) / 10;
+  const lately = fell.filter(({ t }) => t > now - HOUR), first = day[0][0];
+  return { old, hour: lately.length && lately[0].before >= now - STALE ? sum(lately) : null, day: sum(fell), since: first > now - SPAN + HOUR ? first : null };
+}
+/** How the wind blows, in kilometers an hour, with its strongest gust of the day. `list` has `[time, [mean, gust, from where]]` in meters a second and degrees. Null without any number. */
+function windOf(list, now) {
+  const { day, old } = lastDay(list, now);
+  if (!day.length) return null;
+  const [mean, gust, from] = day.at(-1)[1];
+  return { old, speed: Math.round(mean * KMH), gust: Math.round(gust * KMH), from, most: Math.round(Math.max(...day.map(([, w]) => w[1])) * KMH), day: day.map(([t, [n]]) => [t, Math.round(n * KMH)]) };
+}
+/** What a place says right now, from the lists of all sensors, or null when none has a number of the last day. */
+export function readingOf(id, lists, now) {
+  const { kind, stale, rain: rains, wind: winds, tip } = GAUGES[id];
+  if (kind !== "weather") return waterOf(lists[id], now, stale);
+  const rain = rainOf(lists[rains], now, tip), wind = windOf(lists[winds], now), at = Math.max(...[rains, winds].map((s) => lists[s]?.at(-1)?.[0] ?? 0));
+  return rain || wind ? { at, old: (rain?.old ?? true) && (wind?.old ?? true), rain, wind } : null;
+}
+/** How the wind blows, in words. */
+export const windIn = ({ speed, from }) => (speed < 1 ? "windstill" : `${number(speed)} km/h aus ${wayOf(from)}`);
+/** The numbers of right now in a few words, for a sign over the map. */
+export const briefly = ({ level, rain, wind }) => (level === undefined ? [wind && !wind.old && `${number(wind.speed)} km/h`, rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · ") : centimeters(level));
 /** Whether the water rises, in words, or nothing when nobody knows. */
 export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) < CALM ? "etwa gleich seit einer Stunde" : `${centimeters(Math.abs(change))} ${change > 0 ? "mehr" : "weniger"} als vor einer Stunde`);
 
-/** Made-up numbers for a draft of the page, one every ten minutes: calm water, then rain in the night. Whoever shows them has to say so. */
-export const exampleAt = (now) => {
-  const step = 600_000, last = Math.floor(now / step) * step;
-  return Array.from({ length: 144 }, (_, i) => { const h = i / 6, rain = h < 9 ? 0 : h < 12 ? ((h - 9) / 3) ** 2 : Math.exp((12 - h) / 5); return [last - (143 - i) * step, Math.round(136 + 27 * rain + Math.sin(i * 1.7) * 0.7)]; });
-};
+/** Made-up numbers of all sensors for a draft of the page: calm water, then rain and wind in the night. Whoever shows them has to say so. */
+export function exampleAt(now) {
+  const step = 600_000, last = Math.floor(now / step) * step, made = (of) => Array.from({ length: 144 }, (_, i) => [last - (143 - i) * step, of(i / 6, i)]);
+  const water = made((h, i) => Math.round(136 + 27 * (h < 9 ? 0 : h < 12 ? ((h - 9) / 3) ** 2 : Math.exp((12 - h) / 5)) + Math.sin(i * 1.7) * 0.7));
+  const rain = made((h) => Math.round(4080 + 40 * Math.min(1, Math.max(0, (h - 9) / 3))) % ROUND), wind = made((h, i) => { const mean = 2 + 3 * Math.exp(-(((h - 11) / 3) ** 2)) + Math.sin(i * 1.3) * 0.4; return [mean, mean * 1.7, 250 + Math.round(Math.sin(i) * 15)]; });
+  return Object.fromEntries(Object.entries(GAUGES).flatMap(([id, { rain: r, wind: w }]) => (r ? [[r, rain], [w, wind]] : [[id, water]])));
+}

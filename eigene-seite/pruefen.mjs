@@ -125,7 +125,7 @@ import { SIGHTS } from "./seite/ziele.js";
 import { stepAt } from "./seite/ziehen.js";
 import { GAUGE_PASSWORD, PASSWORD, serve } from "./zeigen.mjs";
 import { DEVICES, keyOf as gaugeKey } from "./live/pegel.js";
-import { exampleAt, GAUGES } from "./seite/pegel.js";
+import { exampleAt, GAUGES, signOf } from "./seite/pegel.js";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
@@ -2875,7 +2875,7 @@ if (what === "bauland") {
 }
 
 if (what === "pegel") {
-  const device = process.env.GERAET ?? "handy", id = "klipp-klapp", { sign } = GAUGES[id], { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
+  const device = process.env.GERAET ?? "handy", id = "klipp-klapp", sign = signOf(GAUGES[id]), { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
   page.on("request", (r) => { if (/\/(live\/pegel|pillars-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
   // First everything is real: a message comes in as from the network, and the page asks our own program.
   const send = (level, password = GAUGE_PASSWORD) => fetch(`${home}/post/pegel`, { method: "POST", headers: { Authorization: gaugeKey(password) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { decoded_payload: { Water_deep_cm: level } } }) });
@@ -2911,24 +2911,31 @@ if (what === "pegel") {
   await named("Heranzoomen");
   await page.waitForFunction(() => window.oelde.gaze().goal.distance < 40, null, { timeout: 30_000 }).catch(() => wrong.push("The card of the sensor doesn't lead there"));
   // Without the theme and the button, nothing would keep the card up to date, so it closes.
-  await page.evaluate(() => document.querySelector("#chips [aria-label='Wasserstand ausschalten']")?.click()); await lookFrom(2000, 0.6);
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Messstellen ausschalten']")?.click()); await lookFrom(2000, 0.6);
   await tapSign(); await says("Niedrigster", "After a tap without the theme");
   await page.evaluate(() => document.querySelector("#sensors").click());
   await signed(false, "After the button was pressed again");
   expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#page").innerText))), "The card of the sensor stays open although nothing updates it any more");
-  await theme("Wasserstand");
+  await theme("Messstellen");
   await says("43 cm", "After the first message");
   expect(!/Beispiel/.test(await words()), "A real value is called an example");
   expect((await page.evaluate(() => document.querySelectorAll("#page .curve").length)) === 1, "The page has no line for the last day");
   // From here on the answers are made up: a whole day, an old one, an empty one and none.
   let data = null;
   await page.route("**/live/pegel", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 1, keep: data ? 900 : 0, failed: !data, data } }));
-  data = { [id]: exampleAt(Date.now()) };
+  data = exampleAt(Date.now());
   const last = `${data[id].at(-1)[1]} cm`;
   await says(last, "With a whole day");
   await says("In den letzten 24 Stunden", "With a whole day");
   expect(await page.evaluate(() => [...document.querySelectorAll("#page a")].some((a) => a.hostname === "www.hochwasserportal.nrw")), "The link to the official gauges is missing");
   expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
+  // The list leads to a place with rain and wind, and back.
+  const weather = Object.values(GAUGES).find((g) => g.kind === "weather");
+  await page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), weather.name);
+  await says("in der letzten Stunde", "The card of the rain and wind"); await says("km/h aus", "The card of the rain and wind"); await says("Stärkste Bö", "The card of the rain and wind");
+  await shot(`${device}-wetter`);
+  await press("#back");
+  await says(last, "After the way back");
   await calm();
   await shot(device);
   // A finger on the line tells the value of another time.
@@ -2950,29 +2957,29 @@ if (what === "pegel") {
   await press("#back");
   await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all[0], spot = window.oelde.inFront(x, z, tall * 0.7); window.oelde.tap(spot.x, spot.y); });
   await says("Niedrigster", "After a tap on the sign");
-  data = { [id]: exampleAt(Date.now() - 5 * HOUR) };
+  data = exampleAt(Date.now() - 5 * HOUR);
   await says("Kein aktueller Wert", "With an old value");
   await shot(`${device}-alt`);
   // A probe that lies dry can't measure, so the number from before no longer holds.
-  data = { [id]: exampleAt(Date.now()) };
+  data = exampleAt(Date.now());
   await says("Stunde", "After a new value");
-  data = { [id]: [...exampleAt(Date.now() - 600_000), [Date.now(), null]] };
+  data = { [id]: [...exampleAt(Date.now() - 600_000)[id], [Date.now(), null]] };
   await says("Kein aktueller Wert", "While the sensor can't measure");
   // Later the line has a gap there, and the page says so.
-  data = { [id]: exampleAt(Date.now()).map(([t, n], i) => [t, i > 70 && i < 78 ? null : n]) };
+  data = { [id]: exampleAt(Date.now())[id].map(([t, n], i) => [t, i > 70 && i < 78 ? null : n]) };
   await page.waitForFunction(() => document.querySelector("#page .curve path").getAttribute("d").match(/M/g).length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The line goes on where nobody knows the height"));
   await says("Zeitweise konnte der Sensor nichts messen", "After a time without a value");
   await shot(`${device}-luecke`);
   data = { [id]: [] };
   // A draft (`bauen.mjs --ausblick`) fills the gap with made-up numbers, and then it has to say so.
-  const EMPTY = "Seit einem Tag gibt es keinen brauchbaren Messwert.", EXAMPLE = "Beispielwerte, nicht gemessen.";
+  const EMPTY = "Noch kein Messwert.", EXAMPLE = "Beispielwerte, nicht gemessen.";
   await page.waitForFunction((all) => all.some((t) => document.querySelector("#sheet").innerText.includes(t)), [EMPTY, EXAMPLE], { timeout: 60_000 }).catch(async () => wrong.push(`Without a value the page says ${JSON.stringify(await words())}`));
   const draft = (await words()).includes(EXAMPLE);
   console.log(draft ? "This is a draft with made-up numbers." : "This page shows no made-up numbers.");
   await shot(`${device}-leer`);
   data = null;
-  await says(draft ? EXAMPLE : "Der Wasserstand lässt sich gerade nicht abrufen.", "Without an answer");
-  data = { [id]: exampleAt(Date.now()) };
+  await says(draft ? EXAMPLE : "Die Messwerte lassen sich gerade nicht abrufen.", "Without an answer");
+  data = exampleAt(Date.now());
   await says("Niedrigster", "After the next answer");
   await press("#back");
   await page.evaluate(([at, facing]) => window.oelde.setCamera({ at, facing, distance: 60, rise: 0.8, lift: 0 }), [sign.at, (sign.facing + 180) % 360]);
@@ -2982,7 +2989,7 @@ if (what === "pegel") {
   await wait(4000);
   await shot(`${device}-zu-fuss`);
   await press("#away");
-  await press("#chips [aria-label='Wasserstand ausschalten']");
+  await press("#chips [aria-label='Messstellen ausschalten']");
   await wait(1500);
   const count = asked.length;
   await wait(4000);

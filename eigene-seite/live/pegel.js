@@ -1,8 +1,8 @@
-// How high the water stands, from gauges of our own. They send over The Things Network, a radio network for sensors, and that
+// What our own sensors measure: how high the water stands, how much it rains and how the wind blows. They send over The Things Network, a radio network for sensors, and that
 // hands on each message to /post/pegel right away (a webhook). Its own storage isn't meant for what is happening right now, says
 // https://www.thethingsindustries.com/docs/integrations/storage/. README.md says how to set it up, under "Live-Daten".
 //
-// Of a message only the time and the height of the water stay, in the storage BRIEFKASTEN that also holds the letters of
+// Of a message only the time and what was measured stay, in the storage BRIEFKASTEN that also holds the letters of
 // post.js. Which device it was, who received it and where, is not kept.
 import { same } from "./merken.js";
 import { reply } from "./antwort.js";
@@ -12,47 +12,81 @@ import { plainOf } from "../seite/brief.js";
 const NAME = "pegel", LONG = 20;
 /** At most so many bytes of a message are read. A real one has about two thousand. */
 const MOST = 50_000;
-/** Values that come sooner after the last one are left out, in milliseconds. The free plan writes a thousand times a day, and the letters need some of that. A sensor that sends every five minutes may be a little early. */
-export const APART = 4.5 * 60_000;
+const MINUTE = 60_000;
 /** How far back the values go, in milliseconds. The page shows as much, see SPAN in seite/pegel.js. */
 export const SPAN = 86_400_000;
 /** A gauge that says nothing for so many seconds is forgotten. */
 const KEPT = 7 * 86400;
 
-/**
- * How many centimeters an Apollon-Q of Sentinum looks down to the water, null when it saw none. This reads the message itself, in which
- * the distance stands at byte 7 and whether it is valid at byte 9: https://docs.sentinum.de/en/apollon-q-t/r/tr-dataconverter-en. What
- * The Things Network made of ours in December 2026 was off by one byte, 12288 instead of 304 mm.
- */
-export const apollon = ({ frm_payload: raw }) => {
-  if (typeof raw !== "string" || !/^[A-Za-z0-9+/]{14,}={0,2}$/.test(raw) || raw.length % 4) return undefined;
+/** The bytes of a message, or nothing when it has fewer than `least`. The decoder that someone set in The Things Network can be wrong or missing, so what we know how to read is read here. */
+const bytesOf = ({ frm_payload: raw }, least) => {
+  if (typeof raw !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw) || raw.length % 4) return null;
   const bytes = [...atob(raw)].map((c) => c.charCodeAt(0));
-  return bytes[9] ? null : (bytes[7] * 256 + bytes[8]) / 10;
+  return bytes.length < least ? null : bytes;
+};
+/** Takes numbers out of a message bit by bit: how many bits the next one has, or a minus for bits that nobody needs. */
+const bitsOf = (bytes, sizes) => {
+  const all = bytes.map((b) => b.toString(2).padStart(8, "0")).join(""), found = [];
+  let from = 0;
+  for (const size of sizes) { if (size > 0) found.push(parseInt(all.slice(from, from + size), 2)); from += Math.abs(size); }
+  return found;
 };
 
 /**
- * The gauges by the ids that seite/pegel.js knows them by.
+ * How many centimeters an Apollon-Q of Sentinum looks down to the water, null when it saw none. The distance stands at byte 7 and whether
+ * it is valid at byte 9: https://docs.sentinum.de/en/apollon-q-t/r/tr-dataconverter-en. What The Things Network made of ours in December
+ * 2026 was off by one byte, 12288 instead of 304 mm.
+ */
+export const apollon = (up) => { const bytes = bytesOf(up, 10); return bytes ? (bytes[9] ? null : (bytes[7] * 256 + bytes[8]) / 10) : undefined; };
+
+/** How often the bucket of a MeteoRain Gen2 of Barani has tipped so far, from 0 to 4095 and around again. https://www.baranidesign.com/faq-articles/2026/6/23/barani-meteox-iot-pro-gen2-gt-allmeteo-via-akenza-master-guide */
+export const meteorain = (up) => { const bytes = bytesOf(up, 6); return bytes ? bitsOf(bytes, [-9, 12])[0] : undefined; };
+
+const tenth = (n) => Math.round(n * 10) / 10;
+/**
+ * The wind of a MeteoWind of Barani over ten minutes: how fast on average, its strongest gust of three seconds, both in meters a second, and
+ * from which direction in degrees. The first kind sends 10 bytes with speeds: https://www.baranidesign.com/iot-wind-open-message-format.
+ * The second kind sends how often its cups turn in a second, and the speed comes from the calibration of cups made since 2023. Its guide
+ * shows 14 bytes: https://www.baranidesign.com/faq-articles/2026/6/23/meteowind-gen2-gt-allmeteo-via-akenza-integration-guide. Ours sends 12
+ * that begin the same way. That is DEDUCED from five messages of 31 December 2026, in which every number made sense. The decoder in The
+ * Things Network took them for something else and said 161 km/h.
+ */
+export const meteowind = (up) => {
+  const bytes = bytesOf(up, 10);
+  if (bytes?.length === 10) { const [mean, more, from] = bitsOf(bytes, [-11, 9, 9, -17, 9]); return [tenth(mean / 10), tenth((mean + more) / 10), from]; }
+  if (bytes?.length !== 12 && bytes?.length !== 14) return undefined;
+  const [mean, more, from] = bitsOf(bytes, [-9, 12, 9, -25, 9]), speed = (turns) => (turns ? tenth(-0.00065 * turns * turns + 0.675 * turns + 0.2) : 0);
+  return [speed(mean * 0.02), speed(mean * 0.02 + more * 0.1), from];
+};
+
+/**
+ * The sensors by the ids that seite/pegel.js knows them by.
  *   device  the "End device ID" in The Things Network
- *   read    takes the centimeters out of its `uplink_message`, null when the sensor says that it couldn't measure
+ *   read    takes what it measured out of its `uplink_message`: centimeters, or whatever seite/pegel.js can read. Null when the sensor says that it couldn't measure, undefined when the message has nothing
+ *   apart   what comes sooner after the last one is left out, in milliseconds. The free plan writes a thousand times a day for all sensors together, and the letters of visitors need some of that. So each one gets as much as it needs: every message of the wind, because each has a gust of its own, but only every second one of the rain, which is counted up, so nothing of it gets lost
+ *   range   only for water: the lowest and the highest in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds
  *   hangs   only for a sensor that measures down to the water: how many centimeters it hangs over the bed. Null while nobody has measured that. Then none of its messages is kept
- *   range   the lowest and the highest water in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds
  * The first one is a Dragino PS-LB, a probe that lies in the water and feels its pressure, up to 5 m deep and by 1 cm wrong, so that one that lies dry may say a little more than 0.
  * It sends once an hour. https://wiki.dragino.com/docs/LoRaWAN-End-Node/flow-pressure-weight-sensors/ps-lb-ps-ls/
- * The second one looks down into a cistern. Both are known from real messages of 31 December 2026.
+ * All are known from real messages of 31 December 2026.
  */
 export const DEVICES = {
-  "klipp-klapp": { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500] },
-  zisterne: { device: "apollon-q-01", read: apollon, hangs: null, range: [0, 1000] },
+  "klipp-klapp": { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500], apart: 29.5 * MINUTE },
+  zisterne: { device: "apollon-q-01", read: apollon, hangs: null, range: [0, 1000], apart: 19.5 * MINUTE },
+  "regen-1": { device: "meteorain-002", read: meteorain, apart: 14.5 * MINUTE },
+  "wind-1": { device: "meteowind-001", read: meteowind, apart: 9.5 * MINUTE },
+  "regen-2": { device: "meteorain-003", read: meteorain, apart: 14.5 * MINUTE },
+  "wind-2": { device: "meteowind-002", read: meteowind, apart: 9.5 * MINUTE },
 };
 
-/** The height of the water in centimeters, null when the sensor can't measure it, or undefined when the message has none. `up` is its `uplink_message`. */
-export function levelOf({ read, hangs, range: [least, most] }, up) {
+/** What a sensor measured, null when it couldn't, or undefined when the message has nothing. Of water it is the height in centimeters. `up` is its `uplink_message`. */
+export function measured({ read, hangs, range }, up) {
   // While nobody has measured how high it hangs, its messages say nothing about the water.
   const said = up && hangs !== null ? read(up) : undefined;
-  if (said === null) return null;
+  if (said === null || !range) return said;
   if (typeof said !== "number") return undefined;
-  const level = Math.round((hangs === undefined ? said : hangs - said) * 10) / 10;
-  return level > least && level < most ? level : null;
+  const level = tenth(hangs === undefined ? said : hangs - said);
+  return level > range[0] && level < range[1] ? level : null;
 }
 
 /** What a gauge is called in the storage. worker.js lets `load` read only what begins with the name of its source. */
@@ -74,16 +108,16 @@ async function take(request, { env, now = Date.now() }) {
   const said = await request.json().catch(() => null), name = said?.end_device_ids?.device_id, up = said?.uplink_message;
   const [id, device] = Object.entries(DEVICES).find(([, d]) => d.device === name) ?? [];
   if (!id) return left("not a gauge of the map");
-  const level = levelOf(device, up);
-  if (level === undefined) return left(device.hangs === null ? `nobody has measured how high ${name} hangs` : `no measurement of ${name}`);
+  const value = measured(device, up);
+  if (value === undefined) return left(device.hangs === null ? `nobody has measured how high ${name} hangs` : `no measurement of ${name}`);
   // The network says when it heard the message. A repeated one can come late, and none comes from the future.
   const heard = Date.parse(up.received_at ?? said.received_at), at = Number.isFinite(heard) ? Math.min(heard, now) : now;
   try {
     const list = (await env.BRIEFKASTEN.get(keyFor(id), "json")) ?? [];
-    if (at - (list.at(-1)?.[0] ?? -Infinity) < APART) return reply({ taken: false, why: "too soon after the last one" });
+    if (at - (list.at(-1)?.[0] ?? -Infinity) < device.apart) return reply({ taken: false, why: "too soon after the last one" });
     // One of them says that the sensor can't measure any more, and more would only use up the storage.
-    if (level === null && list.at(-1)?.[1] === null) return reply({ taken: false, why: "still out of reach" });
-    await env.BRIEFKASTEN.put(keyFor(id), JSON.stringify([...list.filter(([t]) => t > at - SPAN), [at, level]]), { expirationTtl: KEPT });
+    if (value === null && list.at(-1)?.[1] === null) return reply({ taken: false, why: "still out of reach" });
+    await env.BRIEFKASTEN.put(keyFor(id), JSON.stringify([...list.filter(([t]) => t > at - SPAN), [at, value]]), { expirationTtl: KEPT });
   } catch (error) {
     // The storage says no when the free plan has nothing left for today. The next message comes soon.
     return left(error.message);
@@ -93,8 +127,8 @@ async function take(request, { env, now = Date.now() }) {
 
 export const pegel = {
   every: 300, keep: 900, optional: true,
-  about: `Wasserstand: eigene Sensoren an Bächen und in einer Zisterne in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
+  about: `Messstellen: eigene Sensoren für Wasserstand, Regen und Wind in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
   take,
-  /** The last day of each gauge by its id: `[time, centimeters]`, the oldest first, with null from when on the sensor could not measure. Nobody else is asked, because the values lie here already. */
+  /** The last day of each gauge by its id: `[time, what it measured]`, the oldest first, with null from when on the sensor could not measure. Nobody else is asked, because the values lie here already. */
   load: async (get, now, notes, stored) => Object.fromEntries(await Promise.all(Object.keys(DEVICES).map(async (id) => [id, (await stored(id)) ?? []]))),
 };
