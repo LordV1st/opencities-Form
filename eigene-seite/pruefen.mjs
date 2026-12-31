@@ -92,17 +92,20 @@
 //                                           picture of each on the map and in its window. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs orte [rathaus,lette] [fuss]    opens the sights in the list of places, all of them if none are named, and takes a picture of
 //                                           each. With "fuss", someone starts walking at each of them. GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs ortsteile whether trees stand in every town and village on the map, on a phone, where some once had none. GERAET=computer does
+//                                           it on a computer
 // SEITE=vorher takes another finished page beside the newest one, to compare the two.
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 // For a slow computer, SCHARF=0.5 draws a quarter of the pixels, and GEDULD=2 waits twice as long for everything.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { directionOf } from "../packages/opencities/src/engine/light.ts";
+import { tallOf } from "../packages/opencities/src/engine/tree-shapes.mjs";
 import { schoolsOf } from "./schulen.mjs";
 import { beyondOf } from "./seite/bau.js";
 import { keyOf, pack, unpack } from "./seite/brief.js";
@@ -125,9 +128,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { ortsteile: PHONE, sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -148,7 +151,8 @@ page.setDefaultTimeout(120_000);
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
 // The two that hold the clock still have a light of their own. With such a clock, this would also never stop to click.
-await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, ["tageszeit", "nachthimmel", "sonne"].includes(what));
+// Whoever holds the phone up to the sky sees little of the light between the houses. Without a graphics card, working it out takes up to 20 seconds for each picture of the map, so a slow computer leaves it out there.
+await page.addInitScript(([stay, plain]) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); if (plain) window.oelde.deepen(false); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, [["tageszeit", "nachthimmel", "sonne"].includes(what), PATIENCE > 1 && ["himmel", "nachthimmel"].includes(what)]);
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
 await page.addInitScript(() => {
   const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), held = new Map(), later = new Map();
@@ -161,9 +165,11 @@ await page.addInitScript(() => {
 const drawn = (times) => page.evaluate((n) => new Promise((done) => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), times);
 /** Takes a picture of what shows. */
 const snap = async (options) => { const held = await page.evaluate(() => { const was = Boolean(window.poses); window.pose(true); return was; }); try { return await page.screenshot({ timeout: 120_000, ...options }); } finally { await page.evaluate((was) => window.pose(was), held); } };
+/** How long the map takes for a picture, and whether it still works out the light between the houses. That says why something is late on a slow computer. */
+const pace = async () => { const began = performance.now(); await drawn(3).catch(() => {}); return `The map takes ${((performance.now() - began) / 3000).toFixed(1)} s for each, light ${JSON.stringify(await page.evaluate(() => window.oelde?.depth()))}`; };
 const shot = async (name) => {
   // Nobody misses one of these pictures on a slow computer, and what the page should do is looked at without them.
-  await snap({ path: join(pictures, `${what}-${name}.png`) }).catch((error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}`); });
+  await snap({ path: join(pictures, `${what}-${name}.png`) }).catch(async (error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}. ${await pace()}`); });
   console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`);
 };
 const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(text); };
@@ -948,13 +954,24 @@ if (what === "anhalten") {
   // With a time of their own, buses and trains don't catch up with the clock every half minute while everything stands. On a slow computer one of those moments falls into every look.
   await page.evaluate(() => { window.oelde.buses(window.oelde.buses().clock); window.oelde.trains(window.oelde.trains().clock); });
   const clocks = () => page.evaluate(() => [window.oelde.buses().clock, window.oelde.trains().clock]);
+  const { default: sharp } = await import("sharp");
+  /** Whether something moved between two pictures. Without a graphics card, the computers of GitHub draw a few single pixels a little lighter or darker each time, about one in a thousand and by 13 of 255 at most, which nobody sees. */
+  const moved = async (a, b) => {
+    const [one, two] = await Promise.all([a, b].map((picture) => sharp(picture).removeAlpha().raw().toBuffer()));
+    let many = 0, most = 0;
+    for (let i = 0; i < one.length; i += 3) { const by = Math.max(...[0, 1, 2].map((k) => Math.abs(one[i + k] - two[i + k]))); many += by > 0; most = Math.max(most, by); }
+    return most > 20 || many > one.length / 3 / 200;
+  };
   /** Looks whether the picture changes within some seconds, and whether buses and trains go on. A slow computer still lays the last trees and streets for a while, so a picture that should stand has a few tries. Cars and clouds never pass one. */
   const is = async (should, text, tries = should ? 1 : 10) => {
     const before = await snap(), was = await clocks();
     await wait(3000);
-    const now = await clocks(), after = await snap(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    const now = await clocks(), after = await snap(), moves = { picture: should ? !before.equals(after) : await moved(before, after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    if (should) console.log(`While everything may move, ${await moved(before, after) ? "a picture shows it clearly" : "a picture hardly shows it"}`);
     if (tries > 1 && Object.values(moves).some(Boolean)) return is(should, text, tries - 1);
-    expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
+    // Whoever reads that something moves wants to see what.
+    if (!should && moves.picture) for (const [name, picture] of [["vorher", before], ["nachher", after]]) writeFileSync(join(pictures, `${what}-${name}.png`), picture);
+    if (!Object.values(moves).every((m) => m === should)) wrong.push(`${text}: ${JSON.stringify(moves)}. ${await pace()}`);
   };
   /** Presses the button under "Mehr", and puts the sheet away again. */
   const hold = async (should) => { await press("#t-mehr"); await press("#hold"); expect(await page.getAttribute("#hold", "aria-pressed") === String(should), `The button to hold everything still doesn't say ${should}`); await press("#close"); await wait(2000); };
@@ -1703,6 +1720,29 @@ if (what === "gehen") {
   await finish();
 }
 
+if (what === "ortsteile") {
+  const { orte } = JSON.parse(readFileSync(join(root, "eigene-seite/orte.json"), "utf8")), towns = orte.filter(([, kind]) => ["Stadt", "Ort"].includes(kind));
+  const file = join(root, ".cache/eigene-seite", process.env.SEITE ?? "oelde", "places/de/oelde/trees.bin"), trees = new Int16Array(Uint8Array.from(readFileSync(file)).buffer);
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await bare();
+  const { center } = await page.evaluate(() => window.oelde.place), wide = 111320 * Math.cos((center[0] * Math.PI) / 180);
+  for (const [name, , lat, lon] of towns) {
+    let best = null;
+    for (let i = 0; i < trees.length; i += 3) {
+      const at = [center[0] + trees[i + 1] / 2 / 111320, center[1] + trees[i] / 2 / wide], tall = tallOf(trees[i + 2]) / 10;
+      if (tall > (best?.tall ?? 0) && Math.hypot((at[0] - lat) * 111320, (at[1] - lon) * wide) < 400) best = { at, tall };
+    }
+    if (!best) { wrong.push(`The map has no tree in ${name}`); continue; }
+    // From twice its height away, a tree has leaves of its own on any screen. Before two pictures, the number is still that of the last town.
+    await page.evaluate(({ at, tall }) => window.oelde.setCamera({ at, facing: 20, distance: tall * 2, rise: 0.4, lift: tall / 2 }), best);
+    await drawn(2);
+    await page.waitForFunction(() => window.oelde.treeStatus()?.close > 0, null, { timeout: 60_000 }).catch(() => wrong.push(`No trees in ${name}`));
+    await shot(name);
+  }
+  await finish();
+}
+
 if (what === "ziehen") {
   /** What a finger does, `at` in seconds, so that a slow computer doesn't make it slower. */
   const hand = await context.newCDPSession(page), touch = (type, x, y, at) => hand.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x, y }], ...(at && { timestamp: at }) });
@@ -2416,7 +2456,8 @@ if (what === "tiere") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
-  expect(!asked.length, `Something of the animals loads before anybody asks for it: ${asked}`);
+  // At night, the picture of the moon comes a few seconds after the map.
+  expect(!asked.some((f) => !f.startsWith("mond-")), `Something of the animals loads before anybody asks for it: ${asked}`);
   await theme("Tiere");
   await says("Hornisse", "With the theme on");
   await settled(cells.length);

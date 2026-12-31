@@ -166,7 +166,7 @@ export function gainsAt(used: number, straight: number) {
 }
 
 type Square = { x: number; z: number; half: number };
-type Host = { /** Whether the photos and trees are there. Before that, all of it would be done twice. */ ready: () => boolean; /** Everything that stands: houses, bridges and roofs. */ blocks: () => THREE.BufferGeometry[]; /** Trees as they come in trees.bin. */ trees: () => Int16Array | null; /** Whether a tree isn't drawn at a spot. */ skips: (x: number, z: number) => boolean; /** Where the ground is open, and its trees are gone. */ gap: () => Gap | null; /** The day of the year that shows, when trees may have no leaves. */ year: () => Year | null; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; ground: Ground; small: boolean; uniforms: Record<string, THREE.IUniform>; /** The uniforms of `buildLight`. */ light: Record<string, THREE.IUniform> };
+type Host = { /** Whether the photos and trees are there. Before that, all of it would be done twice. */ ready: () => boolean; /** Everything that stands: houses, bridges and roofs. */ blocks: () => THREE.BufferGeometry[]; /** Trees as they come in trees.bin. */ trees: () => Int16Array | null; /** Where the ground is open, and its trees are gone. */ gap: () => Gap | null; /** The day of the year that shows, when trees may have no leaves. */ year: () => Year | null; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; ground: Ground; small: boolean; uniforms: Record<string, THREE.IUniform>; /** The uniforms of `buildLight`. */ light: Record<string, THREE.IUniform> };
 
 /** The square that a level should show when people look at `x` and `z` from `distance` away. It moves in steps of whole pixels, so that what is worked out again looks the same, and keeps the width that it `was` for a little longer, or a small zoom back and forth would make all of it again. */
 export function squareFor(level: number, x: number, z: number, distance: number, size: number, was = 0): Square {
@@ -175,7 +175,7 @@ export function squareFor(level: number, x: number, z: number, distance: number,
 }
 
 /** Works out the light between the houses, whenever people look at another part of the city, and again when the sun moves on. */
-export function buildSkylight({ ready, blocks, trees, skips, gap, year, conifers, ground, small, uniforms: city, light }: Host) {
+export function buildSkylight({ ready, blocks, trees, gap, year, conifers, ground, small, uniforms: city, light }: Host) {
   const sun: THREE.IUniform<THREE.Vector3> = light.uSun;
   const size = small ? 512 : 1024, rows = small ? ROWS / 2 : ROWS;
   // First the sky of every square, then two layers of light for each. The sky stays when only the sun moves.
@@ -212,7 +212,7 @@ export function buildSkylight({ ready, blocks, trees, skips, gap, year, conifers
       const tall = tallOf(list[i + 2]) / 10, name = bare.length ? nameOf(shapeIn(list[i + 2]), tall, conifers) : null;
       if (name && bare.includes(name)) continue;
       const c = crownAt(list, i, flat);
-      if (skips(c.x, c.z) || (hole && Math.max(Math.abs(c.x - hole.x), Math.abs(c.z - hole.z)) < hole.half + tall * 0.35)) continue;
+      if (hole && Math.max(Math.abs(c.x - hole.x), Math.abs(c.z - hole.z)) < hole.half + tall * 0.35) continue;
       at.push(c.x, c.z, 0); crown.push(tall, c.wide);
     }
     forest?.geometry.dispose();
