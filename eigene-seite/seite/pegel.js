@@ -16,14 +16,14 @@ export const GAUGES = {
 };
 
 export const centimeters = (n) => `${number(n)} cm`;
-/** What the numbers of a gauge say: the last one with its time, how it changed within an hour, and the lowest and the highest. `old` means that nobody knows how high the water is now. Null without any number. `list` has `[time, centimeters]`, the oldest first. */
+/** What the numbers of a gauge say: the last one with its time, how it changed within an hour, and the lowest and the highest. `old` means that nobody knows how high the water is now, because the last number is from long ago or the sensor has not been able to measure since. `gaps` means that it could not for some of the day, so the water may have been higher than `high`. Null without any number. `list` has `[time, centimeters]`, the oldest first, with null from when on it could not measure. */
 export function readingOf(list, now) {
-  const day = (list ?? []).filter(([t]) => t > now - SPAN), last = day.at(-1);
+  const day = (list ?? []).filter(([t]) => t > now - SPAN), heights = day.filter(([, n]) => n !== null), last = heights.at(-1);
   if (!last) return null;
-  const [at, level] = last, levels = day.map(([, n]) => n);
+  const [at, level] = last, levels = heights.map(([, n]) => n);
   // The number that lies closest to an hour before, if there is one.
-  const [before] = day.filter(([t]) => Math.abs(at - HOUR - t) < HOUR / 2).sort(([a], [b]) => Math.abs(at - HOUR - a) - Math.abs(at - HOUR - b));
-  return { at, level, day, old: now - at > STALE, change: before ? level - before[1] : null, low: Math.min(...levels), high: Math.max(...levels) };
+  const [before] = heights.filter(([t]) => Math.abs(at - HOUR - t) < HOUR / 2).sort(([a], [b]) => Math.abs(at - HOUR - a) - Math.abs(at - HOUR - b));
+  return { at, level, day, old: now - at > STALE || last !== day.at(-1), gaps: heights.length < day.length, change: before ? level - before[1] : null, low: Math.min(...levels), high: Math.max(...levels) };
 }
 /** Whether the water rises, in words, or nothing when nobody knows. */
 export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) < CALM ? "etwa gleich seit einer Stunde" : `${centimeters(Math.abs(change))} ${change > 0 ? "mehr" : "weniger"} als vor einer Stunde`);

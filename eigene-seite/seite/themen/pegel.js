@@ -6,7 +6,7 @@ import { centimeters, GAUGES, SPAN, STALE, trendOf } from "../pegel.js";
 import { BLUE, sensors } from "../sensoren.js";
 
 /** How tall and how wide the sign beside the water is, in meters, and how often the end of the line moves on, in milliseconds. */
-const TALL = 2.2, WIDE = 0.8, STEP = 300_000, EXAMPLE = "Beispielwerte, nicht gemessen.", { readings } = sensors;
+const TALL = 2.2, WIDE = 0.8, STEP = 300_000, EXAMPLE = "Beispielwerte, nicht gemessen.", GAPS = "Zeitweise war das Wasser außer Reichweite des Sensors.", { readings } = sensors;
 /** Hears new numbers while the theme is on. */
 let tell = () => {};
 
@@ -15,7 +15,7 @@ const paint = (city) => city.pillars({ list: readings().map(({ id, name, sign, e
 
 /** The last day as a line, for the page and the card. */
 const curve = ({ reading, example, now }) => ({ title: example ? EXAMPLE : reading.old ? "Kein aktueller Wert" : trendOf(reading), shown: reading.old ? "–" : centimeters(reading.level), unit: "cm", points: reading.day, now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: STALE, color: BLUE });
-const silent = () => (sensors.state.loading ? "Der Wasserstand wird abgefragt …" : sensors.state.failed ? "Der Wasserstand lässt sich gerade nicht abrufen." : "Der Sensor hat seit einem Tag nichts gemeldet.");
+const silent = () => (sensors.state.loading ? "Der Wasserstand wird abgefragt …" : sensors.state.failed ? "Der Wasserstand lässt sich gerade nicht abrufen." : "Seit einem Tag gibt es keinen brauchbaren Messwert.");
 /** What stands below the numbers wherever they show. */
 const warning = () => ["Der Wert gilt nur für diese Stelle und ist keine Hochwasserwarnung. Amtliche Pegel und Warnungen: ", link("hochwasserportal.nrw", "https://www.hochwasserportal.nrw/")];
 
@@ -32,7 +32,7 @@ export const pegel = {
     if (!reading) return { text: silent(), note: warning() };
     return {
       curve: curve(one),
-      text: `${example ? `${EXAMPLE} So könnte ${name} aussehen.` : `${name}. Messung ${age(reading.at, now)}.`} In den letzten 24 Stunden stand das Wasser zwischen ${centimeters(reading.low)} und ${centimeters(reading.high)}.`,
+      text: `${example ? `${EXAMPLE} So könnte ${name} aussehen.` : `${name}. Messung ${age(reading.at, now)}.`} In den letzten 24 Stunden stand das Wasser zwischen ${centimeters(reading.low)} und ${centimeters(reading.high)}.${reading.gaps ? ` ${GAPS}` : ""}`,
       buttons: [{ name: "Zur Messstelle", press: () => visit(one.id) }],
       note: warning(),
     };
@@ -41,7 +41,7 @@ export const pegel = {
     const one = readings().find((r) => r.id === id), { name, place, reading, example, now } = one;
     return {
       name, low: true, note: reading ? "" : silent(), curve: reading && curve(one),
-      rows: [["Ort", place], ...(reading ? [["Messung", example ? "erfunden, nur als Beispiel" : age(reading.at, now)], ["Niedrigster", centimeters(reading.low)], ["Höchster", centimeters(reading.high)]] : [])],
+      rows: [["Ort", place], ...(reading ? [["Messung", example ? "erfunden, nur als Beispiel" : age(reading.at, now)], ["Niedrigster", centimeters(reading.low)], ["Höchster", centimeters(reading.high)], ...(reading.gaps ? [["Lücken", GAPS]] : [])] : [])],
       // Whoever tapped the sign over the map may still be far away.
       more: city.gaze().goal.distance > 40 ? [{ name: "Heranzoomen", press: () => visit(id) }] : [],
       foot: ["Das Schild steht nur auf der Karte. ", ...warning()],

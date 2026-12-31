@@ -343,12 +343,12 @@ export const table = ({ caption, head, lines }) => {
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
 /** So many milliseconds the number under a finger stays after a tap, long enough to read it. */
 const LINGERS = 4000;
-/** How something went over time, such as the last day, as a line, with the number of right now above it. `shown` is that number and `title` the words beside it, `points` have a time and a value, the oldest first, `unit` is what the values are in, `now` is the time, and the line ends at `to`, which can be a little later, and goes back for `span`. Two points further apart than `gap` aren't joined, because nobody knows what was in between. All of these are milliseconds. A finger or the mouse on the line tells the number of any time. */
+/** How something went over time, such as the last day, as a line, with the number of right now above it. `shown` is that number and `title` the words beside it, `points` have a time and a value, the oldest first, or null as the value from when on nobody knows it, which breaks the line, `unit` is what the values are in, `now` is the time, and the line ends at `to`, which can be a little later, and goes back for `span`. Two points further apart than `gap` aren't joined, because nobody knows what was in between. All of these are milliseconds. A finger or the mouse on the line tells the number of any time. */
 export const curve = ({ title, shown, unit, points, now, to, span, gap, color }) => {
-  const from = to - span, values = points.map(([, n]) => n), low = Math.min(...values), high = Math.max(...values), least = Math.floor(low / 10) * 10, most = Math.max(least + 20, Math.ceil(high / 10) * 10);
+  const from = to - span, known = points.filter(([, n]) => n !== null), values = known.map(([, n]) => n), low = Math.min(...values), high = Math.max(...values), least = Math.floor(low / 10) * 10, most = Math.max(least + 20, Math.ceil(high / 10) * 10);
   const x = (t) => ((t - from) / span) * 100, y = (n) => ((most - n) / (most - least)) * 100, box = make("figure", "", { className: "curve" }), head = make("figcaption"), big = make("strong"), small = make("span");
   const plot = make("div"), line = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path"), dot = make("i"), foot = make("p");
-  path.setAttribute("d", points.map(([t, n], i) => `${i && t - points[i - 1][0] <= gap ? "L" : "M"}${x(t).toFixed(2)} ${y(n).toFixed(2)}`).join(""));
+  path.setAttribute("d", points.map(([t, n], i) => n === null ? "" : `${i && points[i - 1][1] !== null && t - points[i - 1][0] <= gap ? "L" : "M"}${x(t).toFixed(2)} ${y(n).toFixed(2)}`).join(""));
   line.setAttribute("viewBox", "0 0 100 100"); line.setAttribute("preserveAspectRatio", "none"); line.append(path);
   box.style.setProperty("--tint", color);
   const mark = ([t, n]) => { plot.style.setProperty("--at", `${x(t)}%`); dot.style.top = `${y(n)}%`; };
@@ -356,10 +356,10 @@ export const curve = ({ title, shown, unit, points, now, to, span, gap, color })
   for (const n of [most, (most + least) / 2, least]) { const level = make("small", number(n)); level.style.top = `${y(n)}%`; plot.append(level); }
   plot.append(line, dot);
   let leaves = 0;
-  const rest = () => { big.textContent = shown; small.textContent = title; box.classList.remove("asked"); mark(points.at(-1)); };
+  const rest = () => { big.textContent = shown; small.textContent = title; box.classList.remove("asked"); mark(known.at(-1)); };
   const ask = (e) => {
     clearTimeout(leaves);
-    const { left, width } = line.getBoundingClientRect(), t = from + ((e.clientX - left) / width) * span, near = points.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
+    const { left, width } = line.getBoundingClientRect(), t = from + ((e.clientX - left) / width) * span, near = known.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
     big.textContent = `${number(near[1])} ${unit}`; small.textContent = age(near[0], now); box.classList.add("asked"); mark(near);
   };
   plot.addEventListener("pointerdown", ask); plot.addEventListener("pointermove", ask);

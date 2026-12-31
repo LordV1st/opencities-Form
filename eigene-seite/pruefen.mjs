@@ -123,7 +123,7 @@ import { onDay } from "./seite/sonnenbahn.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { stepAt } from "./seite/ziehen.js";
-import { GAUGE_PASSWORD, PASSWORD, serve } from "./zeigen.mjs";
+import { GAUGE_PASSWORD, PASSWORD, saidAt, serve } from "./zeigen.mjs";
 import { DEVICES, keyOf as gaugeKey } from "./live/pegel.js";
 import { exampleAt, GAUGES } from "./seite/pegel.js";
 
@@ -2878,7 +2878,7 @@ if (what === "pegel") {
   const device = process.env.GERAET ?? "handy", [[id, { sign }]] = Object.entries(GAUGES), { device: name, field } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
   page.on("request", (r) => { if (/\/(live\/pegel|pillars-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
   // First everything is real: a message comes in as from the network, and the page asks our own program.
-  const send = (level, password = GAUGE_PASSWORD) => fetch(`${home}/post/pegel`, { method: "POST", headers: { Authorization: gaugeKey(password) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { decoded_payload: { [field]: level } } }) });
+  const send = (level, password = GAUGE_PASSWORD) => fetch(`${home}/post/pegel`, { method: "POST", headers: { Authorization: gaugeKey(password) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { decoded_payload: { [field]: saidAt(DEVICES[id], level) } } }) });
   expect((await send(12, "falsch")).status === 401, "A message with a wrong password is taken");
   expect((await (await send(43)).json()).taken, "The message of the sensor isn't taken");
   // The answer stays as it is, but the page asks again soon instead of after two minutes.
@@ -2952,9 +2952,19 @@ if (what === "pegel") {
   data = { [id]: exampleAt(Date.now() - 3 * HOUR) };
   await says("Kein aktueller Wert", "With an old value");
   await shot(`${device}-alt`);
+  // Water right below the sensor is out of its reach, so the number from before no longer holds.
+  data = { [id]: exampleAt(Date.now()) };
+  await says("Stunde", "After a new value");
+  data = { [id]: [...exampleAt(Date.now() - 600_000), [Date.now(), null]] };
+  await says("Kein aktueller Wert", "While the sensor can't measure");
+  // Later the line has a gap there, and the page says that the water may have been higher.
+  data = { [id]: exampleAt(Date.now()).map(([t, n], i) => [t, i > 70 && i < 78 ? null : n]) };
+  await page.waitForFunction(() => document.querySelector("#page .curve path").getAttribute("d").match(/M/g).length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The line goes on where nobody knows the height"));
+  await says("außer Reichweite", "After a time without a value");
+  await shot(`${device}-luecke`);
   data = { [id]: [] };
   // A draft (`bauen.mjs --ausblick`) fills the gap with made-up numbers, and then it has to say so.
-  const EMPTY = "Der Sensor hat seit einem Tag nichts gemeldet.", EXAMPLE = "Beispielwerte, nicht gemessen.";
+  const EMPTY = "Seit einem Tag gibt es keinen brauchbaren Messwert.", EXAMPLE = "Beispielwerte, nicht gemessen.";
   await page.waitForFunction((all) => all.some((t) => document.querySelector("#sheet").innerText.includes(t)), [EMPTY, EXAMPLE], { timeout: 60_000 }).catch(async () => wrong.push(`Without a value the page says ${JSON.stringify(await words())}`));
   const draft = (await words()).includes(EXAMPLE);
   console.log(draft ? "This is a draft with made-up numbers." : "This page shows no made-up numbers.");
