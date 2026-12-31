@@ -83,3 +83,23 @@ test("a page can keep the marks of the stops off the map until someone chooses l
   assert.equal(marked(scene), false);
   assert.equal(marked(city().scene), true, "everywhere else they always show");
 });
+
+test("previewing one bus keeps the real clock and other live trips updating", (t) => {
+  const now = Date.UTC(2027,0,12,23,59,59)/1000;
+  t.mock.timers.enable({ apis:["Date"], now:now*1000 });
+  const { buses, step } = city({file:{...file(),rolling:true}});
+  const later = now+1800;
+  buses.schedule([[later],[now-10]]);
+  const preview = buses.board("0:"+later,{x:0,z:0},60);
+  assert.ok(preview.preview && preview.seat());
+  step(0);
+  assert.equal(buses.buses().length,2);
+  buses.schedule([[later],[]]);
+  t.mock.timers.tick(2000);
+  step(2);
+  assert.equal(buses.clock(),now+2);
+  assert.deepEqual(buses.buses().map(b=>b.line),["7"]);
+  preview.leave();
+  step(0);
+  assert.equal(buses.buses().length,0);
+});

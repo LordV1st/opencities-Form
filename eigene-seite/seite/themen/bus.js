@@ -1,5 +1,5 @@
 import { trainPanel } from "../zugtafel.js";
-import { info, departures, stationTrains, localTransit } from "../fahrplan.js";
+import { info, departures, stationBuses, stationTrains, localTransit } from "../fahrplan.js";
 import { make, TAP } from "../bau.js";
 
 /** True for the ways of all lines, or the number of the one line that someone chose. */
@@ -19,11 +19,14 @@ export const bus = {
   over: ({ above }) => above(1500),
   panel(city, { refresh, look }) {
     const choose = (ref) => { shown = shown === ref ? true : ref; bus.on(city); refresh(); };
+    const now = Date.now();
+    const next = Math.min(...stationBuses.filter(e => e.at > now).map(e => e.at));
+    const lead = localTransit ? trainPanel(stationTrains, info, () => look({ at: [51.82908, 8.14205], facing: 340, distance: 290, rise: 0.53, lift: 4 }), next, refresh) : null;
     return {
-      lead: localTransit ? trainPanel(stationTrains, info, () => look({ at: [51.82908, 8.14205], facing: 340, distance: 290, rise: 0.53, lift: 4 })) : null,
+      lead,
       text: `Für die nächsten Abfahrten eine Haltestelle ${TAP}, für die nächsten Halte einen Bus. Eine Linie aus der Liste zeigt nur ihren Weg.`,
       legend: city.buses().lines.map(({ ref, color, to }) => ({ mark: make("b", ref, { className: "ref" }), color, name: goes(to), press: () => choose(ref), pressed: shown === ref })),
-      items: departures, note: info,
+      items: departures(now), note: info,
     };
   },
 };

@@ -316,7 +316,7 @@ Damit neue Themen klingen wie die alten:
 
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos und den Schulen etwa 1.100 und geht deshalb nur noch mit Wrangler.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
-- Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
+- Außerhalb der lokalen Fahrplanvorschau fahren die Busse jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
 - Das Solarpotenzial ist eine Rechnung des Landes und keine Beratung. Das steht im Thema, auf jeder Infokarte und unter „Daten und Genauigkeit“ und muss dort bleiben. Die Seite nennt ein Dach nie „geeignet“ oder „ungeeignet“. Die Flächen liegen auf den vereinfachten Dächern der Karte. Modelle wie die Stadtkirche haben eigene Dächer, dort liegt die Farbe auf dem einfachen Dach darunter und kann verdeckt sein. Die Daten lädt die Karte erst mit dem Thema (etwa 1 MB).
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
 - Die Flugzeuge fliegen auf der Karte in einem Fünftel ihrer Höhe und sind größer gezeichnet, damit sie zu sehen sind. Beim Loslaufen stehen sie so hoch, wie sie wirklich sind. Die Karte fragt jede Minute neu und lässt sie dazwischen geradeaus weiterfliegen. Eine Kurve erscheint deshalb erst mit der nächsten Meldung. Die Antennen hören nicht jedes Flugzeug, tief fliegende am wenigsten.
@@ -366,3 +366,7 @@ Unter http://localhost:4100 fragt die Karte alle 90 Sekunden `/live/fahrplan` ab
 - Einen Güterzug zeichnet die Karte beispielhaft in der Mitte einer Lücke von 18 bis 40 Minuten zwischen zwei Prognosen derselben Richtung. Die Grenzen sind eine Gestaltungsentscheidung. Weder der Zug noch eine freie Trasse sind damit nachgewiesen.
 
 Tests laufen mit `node --test eigene-seite/fahrplan.test.mjs`. Unter „Busse und Bahn“ zählt die Zugtafel bis zur nächsten Ankunft oder Durchfahrt am Bahnhof Oelde herunter. „Zum Bahnhof“ zeigt die Gleise, „Nur Durchfahrten“ blendet haltende Züge aus. Die Busabfahrten stehen unter der Linienliste.
+
+Über „Orte“ → „Bahnhof Oelde“ oder einen Klick auf das Gebäude, die Bahnsteige oder die Gleise am Bahnhof öffnet sich die Tafel. Eine Fahrt auswählen, um ihr zu folgen. Ist sie noch außerhalb der Karte, startet eine gekennzeichnete Vorschau. Die übrigen Fahrzeuge fahren weiter nach dem aktuellen Datenstand. „Folgen beenden“ beendet die Kamerafahrt.
+
+Der Server priorisiert Oelde, Hamm, Bielefeld und Gütersloh. Alle Anfragen zusammen haben zwölf Sekunden Zeit. Bei Teilausfällen zeigt die Tafel den Stand der ältesten verwendeten Antwort. Bei einem Komplettausfall gilt das Alter der letzten erfolgreichen Abfrage.

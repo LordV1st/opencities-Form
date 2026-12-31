@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { eventOf, passages } from "./live/fahrplan.js";
-import { busStarts, prepareRail, railTrips } from "./seite/fahrplan.js";
+import { eventOf, passages, fahrplan } from "./live/fahrplan.js";
+import { busStarts, prepareRail, railTrips, departures } from "./seite/fahrplan.js";
 const file = name => JSON.parse(readFileSync(new URL("../places/de/oelde/" + name + ".json", import.meta.url)));
 const now = Date.parse("2026-12-31T15:00:00Z");
 const event = (station, minutes, delay, arrival = false) => ({ station, line: "ICE 546", arrival, plan: now + minutes * 60000, at: now + (minutes + (delay ?? 0)) * 60000, predicted: delay != null });
@@ -25,7 +25,7 @@ test("A bus runs only on a matched journey, delayed by the forecast", () => {
   const { starts } = busStarts(data,[e,{ ...e, plan: e.plan + 900000, at: e.at + 900000 }],now);
   const i = starts.findIndex(a => a.length);
   assert.equal(starts.flat().length,1);
-  assert.equal(starts[i][0]+data.routes[i].calls[0][3],16*3600+480);
+  assert.equal(starts[i][0]+data.routes[i].calls[0][3],e.at/1000);
   assert.deepEqual(starts,busStarts(data,[e,{ ...e, plan: e.plan + 900000, at: e.at + 900000 }],now+91743).starts);
   assert.equal(busStarts(data,[],now).starts.flat().length,0);
 });
@@ -89,10 +89,66 @@ test("Board targets the exact bus departure and a later passage outside the rend
   const e = { ...event("Oelde",1,7), id:"bus", line:"B13", to:"Beelen, Osthoff" };
   const { mapped, starts } = busStarts(b,[e],now);
   const i = starts.findIndex(a => a.length);
-  assert.deepEqual(followRide(mapped[0]).what, { bus: i + ":" + starts[i][0], departure: 16*3600+480-starts[i][0], track:true });
+  assert.deepEqual(followRide(mapped[0]).what, { bus: i + ":" + starts[i][0], departure: e.at/1000-starts[i][0], track:true });
   prepareRail(d);
   const { trips, board } = railTrips(d,{events:[],passing:[{...event("Hamm",45,2),east:true}]},now);
   assert.equal(trips.length,0);
   assert.equal(followRide(board[0]).what.train.model,"ICE");
   assert.equal(followRide(board[0]).what.train.at,16*3600+47*60);
+});
+
+import { departuresAt, secondsIn, tripsAt } from "../packages/opencities/src/engine/bus-times.ts";
+test("A forecast arrival survives an older departure plan", () => {
+  const d = file("rails");
+  const train = { line: "RE6", to: "Minden", id: "delayed" };
+  const events = [{ ...event("Oelde",0,10,true), ...train }, { ...event("Oelde",1,null), ...train }];
+  const { board, trips } = railTrips(d,{ events, passing: [] },now);
+  assert.equal(board[0].at,events[0].at);
+  assert.equal(board[0].leaves,events[0].at + 15000);
+  assert.equal(trips[0].at - trips[0].dwell,16*3600+600);
+});
+test("The second B13 visit agrees across the bus, station board and stop card", () => {
+  const b = file("buses"), e = { ...event("Oelde",1,7), id:"bus", line:"B13", to:"Beelen, Osthoff" };
+  const { starts, mapped } = busStarts(b,[e]);
+  b.rolling = true;
+  b.routes.forEach((r,i) => { r.starts = starts[i]; });
+  const [stop] = departuresAt(b,257,now/1000,1);
+  assert.equal(stop.at * 1000, mapped[0].at);
+  assert.equal(stop.trip,mapped[0].vehicle.bus);
+  assert.equal(secondsIn("Europe/Berlin",new Date(stop.at*1000)),16*3600+480);
+  assert.equal(departures(e.at-1,mapped).length,2);
+  assert.deepEqual(departures(e.at,mapped),[]);
+});
+test("A bus keeps its trip key over midnight", () => {
+  const b = file("buses"), midnight = Date.parse("2027-01-01T00:00:00+01:00");
+  const e = { station:"Oelde", at:midnight+60000, plan:midnight+60000, id:"bus", line:"B13", to:"Beelen, Osthoff" };
+  const { starts } = busStarts(b,[e]);
+  b.routes.forEach((r,i) => { r.starts = starts[i]; });
+  const before = tripsAt(b,midnight/1000-1);
+  assert.equal(before.length,1);
+  assert.deepEqual(tripsAt(b,midnight/1000+1),before);
+});
+test("VRR outages retain the original age, including cached partial results", async () => {
+  const notes = {}, fail = async () => { throw Error("offline"); };
+  const get = async () => ({ stopEvents: [{ transportation:{disassembledName:"RE6"}, departureTimePlanned:new Date(now).toISOString() }] });
+  await fahrplan.load(get,now,notes);
+  await assert.rejects(fahrplan.load(fail,now+91000,notes), /nicht erreichbar/);
+  const partial = await fahrplan.load(url => url.includes("14717") ? fail() : get(),now+95000,notes);
+  assert.equal(partial.oldest,now);
+  assert.deepEqual(partial.missing,["Oelde"]);
+  const expired = await fahrplan.load(url => url.includes("14717") ? fail() : get(),now+160000,notes);
+  assert.equal(expired.oldest,now+160000);
+  assert.ok(!expired.events.some(e => e.station === "Oelde"));
+});
+test("VRR prioritizes Oelde and bounds all requests by a shared deadline", async () => {
+  const requests = [];
+  let elapsed = 0;
+  const data = await fahrplan.load(async (url,{patience}) => {
+    requests.push({url,patience});
+    elapsed += 5000;
+    return {stopEvents:[]};
+  },now,{},()=>elapsed);
+  assert.match(requests[0].url,/14717/);
+  assert.deepEqual(requests.map(r=>r.patience),[6500,6500,2000]);
+  assert.ok(data.missing.length);
 });

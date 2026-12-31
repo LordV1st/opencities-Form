@@ -33,7 +33,7 @@ const points = {
 const plain = name => name.toLowerCase().replace(/straße/g, "str").replace(/[^a-zäöüß0-9]/g, "");
 // Match variants by destination, stop, direction and nearest printed departure.
 // Original starts only select geometry. No sample trip is added to the service.
-export function busStarts(file, events, now) {
+export function busStarts(file, events) {
   const starts = file.routes.map(() => []), used = new Set(), mapped = [];
   const order = Object.keys(points);
   for (const e of events.slice().sort((a,b) => order.indexOf(a.station) - order.indexOf(b.station) || Number(a.arrival) - Number(b.arrival))) {
@@ -54,7 +54,7 @@ export function busStarts(file, events, now) {
     const best = choices.sort((a,b) => a.diff - b.diff)[0];
     if (!best) continue;
     used.add(e.id);
-    const start = Math.round(secondsIn(zone, new Date(now)) + (e.at - now) / 1000) - best.offset;
+    const start = Math.round(e.at / 1000) - best.offset;
     starts[best.i].push(start);
     mapped.push({ ...e, vehicle: { bus: best.i + ":" + start, departure: best.offset } });
   }
@@ -78,25 +78,27 @@ export function railTrips(file, { events, passing }, now) {
     const planned = arrival?.plan ?? e.plan - file.routes[route].stops[stop][1] * 1000;
     const expected = arrival?.predicted ? arrival.at : planned + e.at - e.plan;
     // Keep a short stop even when the provider rounds both events to the same minute.
-    const at = Math.min(expected, e.at - 15000);
-    const dwell = Math.round((e.at - at) / 1000);
-    const train = { route, model, name, at: secondsIn(zone, new Date(e.at)), stop, dwell };
+    // Keep an explicit arrival forecast even if the departure board still shows the plan.
+    const at = arrival?.predicted ? expected : Math.min(expected, e.at - 15000);
+    const leaves = Math.max(e.at, at + 15000);
+    const dwell = Math.round((leaves - at) / 1000);
+    const train = { id: e.id, route, model, name, at: secondsIn(zone, new Date(leaves)), stop, dwell };
     trips.push(train);
     if (route < 4) {
-      busy[Number(east)].push(e);
-      board.push({ ...e, vehicle: { train }, name, at, plan: planned, leaves: e.at, predicted: Boolean(arrival?.predicted || e.predicted),
+      busy[Number(east)].push({ ...e, at: leaves });
+      board.push({ ...e, vehicle: { train }, name, at, plan: planned, leaves, predicted: Boolean(arrival?.predicted || e.predicted),
         estimated: !arrival || !arrival.predicted && e.predicted || at !== expected });
     }
   }
-  const pass = (east, at, model, name, speed) => {
+  const pass = (east, at, model, name, speed, id) => {
     const route = east ? 0 : 2;
-    const train = { route, model, name, speed, pass: file.routes[route].stops[Number(east)][0], at: secondsIn(zone, new Date(at)) };
+    const train = { id, route, model, name, speed, pass: file.routes[route].stops[Number(east)][0], at: secondsIn(zone, new Date(at)) };
     if (Math.abs(at - now) <= 10 * 60000) trips.push(train);
     return { train };
   };
   for (const e of passing) {
     busy[Number(e.east)].push(e);
-    const vehicle = pass(e.east, e.at, e.line.split(" ")[0], e.line, e.line.startsWith("ICE") ? 55 : 50);
+    const vehicle = pass(e.east, e.at, e.line.split(" ")[0], e.line, e.line.startsWith("ICE") ? 55 : 50, e.line + "/" + e.plan);
     board.push({ ...e, vehicle, name: e.line + " · Richtung " + (e.east ? "Bielefeld" : "Hamm"), through: true });
   }
   // Illustrative freight only in a gap bounded by two passenger services with forecasts.
@@ -106,37 +108,43 @@ export function railTrips(file, { events, passing }, now) {
       const a = list[i-1], b = list[i], gap = (b.at - a.at) / 60000;
       if (!a.predicted || !b.predicted || gap < 18 || gap > 40) continue;
       const at = (a.at + b.at) / 2;
-      const vehicle = pass(Boolean(direction), at, "freight", "Güterzug · simuliert", 25);
+      const vehicle = pass(Boolean(direction), at, "freight", "Güterzug · simuliert", 25, "freight/" + direction + "/" + a.plan + "/" + b.plan);
       board.push({ at, vehicle, name: "Güterzug Richtung " + (direction ? "Bielefeld" : "Hamm"), simulated: true });
     }
   });
   return { trips, board };
 }
 
-let buses, rails, feed, refresh;
+let buses, rails, feed, refresh, expiry;
 export const prepareTransit = {
   bus(file) { file.rolling = true; buses = { ...file, routes: file.routes.map(r => ({ ...r })) }; },
   rail(file) { prepareRail(file); rails = file; },
 };
-export let info = localTransit ? "Fahrplan wird geladen …" : transitNote, departures = [], stationTrains = [], stationBuses = [];
+export let info = localTransit ? "Fahrplan wird geladen …" : transitNote, stationTrains = [], stationBuses = [];
 export function updateTransit(city) {
   if (!city || !localTransit) return;
-  const state = feed?.state, now = Date.now(), data = state?.fresh ? state.data : { events: [], passing: [] };
-  const { starts, mapped } = buses ? busStarts(buses, data.events, now) : { starts: [], mapped: [] };
+  const state = feed?.state, now = Date.now();
+  clearTimeout(expiry);
+  const fresh = state?.fresh && now < state.expires;
+  if (fresh) expiry = setTimeout(() => updateTransit(city), state.expires - now);
+  const data = fresh ? state.data : { events: [], passing: [] };
+  const { starts, mapped } = buses ? busStarts(buses, data.events) : { starts: [], mapped: [] };
   const { trips, board } = rails ? railTrips(rails, data, now) : { trips: [], board: [] };
-  city.timetable(starts, trips);
-  info = !state?.fresh ? state?.failed ? "Fahrplan derzeit nicht verfügbar." : "Fahrplan wird geladen …" :
+  city.timetable(starts, trips, new Map(mapped.map(e => [e.vehicle.bus, e.id])));
+  info = !fresh ? state?.failed || state?.data ? "Fahrplan derzeit nicht verfügbar." : "Fahrplan wird geladen …" :
     "VRR · Stand " + stamp.format(state.at) + (data.missing.length || state.failed ? " · Daten unvollständig" : "") + ". Positionen geschätzt. Güterzüge sind in Lücken zwischen Zugprognosen simuliert. Für sie liegen keine eigenen Positionsdaten vor.";
   stationTrains = board.sort((a,b) => a.at - b.at);
   stationBuses = mapped.filter(e => e.station === "Oelde" && !e.arrival).map(e => ({ ...e, name: e.line + " nach " + e.to }));
-  const upcoming = stationBuses.filter(e => e.at >= now - 30000).sort((a,b) => a.at - b.at).slice(0,12);
-  departures = upcoming.length ? [{ head: "Busse ab Bahnhof Oelde" }, ...upcoming.map(e => {
+  refresh?.();
+}
+export function departures(now = Date.now(), buses = stationBuses) {
+  const upcoming = buses.filter(e => e.at > now).sort((a,b) => a.at - b.at).slice(0,12);
+  return upcoming.length ? [{ head: "Busse ab Bahnhof Oelde" }, ...upcoming.map(e => {
     const late = Math.round((e.at - e.plan) / 60000);
     const status = !e.predicted ? "Fahrplan" : late ? (late > 0 ? "+" : "") + late + " Min. · Plan " + stamp.format(e.plan) : "Prognose pünktlich";
     return { name: e.name, color: "#6a3d9a",
       line: stamp.format(e.at) + " · " + status };
   })] : [];
-  refresh?.();
 }
 export function startTransit(city, redraw) {
   if (!localTransit) return;

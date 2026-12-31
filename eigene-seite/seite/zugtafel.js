@@ -16,7 +16,7 @@ function detail(train) {
 }
 
 let throughOnly = false;
-export function trainPanel(trains, info, showStation) {
+export function trainPanel(trains, info, showStation, nextBus, refresh) {
   const box = make("section", "", { className: "train-board" });
   const title = make("div"), go = make("button", "Zum Bahnhof", { onclick: showStation });
   box.setAttribute("aria-label", "Bahnhof Oelde");
@@ -58,6 +58,7 @@ export function trainPanel(trains, info, showStation) {
   // Only update the mounted panel, independently of the network and map render loop.
   const interval = setInterval(() => {
     if (!box.isConnected) clearInterval(interval);
+    else if (!document.hidden && Date.now() >= nextBus) refresh();
     else if (!document.hidden) tick();
   }, 1000);
   return box;

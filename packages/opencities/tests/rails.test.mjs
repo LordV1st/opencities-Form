@@ -165,3 +165,20 @@ test("the check names detailed cars that can't be drawn", () => {
   for (const bad of [[0, 7, 2, 0, 0, 0, 1, 0, 0], [0, 7, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1], [0, 7, 3, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1]]) assert.match(skin(bad).join(), /shape body/);
   const d = detailed(); d.routes[0].stops = [[300, 30, 2]]; assert.match(checkRails(d).join(), /route a/);
 });
+
+test("a train preview survives refresh while other trains are cancelled", async t => {
+  t.mock.timers.enable({ apis:["Date"], now:Date.UTC(2027,0,12,10) });
+  const data = {...small(),period:86400,timeZone:"UTC",trips:[[0,"short",0],[0,"short",1000]]};
+  const rails = await build(data);
+  const train = { route:0, model:"short", stop:0, dwell:30, at:36010, name:"Now", id:"one" };
+  const later = { ...train, at:37800, name:"Later", id:"two" };
+  rails.schedule([train,later]);
+  const ride = rails.board(later,300,0);
+  assert.ok(ride.preview && ride.seat());
+  assert.equal(rails.clock(),36000);
+  assert.deepEqual(rails.trains.map(t=>t.name).sort(),["Later","Now"]);
+  rails.schedule([{ ...later,at:37900 }]);
+  assert.deepEqual(rails.trains.map(t=>t.name),["Later"]);
+  ride.leave();
+  assert.equal(rails.trains.length,0);
+});

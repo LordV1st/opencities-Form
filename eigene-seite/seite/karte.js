@@ -1018,7 +1018,7 @@ const failed = (error) => {
 // Phones take the memory of a page back when it runs short.
 $("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
 /** Part of the map has loaded, so its theme can be chosen. */
-const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); listens(); if (t.sound) showChips(); }, () => relook(t)); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
+const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); listens(); if (t.sound) showChips(); }, () => relook(t)); } if (layer === "buses" || layer === "rails") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo or watches the TV mode. The view stays where it is if people have gone elsewhere meanwhile. */
 const expected = () => { if (!awaited || !ready.has(awaited.theme.id) || busy()) return; const { theme, from } = awaited; awaited = null; showTheme(theme, from !== heading()); };
 /** The parts of the city that have a name of their own on a view from far away. */

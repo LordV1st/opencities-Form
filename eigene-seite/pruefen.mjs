@@ -1924,6 +1924,16 @@ if (what === "orte") {
     await page.evaluate((n) => [...document.querySelectorAll("#page .list.two button")].find((b) => b.firstChild.textContent === n).click(), name);
     await page.evaluate(() => { window.calm = 0; });
     await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting ? window.calm + 1 : 0; return window.calm > 5; }, null, { timeout: 480_000, polling: 1000 });
+    if (slug === "bahnhof-oelde") {
+      const dialog = page.getByRole("dialog", { name });
+      await dialog.getByRole("button", { name: /folgen/ }).first().waitFor();
+      await shot(`${device}-${slug}`);
+      await dialog.getByRole("button", { name: "Busse" }).click();
+      await dialog.getByRole("button", { name: /folgen/ }).first().waitFor();
+      await dialog.getByRole("button", { name: "Tafel schließen" }).click();
+      if (!(await page.locator("#page .list.two").first().isVisible())) await press("#t-orte");
+      continue;
+    }
     expect(await page.textContent("#title") === name && (await words()).includes(text), `The card of ${name} says ${await words()}`);
     await shot(`${device}-${slug}`);
     if (process.argv[4] === "fuss") {

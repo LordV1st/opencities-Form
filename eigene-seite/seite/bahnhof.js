@@ -16,7 +16,13 @@ export function stationRows(trains, buses, mode, now) {
 // Without the local feed, show only the next departures the map actually offers.
 function examples(city) {
   const now = Date.now(), { trains, buses } = city.rides([51.82905, 8.1433], 150);
-  const event = e => ({ vehicle: e.line ? { bus: e.trip } : { train: e.trip }, name: e.name ?? e.line + " " + e.to, at: now + until(e.at, secondsIn(zone, new Date(now))) * 1000, example: true });
+  const clock = secondsIn(zone, new Date(now));
+  const event = e => {
+    const parts = e.name?.match(/^(\S+ \d+) (.+)$/);
+    return { id: (e.line ? "bus/" : "train/") + e.trip, line: e.line ?? parts?.[1], to: e.to ?? parts?.[2],
+      vehicle: e.line ? { bus: e.trip } : { train: e.trip }, name: e.name ?? e.line + " " + e.to,
+      at: Math.round(now + until(e.at, clock) * 1000), example: true };
+  };
   return [trains.map(event), buses.map(event)];
 }
 
@@ -34,22 +40,32 @@ export function atStation(east, south) {
   return east >= -230 && east <= 6 && across >= 406 && across <= 441;
 }
 
-function entry(e, follow) {
-  const row = make("li"), when = make("div"), words = make("div"), count = make("b");
-  const kind = e.simulated ? "Güterzug · Simulation" : e.through ? "Durchfahrt · ca." : e.leaves ? e.estimated ? "Ankunft · ca." : "Ankunft" : "Abfahrt";
-  const delta = Math.round((e.at - e.plan) / 60000);
-  const status = e.simulated || e.example ? "" : !e.predicted ? "Fahrplan" : delta ? (delta > 0 ? "+" : "") + delta + " Min." : "pünktlich";
-  const label = make("small", status);
-  if (delta > 0 && e.predicted) label.className = "delay";
-  when.append(make("b", time.format(e.at)), label);
-  const line = e.simulated ? "Güterzug" : e.line?.replace(/^(RE|RB)(\d)/, "$1 $2") ?? "";
-  const title = e.simulated ? e.name.replace(/^Güterzug /, "") : e.through ? e.name.split(" · ").at(-1) : e.to || e.name;
-  words.append(make("b", title), make("small", kind + (e.leaves ? " · Ab " + time.format(e.leaves) : "")));
-  const action = make("button", "", { type: "button", title: "Fahrzeug folgen", onclick: () => follow(followRide(e)) });
-  action.setAttribute("aria-label", e.name + " um " + time.format(e.at) + " folgen" + (e.simulated ? " (Simulation)" : ""));
-  action.append(when, make("strong", line), words, count);
+function keyOf(e) {
+  return e.id ?? e.vehicle.train.id;
+}
+
+function entry(follow) {
+  const row = make("li"), when = make("div"), words = make("div"), count = make("b"), service = make("strong");
+  const action = make("button", "", { type: "button", title: "Fahrzeug folgen" });
+  action.append(when, service, words, count);
   row.append(action);
-  return { row, count };
+  const cell = { row, count, action, update };
+  action.onclick = () => follow(followRide(cell.event));
+  function update(e) {
+    cell.event = e;
+    const kind = e.simulated ? "Güterzug · Simulation" : e.through ? "Durchfahrt · ca." : e.leaves ? e.estimated ? "Ankunft · ca." : "Ankunft" : "Abfahrt";
+    const delta = Math.round((e.at - e.plan) / 60000);
+    const status = e.simulated || e.example ? "" : !e.predicted ? "Fahrplan" : delta ? (delta > 0 ? "+" : "") + delta + " Min." : "pünktlich";
+    const label = make("small", status);
+    if (delta > 0 && e.predicted) label.className = "delay";
+    when.replaceChildren(make("b", time.format(e.at)), label);
+    const line = e.simulated ? "Güterzug" : e.line?.replace(/^(RE|RB)(\d)/, "$1 $2") ?? "";
+    const title = e.simulated ? e.name.replace(/^Güterzug /, "") : e.through ? e.name.split(" · ").at(-1) : e.to || e.name;
+    words.replaceChildren(make("b", title), make("small", kind + (e.leaves ? " · Ab " + time.format(e.leaves) : "")));
+    action.setAttribute("aria-label", e.name + " um " + time.format(e.at) + " folgen" + (e.simulated ? " (Simulation)" : ""));
+    service.textContent = line;
+  }
+  return cell;
 }
 
 export function stationCard(city, follow) {
@@ -74,14 +90,31 @@ export function stationCard(city, follow) {
     const now = Date.now();
     clock.textContent = fullTime.format(now);
     if (localTransit) [trains, buses] = [stationTrains, stationBuses];
-    else if (!trains || force) [trains, buses] = examples(city);
+    else [trains, buses] = examples(city);
     const shown = stationRows(trains, buses, mode, now);
-    if (force || source !== info || visible.length !== shown.length || shown.some((e,i) => visible[i].event !== e)) {
+    if (force || source !== info || visible.length !== shown.length || shown.some((e,i) => localTransit ? visible[i].event !== e : keyOf(visible[i].event) !== keyOf(e))) {
       source = info;
       tabs.forEach((tab,i) => tab.setAttribute("aria-pressed", String(mode === i)));
-      visible = shown.map(event => ({ event, ...entry(event, ride => { box.close(); follow(ride); }) }));
+      const focused = visible.findIndex(cell => cell.action === document.activeElement);
+      const old = new Map(visible.map(cell => [keyOf(cell.event), cell]));
+      const active = visible[focused];
+      visible = shown.map(event => {
+        const cell = old.get(keyOf(event)) ?? entry(ride => { box.close(); follow(ride); });
+        cell.update(event);
+        return cell;
+      });
       const empty = info.startsWith("Fahrplan ") ? info : "Keine weiteren Fahrten in diesem Zeitraum.";
-      list.replaceChildren(...(shown.length ? visible.map(v => v.row) : [make("li", empty)]));
+      if (!shown.length) list.replaceChildren(make("li", empty));
+      else {
+        for (const [i, cell] of visible.entries()) {
+          if (list.children[i] !== cell.row) list.insertBefore(cell.row, list.children[i] ?? null);
+        }
+        while (list.children.length > visible.length) list.lastChild.remove();
+      }
+      if (active && document.activeElement !== active.action) {
+        const next = visible.includes(active) ? active : visible[Math.min(focused, visible.length - 1)];
+        (next?.action ?? tabs[mode]).focus();
+      }
       note.textContent = localTransit ? info.split(". ")[0] + (mode === 2 ? " · Abfahrten am Busbahnhof" : " · Durchfahrten geschätzt · Güterzüge simuliert") : info;
     }
     for (const { event, count } of visible) count.textContent = waiting(event,now).replace(/ Min\.$/, "");

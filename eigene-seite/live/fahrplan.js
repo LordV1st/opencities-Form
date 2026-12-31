@@ -45,11 +45,15 @@ export const fahrplan = {
   every: 90, keep: 240,
   about: "Fahrpläne und Zeitprognosen für Busse und Züge über den VRR OpenService. Der Server fragt feste Haltestellen ab, unabhängig vom Standort der Besucher",
   credit: { name: "VRR OpenService", url: "https://www.opendata-oepnv.de/ht/de/api", license: "VRR", used: "Fahrzeiten und Prognosen, daraus geschätzte Positionen und Durchfahrten" },
-  async load(get, now, notes = {}) {
+  async load(get, now, notes = {}, elapsed = () => performance.now()) {
+    // Stay inside both the page timeout (15 s) and the worker lock (20 s).
+    const deadline = elapsed() + 12000;
     const cache = notes.boards ??= {};
     const [date, time] = berlin.format(now - 65 * 60000).replace(/[-:]/g, "").split(" ");
-    const jobs = Object.keys(boards).flatMap(station => [false, true].map(arrival => ({ station, arrival })));
+    const priority = ["Oelde", "Hamm", "Bielefeld", "Gütersloh"];
+    const jobs = [...priority, ...Object.keys(boards).filter(s => !priority.includes(s))].flatMap(station => [false, true].map(arrival => ({ station, arrival })));
     const events = [], missing = [];
+    let succeeded = 0, oldest = now;
     async function read() {
       while (jobs.length) {
         const { station, arrival } = jobs.shift();
@@ -62,8 +66,11 @@ export const fahrplan = {
           for (const n of [0, 14, 15, 16]) params.set("inclMOT_" + n, "1");
         }
         try {
-          const board = await get("https://openservice.vrr.de/openservice/XML_DM_REQUEST?" + params, { patience: 6500 });
+          const patience = Math.min(6500, Math.floor(deadline - elapsed()));
+          if (patience <= 0) throw Error("Zeitlimit");
+          const board = await get("https://openservice.vrr.de/openservice/XML_DM_REQUEST?" + params, { patience });
           if (!board.stopEvents && board.systemMessages?.some(m => [-4050, -4040].includes(m.code))) {
+            succeeded++;
             cache[key] = { emptyUntil: now + 5 * 60000 };
             continue;
           }
@@ -73,16 +80,20 @@ export const fahrplan = {
             const e = eventOf(x, station, arrival);
             if (e && Math.abs(e.at - now) < 100 * 60000) fresh.push(e);
           }
+          succeeded++;
           cache[key] = { at: now, fresh };
           events.push(...fresh);
         } catch {
           missing.push(station);
-          if (now - cache[key]?.at < 150000) events.push(...cache[key].fresh);
+          if (now - cache[key]?.at < 150000 && cache[key].fresh.length) {
+            oldest = Math.min(oldest, cache[key].at);
+            events.push(...cache[key].fresh);
+          }
         }
       }
     }
     await Promise.all(Array.from({ length: 6 }, read));
-    if (missing.length === 2 * Object.keys(boards).length && !events.length) throw Error("VRR nicht erreichbar");
-    return { events: events.filter(e => !["Hamm", "Bielefeld", "Gütersloh"].includes(e.station)), passing: passages(events), missing: [...new Set(missing)] };
+    if (missing.length && !succeeded) throw Error("VRR nicht erreichbar");
+    return { oldest, events: events.filter(e => !["Hamm", "Bielefeld", "Gütersloh"].includes(e.station)), passing: passages(events), missing: [...new Set(missing)] };
   },
 };

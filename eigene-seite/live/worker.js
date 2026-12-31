@@ -50,7 +50,10 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
   if (last) await store({ ...last, next: now + ASKING });
   const notes = last?.notes ?? {};
   let made;
-  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, notes), notes }; }
+  try {
+    const data = await source.load(asker(ask, env), now, notes);
+    made = { at: name === "fahrplan" ? data.oldest : now, next: now + source.every * 1000, failed: false, data, notes };
+  }
   catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null, notes }; }
   later(store(made));
   return give(made);
