@@ -53,11 +53,13 @@ const inThread = () => {
 const ground = (helper, { hills, heights, decks }) => helper.start({ hills, heights, relief, water, decks, small: false, glass: STYLES.city.glass });
 const plain = (g) => ({ corners: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, [a.constructor.name.startsWith("Instanced"), a.itemSize, a.normalized, a.array]])), index: g.index?.array, groups: g.groups, box: g.boundingBox, ball: g.boundingSphere });
 /** Builds the city, lets everything near its middle grow, and lists all of its shapes. */
-async function shapesOf(beside, data = map(), made = () => undefined) {
-  const city = await buildCity(data, STYLES.city, { base: "", photos: null, relief, water: { file: water, code: await import("../src/engine/water.ts") }, beside }, async () => {}), own = { ...rows(), made: made("square", rows()) }, more = { ...small(), made: made("small", small()) }, eye = new Vector3(0, 60, 0);
+async function shapesOf(beside, data = map(), made = () => undefined, real) {
+  let glazed = !real;
+  const city = await buildCity(data, STYLES.city, { base: "", photos: null, relief, water: { file: water, code: await import("../src/engine/water.ts") }, beside, windows: async () => JSON.stringify(real), wake: () => { glazed = true; } }, async () => {}), own = { ...rows(), w: real && true, made: made("square", rows()) }, more = { ...small(), made: made("small", small()) }, eye = new Vector3(0, 60, 0);
   for (const step of [...city.square(spot, own, false), ...city.small(own, more, false)]) await step();
-  for (let i = 0; i < 3000 && (!i || city.growing()); i++) { city.follow(eye, eye, 80); await new Promise((r) => setTimeout(r)); }
-  assert.equal(city.growing(), false);
+  city.scale.value = 1000;
+  for (let i = 0; i < 3000 && (!i || !glazed || city.growing()); i++) { city.follow(eye, eye, 80); await new Promise((r) => setTimeout(r)); }
+  assert.ok(glazed && !city.growing());
   const out = [], heights = [[0, 0], [0, -200], [20, -3], [40, 160]].map(([x, z]) => city.surface(x, z));
   city.scene.traverse((o) => { if (o.geometry) out.push({ order: o.renderOrder, seen: o.visible, ...plain(o.geometry) }); });
   city.dispose();
@@ -90,6 +92,16 @@ test("the page makes what the helper can't, and the city is the same", async () 
     assert.ok(left < 0, `it was asked more than ${most} times`);
     assert.deepEqual(theirs, ours);
   }
+});
+
+test("real windows take the place of the guessed ones, whether the helper or the page makes them", async () => {
+  // The south walls of a block and of a house with sections, with a window and a door in each.
+  const wall = (x, y, side) => [x, y, x + side, y, 2, "", 20, 10, 12, 14, 0, 60, 0, 10, 21, 1], real = { w1: [wall(0, 40, 100)], w4: [wall(-160, -90, 30)] };
+  const helper = helperOf(undefined, inThread), beside = ground(helper, map()), without = await shapesOf(null), ours = await shapesOf(null, map(), undefined, real), theirs = await shapesOf(beside, map(), undefined, real);
+  helper.end();
+  assert.deepEqual(theirs, ours);
+  assert.notDeepEqual(ours, without);
+  assert.equal(ours.shapes.length, without.shapes.length, "nothing stands twice");
 });
 
 test("answers that come after a job failed change nothing", async () => {

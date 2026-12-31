@@ -120,7 +120,7 @@ export const sunlight = /* glsl */ `
 
 export const buildingVertex = /* glsl */ `
   attribute vec2 aWall; // window bays along the wall, meters up (up is -1 on roofs)
-  attribute vec4 aTurn; attribute vec2 aLow; // which way it faces, with what is known (0 to 3) and the facade in one number, then seed and height in meters. Fours in what is known say more: what a wall without windows is made of, 1 for brick, 2 for plaster and 3 for unknown, or how high a window on its own is in decimeters, with 100 more for a door and 200 for a shop window
+  attribute vec4 aTurn; attribute vec2 aLow; // which way it faces, with what is known (0 to 3) and the facade in one number, then seed and height in meters. Fours in what is known say more: what a wall without windows is made of, 1 for brick, 2 for plaster and 3 for unknown, or how high a window on its own is in decimeters, with 200 more for a shop window, 300 for a garage gate, and 400 to 900 for a front door: bright, medium or dark, and the same three under a small roof. On a plain facade 1 is a stone step, and 2 and 3 are a dark and a white roof over a door
   #ifdef PAINT
   attribute vec4 aPaint; flat varying vec3 vPaint; // its real color, or below 0 when nobody recorded one, which the fourth number of aPaint says
   #endif
@@ -140,6 +140,8 @@ export const buildingVertex = /* glsl */ `
 
 /** Facades. The map doesn't say which one a real building has, so each is picked by height. */
 export const FACADE = { punched: 0, glass: 1, ribbon: 2, piers: 3, plant: 4, plain: 5, lit: 6, /** At most 7, because `cornersOf` packs it into three bits. */ brick: 7 } as const;
+/** The small roof over a front door in meters: how far it reaches out from the wall, and how high above the door it hangs. */
+export const PORCH = { out: 0.85, over: 0.14 } as const;
 
 export const buildingFragment = /* glsl */ `
   #ifdef MODEL
@@ -179,6 +181,39 @@ export const buildingFragment = /* glsl */ `
     return mix(paint * 0.94, vec3(0.64, 0.61, 0.57), 0.42 * joint);
   }
   ${clouds}
+  vec3 snowed(vec3 roof) { return mix(roof, vec3(1.14, 1.13, 1.12), uSnow * 0.92); }
+  #ifdef DOORS
+  // Light on the edges of a field that is set into a door: its lower edge catches it, and its upper one lies in shade. For a spot counted from its lower left corner.
+  float hollow(vec2 on, vec2 size, vec2 blur) { vec2 far = size - on; return inside(on, size, blur) * (smoothstep(0.0, 0.035, far.y) - smoothstep(0.0, 0.035, on.y) + 0.5 * (smoothstep(0.0, 0.03, far.x) - smoothstep(0.0, 0.03, on.x))); }
+  // A front door, for a spot in meters from its lower left corner: its leaf with a frame, a handle and one of five kinds of panes, and a strip of glass beside it or above it where there is room. "glazed" says how much of the spot is glass.
+  vec3 entrance(vec2 on, vec2 size, vec2 blur, vec3 paint, float own, out float glazed) {
+    float roll = fract(own * 7.0), beside = size.x > 1.35 ? clamp(size.x - 1.05, 0.3, 0.8) : 0.0;
+    if (fract(own * 31.0) < 0.5) on.x = size.x - on.x;
+    vec2 leaf = vec2(size.x - beside - 0.14, size.y > 2.32 ? 2.0 : size.y - 0.1), q = on - vec2(0.07, 0.03);
+    // Its pane as a rectangle, how many parts bars cut it into, how wide those are, and the field below it.
+    vec4 pane = vec4(0.16, 1.02, leaf.x - 0.32, leaf.y - 1.2), field = vec4(0.16, 0.2, leaf.x - 0.32, 0.62); vec2 parts = vec2(2.0); float bar = 0.035;
+    if (roll < 0.26) { pane = vec4(leaf.x * 0.6, 0.28, 0.14, leaf.y - 0.5); parts = vec2(1.0); field = vec4(0.0); }
+    else if (roll < 0.42) { pane = vec4(0.14, 0.3, leaf.x - 0.28, leaf.y - 0.44); parts = vec2(1.0, 5.0); field = vec4(0.0); }
+    else if (roll < 0.62) { pane = vec4(leaf.x * 0.5 - 0.13, 0.5, 0.26, leaf.y - 0.68); parts = vec2(1.0, 4.0); bar = 0.13; field = vec4(0.0); }
+    else if (roll < 0.8) { pane = vec4(0.17, 0.95, leaf.x - 0.34, leaf.y - 1.12); parts = vec2(3.0, 1.0); bar = 0.12; }
+    vec2 cut = pane.zw / parts, gap = (0.5 - abs(fract((q - pane.xy) / cut) - 0.5)) * cut, open = smoothstep(bar * 0.5 - blur, bar * 0.5 + blur, gap);
+    glazed = inside(q - pane.xy, pane.zw, blur) * open.x * open.y;
+    float edges = hollow(q - pane.xy + 0.02, pane.zw + 0.04, blur);
+    if (field.z > 0.0) edges += hollow(q - field.xy, field.zw, blur) - hollow(q - field.xy - 0.07, field.zw - 0.14, blur);
+    // The seam around the leaf, a bar along its foot that sheds the rain, and grooves in a leaf of our days.
+    edges -= 1.6 * (inside(q + 0.01, leaf + 0.02, blur) - inside(q, leaf, blur)) + 0.7 * inside(q - vec2(0.0, 0.1), vec2(leaf.x, 0.012), blur);
+    if (roll < 0.26) edges -= inside(q, vec2(leaf.x * 0.6 - 0.05, leaf.y), blur) * band((q.y - 0.24) / 0.41, 0.0, 0.03, blur.y / 0.41);
+    paint *= 1.0 + 0.28 * clamp(edges, -2.0, 1.0);
+    if (beside > 0.0) glazed += inside(on - vec2(leaf.x + 0.15, 0.1), vec2(beside - 0.08, size.y - 0.17), blur);
+    if (size.y > 2.32) glazed += inside(on - vec2(0.09, leaf.y + 0.11), vec2(leaf.x - 0.04, size.y - leaf.y - 0.18), blur);
+    // The handle is a long bar on a leaf of our days, and a lever on the others.
+    vec2 at = q - vec2(leaf.x - 0.075, 0.0);
+    #define GRIP(p) (roll < 0.42 ? inside(p - vec2(-0.015, 0.5), vec2(0.03, 1.1), blur) : max(inside(p - vec2(-0.02, 0.86), vec2(0.04, 0.24), blur), inside(p - vec2(-0.12, 1.02), vec2(0.13, 0.024), blur)))
+    float grip = GRIP(at), under = GRIP(at + vec2(0.015, 0.03)) * (1.0 - grip);
+    glazed *= 1.0 - max(grip, 0.5 * under);
+    return mix(paint * (1.0 - 0.4 * under), vec3(0.64, 0.65, 0.66), grip);
+  }
+  #endif
   void main() {
     float seed = vBuild.x, code = floor(vBuild.y / 4.0), kind = vBuild.y - 4.0 * code, facade = vBuild.z, tall = vBuild.w;
     vec3 n = normalize(vNormal2), eye = normalize(-vAway);
@@ -243,10 +278,12 @@ export const buildingFragment = /* glsl */ `
       #endif
       // The underside of the eaves.
       if (dot(n, eye) < 0.0) paint *= 0.55;
-      paint = mix(paint, vec3(1.14, 1.13, 1.12), uSnow * 0.92);
+      paint = snowed(paint);
     } else if (inner) paint *= 0.9;
     else if (facade > 3.5) {
       float w = fwidth(vWall.y / 0.6);
+      // What stands out from the wall at a front door: steps of stone, and a small roof, dark or white.
+      if (facade < 5.5 && code > 0.5) { paint = code < 1.5 ? vec3(0.66, 0.65, 0.63) : code < 2.5 ? vec3(0.24, 0.25, 0.27) : vec3(0.74, 0.74, 0.73); if (n.y < -0.5) paint *= 0.6; else if (n.y > 0.5) paint = snowed(paint); }
       if (facade < 4.5) paint *= 1.0 - 0.3 * band(vWall.y / 0.6, 0.0, 0.45, w);
       if (facade > 6.5) { vec2 meters = vec2(dot(vPos.xz, normalize(vec2(-n.z, n.x))), vWall.y); paint = bricks(paint, meters, dFdx(meters), dFdy(meters), seed); }
     } else {
@@ -254,7 +291,9 @@ export const buildingFragment = /* glsl */ `
       float base = tall > 12.0 ? 4.6 : 0.0, top = tall > 7.0 ? 1.2 : 0.3;
       float span = max(2.6, tall - base - top), floors = max(1.0, floor(span / 3.5 + 0.5));
       // A window or door that stands on a wall on its own, and a wall that is drawn without any, because they do. The upper edge of one on its own lies under the parapet of its own height.
-      bool single = code > 0.5 && facade > 0.5, shop = code > 199.5, door = code > 99.5 && !shop, blank = code > 0.5 && facade < 0.5;
+      bool single = code > 0.5 && facade > 0.5, blank = code > 0.5 && facade < 0.5;
+      float sort = floor(code / 100.0);
+      bool shop = sort > 1.5 && sort < 2.5, gate = sort > 2.5 && sort < 3.5, door = sort > 3.5;
       float high = single ? mod(code, 100.0) / 10.0 : span / floors;
       vec2 at = vec2(vWall.x, single ? 1.0 - (tall - top - vWall.y) / high : (vWall.y - base) / high);
       vec2 px = fwidth(at);
@@ -300,11 +339,22 @@ export const buildingFragment = /* glsl */ `
       if (dx.x * dx.y + dy.x * dy.y < 0.0) side = -side;
       if ((facade < 0.5 || single) && tall < 26.0) close = 1.0 - smoothstep(0.09, 0.22, max(pm.x, pm.y));
       #endif
-      // Windows of one house have frames of one color. From afar a door shows that of its leaf, and hardly any light.
+      // Windows of one house have frames of one color.
       float house = 0.0;
       vec3 frame = vec3(0.0);
-      if (door || close > 0.0) { house = hash(vec3(seed, 4.4, 1.9)); frame = house < 0.7 ? vec3(0.86, 0.87, 0.87) : house < 0.88 ? vec3(0.25, 0.27, 0.29) : vec3(0.36, 0.24, 0.16); }
-      if (door) { glass = mix(glass, frame * 0.9, 0.75 * (1.0 - close)); lamp *= mix(0.2, 1.0, close); }
+      if (close > 0.0) { house = hash(vec3(seed, 4.4, 1.9)); frame = house < 0.7 ? vec3(0.86, 0.87, 0.87) : house < 0.88 ? vec3(0.25, 0.27, 0.29) : vec3(0.36, 0.24, 0.16); }
+      // A front door has a color of its own: bright, medium or dark, as the number of its kind says. The same three again have a small roof over them.
+      vec3 around = paint;
+      #ifdef DOORS
+      if (door) {
+        float bright = mod(sort - 1.0, 3.0), some = hash(vec3(seed, 6.2, 3.8));
+        frame = bright < 0.5 ? (some < 0.7 ? vec3(0.90, 0.90, 0.88) : some < 0.85 ? vec3(0.72, 0.74, 0.75) : vec3(0.80, 0.75, 0.64))
+          : bright < 1.5 ? (some < 0.36 ? vec3(0.42, 0.27, 0.15) : some < 0.6 ? vec3(0.34, 0.20, 0.12) : some < 0.8 ? vec3(0.42, 0.44, 0.45) : some < 0.91 ? vec3(0.27, 0.35, 0.28) : vec3(0.40, 0.16, 0.14))
+          : (some < 0.5 ? vec3(0.25, 0.27, 0.29) : some < 0.78 ? vec3(0.28, 0.18, 0.13) : some < 0.9 ? vec3(0.16, 0.25, 0.20) : vec3(0.17, 0.23, 0.32));
+        // Half of its light is that of the wall around it and half that of the windows, so it belongs to both. With that of the windows alone it glares in the shade.
+        paint = frame * 0.85; glass = mix(frame * 0.7, glass, close); pane = 0.5; lamp *= mix(0.4, 1.0, close);
+      }
+      #endif
       // Windows sit back from the wall, so its edge shades them.
       if (facade < 0.5 || facade > 1.5) glass *= 1.0 - (near - close) * 0.45 * max(smoothstep(hole.w - 0.13, hole.w, within.y) * step(hole.w, 0.95), 1.0 - smoothstep(hole.x, hole.x + 0.09, within.x));
       // A sill or slab line catches the light under each row.
@@ -313,7 +363,7 @@ export const buildingFragment = /* glsl */ `
       if (close > 0.0) {
         // One bay and floor in meters, the hole in them, and where this spot lies from the hole's lower left corner. Measured from the camera, because numbers from the center of the map are too coarse and would fray the edges.
         vec2 one = vec2(pm.x / max(px.x, 1e-6), high), size = (hole.yw - hole.xz) * one, spot = (within - hole.xz) * one, blur = max(pm, vec2(0.004));
-        vec3 wall = paint;
+        vec3 wall = around;
         if (!single && pane < 0.999 && abs(n.y) < 0.02) {
           vec2 meters = vec2(dot(vPos.xz, side), vWall.y);
           // The material is seldom known, only the color. Where that was recorded, a dark red or brown wall counts as brick. That color is the mean of bricks and joints, so the bricks alone are a little redder.
@@ -327,38 +377,54 @@ export const buildingFragment = /* glsl */ `
         }
         if (pane > 0.001) {
           // Glass and frame stand back from the wall, and beside them the sides of the hole show. How far a spot moves with each meter of depth depends on where you look from, and how far its shadow does on the sun.
-          const float DEEP = 0.13;
-          float own = hash(vec3(cell, seed + 8.0)), facing = dot(uSun, n);
-          vec2 slant = vec2(dot(eye.xz, side), eye.y) / max(dot(eye, n), 0.06), on = spot - slant * DEEP, rim = min(on, size - on);
+          float deep = door ? 0.24 : 0.13, own = hash(vec3(cell, seed + 8.0)), facing = dot(uSun, n), shaded = facing > 0.02 ? 0.38 * sun / facing * smoothstep(0.0, 0.5, uBeam.g) : 0.0;
+          vec2 slant = vec2(dot(eye.xz, side), eye.y) / max(dot(eye, n), 0.06), on = spot - slant * deep, rim = min(on, size - on), sunny = vec2(dot(uSun.xz, side), uSun.y) / max(facing, 0.02);
+          // Sides of the hole: dark above, bright on the sill, and beside brighter where it faces the sun.
+          vec3 cheek = wall * (on.y > size.y ? 0.5 : on.y < 0.0 ? 1.12 : on.x < 0.0 == dot(uSun.xz, side) > 0.0 ? 0.92 : 0.66), seen = glass;
           float back = inside(on, size, blur);
-          vec3 seen = glass;
           // Curtains hang a hand behind most windows.
-          if (own > 0.35 && !shop) {
-            float deep = on.x - slant.x * 0.16, cloth = 1.0 - smoothstep(-0.02, 0.02, abs(abs(deep / size.x - 0.5) - 0.5) - 0.12 - 0.12 * own);
-            seen = mix(seen, vec3(0.74, 0.73, 0.70) * (0.8 + 0.2 * sin(deep * 70.0)), 0.5 * cloth);
+          if (own > 0.35 && !shop && !door) {
+            float behind = on.x - slant.x * 0.16, cloth = 1.0 - smoothstep(-0.02, 0.02, abs(abs(behind / size.x - 0.5) - 0.5) - 0.12 - 0.12 * own);
+            seen = mix(seen, vec3(0.74, 0.73, 0.70) * (0.8 + 0.2 * sin(behind * 70.0)), 0.5 * cloth);
           }
           // The upper edge and one side of the hole shade the glass, as much as the sun reaches this wall at all.
-          if (facing > 0.02) seen *= 1.0 - 0.38 * sun / facing * smoothstep(0.0, 0.5, uBeam.g) * (1.0 - inside(on + vec2(dot(uSun.xz, side), uSun.y) / facing * DEEP, size, vec2(0.02)));
+          seen *= 1.0 - shaded * (1.0 - inside(on + sunny * deep, size, vec2(0.02)));
+          #ifdef DOORS
+          if (door) {
+            // The glass of a front door is cloudy, so nobody can look in. Under the leaf lies a threshold of stone.
+            float glazed, above = size.y - on.y, stone = 1.0 - smoothstep(0.03 - blur.y, 0.03 + blur.y, on.y);
+            vec3 leaf = mix(entrance(on, size, blur, frame, own, glazed), vec3(0.58, 0.57, 0.55), stone);
+            glazed *= 1.0 - stone;
+            // Less light reaches it in its niche. Its small roof keeps the sun off as far down as the sun is high.
+            float shade = (0.7 + 0.3 * smoothstep(0.0, 0.7, above)) * (0.82 + 0.18 * smoothstep(0.0, 0.16, rim.x));
+            if (sort > 6.5) shade *= 1.0 - shaded * smoothstep(-0.03, 0.03, ${PORCH.out} * sunny.y - above - ${PORCH.over});
+            glass = mix(glass, mix(leaf, mix(seen, vec3(0.42, 0.46, 0.46), 0.4), glazed) * shade, close);
+            wall = mix(on.y < 0.0 ? vec3(0.62, 0.61, 0.59) : cheek, leaf * shade, back);
+            pane = mix(pane, back * (0.5 + 0.5 * glazed), close);
+            lamp *= mix(1.0, back * glazed, close);
+          } else {
+          #endif
           // The frame, with a post in a wide window, and one every meter or so where it is wider than any in an ordinary wall.
-          float wood = 1.0 - inside(on - 0.075, size - 0.15, blur);
+          float wood = 1.0 - inside(on - 0.075, size - 0.15, blur), leaf = smoothstep(0.03, 0.05, min(rim.x, rim.y));
           if (size.x > 1.15) {
             float post = abs(on.x - size.x * (own > 0.8 ? 0.33 : 0.5));
             if (size.x > 2.6) { float sashes = floor(size.x / 1.05 + 0.5); post = abs(fract(on.x / size.x * sashes + 0.5) - 0.5) * size.x / sashes; }
             wood = max(wood, 1.0 - smoothstep(0.06 - blur.x, 0.06 + blur.x, post));
           }
-          // A door is a leaf in the color of the frames, with a narrow pane.
-          if (door) wood = max(wood, 1.0 - inside(on - vec2(size.x * 0.34, 0.8), vec2(size.x * 0.32, max(size.y - 1.1, 0.3)), blur));
-          seen = mix(seen, frame * (0.9 + 0.1 * smoothstep(0.03, 0.05, min(rim.x, rim.y))), wood);
+          // A garage gate is made of boards that lie on top of each other.
+          if (gate) { wood = 1.0; leaf = min(leaf, 0.4 + 0.6 * smoothstep(0.0, 0.03 + blur.y, abs(fract(on.y / 0.5) - 0.5) * 0.5)); }
+          seen = mix(seen, frame * (0.9 + 0.1 * leaf), wood);
           // Shutters, let down over the same part as the blinds that show from afar, or a little.
-          float down = door || shop ? 0.0 : blind ? (hole.w - 0.5) / (hole.w - hole.z) : own < 0.18 ? 0.16 : 0.0;
+          float down = shop ? 0.0 : blind ? (hole.w - 0.5) / (hole.w - hole.z) : own < 0.18 ? 0.16 : 0.0;
           float shut = step(0.001, down) * smoothstep(-blur.y, blur.y, on.y - size.y * (1.0 - down));
           float slats = mix(0.93, 0.8 + 0.24 * smoothstep(0.0, 0.35, fract(on.y / 0.055)), 1.0 - smoothstep(0.012, 0.04, pm.y));
           seen = mix(seen, mix(vec3(0.72, 0.71, 0.68), frame, 0.4) * slats, shut);
           // After dark only the glass is lit.
           lamp *= mix(1.0, back * (1.0 - wood) * (1.0 - 0.9 * shut), close);
-          // Sides of the hole: dark above, bright on the sill, and beside brighter where it faces the sun.
-          vec3 cheek = wall * (on.y > size.y ? 0.5 : on.y < 0.0 ? 1.12 : on.x < 0.0 == dot(uSun.xz, side) > 0.0 ? 0.92 : 0.66);
           glass = mix(glass, mix(cheek, seen, back), close);
+          #ifdef DOORS
+          }
+          #endif
         }
         // A sill of stone or metal under the window, a little wider than it, and its shadow.
         vec3 sill = house < 0.6 ? vec3(0.62, 0.62, 0.61) : vec3(0.34, 0.34, 0.35);
@@ -370,7 +436,7 @@ export const buildingFragment = /* glsl */ `
         paint = mix(paint, wall, close);
       }
       #endif
-      if (facade > 0.5 && facade < 1.5) paint = mix(paint, vec3(0.55, 0.60, 0.64), known ? 0.2 : 0.75);
+      if (facade > 0.5 && facade < 1.5 && !door) paint = mix(paint, vec3(0.55, 0.60, 0.64), known ? 0.2 : 0.75);
 
       // Shopfronts and lobbies along the street.
       if (base > 0.0 && vWall.y < base && code < 0.5) {

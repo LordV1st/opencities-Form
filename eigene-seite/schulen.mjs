@@ -16,7 +16,7 @@ const HOSTED = "https://www.arcgishostedserver.nrw.de/arcgis/rest/services/Hoste
  */
 export const SITES = [
   { nr: 168075, street: "Zur Dicken Linde 29", place: "Thomas-Morus-Gymnasium", houses: ["r153897", "w35594009", "w35594014", "w35594017", "w35594019", "w35594021", "w1110227435", "w1110227436", "w1110227437"] },
-  { nr: 198201, street: "Bultstr. 20", place: "Gesamtschule Oelde (Standort 2)", site: "Bultstraße", houses: ["w323952194", "w1115962928", "w348383669"] },
+  { nr: 198201, street: "Bultstr. 20", place: "Gesamtschule Oelde (Standort 2)", site: "Bultstraße", houses: ["w323952194", "w1115962928", "w348383669", "w348383654", "w1347049516"] },
   { nr: 198201, street: "Düdingsweg 9", place: "Gesamtschule Oelde (Standort 1)", site: "Düdingsweg", houses: ["w35585214", "w685822366"] },
   { nr: 198201, beside: "Das Ganztagszentrum gehört zur Gesamtschule Oelde", place: "Gesamtschule Oelde (Ganztagszentrum)", houses: ["w35670993", "w348385479"] },
   { nr: 120832, street: "Marienstr. 13", place: "Overbergschule", young: true, houses: ["w35584408", "w348396562", "w355671399", "w355671400"] },

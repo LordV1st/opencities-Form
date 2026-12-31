@@ -2,7 +2,7 @@
 
 type Vec = readonly [x: number, y: number, z: number];
 /** A turn in space, as x, y, z and w. */
-type Turn = readonly [number, number, number, number];
+export type Turn = readonly [number, number, number, number];
 /** A figure as `site/scripts/art/people` writes it, in meters: x to its left, y up and z ahead. */
 export type Figure = { name: string; tall: number; /** Corners and numbers of the index of each shape, the most detailed first. */ shapes: readonly (readonly [corners: number, index: number])[]; joints: readonly Vec[]; /** How fast they like to walk, in meters a second, and colors of hair that suit them. */ pace?: number; hairs?: readonly string[]; child?: boolean; /** Whether their clothes have silver bands. */ bands?: boolean };
 /** What a hand does: where its palm rests, which way its fingers point and its palm looks, and how much it does so, from 0 to 1. */
@@ -14,6 +14,9 @@ export type Act = {
   left?: Grip; right?: Grip;
   /** Seconds, which let someone who stands breathe and shift their weight, and a number of their own between 0 and 1. */ time: number; seed: number;
 };
+
+/** How someone holds themselves at one moment: the turn of each joint away from standing with the arms down, where the hips are, in meters to the left of a spot and ahead of it, and how far the lowest sole is off the ground. */
+export type Held = { turns: readonly Turn[]; hips: readonly [left: number, ahead: number]; low: number };
 
 /** The joints, each after the one that carries it. */
 export const CARRIES = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 9, 3, 11, 12, 13, 14, 0, 16, 17, 18, 0, 20, 21, 22] as const;
@@ -41,7 +44,7 @@ const after = (a: Turn, b: Turn): Turn => [a[3] * b[0] + a[0] * b[3] + a[1] * b[
 const turned = (q: Turn, v: Vec): Vec => { const u: Vec = [q[0], q[1], q[2]], t = times(cross(u, v), 2); return add(add(v, times(t, q[3])), cross(u, t)); };
 /** The shortest turn from one direction to another. */
 const toward = (a: Vec, b: Vec): Turn => { const [x, y, z] = cross(a, b), w = 1 + dot(a, b), l = hypot(x, y, z, w); return l < 1e-6 ? [1, 0, 0, 0] : [x / l, y / l, z / l, w / l]; };
-const blend = (a: Turn, b: Turn, t: number): Turn => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, q = a.map((v, i) => mix(v, b[i] * s, t)), l = hypot(...q); return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+const blend = (a: Turn, b: Turn, t: number): Turn => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1, x = mix(a[0], b[0] * s, t), y = mix(a[1], b[1] * s, t), z = mix(a[2], b[2] * s, t), w = mix(a[3], b[3] * s, t), l = Math.sqrt(x * x + y * y + z * z + w * w); return [x / l, y / l, z / l, w / l]; };
 /** The turn that brings one pair of directions onto another. */
 const pair = (a: Vec, b: Vec, to: Vec, up: Vec): Turn => { const first = toward(a, to), now = turned(first, b), flat = unit(sub(up, times(to, dot(up, to)))); return after(around(to, Math.atan2(dot(cross(now, flat), to), dot(now, flat))), first); };
 const pitch = (a: number) => around([1, 0, 0], a), yaw = (a: number) => around([0, 1, 0], a), roll = (a: number) => around([0, 0, 1], a);
@@ -83,11 +86,13 @@ function bend(from: Vec, to: Vec, upper: number, lower: number, pole: Vec): [Vec
   return [first, unit(sub(add(from, times(d, l)), add(from, times(first, upper))))];
 }
 
-/** Poses a figure. `out` gets three rows of four numbers for each joint, from `offset` on, that carry the corners it holds from where they were made to where they are now. */
-export function poseOf({ joints, rest, sides, tall }: Body, act: Act, out: Float32Array, offset = 0) {
-  const { gone, walk, lean = 0, look = [0, 0], time, seed } = act, stride = STRIDE * tall, phase = (((gone / stride + seed) % 1) + 1) % 1, still = 1 - walk, swing = 2 * PI * phase, breath = sin(time * 1.5 + seed * 40), sway = sin(time * 0.45 + seed * 17) * still;
+/** Where a joint is, once the one that carries it has its place and its turn. */
+const hung = ({ joints, rest }: Body, turns: readonly Turn[], spots: readonly Vec[], j: number) => { const c = CARRIES[j]; return add(spots[c], turned(after(turns[c], rest[c]), sub(joints[j], joints[c]))); };
+/** The turns and the spots of the joints of someone who stands, walks or holds something. */
+function posed(body: Body, act: Act) {
+  const { joints, sides, tall } = body, { gone, walk, lean = 0, look = [0, 0], time, seed } = act, stride = STRIDE * tall, phase = (((gone / stride + seed) % 1) + 1) % 1, still = 1 - walk, swing = 2 * PI * phase, breath = sin(time * 1.5 + seed * 40), sway = sin(time * 0.45 + seed * 17) * still;
   const turns: Turn[] = Array(CARRIES.length).fill(NONE), spots: Vec[] = Array(CARRIES.length).fill(joints[PELVIS]);
-  const carry = (j: number) => { const c = CARRIES[j]; spots[j] = add(spots[c], turned(after(turns[c], rest[c]), sub(joints[j], joints[c]))); };
+  const carry = (j: number) => { spots[j] = hung(body, turns, spots, j); };
   // Feet first. Someone who stands has them a little apart, one of them a bit ahead.
   const feet = sides.map((s, i) => {
     const w = step(s, (phase + i * 0.5) % 1, stride), stand = (i ? 1 : -1) * (0.03 + 0.05 * seed);
@@ -125,9 +130,46 @@ export function poseOf({ joints, rest, sides, tall }: Body, act: Act, out: Float
     // The toes stay on the ground while the heel lifts.
     turns[ball] = pitch(feet[i].at[1] < s.ankle * 2.4 && feet[i].toes < 0 ? -feet[i].toes * 0.45 : -feet[i].toes);
   });
+  return { turns, spots };
+}
+/** Writes three rows of four numbers for each joint, from `offset` on, that carry the corners it holds from where they were made to where they are now. */
+function write({ joints, rest }: Body, turns: readonly Turn[], spots: readonly Vec[], out: Float32Array, offset: number) {
   for (let j = 0; j < CARRIES.length; j++) {
     const [x, y, z, w] = after(turns[j], rest[j]), at = offset + j * 12, m = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
     for (let r = 0; r < 3; r++) { const [a, b, c] = [m[r * 3], m[r * 3 + 1], m[r * 3 + 2]], [p, q, s] = joints[j]; out[at + r * 4] = a; out[at + r * 4 + 1] = b; out[at + r * 4 + 2] = c; out[at + r * 4 + 3] = spots[j][r] - (a * p + b * q + c * s); }
   }
+}
+/** Poses a figure, writes it to `out` and says where its joints are. */
+export function poseOf(body: Body, act: Act, out: Float32Array, offset = 0) {
+  const { turns, spots } = posed(body, act);
+  write(body, turns, spots, out, offset);
   return spots;
+}
+/** The same for someone who holds themselves in a certain way. Whatever the figure, its lowest sole is as far off the ground as it should be. */
+export function holdOf(body: Body, { turns, hips, low }: Held, out: Float32Array, offset = 0) {
+  const spots: Vec[] = Array(CARRIES.length).fill([hips[0], 0, hips[1]]);
+  for (let j = 1; j < CARRIES.length; j++) spots[j] = hung(body, turns, spots, j);
+  // The heel and the ball of each foot, which are the first to touch the ground.
+  const rise = low - min(...body.sides.flatMap(({ foot, ankle, front, heel }) => [-heel, front].map((z) => spots[foot][1] + turned(turns[foot], [0, -ankle, z])[1])));
+  const up = spots.map(([x, y, z]): Vec => [x, y + rise, z]);
+  write(body, turns, up, out, offset);
+  return up;
+}
+/** Someone who stands or walks, as a way to hold oneself. */
+export const heldBy = (body: Body, act: Act): Held => { const { turns, spots } = posed(body, act), [x, , z] = spots[PELVIS]; return { turns, hips: [x, z], low: 0 }; };
+/** Part of the way from one to another. */
+export const between = (a: Held, b: Held, t: number): Held => ({ turns: a.turns.map((q, j) => blend(q, b.turns[j], t)), hips: [mix(a.hips[0], b.hips[0], t), mix(a.hips[1], b.hips[1], t)], low: mix(a.low, b.low, t) });
+/** The same way to hold oneself for someone who looks another way, `by` radians to the left. */
+export const facing = ({ turns, hips: [x, z], low }: Held, by: number): Held => { const q = yaw(by), [left, , ahead] = turned(q, [x, 0, z]); return { turns: turns.map((t) => after(q, t)), hips: [left, ahead], low }; };
+/** The turns of all joints from those that a recording has: the pelvis, the chest, the head, and for each side the collar, the arm, the forearm, the hand, the thigh, the calf and the foot, with how far the toes bend up. */
+export function joined([pelvis, chest, head, ...limbs]: readonly Turn[], toes: readonly [number, number]) {
+  const turns: Turn[] = Array(CARRIES.length).fill(NONE);
+  turns[PELVIS] = pelvis; for (let j = SPINE; j <= CHEST; j++) turns[j] = blend(pelvis, chest, (j - SPINE + 1) / 3);
+  turns[NECK] = blend(chest, head, 0.5); turns[HEAD] = head;
+  for (const [i, e] of [1, -1].entries()) {
+    const [arm, leg] = [ARM[i], LEG[i]], [collar, upper, fore, hand, thigh, calf, foot] = limbs.slice(i * 7, i * 7 + 7);
+    turns[arm] = collar; turns[arm + 1] = upper; turns[arm + 2] = fore; turns[arm + 3] = hand; turns[arm + 4] = after(hand, roll(-e * 0.5));
+    turns[leg] = thigh; turns[leg + 1] = calf; turns[leg + 2] = foot; turns[leg + 3] = after(foot, pitch(-toes[i]));
+  }
+  return turns;
 }

@@ -5,10 +5,12 @@
 Most of them were rebuilt by hand or by a program, and about 170 hold recordings of real people from https://mocap.cs.cmu.edu. "art" in its app/a/daten.json
 says which, and FLAGGED.md what may be wrong with one. So look at each before it goes on a map, and name both sources there."""
 import json, struct, urllib.request
+from types import SimpleNamespace
 import numpy as np
 
 VERSION = "bb0e407e7b1bcc782885791b4ced85e6746dad5c"
 SOURCE = {"source": "https://github.com/marcohildebrandmh-ops/booca-all-sports", "license": "CC BY 4.0"}
+BALL = 0.11
 URL = f"https://raw.githubusercontent.com/marcohildebrandmh-ops/booca-all-sports/{VERSION}/app/a/"
 
 
@@ -39,7 +41,7 @@ def bones(folder):
 
 
 def clip(folder, name):
-    """One movement at 60 moments a second: the turn of every joint from how someone stands with the arms down, where the hips and the ball of each foot are, and how long the legs are, in meters."""
+    """One movement at 60 moments a second, in meters: the turn of every joint from how someone stands with the arms down, where the hips are, the ball of each foot and a ball they play with, how far the lowest sole is off the ground, how long the legs are, and how fast someone moves on with a movement that repeats."""
     b = kept(folder, f"clips/{name}.bin"); start = 4 + struct.unpack("<I", b[:4])[0]; head = json.loads(b[4:start]); n, moves, rests = head["n"], head["frei"], head["fest"]
     at, carries, spots = bones(folder); q = np.zeros((n, len(carries), 4)); q[..., 3] = 1; cut = start + n * len(moves) * 8; end = cut + len(rests) * 8
     q[:, moves] = np.frombuffer(b[start:cut], "<i2").reshape(n, -1, 4); q[:, rests] = np.frombuffer(b[cut:end], "<i2").reshape(-1, 4)
@@ -60,4 +62,16 @@ def clip(folder, name):
         down = np.array([[0, -e, 0], [e, 0, 0], [0, 0, 1]])
         out |= {s + k: of(side + v) @ down for k, v in {"arm": "Arm", "fore": "ForeArm", "wrist": "ForeTw2", "hand": "Hand"}.items()} | {s + k: of(side + v) for k, v in {"collar": "Shoulder", "thigh": "UpLeg", "calf": "Leg", "foot": "Foot"}.items()}
         bow = np.swapaxes(out[s + "foot"], -1, -2) @ of(side + "ToeBase"); out[s + "toes"] = np.clip(np.arctan2(-bow[:, 2, 1], bow[:, 1, 1]), 0, 0.9)
-    return out, hips, {s: spot(side + "ToeBase") for s, side in (("L", "Left"), ("R", "Right"))}, sum(np.linalg.norm(spots[at["Left" + k]]) for k in ("Leg", "Foot"))
+    feet = {s: (spot(side + "Foot"), spot(side + "ToeBase")) for s, side in (("L", "Left"), ("R", "Right"))}
+    # How high the ankle and the ball of the foot are over the sole of someone who stands.
+    def high(bone):
+        i, y = at[bone], 0
+        while i >= 0:
+            y += spots[i][1]; i = carries[i]
+        return y
+    ankle, toe = high("LeftFoot"), high("LeftToeBase"); soles = [(spot_ + (out[s + "foot"] @ np.array(under)[:, None])[..., 0])[:, 1] for s, (heel, ball) in feet.items() for spot_, under in ((heel, (0, -ankle, -0.05)), (ball, (0, -toe, 0)))]
+    low = np.min(soles, 0); end += n * 12; ball = None
+    for i, thing in enumerate(head["ding"]):
+        if thing.get("art") == "fussball":
+            ball = np.frombuffer(b[end + i * n * 28:end + i * n * 28 + n * 12], "<f4").reshape(n, 3).astype(float)
+    return SimpleNamespace(turns=out, hips=hips, balls={s: ball_ for s, (_, ball_) in feet.items()}, ball=ball, low=np.maximum(low - np.quantile(low, 0.1) - 0.01, 0), long=sum(np.linalg.norm(spots[at["Left" + k]]) for k in ("Leg", "Foot")), speed=head.get("kreis"))

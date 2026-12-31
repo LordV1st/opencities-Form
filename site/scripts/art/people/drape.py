@@ -11,6 +11,8 @@ CLOTH = {
     "trousers": dict(frames=50, wide=.04, stretch=30, bend=60, keeps=0),
     "coat": dict(frames=45, wide=.01, stretch=40, bend=200, keeps=.06),
 }
+#: Trousers that end above the knee are cut wider.
+SHORT = CLOTH["trousers"] | dict(wide=.10)
 #: Sleeves bend more easily than the trunk of a coat with its pockets.
 SLEEVES = 60
 #: How wide the picture of the folds is.
@@ -107,38 +109,40 @@ def folds(o):
     return np.where(face >= 0, out[..., 0], 1)
 
 
-def drape(made, J, buttoned):
-    """Lets the coat and the trousers fall that are among `made`, and gives the light of their folds. `buttoned` says that the coat is a shirt that is closed in front."""
+def drape(made, J, buttoned, short=False, narrow=()):
+    """Lets the coat and the trousers fall that are among `made`, and gives the light of the folds of each. `buttoned` says that the coat is a shirt that is closed in front, `short` that the trousers end above the knee, and `narrow` which of them lie close to the skin. Those stay there, or their hems would roll up: narrow trousers all over, and a narrow coat at its sleeves."""
     how, parts = standing(J), {kind: o for o, kind, _ in made}
-    solid = [parts[k] for k in ("skin", "shoes", "shirt", "trousers", "coat", "button") if k in parts]
+    # Whoever mixes suits may have buttons of both.
+    buttons = [o for o, kind, _ in made if kind == "button"]
+    solid = [parts[k] for k in ("skin", "shoes", "socks", "shirt", "trousers", "coat") if k in parts] + buttons
     for o in solid:
         pose(o, how)
     firm(parts["skin"]), firm(parts["shoes"])
     v = finer(parts["trousers"])
     # Dungarees reach higher than the waist, and all of that hangs from the shoulders.
     waist = min(v[:, 2].max(), J["spine_01"][2] + .04)
-    went = [fall(parts["trousers"], smooth(waist - .10, waist - .04, v[:, 2]), np.zeros(len(v)), **CLOTH["trousers"])]
+    went = [(v, np.zeros_like(v)) if "trousers" in narrow else fall(parts["trousers"], smooth(waist - .10, waist - .04, v[:, 2]), np.zeros(len(v)), **(SHORT if short else CLOTH["trousers"]))]
     firm(parts["trousers"])
     if "shirt" in parts:
         firm(parts["shirt"])
     if "coat" in parts:
         v, (arm, _, shoulder) = finer(parts["coat"]), J["upperarm_l"]
         hung, sleeve = smooth(shoulder - .01, shoulder + .05, v[:, 2]), smooth(arm - .01, arm + .045, np.abs(v[:, 0]))
+        if "coat" in narrow:
+            hung = np.maximum(hung, sleeve)
         if buttoned:
             # The buttons hold its two halves where they lie over each other. The hem below them hangs free.
             middle = (np.abs(v[:, 0]) < .017) & (v[:, 1] < 0) & hems(parts["coat"])
             hung[middle & (v[:, 2] > v[middle, 2].min() + .03)] = 1
         went.append(fall(parts["coat"], hung, sleeve, **CLOTH["coat"]))
-    if "button" in parts:
+    was, way = (np.concatenate(x) for x in zip(*went))
+    for o in buttons:
         # Each one goes along with the spot of the cloth that is closest to it.
-        v, label, (was, way) = corners(parts["button"]), pieces(parts["button"]), (np.concatenate(x) for x in zip(*went))
+        v, label = corners(o), pieces(o)
         for k in np.unique(label):
             v[label == k] += way[np.linalg.norm(was - v[label == k].mean(0), axis=1).argmin()]
-        parts["button"].data.vertices.foreach_set("co", v.ravel())
-    light = np.ones((SIDE, SIDE))
-    for k in CLOTH:
-        if k in parts:
-            light *= folds(parts[k])
+        o.data.vertices.foreach_set("co", v.ravel())
+    light = {k: folds(parts[k]) for k in CLOTH if k in parts}
     for o in solid:
         o.modifiers.clear()
         pose(o, how, back=True)

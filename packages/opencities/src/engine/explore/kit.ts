@@ -9,8 +9,8 @@ export const GEAR = ["cloud"] as const;
 export const SOLO = ["balloons", "bird", "broom"] as const;
 export type SoloName = (typeof SOLO)[number];
 export type GearName = (typeof GEAR)[number] | SoloName;
-/** What a body can have on. */
-export type Worn = GearName | "jetpack";
+/** What a body can have on. `rc` is the remote control of a small car, which a page of its own can offer too. */
+export type Worn = GearName | "jetpack" | "rc";
 /** How many people fit, with whoever drives. Everything that can be chosen takes someone along. */
 export const SEATS = { coupe: 4, bike: 2, carpet: 2, duck: 2, tub: 2, cloud: 2 } as const;
 /** The person at this screen, as the one who takes others along. */

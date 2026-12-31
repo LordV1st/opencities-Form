@@ -6,7 +6,7 @@ import { bytesOf, handOver, picture } from "./pictures.ts";
 import { SOFT_EDGES } from "./soft-edges.ts";
 import { cardFragment, cardShadowFragment, cardShadowVertex, cardVertex, closeTreeFragment, closeTreeVertex, FALLS, GROWN, HALF, KINDS, OPENS, SPREAD } from "./tree-shaders.ts";
 import { treesNear } from "./trees-near.ts";
-import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, plain, RED, ROUND, SOFTWOOD, SPREADING, SPRUCE, USUAL } from "./tree-shapes.mjs";
+import { BEECH, CONE, HARDWOOD, LARCH, OAK, OVAL, PINE, POPLAR, plain, RED, ROUND, shapeIn, SOFTWOOD, SPREADING, SPRUCE, tallOf, USUAL } from "./tree-shapes.mjs";
 
 type Uniforms = Record<string, THREE.IUniform>;
 /** Trees of one square, sorted into smaller squares so the ones near a person are found quickly. */
@@ -341,6 +341,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
       fallen.here?.show(next);
       if (other) { for (const { paints } of families) dated(paints); for (const { shadow } of stands) dated(shadow.material); }
     },
+    /** Whether a tree has few leaves or none on that day, by its height and shape as in the list of trees. */
+    leafless(size: number) { const bare = bareOn(year), name = bare.length ? nameOf(shapeIn(size), tallOf(size) / 10, conifers) : null; return name !== null && bare.includes(name); },
     /** Lets the trees sink where the ground opens, or come back with `by` at 0. */
     sink(next: Gap) { gap = next; for (const s of stands) sinkIn(s, next); last.set(NaN, NaN, NaN); },
     /** Whether a tree waits for the pictures of the woods. */

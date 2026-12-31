@@ -4,7 +4,7 @@ import { cornersOf } from "./corners.ts";
 import { areaOf, BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
 import { modelGeometry } from "./models.ts";
-import { type Part, partGeometry } from "./parts.ts";
+import { type Front, openingsOf, type Part, partGeometry, sideOf } from "./parts.ts";
 import { FACADE } from "./shaders.ts";
 import { numbersOf, type Rows } from "./squares.ts";
 
@@ -25,8 +25,10 @@ const holds = (ring: THREE.Vector2[], x: number, y: number) => {
 const UNITS_WITHIN = 1600;
 
 export type Known = (id: string | 0) => number;
+/** Walls whose windows are known, by map id. */
+export type Real = Record<string, Front[]>;
 
-export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" | "gone" | "joinedFrom">, ground: Ground, known: Known, glass?: number, numbers = numbersOf(data.buildings.length, data.gone), localRoofs = false) {
+export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" | "gone" | "joinedFrom">, ground: Ground, known: Known, glass?: number, numbers = numbersOf(data.buildings.length, data.gone), localRoofs = false, fronts: Real = {}) {
   let foot = 0;
   const all = cornersOf({ position: 3, normal: 3, aWall: 2, aBuild: 4 });
   type About = readonly [seed: number, kind: number, facade: number, height: number];
@@ -67,7 +69,10 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
       const len = a.distanceTo(b);
       const whole = len > BAY[facade] * 1.5, from = whole ? Math.ceil(bays) : bays;
       const to = from + (whole ? Math.round(len / BAY[facade]) : len / BAY[facade]);
-      wall(a.x, -a.y, b.x, -b.y, 0, h, (b.y - a.y) / len, (b.x - a.x) / len, from, to, 0, h, about);
+      // A wall whose windows are known is drawn without any, and each of them stands on it on its own.
+      const n = [(b.y - a.y) / len, (b.x - a.x) / len], real = fronts[id]?.find((f) => sideOf(flat, f) === i);
+      wall(a.x, -a.y, b.x, -b.y, 0, h, n[0], n[1], from, to, 0, h, real ? [s, k + 4 * real[4], FACADE.punched, h] : about);
+      if (real) for (const face of openingsOf(real, a, b, about, under, ground, () => h)) for (const [x, y, up, u] of face.corners) put(x, up, -y, face.n, u, Math.max(0, up), face.about);
       bays = to;
     });
     // Most flat roofs sit a little below the top of the wall.
@@ -111,7 +116,7 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
 }
 
 /** What the paint of a shape has to know: whether it brings its own colors, whether it is a landmark's own model, and whether its bricks and tiles come from a picture. */
-export type Defines = { PAINT?: number; MODEL?: number; LAID?: number };
+export type Defines = { PAINT?: number; MODEL?: number; LAID?: number; /** Its front doors are known, so their shader draws them. */ DOORS?: number };
 /** Some of what stands on a square: how to make its shape, and which landmark it is, where it is one. */
 export type House = { make: () => THREE.BufferGeometry; defines: Defines; model?: number; /** No water is close to any of them. */ dry?: boolean };
 /** What all houses of a map share. */
@@ -127,7 +132,7 @@ const inTurn = (parts: Part[]) => {
   }
   return out;
 };
-const knownIn = ({ k = {} }: Rows): Known => (id) => k[id] ?? 0;
+const knownIn = ({ k = {} }: Plain): Known => (id) => k[id] ?? 0;
 
 /** Puts houses close to water in a list of their own, because they are drawn later than the others: see turns.ts. `from` is where the outline starts in a row, and rows of the same house stay together. */
 const byWater = <T extends (Rows["b"] | Part[])[number]>(rows: T[], from: number, houseOf: (row: T) => number, { wet }: Ground) => {
@@ -141,15 +146,25 @@ const byWater = <T extends (Rows["b"] | Part[])[number]>(rows: T[], from: number
 };
 const groupOf = (part: Part) => part[8];
 
-/** Everything on a square but its raised roads, in shapes that take a moment each. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
-export function housesOn(rows: Rows, { ground, glass, joinedFrom, stream }: Town): House[] {
-  const { b, p, t, m = [], x = [], f } = rows, known = knownIn(rows), heavy = new Set(x.map(([group]) => group)), sections = [...p.filter((r) => !heavy.has(r[8])), ...t];
-  const blocksOf = (some: Rows["b"]) => ({ stadiums: [], joinedFrom, buildings: some.map(([, ...rest]) => rest as SceneData["buildings"][number]) }), PAINT = 1;
+/** The ordinary houses of a square. The detailed ones stand alone. */
+export type Plain = Pick<Rows, "b" | "p" | "t" | "k">;
+export const plainIn = ({ b, p, t, x = [], k }: Rows): Plain => { const heavy = new Set(x.map(([group]) => group)); return { b, p: p.filter((r) => !heavy.has(r[8])), t, k }; };
+/** The shapes of ordinary houses. `real` gives the walls whose windows are known. */
+export function plainOn(rows: Plain, { ground, glass, joinedFrom, stream }: Town, real = (): Real | undefined => undefined): House[] {
+  const { b, p, t } = rows, known = knownIn(rows);
+  const blocksOf = (some: Rows["b"]) => ({ stadiums: [], joinedFrom, buildings: some.map(([, ...rest]) => rest as SceneData["buildings"][number]) });
   return [
-    ...byWater(b, 3, ([n]) => n, ground).filter(({ some }) => some.length).map(({ some, dry }) => ({ make: () => buildingGeometry(blocksOf(some), ground, known, glass, some.map(([n]) => n), stream), defines: {}, dry })),
-    ...byWater(sections, 10, groupOf, ground).flatMap(({ some, dry }) => inTurn(some).map((few) => ({ make: () => partGeometry(few, known, ground, glass, [], f), defines: { PAINT }, dry }))),
+    ...byWater(b, 3, ([n]) => n, ground).filter(({ some }) => some.length).map(({ some, dry }) => ({ make: () => buildingGeometry(blocksOf(some), ground, known, glass, some.map(([n]) => n), stream, real()), defines: {}, dry })),
+    ...byWater([...p, ...t], 10, groupOf, ground).flatMap(({ some, dry }) => inTurn(some).map((few) => ({ make: () => partGeometry(few, known, ground, glass, [], real()), defines: { PAINT: 1 }, dry }))),
+  ];
+}
+/** Everything on a square but its raised roads, in shapes that take a moment each, the ordinary houses first. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
+export function housesOn(rows: Rows, town: Town): House[] {
+  const { p, m = [], x = [], f, w } = rows, { ground, glass } = town, known = knownIn(rows), PAINT = 1;
+  return [
+    ...plainOn(plainIn(rows), town, () => f).map((house) => (f || w ? { ...house, defines: { ...house.defines, DOORS: 1 } } : house)),
     // These stand alone, so their detailed version can take their place.
-    ...Array.from(heavy, (model) => { const simple = p.filter((r) => r[8] === model); return { make: () => partGeometry(simple, known, ground, glass), defines: { PAINT }, model }; }),
+    ...x.map(([model]) => { const simple = p.filter((r) => r[8] === model); return { make: () => partGeometry(simple, known, ground, glass), defines: { PAINT }, model }; }),
     ...m.map(([index, model]) => ({ make: () => modelGeometry([model], known, [index]), defines: { PAINT, MODEL: 1 }, model: index })),
   ];
 }

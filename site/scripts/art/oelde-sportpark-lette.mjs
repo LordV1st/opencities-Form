@@ -3,6 +3,8 @@
 import { GLASS, site } from "./oelde-schule-kit.mjs";
 
 export const SPORTPARK = site(441974.943, 5748274.528, -50.826, 73.1);
+/** The lines along both sides of the pitch, its middle and the line of the goal in the northeast. The other goal is as far away in the southwest. */
+export const PITCH = { left: -31.2, right: 32.8, middle: 0.8, goal: 50.05 };
 /** The club's own photos, which show the walls, the stand and its seats. */
 export const CLUB = "https://www.vfb-lette.de/";
 const { ceil } = Math;

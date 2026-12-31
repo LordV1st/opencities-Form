@@ -2,7 +2,7 @@
 // Outlines and spots are read from the state's aerial photo of March 2026 (Geobasis NRW, 10 cm). Heights come from the state's surface model of the same month, from the shadows in that photo, and from four photos of 27 December 2026 whose viewpoints were worked out from the outlines.
 // The people, stickers and logos in the photos are left out on purpose, and the photos themselves are not in the repository.
 // Run with: node site/scripts/art/oelde-park.mjs [names]. Surfaces follow the map's ground, so run it again after oelde-park-ground.mjs.
-import { BEDS, BLUE, CHIPS, DATA, EASTERN, FITNESS, GRAY, heights, KHAKI, LIGHT, PING, PUMP, REST, VERGE, WESTERN, within, YOUNG } from "./oelde-park-data.mjs";
+import { BEDS, BLUE, CHIPS, COURTS, DATA, EASTERN, FITNESS, GRAY, heights, KHAKI, LIGHT, partWay, PING, PITCH, PUMP, REST, VERGE, WESTERN, within, YOUNG } from "./oelde-park-data.mjs";
 import { chances, cloud, DULL, floorAt, fromSvg, ground, LAMP, leaves, METAL, PAINT, painted, paving, PICTURE, putOnMap, sandstone, stand, STONE, tuft, wires, wood } from "./oelde-park-kit.mjs";
 import { ASPHALT, COMB, GRAVEL, track, TURF } from "./oelde-pump.mjs";
 import { both, egg, noise } from "./sculpt.mjs";
@@ -219,22 +219,22 @@ function courts(m, light) {
   }
   // Tall fences of wire between and beside the courts.
   const o = { color: TUBE, every: 2.5 };
-  fence(m, [40.95, 75.15], [56.1, 75.15], 4.4, o); fence(m, [40.95, 63.4], [40.95, 80.1], 4.4, o); fence(m, [56.15, 63.3], [56.15, 80], 4.4, o);
+  for (const [a, b] of COURTS.lines) fence(m, a, b, COURTS.high, o);
   for (const [a, b] of [[[37.55, 68.1], [39.3, 64.3]], [[37.75, 82.3], [39.9, 85.2]]]) bench(m, a, b, 1);
   lamp(m, [52.3, 54], [0.35, 0.94], 5); lamp(m, [75.5, 62.4], [-0.35, 0.94], 5); lamp(m, [99.95, 72.5], [-0.6, 0.8], 5);
 }
 
 function pitch(m, light) {
-  const [W, N, E, S] = [[51, 50.4], [65.4, 12], [112, 29.8], [97.4, 67.8]];
+  const [W, N, E, S] = PITCH.corners, { high } = PITCH;
   // From far away the hedges on three sides are plain blocks.
   if (light) { for (const [a, b] of [[W, N], [N, E], [E, S]]) for (let i = 0; i < 5; i++) { const [p, q] = [i / 5, (i + 1) / 5].map((t) => [0, 1].map((j) => a[j] + (b[j] - a[j]) * t)), z = [ground(...p), ground(...q)]; m.bar([DULL, "#63492f"], p, q, 0.3, min(...z) - 0.2, max(...z) + 1.95); } return; }
-  const hedge = { picture: P.hedge, usual: "#63492f", high: 2.05 }, thin = { picture: P.hedge, usual: "#63492f", tint: "#e2d8cc", high: 1.75 }, on2 = ([a, b], t) => [0, 1].map((j) => a[j] + (b[j] - a[j]) * t);
-  fence(m, W, N, 3, { plants: hedge }); fence(m, N, E, 3, { plants: hedge }); fence(m, E, S, 3, { plants: hedge });
+  const hedge = { picture: P.hedge, usual: "#63492f", high: 2.05 }, thin = { picture: P.hedge, usual: "#63492f", tint: "#e2d8cc", high: 1.75 };
+  fence(m, W, N, high, { plants: hedge }); fence(m, N, E, high, { plants: hedge }); fence(m, E, S, high, { plants: hedge });
   // The side toward the path, with its two gates.
-  const side = [W, S], G = [0.826, 0.862, 0.899];
-  fence(m, W, on2(side, 0.66), 3, { plants: thin }); fence(m, on2(side, 0.66), on2(side, G[0]), 3); fence(m, on2(side, G[2]), S, 3);
-  for (const [a, b] of [[on2(side, G[0]), [90.4, 66.55]], [on2(side, G[1]), on2(side, G[2])]]) {
-    const z = [ground(...a), ground(...b)], mid = on2([a, b], 0.5), l = hypot(b[0] - a[0], b[1] - a[1]);
+  const side = [W, S], G = PITCH.gates;
+  fence(m, W, partWay(side, 0.66), high, { plants: thin }); fence(m, partWay(side, 0.66), partWay(side, G[0]), high); fence(m, partWay(side, G[2]), S, high);
+  for (const [a, b] of [[partWay(side, G[0]), [90.4, 66.55]], [partWay(side, G[1]), partWay(side, G[2])]]) {
+    const z = [ground(...a), ground(...b)], mid = partWay([a, b], 0.5), l = hypot(b[0] - a[0], b[1] - a[1]);
     for (const [p, h] of [[a, z[0]], [b, z[1]]]) m.box([PAINT, GREEN], [[p[0] - 0.05, p[1] - 0.05], [p[0] + 0.05, p[1] - 0.05], [p[0] + 0.05, p[1] + 0.05], [p[0] - 0.05, p[1] + 0.05]], h - 0.1, h + 2.5);
     for (const h of [0.1, 1.15, 2.42]) m.bar([PAINT, GREEN], a, b, 0.045, max(...z) + h, max(...z) + h + 0.05);
     m.sheet(pic(P.wire, GREEN, GREEN, METAL), a, b, [z[0] + 0.12, z[1] + 0.12], [z[0] + 2.4, z[1] + 2.4], [[0, 2.3], [l, 2.3], [l, 0], [0, 0]]); void mid;
@@ -242,9 +242,9 @@ function pitch(m, light) {
   // Goals without nets.
   for (const [a, b, h] of [[[62.2, 53.75], [64.9, 54.75], 2], [[84.9, 62.3], [87.6, 63.3], 2], [[75.5, 16.8], [78.4, 17.95], 2], [[98.6, 26], [101.5, 27.1], 2], [[102.75, 51.2], [104.3, 47], 2.1]]) { const z = [a, b].map((p) => ground(...p)); m.tube([PAINT, "#eceae4"], [[...a, z[0] - 0.05], [...a, z[0] + h], [...b, z[1] + h], [...b, z[1] - 0.05]], 0.045); }
   // The large board and two small signs on the fence.
-  const p = [on2(side, 0.931), on2(side, 0.992)], z = ground(...p[0]), out = [-0.035, 0.07], move = ([x, y]) => [x + out[0] * 1.4, y + out[1] * 1.4];
+  const p = [partWay(side, 0.931), partWay(side, 0.992)], z = ground(...p[0]), out = [-0.035, 0.07], move = ([x, y]) => [x + out[0] * 1.4, y + out[1] * 1.4];
   m.board(pic(P.board, "#e8e6df", "#ffffff", PAINT), move(p[0]), move(p[1]), z + 1, z + 2.75, undefined, [METAL, ZINC]);
-  const q = [on2(side, 0.906), on2(side, 0.918)].map(move); for (const h of [1.5, 2.1]) m.board(pic(P.rules, "#e8e6df", "#ffffff", PAINT), q[0], q[1], z + h, z + h + 0.5, [0, 0, 1, 0.5], [METAL, ZINC]);
+  const q = [partWay(side, 0.906), partWay(side, 0.918)].map(move); for (const h of [1.5, 2.1]) m.board(pic(P.rules, "#e8e6df", "#ffffff", PAINT), q[0], q[1], z + h, z + h + 0.5, [0, 0, 1, 0.5], [METAL, ZINC]);
 }
 
 function boulders(m, light) {
@@ -347,3 +347,5 @@ const MODELS = {
 };
 const wanted = process.argv.slice(2);
 for (const [name, [id, o]] of Object.entries(MODELS)) if (!wanted.length || wanted.includes(name)) await putOnMap(id, o, pictures);
+// What small wheels and feet feel there follows what was just drawn.
+await import("./oelde-bumps.mjs");

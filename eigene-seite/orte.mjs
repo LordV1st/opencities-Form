@@ -117,7 +117,8 @@ for (const e of sites) {
 }
 // The map draws these without the name that stands on their signs.
 add("Bewegungspark Oelde", "Park", [51.82124, 8.16142], 190);
-add("Pumptrack Oelde", "Sport", [51.82183, 8.16224], 190);
+// Its card also offers a small car. `drive` says where people stand then, on the highest hump, and where they look.
+add("Pumptrack Oelde", "Sport", [51.82183, 8.16224], 190, { drive: { walk: [51.821655, 8.162346], at: [51.821724, 8.16227] } });
 for (const a of added) add(a.name.replace(/^Kindertagesstätte /, ""), a.kind, a.at, 190);
 // OpenStreetMap has this one without its name.
 add("Lambertus-Schule Stromberg", "Schule", [51.80162, 8.2078], 190);

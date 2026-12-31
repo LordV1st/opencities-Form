@@ -9,7 +9,7 @@ export type Stance = { x: number; y: number; z: number; angle: number; rise: num
 export type Side = Pick<Stance, "angle" | "rise">;
 
 /** The way from what a view looks at to its camera. */
-const backOf = ({ angle, rise }: Side) => new THREE.Vector3(Math.sin(angle) * Math.cos(rise), Math.sin(rise), Math.cos(angle) * Math.cos(rise));
+export const backOf = ({ angle, rise }: Side) => new THREE.Vector3(Math.sin(angle) * Math.cos(rise), Math.sin(rise), Math.cos(angle) * Math.cos(rise));
 /** How the camera is turned there. */
 const turnOf = ({ angle, rise }: Side) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-rise, angle, 0, "YXZ"));
 /** The way to a camera on this side from a spot that isn't in the middle of the view. `seen` is that way to its right, up and back, as the camera sees it, so it stays the same while the spot stays where it is on the screen. */
@@ -66,12 +66,16 @@ export function crownsNear(trees: Int16Array | null, ground: Ground, x: number, 
   return out;
 }
 
-/** How many meters of a ray lie inside a crown, up to `far`. */
-function through({ origin: o, direction: d }: THREE.Ray, c: Crown, far: number) {
+/** Where a ray goes into a crown and where it comes out again, in meters along it, or null when it passes by. Less than 0 is behind its start. */
+export function spanIn(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, c: Crown): [enters: number, leaves: number] | null {
   const x = (o.x - c.x) / c.wide, y = (o.y - c.y) / c.high, z = (o.z - c.z) / c.wide, dx = d.x / c.wide, dy = d.y / c.high, dz = d.z / c.wide;
   const a = dx * dx + dy * dy + dz * dz, b = x * dx + y * dy + z * dz, root = b * b - a * (x * x + y * y + z * z - 1);
-  if (root <= 0) return 0;
-  return Math.max(0, Math.min(far, (-b + Math.sqrt(root)) / a) - Math.max(0, (-b - Math.sqrt(root)) / a));
+  return root <= 0 ? null : [(-b - Math.sqrt(root)) / a, (-b + Math.sqrt(root)) / a];
+}
+/** How many meters of a ray lie inside a crown, up to `far`. */
+function through({ origin, direction }: THREE.Ray, c: Crown, far: number) {
+  const span = spanIn(origin, direction, c);
+  return span ? Math.max(0, Math.min(far, span[1]) - Math.max(0, span[0])) : 0;
 }
 
 /** What can stand between a spot and the camera, and where on the screen the spot is, as in `wayOf`. */

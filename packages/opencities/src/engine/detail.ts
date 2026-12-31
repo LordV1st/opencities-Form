@@ -14,7 +14,7 @@ export type { Scenery } from "./scenery.ts";
 /** Whether to draw less, as on a phone. */
 export const onPhone = () => matchMedia("(pointer: coarse)").matches || innerWidth < 700;
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** Only the place's own street lamps light the ground. They are in street-things.json, which loads later. */ lamps?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean; /** The code for the light between the houses, where a page wants that. */ skylight?: typeof import("./skylight.ts") | null };
+export type Extras = { /** The map draws only a part of its square, such as up to a border, and beyond that only the ground. */ wide?: boolean; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** The place's center, when it has a `christmas.json`. */ christmas?: [lat: number, lon: number]; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; scenery?: Scenery; /** Much sharper photos of the ground, which load around the spot people look at. */ sharp?: SharpGround; /** Streets are painted over the sharp photos, from paving.json. */ paved?: boolean; /** Lays public traffic counts on the routes that cars follow. */ flows?: (routes: import("./routes.ts").Route[]) => import("./flows.ts").Flows; /** So are the lines between parked cars, from parking.json. */ parked?: boolean; /** Only the place's own street lamps light the ground. They are in street-things.json, which loads later. */ lamps?: boolean; /** The cars of the photo are taken off the lots, because parked-cars.json has shapes for them. */ cleared?: boolean; /** The code for the light between the houses, where a page wants that. */ skylight?: typeof import("./skylight.ts") | null };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** Exact shadows are fine on less ground, around what people look at: this share of how far away they are, and so many meters at least. */
@@ -168,7 +168,7 @@ export type Shade = { middle: THREE.Vector3; reach: number };
 export const strays = (fine: Shade, seen: Shade, rests: boolean) => Math.hypot(seen.middle.x - fine.middle.x, seen.middle.z - fine.middle.z) > fine.reach * (rests ? 0.25 : 0.5) || Math.max(seen.reach / fine.reach, fine.reach / seen.reach) > (rests ? 1.5 : 2.5);
 
 /** Photos, trees and shadows between buildings. The plain city shows first, and this fades in when it arrives. */
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, skylight, lamps, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
+export function buildDetail({ base, photos, spots, conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, skylight, lamps, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = onPhone();
@@ -178,14 +178,12 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
   const owned: { dispose: () => void }[] = [blank], cells = new Set<Cell>();
   let loaded = false, grown = false, wooded = false, gone = false, known: Int16Array | null = null;
 
-  /** A phone draws no trees far from every spot that people come for. */
-  const tooFar = (x: number, z: number) => !scenery && small && focus.every(([a, b]) => Math.hypot(x - a, z - b) > 4500);
   /** Where the ground is open, once its trees have sunk away. */
   const opened = () => (gap && gap.by > 0.5 ? gap : null);
   let besides: THREE.BufferGeometry[] = [];
   /** Everything that throws a shadow. */
   const solids = () => [...blocks(), ...besides];
-  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, skips: tooFar, gap: opened, year: () => year, conifers, ground, small, uniforms, light }) : null;
+  const around = skylight && photos && hilly && !scenery ? skylight.buildSkylight({ ready: () => grown && loaded, blocks: solids, trees: () => known, gap: opened, year: () => year, conifers, ground, small, uniforms, light }) : null;
   if (around) { defines.SKYLIGHT = 1; Object.assign(uniforms, around.uniforms); owned.push(around); }
 
   const maps = new Map<string, THREE.WebGLRenderTarget>();
@@ -262,7 +260,6 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     const sort = (from: number) => { for (let i = from; i < Math.min(list.length, from + SORTED * 3); i += 3) {
       if (!list[i + 2]) continue;
       const x = list[i] / 2, z = -list[i + 1] / 2;
-      if (tooFar(x, z)) continue;
       const shape = shapeIn(list[i + 2]), variation = scenery ? treeVariation(list[i], list[i + 1]) : (i * 0.137) % 1;
       if (part && kit!.inWoods(shape, tallOf(list[i + 2]) / 10, variation) !== (part === "woods")) continue;
       const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, known = (part === "town" && shape >= OAK) || kit?.shapes.has(shape), like = known ? shape : plain(shape), photo = known || kit?.shapes.has(like), into = photo ? real : groups;
@@ -416,6 +413,8 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, c
     },
     /** Shows the trees on a day of the year, or with null as they always are. */
     year(next: Year | null) { year = next; kit?.year(next); around?.changed(); },
+    /** Whether a tree of this height and shape shows few leaves or none now. */
+    leafless: (size: number) => kit?.leafless(size) ?? false,
     /** Lets the trees sink where the ground opens. */
     sink(next: Gap) { const was = Boolean(opened()); gap = next; kit?.sink(next); if (Boolean(opened()) !== was) around?.changed(); },
     /** Builds the shaders for that ahead. Trees that come later build their own. */

@@ -21,7 +21,7 @@
 // opencities elevation [folder]          work out how high above the sea its zero is
 // opencities ground [folder]             cut sharp photos of its ground, which load around the spot people look at
 // opencities past [folder]               cut old maps and photos of it into tiles, one set for each year
-// opencities flood [folder]              read how deep water would stand after heavy rain, from the federal maps
+// opencities flood [folder]              read how deep water would stand after heavy rain and how it would flow, from the federal maps
 // opencities walls [folder]              put the wall colors of its walls.json on the map
 // opencities things [folder]             read its street lamps, benches, signs and where cars park
 // opencities paving [folder]             read its streets, paths and road markings, which are painted over those photos
@@ -86,8 +86,8 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities past places/de/oelde        Cut the old maps and photos of its past-years.json into tiles, so people can see the land as it was. Run it after "ground". Only in North Rhine-Westphalia so far
       --from folder                       Pictures you downloaded before, as <year>/fern_<x>_<z>.jpg and <year>/nah_<x>_<z>.jpg (optional)
       --reach 9000                        Cut a wider square than the map has now (optional)
-  opencities flood places/de/oelde       Read how deep water would stand after two heavy rains, so people can let it rise. Run it after "relief". Only in North Rhine-Westphalia so far
-      --from folder                       Pictures you downloaded before, as agw_<x>_<z>.png and extrem_<x>_<z>.png (optional)
+  opencities flood places/de/oelde       Read how deep water would stand after two heavy rains and how it would flow, so people can let it rise. Run it after "relief". Only in North Rhine-Westphalia so far
+      --from folder                       Pictures you downloaded before, as agw_<x>_<z>.png and extrem_<x>_<z>.png, and the speeds with geschw_ in front (optional)
   opencities ground places/de/oelde      Cut the sharpest open photos of its ground into tiles, which load around the spot people look at (North Rhine-Westphalia)
       --from folder                       Photos you downloaded before, as a_<x>_<y>.jpg and b_<x>_<y>.jpg
   opencities walls places/de/oelde       Put the wall colors in its walls.json on the map ("new" already does this)

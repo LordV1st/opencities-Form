@@ -1,36 +1,49 @@
+import type { Vector3 } from "three";
+import { type Crown, crownAt } from "../closer.ts";
 import type { Ground } from "../hills.ts";
+import { type Post as Upright, postUnder } from "../posts.ts";
 import { girthOf, OPEN, shapeIn, PALM, SPREADING, tallOf } from "../tree-shapes.mjs";
 import type { Roads } from "./roads.ts";
 
-/** An upright post: a trunk, a lamp or a traffic light. */
-export type Post = { x: number; z: number; r: number; tall: number };
+/** An upright post: a trunk, a lamp or a traffic light. `tree` is where the numbers of a trunk start in the list of trees, if its crown can begin low. */
+export type Post = { x: number; z: number; r: number; tall: number; tree?: number };
 /** A car in traffic. `sin` and `cos` point where it goes. */
 export type Block = { x: number; y: number; z: number; sin: number; cos: number; /** For a bus: half its width and length, and its height. */ wide?: number; long?: number; tall?: number };
 type Spot = { x: number; y: number; z: number };
 const CELL = 16;
+/** Half as wide as the widest crown, in meters. */
+const WIDEST = 20;
 /** Half of a traffic car's width and length, and its height, in meters. */
 export const CAR = { wide: 0.95, long: 2.2, tall: 1.4 };
 
 /** The things in the street that stop people and cars, besides buildings. */
-export function thingsOf(ground: Ground, roads: Roads) {
+export function thingsOf(ground: Ground, roads: Roads, /** Whether a tree of this height and shape has no leaves now. */ bare: (size: number) => boolean = () => false) {
   const trees = new Map<number, Post[]>(), posts = new Map<number, Post[]>(), fixed = new Map<number, Post[]>(), onRoad = new Map<Post, boolean>();
-  let cars: Block[] = [], /** How far around someone to look, so that the widest bush in the next square counts too. */ around = 2;
+  let crownOf: (i: number) => Crown, leafless: (i: number) => boolean, cars: Block[] = [], /** How far around someone to look, so that the widest bush in the next square counts too. */ around = 2;
   /** One number for each square. Text took twice as long, and Warsaw has 178,000 trees to sort when someone starts to walk. */
   const square = (i: number, j: number) => i * 65536 + j, key = (x: number, z: number) => square(Math.floor(x / CELL), Math.floor(z / CELL));
   const put = (into: Map<number, Post[]>, p: Post) => { const k = key(p.x, p.z), l = into.get(k); if (l) l.push(p); else into.set(k, [p]); };
   /** A few recorded trees stand in the drawn road, where they would only be in the way. */
   const skip = (p: Post) => { let is = onRoad.get(p); if (is === undefined) onRoad.set(p, (is = roads.edge(p.x, p.z) < 0)); return is; };
+  /** Goes through whatever stands in the squares around a spot. Someone who is moved meanwhile stays in the squares they came from. */
+  const within = ({ x, z }: { x: number; z: number }, reach: number, lists: Map<number, Post[]>[], each: (t: Post, list: Map<number, Post[]>) => void) => {
+    const [west, east, north, south] = [x - reach, x + reach, z - reach, z + reach].map((v) => Math.floor(v / CELL));
+    for (let i = west; i <= east; i++) for (let j = north; j <= south; j++) for (const list of lists) for (const t of list.get(square(i, j)) ?? []) each(t, list);
+  };
   return {
     /** The place's trees, three numbers each: east and north in half meters, and height in tenths of a meter with the shape of the crown. The numbers match how trees are drawn. */
     plant(list: Int16Array | null, streamed = false) {
       trees.clear();
       onRoad.clear();
       if (!list) return;
+      crownOf = (i) => crownAt(list, i, ground, streamed);
+      leafless = (i) => bare(list[i + 2]);
       for (let i = 0; i < list.length; i += 3) {
         if (!list[i + 2]) continue;
         const east = list[i], north = list[i + 1], height = tallOf(list[i + 2]) / 10, shape = shapeIn(list[i + 2]);
         const radius = height * (shape === PALM ? 0.019 : 0.028) * girthOf(list, i, streamed);
-        put(trees, { x: east / 2, z: -north / 2, r: radius, tall: height * (shape === PALM ? 0.87 : shape === SPREADING || shape === OPEN ? 0.56 : 0.45) });
+        const free = shape === PALM ? 0.87 : shape === SPREADING || shape === OPEN ? 0.56 : 0;
+        put(trees, { x: east / 2, z: -north / 2, r: radius, tall: height * (free || 0.45), tree: free ? undefined : i });
       }
     },
     /** The lamps and traffic lights that stand now. */
@@ -42,15 +55,15 @@ export function thingsOf(ground: Ground, roads: Roads) {
     /** Moves a round body out of anything it is in. Returns whether it touched something. */
     push(p: Spot, radius: number, tall: number) {
       let touched = false;
-      for (let i = Math.floor((p.x - around) / CELL); i <= Math.floor((p.x + around) / CELL); i++) for (let j = Math.floor((p.z - around) / CELL); j <= Math.floor((p.z + around) / CELL); j++) for (const from of [trees, posts, fixed]) for (const t of from.get(square(i, j)) ?? []) {
-        const dx = p.x - t.x, dz = p.z - t.z, far = Math.hypot(dx, dz), room = radius + t.r;
-        if (far >= room) continue;
+      within(p, around, [trees, posts, fixed], (t, from) => {
+        const dx = p.x - t.x, dz = p.z - t.z, room = radius + t.r;
+        if (dx * dx + dz * dz >= room * room) return;
         const base = ground(t.x, t.z);
-        if (p.y > base + t.tall || p.y + tall < base || (from === trees && skip(t))) continue;
-        const k = far > 1e-6 ? room / far : 0;
+        if (p.y > base + t.tall || p.y + tall < base || (from === trees && skip(t))) return;
+        const far = Math.hypot(dx, dz), k = far > 1e-6 ? room / far : 0;
         p.x = k ? t.x + dx * k : t.x + room; p.z = k ? t.z + dz * k : t.z;
         touched = true;
-      }
+      });
       for (const c of cars) {
         const wide = c.wide ?? CAR.wide, long = c.long ?? CAR.long;
         if (p.y > c.y + (c.tall ?? CAR.tall) || p.y + tall < c.y) continue;
@@ -65,6 +78,26 @@ export function thingsOf(ground: Ground, roads: Roads) {
         touched = true;
       }
       return touched;
+    },
+    /** The crowns with leaves that come within some meters of a spot. */
+    crowns(from: Spot, reach: number) {
+      const near: Crown[] = [];
+      // No crown is more than 1.6 times as wide to each side as its trunk is tall.
+      within(from, reach + WIDEST, [trees], ({ x, z, tall, tree }) => { if (tree !== undefined && Math.hypot(x - from.x, z - from.z) < reach + tall * 1.6 && !leafless(tree)) near.push(crownOf(tree)); });
+      return near;
+    },
+    /** How far a view can go back from a spot before it is in a hedge, a fence, a trunk or anything else that is dense. Whatever is thin, such as a lamp, only passes by. */
+    behind(from: Vector3, back: Vector3, far: number) {
+      const dense: Upright[] = [];
+      within(from, far + around, [trees, fixed], (t, list) => {
+        const dx = t.x - from.x, dz = t.z - from.z;
+        // What the view moves away from can't stop it, even if it begins right beside it.
+        if (t.r < 0.15 || dx * back.x + dz * back.z <= 0 || Math.hypot(dx, dz) > far + t.r || (list === trees && skip(t))) return;
+        dense.push({ x: t.x, z: t.z, low: ground(t.x, t.z), tall: t.tall, wide: t.r + 0.1 });
+      });
+      const first = postUnder({ origin: from, direction: back }, dense);
+      // Never none at all, or a view from there would have no direction left.
+      return first ? Math.min(far, Math.max(0.15, first.far)) : far;
     },
   };
 }

@@ -52,3 +52,7 @@ export const AREAS = [[DATA.areas.yellow], [PUMP.around]];
 /** Every other floor. The ground goes under these too, so that they meet the yellow floor without a step. */
 export const FLOORS = [LIGHT, EASTERN, WESTERN, ...GRAY, ...VERGE, FITNESS, KHAKI, BLUE, CHIPS, REST, PING, ...BEDS.map((b) => b.ring)].map((ring) => [ring]);
 export const within = ([ring, ...holes], p) => inside(ring, p) && !holes.some((h) => inside(h, p));
+/** The fences around the ball court, from corner to corner, and how far along its last side the open gate begins and ends, and the closed one ends. Then those between and beside the streetball courts. */
+export const PITCH = { corners: [[51, 50.4], [65.4, 12], [112, 29.8], [97.4, 67.8]], gates: [0.826, 0.862, 0.899], high: 3 }, COURTS = { lines: [[[40.95, 75.15], [56.1, 75.15]], [[40.95, 63.4], [40.95, 80.1]], [[56.15, 63.3], [56.15, 80]]], high: 4.4 };
+/** A spot between two others. */
+export const partWay = ([a, b], t) => [0, 1].map((j) => a[j] + (b[j] - a[j]) * t);

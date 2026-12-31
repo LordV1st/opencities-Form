@@ -3,14 +3,72 @@ import { cornersOf } from "./corners.ts";
 import { CONTRIBUTED, isBare, ROOFS as ROOF } from "./data.ts";
 import { areaOf, BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { footing, type Ground } from "./hills.ts";
-import { FACADE } from "./shaders.ts";
+import { FACADE, PORCH } from "./shaders.ts";
 
 /** One real section of a building, as OpenStreetMap or a contributor describes it. Heights are half meters. */
 export type Part = [top: number, base: number, roof: number, rise: number, turn: number, look: number, wall: string, roofColor: string, group: number, id: string | 0, ...ring: number[]];
-/** A wall whose windows are known: its two corners in half meters as its section has them, and what it is made of, where 1 is brick, 2 plaster and 3 unknown. Then its color, where that isn't the one of its building. Then five numbers for each window or door: how far it is from the first corner, how high its lower edge is above the foot of the building, how wide and how high it is, all in decimeters, and 1 for a door or 2 for a shop window. */
+/** A wall whose windows are known: its two corners in half meters as its section has them, and what it is made of, where 1 is brick, 2 plaster and 3 unknown. Then its color, where that isn't the one of its building. Then five numbers for each window or door: how far it is from the first corner, how high its lower edge is above the foot of the building, how wide and how high it is, all in decimeters, and what it is: 1 for a front door, 2 for a shop window, 3 for a garage gate, and 4, 5 or 6 for a front door whose leaf is known to be bright, medium or dark. */
 export type Front = [ax: number, ay: number, bx: number, by: number, made: number, color: string, ...holes: number[]];
 /** Which side of an outline a known wall is, by its first corner, or -1. Outline and wall are both in half meters. */
 export const sideOf = (ring: number[], [ax, ay, bx, by]: Front) => { for (let i = 0; i < ring.length; i += 2) if (ring[i] === ax && ring[i + 1] === ay && ring[(i + 2) % ring.length] === bx && ring[(i + 3) % ring.length] === by) return i / 2; return -1; };
+type Under = { foot: number; rise: number };
+/** Whether an opening of this kind is a front door. */
+export const isDoor = (kind: number) => kind === 1 || kind > 3;
+/** Every window and door of a known wall from `a` to `b`: where it starts and ends, how high its lower edge is over the foot of the building, how tall it is, its number and its kind. `lift` is how much higher the building starts where the ground slopes, and `upTo` how high the wall goes. */
+function* holesOn([, , , , , , ...holes]: Front, a: THREE.Vector2, b: THREE.Vector2, { foot, rise: lift }: Under, ground: Ground, upTo: (p: THREE.Vector2) => number) {
+  const len = a.distanceTo(b), at = (m: number) => a.clone().lerp(b, m / len);
+  for (let i = 0; i < holes.length; i += 5) {
+    const [left, low, wide, high] = holes.slice(i, i + 4).map((v) => v / 10), kind = holes[i + 4], door = isDoor(kind), p = at(Math.max(0.05, left)), q = at(Math.min(len - 0.05, left + wide)), beside = () => [p, q].map((s) => ground(s.x, -s.y) - foot);
+    // What starts at the foot of the building goes down to the ground in front of it, where that falls away. A front door keeps its height instead: it stands on the ground, or on a few steps up to the floor of the building. It never reaches into the window above it.
+    const usual = door ? Math.min(doorstep(Math.max(...beside()), lift + low, rollOf(holes[i], 7)), lift + lowestOver(holes, i) - high) : lift + low, start = !door && low < 0.3 ? low + Math.min(lift, ...beside()) : usual, room = Math.min(usual + high, upTo(p) - 0.1, upTo(q) - 0.1) - start;
+    if (p.distanceTo(q) > 0.3 && room > 0.3) yield [p, q, start, room, i / 5, kind] as const;
+  }
+}
+/** How high there is room over an opening before the next one and its sill, in meters above the foot of the building. */
+function lowestOver(holes: number[], i: number) {
+  let room = Infinity;
+  for (let j = 0; j < holes.length; j += 5) if (holes[j + 1] >= holes[i + 1] + holes[i + 3] && holes[j] < holes[i] + holes[i + 2] && holes[i] < holes[j] + holes[j + 2]) room = Math.min(room, holes[j + 1] / 10 - 0.08);
+  return room;
+}
+/** How high a front door stands: on the floor of its building, if that is a few steps above the ground, and otherwise on the ground itself, every other one with a step before it. */
+const doorstep = (ground: number, floor: number, roll: number) => (floor - ground > 0.75 ? ground : Math.max(floor, ground)) + (Math.abs(floor - ground) < 0.08 && roll < 0.5 ? 0.14 : 0);
+/** The six corners of one window or door on a wall from `p` to `q`, on its own, and what the shader hears about it. `nz` and `nx` say which way the wall faces. Its height in decimeters goes with what is known about the building, and 200 more makes it a shop window, 300 a garage gate, and 400 or more a front door. It can go up to 999, because `compact` has room for no more. The others have a sill under them. */
+function holeOf([nx, nz]: number[], [seed, kind]: readonly number[], p: THREE.Vector2, q: THREE.Vector2, low: number, tall: number, nth: number, door = 0): Face {
+  const tenths = Math.min(99, Math.floor(tall * 10 + 1e-6)), edge = low + tenths / 10, foot = door > 2 ? low : low - 0.06, about: About = [seed, kind + 4 * (tenths + 100 * door), FACADE.glass, withParapet(edge)];
+  const out = (s: THREE.Vector2) => [s.x + nx * 0.04, s.y - nz * 0.04], [a, b] = [out(p), out(q)];
+  return { n: [nx, 0, nz], about, corners: [[...a, foot, nth], [...b, foot, nth + 1], [...b, edge, nth + 1], [...a, foot, nth], [...b, edge, nth + 1], [...a, edge, nth]] };
+}
+type About = [seed: number, known: number, facade: number, height: number];
+/** Corners of triangles that share a side of the building or of something on it: which way it faces, what the shader hears about it, and where each corner is: east, north, up and along the wall. */
+type Face = { n: [number, number, number]; about: About; corners: number[][] };
+/** Everything that a known wall from `a` to `b` shows, apart from the wall itself: its windows and doors, and what stands out from it at a front door. */
+export function* openingsOf(front: Front, a: THREE.Vector2, b: THREE.Vector2, about: readonly number[], under: Under, ground: Ground, upTo: (p: THREE.Vector2) => number): Generator<Face> {
+  const len = a.distanceTo(b), n = [(b.y - a.y) / len, (b.x - a.x) / len], all = [...holesOn(front, a, b, under, ground, upTo)];
+  for (const [p, q, low, tall, nth, kind] of all) {
+    if (!isDoor(kind)) { yield holeOf(n, about, p, q, low, tall, nth, kind); continue; }
+    // About two in five of the doors that were seen are bright and one in three is medium, so the others are too.
+    const roll = (salt: number) => rollOf(about[0] + nth, salt), leaf = kind > 1 ? kind : roll(4) < 0.4 ? 4 : roll(4) < 0.73 ? 5 : 6, edge = low + tall, from = p.distanceTo(a), to = q.distanceTo(a);
+    // Between two doors side by side, what belongs to each ends halfway.
+    const past = (most: number, side: 1 | -1) => all.reduce((room, [c, d, , , , other]) => { const gap = side > 0 ? c.distanceTo(a) - to : from - d.distanceTo(a); return isDoor(other) && gap >= 0 ? Math.min(room, gap / 2) : room; }, most), sides = (most: number) => [past(most, -1), past(most, 1)] as const;
+    // Nobody knows which doors have a small roof. Every other house has them, all of one color, where it is low and has room for them.
+    const roofed = rollOf(about[0], 5) < 0.5 && to - from < 1.9 && Math.min(upTo(p), upTo(q)) > edge + 0.5 && upTo(p) < 12 && !all.some(([c, d, under, high]) => under < edge + 0.4 && under + high > edge && c.distanceTo(a) < to + 0.2 && d.distanceTo(a) > from - 0.2);
+    yield holeOf(n, about, p, q, low, tall, nth, leaf + (roofed ? 3 : 0));
+    const drop = low + under.foot - Math.min(...[p, q].map((s) => ground(s.x + n[0] * 0.5, -s.y + n[1] * 0.5))), steps = drop > 0.05 ? Math.min(6, Math.ceil(drop / 0.19)) : 0;
+    // Each step stands on the one below it, and the lowest reaches into the ground.
+    for (let i = 0; i < steps; i++) yield* boxOn(p, q, n, about, 1, sides(0.12), 0.5 + 0.3 * (steps - 1 - i), low - drop + (i ? (drop * i) / steps : -0.2), low - drop + (drop * (i + 1)) / steps);
+    if (roofed) yield* boxOn(p, q, n, about, rollOf(about[0], 6) < 0.7 ? 2 : 3, sides(0.22), PORCH.out, edge + PORCH.over, edge + PORCH.over + 0.1, 0.05);
+  }
+}
+/** A box in front of a wall, from `before` in front of `p` to `after` past `q`, and as deep as `out`, where it may lean down. `what` says to the shader what it is. */
+function* boxOn(p: THREE.Vector2, q: THREE.Vector2, [nx, nz]: number[], [seed, known]: readonly number[], what: number, [before, after]: readonly [number, number], out: number, low: number, high: number, lean = 0): Generator<Face> {
+  const e = q.clone().sub(p).normalize(), about: About = [seed, known + 4 * what, FACADE.plain, 3], at = (s: THREE.Vector2, along: number, off: number) => [s.x + e.x * along + nx * off, s.y + e.y * along - nz * off], [a, b, c, d] = [at(p, -before, out), at(q, after, out), at(q, after, 0), at(p, -before, 0)];
+  const face = (n: Face["n"], ...four: number[][]) => ({ n, about, corners: [0, 1, 2, 0, 2, 3].map((i) => [...four[i], 0]) }), up = (s: number[]) => [...s, s === a || s === b ? high - lean : high], down = (s: number[]) => [...s, s === a || s === b ? low - lean : low];
+  yield face([nx, 0, nz], down(a), down(b), up(b), up(a));
+  yield face([e.x, 0, -e.y], down(b), down(c), up(c), up(b));
+  yield face([-e.x, 0, e.y], down(d), down(a), up(a), up(d));
+  yield face([0, 1, 0], up(a), up(b), up(c), up(d));
+  if (lean) yield face([0, -1, 0], down(d), down(c), down(b), down(a));
+}
 /** How tall the shader takes a pane to be that stands alone and ends at `edge`, because it takes the parapet off again. */
 const withParapet = (edge: number) => edge + (edge > 5.8 ? 1.2 : 0.3);
 /** Moves the chosen sides of an outline inward, or outward when `by` is below 0. Null when it is too narrow for that. */
@@ -182,25 +240,15 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
     if (roof === ROOF.arcade || roof === ROOF.board) for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) for (const i of [t[0], t[2], t[1]]) put([ring[i].x, ring[i].y, from(ring[i])], [0, -1, 0], 0, -1, roof === ROOF.board ? wallPaint : [0.62, 0.6, 0.56]);
 
     const attic = pitch && group < CONTRIBUTED && !base2 && eaves > 2 && (facade === FACADE.punched || facade === FACADE.ribbon || facade === FACADE.piers);
-    /** One window or door on a wall from `p` to `q`, on its own. Its height in decimeters goes with what is known about the building, and 100 more makes it a door, 200 a shop window. A window has a sill under it. */
-    const hole = (p: THREE.Vector2, q: THREE.Vector2, [nx, nz]: number[], low: number, tall2: number, nth: number, door = 0, paint = wallPaint) => {
-      const tenths = Math.min(99, Math.floor(tall2 * 10 + 1e-6)), edge = low + tenths / 10, foot2 = door === 1 ? low : low - 0.06, about = [seed, kind + 4 * (tenths + 100 * door), FACADE.glass, withParapet(edge)];
-      const out = (s: THREE.Vector2) => [s.x + nx * 0.04, s.y - nz * 0.04], [a, b] = [out(p), out(q)];
-      for (const [[x, y], z, u] of [[a, foot2, nth], [b, foot2, nth + 1], [b, edge, nth + 1], [a, foot2, nth], [b, edge, nth + 1], [a, edge, nth]] as const) put([x, y, z], [nx, 0, nz], u, z, paint, undefined, about);
-    };
+    const show = ({ n, about, corners }: Face, paint = wallPaint) => { for (const [x, y, up, u] of corners) put([x, y, up], n, u, Math.max(0, up), paint, undefined, about); };
     // Where the windows of a wall are known, each stands on it on its own, and the wall itself is drawn without any.
     const usual = { about: drawn, paint: wallPaint, real: false }, own = new Map<THREE.Vector2, typeof usual>();
     for (const wall of (!base2 && fronts[id]) || []) {
-      const [, , , , made, color, ...holes] = wall, i = sideOf(flat, wall);
+      const [, , , , made, color] = wall, i = sideOf(flat, wall);
       if (i < 0) continue;
-      const a = ring[i], b = ring[(i + 1) % ring.length], len = a.distanceTo(b), at = (m: number) => a.clone().lerp(b, m / len), paint = color ? rgb(color) : wallPaint;
+      const a = ring[i], b = ring[(i + 1) % ring.length], paint = color ? rgb(color) : wallPaint;
       own.set(a, { about: [seed, kind + 4 * made, FACADE.punched, drawn[3]], paint, real: true });
-      for (let i = 0; i < holes.length; i += 5) {
-        const [left, low, wide, high] = holes.slice(i, i + 4).map((v) => v / 10), p = at(Math.max(0.05, left)), q = at(Math.min(len - 0.05, left + wide));
-        // What starts at the foot of the building, such as a door, goes down to the ground in front of it, where that falls away.
-        const start = low + (low < 0.3 ? Math.min(lift, ...[p, q].map((s) => ground(s.x, -s.y) - foot)) : lift), room = Math.min(lift + low + high, upTo(p) - 0.1, upTo(q) - 0.1) - start;
-        if (p.distanceTo(q) > 0.3 && room > 0.3) hole(p, q, [(b.y - a.y) / len, (b.x - a.x) / len], start, room, i / 5, holes[i + 4], paint);
-      }
+      for (const face of openingsOf(wall, a, b, drawn, { foot, rise: lift }, ground, upTo)) show(face, paint);
     }
     // A ridge cuts a wall in two, and both halves are the same front.
     let front = usual;
@@ -224,7 +272,7 @@ export function partGeometry(parts: Part[], known: (id: string | 0) => number, g
       const [crest, side, up, foot2] = ha > hb ? [a, b, ha, hb] : [b, a, hb, ha], fall = (up - foot2) / len;
       if (!attic || front.real || up - foot2 < 2.6 || len < 2.4) return;
       const at = (d: number) => crest.clone().lerp(side, d / len), room = up - fall * 1.5 - 1.5 - foot2;
-      for (let sill = foot2 + Math.min(1.1, room), nth = 0; room >= 0.3 && up - fall * 1.5 >= sill + 1.49; sill += 3) for (let d = 0.6; d + 1.2 < len && up - fall * (d + 0.9) >= sill + 1.49; d += 2.8) hole(at(d), at(d + 0.9), [nx, nz], sill, 1.2, nth++);
+      for (let sill = foot2 + Math.min(1.1, room), nth = 0; room >= 0.3 && up - fall * 1.5 >= sill + 1.49; sill += 3) for (let d = 0.6; d + 1.2 < len && up - fall * (d + 0.9) >= sill + 1.49; d += 2.8) show(holeOf([nx, nz], drawn, at(d), at(d + 0.9), sill, 1.2, nth++));
     });
   }
   return all.done();
