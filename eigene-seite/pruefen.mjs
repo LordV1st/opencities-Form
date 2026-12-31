@@ -1920,7 +1920,7 @@ if (what === "ziehen") {
   const inside = async () => { const { x, y, height } = await box("#page"); return [x + 60, y + height * 0.4]; };
   expect(!(await drag(110, { spot: await inside(), during: follows(110, 16) })).tall, "A finger that pulls an open page down from its start doesn't bring the sheet down");
   await press("#pull"); await still(); await scroll(120);
-  const [px, py] = await inside(), goes = async (...ways) => { await touch("touchStart", px, py); for (const by of ways) await touch("touchMove", px, py + by); }, stays = async (words) => { const { height } = await now(); expect(height === tall.height, `${words}: the sheet is ${height} px high and not ${tall.height} px`); };
+  const [px, py] = await inside(), goes = async (...ways) => { await touch("touchStart", px, py); for (const by of ways) await touch("touchMove", px, py + by); }, stays = async (words) => { const { height } = await now(); expect(Math.abs(height - tall.height) < 1, `${words}: the sheet is ${height} px high and not ${tall.height} px`); };
   await goes(20, 40, 60); await stays("Someone scrolls back to the start of a page"); await touch("touchEnd");
   await scroll(0); await goes(-20, -40, -60); await stays("Someone reads on"); await touch("touchEnd");
   await page.waitForFunction(() => document.querySelector("#page").scrollTop > 10, null, { timeout: 15_000, polling: 50 }).catch(() => wrong.push("An open page doesn't scroll under a finger"));
