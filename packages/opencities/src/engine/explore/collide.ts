@@ -11,6 +11,11 @@ const CLIMB = 1.6;
 type Piece = { ax: number; ay: number; az: number; bx: number; by: number; bz: number; half: number; prevX: number; prevZ: number; nextX: number; nextZ: number };
 export type World = ReturnType<typeof worldOf>;
 
+// A grid cell also contains buildings several meters away. Only check their
+// outlines when the point (or the body around it) reaches the bounding box.
+const outside = ({ box: { min, max } }: Solid, x: number, z: number, radius: number) =>
+  x < min.x - radius || x > max.x + radius || z < min.z - radius || z > max.z + radius;
+
 const inside = (s: Solid, x: number, z: number) => {
   let is = false;
   const y = -z, r = s.ring;
@@ -66,12 +71,13 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
         // Some road decks leave a gap between the paving and the tunnel wall.
         if (bore.along >= 0 && bore.along <= bore.length) return bore.floor;
       }
-      let up = ground(x, z);
+      const terrain = ground(x, z);
+      let up = terrain;
       for (const s of at(walls, x, z)) {
         // Far below or above this roof.
-        if (s.low > y + CLIMB || !inside(s, x, z)) continue;
+        if (s.low > y + CLIMB || outside(s, x, z, 0) || !inside(s, x, z)) continue;
         const high = roof(s, x, z);
-        if (high > up && high <= y + (y > ground(x, z) + 2 ? CLIMB : STEP)) up = high;
+        if (high > up && high <= y + (y > terrain + 2 ? CLIMB : STEP)) up = high;
       }
       return Math.max(up, bridge(x, y, z));
     },
@@ -87,7 +93,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
       for (let round = 0; round < 3; round++) {
         let moved = false;
         for (const s of at(walls, p.x, p.z)) {
-          if (s.low > p.y + tall || s.high + 6 <= p.y) continue;
+          if (s.low > p.y + tall || s.high + 6 <= p.y || outside(s, p.x, p.z, radius)) continue;
           let near = Infinity, nx = 0, nz = 0;
           const r = s.ring;
           for (let i = 0, j = r.length - 1; i < r.length; j = i++) {

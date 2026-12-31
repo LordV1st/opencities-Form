@@ -13,6 +13,24 @@ test("a wall stops someone, who slides along it", () => {
   assert.ok(Math.abs(at.x + 10.35) < 0.01, `stopped at ${at.x}`);
   assert.ok(at.z > 4.9);
 });
+test("distant walls in the same cell need no outline check, but a body can reach past its center", () => {
+  const building = box(0, 30), world = worldOf([building], () => 0, []);
+  const ring = building.ring;
+  let reads = 0;
+  Object.defineProperty(building, "ring", { get() { reads++; return ring; } });
+  assert.equal(world.floor(15, 30, 0), 0);
+  assert.equal(world.push({ x: 0, y: 0, z: 15 }, 1, 1.8), false);
+  assert.equal(reads, 0);
+  const at = { x: 0, y: 0, z: -10.5 };
+  assert.equal(world.push(at, 1, 1.8), true);
+  assert.equal(at.z, -11);
+});
+test("overlapping roofs use the same terrain height for the step limit", () => {
+  let samples = 0;
+  const world = worldOf([box(0, 4), box(0, 5)], () => { samples++; return 0; }, []);
+  assert.equal(world.floor(0, 3.5, 0), 5);
+  assert.equal(samples, 1);
+});
 test("someone who starts inside a building is moved out", () => {
   const world = worldOf([box(0, 30)], () => 0, []), at = { x: 8, y: 0, z: 1 };
   world.push(at, 0.35, 1.8);
