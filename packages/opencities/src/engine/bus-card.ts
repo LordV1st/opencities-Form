@@ -1,4 +1,4 @@
-import { clockOf, departuresAt, until } from "./bus-times.ts";
+import { clockOf, departuresAt, NO_PICKUP, until } from "./bus-times.ts";
 import { colorOf, type Buses, type What } from "./buses.ts";
 
 const node = (tag: string, css: string, text = "") => { const n = document.createElement(tag); n.style.cssText = css; n.textContent = text; return n; };
@@ -27,7 +27,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   card.addEventListener("click", (e) => { if (e.detail && !pressed) { e.stopPropagation(); e.preventDefault(); } pressed = false; }, true);
   const language = document.documentElement.lang || undefined, day = new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${file.day}T12:00:00Z`));
   // The lines that people can board there. Where all of them end, it is those that arrive.
-  const linesOf = (stop: number) => { const here = new Set(buses.together(stop)), all = [...here].flatMap((s) => file.stops[s].lines), board = file.routes.filter((r) => r.calls.some(([s, , , , due]) => here.has(s) && due >= 0)).map((r) => r.line); return [...new Set(board.length ? board : all)].sort((a, b) => a - b); };
+  const linesOf = (stop: number) => { const here = new Set(buses.together(stop)), all = [...here].flatMap((s) => file.stops[s].lines), board = file.routes.filter((r) => r.calls.some(([s, , , , due]) => here.has(s) && due !== NO_PICKUP)).map((r) => r.line); return [...new Set(board.length ? board : all)].sort((a, b) => a - b); };
   const light = () => {
     if (!what) return buses.showLines();
     const trip = "bus" in what ? buses.trip(what.bus) : null;
@@ -63,12 +63,13 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   const foot = (text: string) => { const f = node("div", "margin-top:6px;padding-top:5px;border-top:1px solid #e2e6e4;color:#66716c;font-size:11px", text); if (note) f.append(node("div", "margin-top:2px;color:#17211c;font-size:12px", note)); return f; };
   const fill = () => {
     if (!what) return;
-    const now = buses.clock(), minute = clockOf(now), trip = "bus" in what ? buses.trip(what.bus) : null, same = `${JSON.stringify(what)} ${minute} ${only} ${trip?.route}`;
+    const now = buses.clock(), minute = clockOf(now), trip = "bus" in what ? buses.trip(what.bus) : null;
+    const left = trip ? file.routes[trip.route].calls.filter(([, , , go]) => trip.start + go + trip.late > now) : [], same = `${JSON.stringify(what)} ${minute} ${only} ${trip?.route} ${left.length}`;
     if (same === written) return;
     if ("bus" in what) {
       if (!trip) return close();
-      const r = file.routes[trip.route], left = r.calls.filter(([, , , go]) => trip.start + go + trip.late > now), line = file.lines[r.line];
-      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due >= 0 ? due : go)))), ...(aboard?.free() ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
+      const r = file.routes[trip.route], line = file.lines[r.line];
+      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due !== NO_PICKUP ? due : go)))), ...(aboard?.free() ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
     } else {
       const here = buses.together(what.stop), s = file.stops[what.stop], next = here.flatMap((i) => departuresAt(file, i, now, 5000).map((d) => ({ ...d, letter: file.stops[i].letter }))).filter((d) => only === null || d.line === only), wait = (t: number) => until(t, Math.floor(now / 60) * 60);
       const chips = node("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px");

@@ -3,9 +3,10 @@
 export type BusLine = { /** What the bus shows in front, such as 473. */ ref: string; kind: "bus" | "small" | "van"; /** The company that drives it. */ by?: string };
 /** `at`, `platform` and `lane` are decimeters east and north of the map's center. `turn` is the way buses drive past, in compass degrees. */
 export type BusStop = { id: string; name: string; at: [number, number]; turn: number; shelter?: true; bench?: true; bin?: true; tactile?: true; guessed?: true; letter?: string; platform?: [number, number][]; lane?: [number, number][]; lines: number[] };
+export const NO_PICKUP = -1;
 /**
  * Which stop, how many meters along the way, and when the bus comes and leaves, in seconds after its start. `due` is
- * the minute that the timetable prints, or -1 where nobody can get on. A bus leaves a little later than that, so it can drive evenly.
+ * the printed departure in seconds relative to map entry. Negative offsets are valid except -1 (no boarding). A bus leaves a little later than that, so it can drive evenly.
  */
 export type BusCall = [stop: number, along: number, come: number, go: number, due: number];
 export type BusRoute = { line: number; to: string; path: number; long: number; /** Whether the trip really starts and ends here, or goes on past the edge of the map. */ ends: [number, number]; calls: BusCall[]; /** Seconds after midnight. */ starts: number[] };
@@ -121,10 +122,31 @@ export type Departure = { trip: string; line: number; to: string; at: number };
 /** The next buses that people can get on at a stop. The day starts over at its end. */
 export function departuresAt(file: BusFile, stop: number, t: number, most: number): Departure[] {
   const all: Departure[] = [];
-  file.routes.forEach((r, route) => { for (const [at, , , , due] of r.calls) if (at === stop && due >= 0) for (const start of r.starts) all.push({ trip: `${route}:${start}`, line: r.line, to: r.to, at: start + due }); });
-  return all.sort((a, b) => until(a.at, t) - until(b.at, t) || a.line - b.line).filter((d, i, l) => !l.slice(0, i).some((o) => o.line === d.line && o.to === d.to && o.at === d.at)).slice(0, most);
+  file.routes.forEach((r, route) => { for (const [at, , , , due] of r.calls) if (at === stop && due !== NO_PICKUP) for (const start of r.starts) all.push({ trip: `${route}:${start}`, line: r.line, to: r.to, at: start + due }); });
+  const seen = new Set<string>();
+  return all.sort((a, b) => until(a.at, t) - until(b.at, t) || a.line - b.line).filter((d) => {
+    const key = JSON.stringify([d.line, d.to, d.at]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, most);
 }
 /** The next bus of each line that people can get on at one of these stops, what leaves first at the top: its trip, where it goes, and the minute that the timetable prints. */
 export const leavingAt = (file: BusFile, stops: ReadonlySet<number>, t: number) => [...stops].flatMap((stop) => departuresAt(file, stop, t, Infinity)).sort((a, b) => until(a.at, t) - until(b.at, t)).filter((d, i, l) => l.findIndex((o) => o.line === d.line) === i);
 /** A time as the timetable prints it. */
 export const clockOf = (t: number) => { const m = Math.floor(until(t, 0) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+
+/** The name of a stop without its town and the ways to write a street, because maps and timetables write it differently. */
+export const plainName = (name: string) => name.toLowerCase().replace(/^[^,]*, */, "").replace(/str(\.|aße)/g, "str").replace(/[^a-z0-9äöüß]/g, "");
+
+/** Lettered platforms share one marker and one departure board per station. The next town can have a station of the same name, so they must also be within 300 meters of its first platform. */
+export function platformGroups(stops: BusStop[]) {
+  const stations: number[][] = [];
+  return stops.map((s, i) => {
+    if (!s.letter) return [i];
+    let group = stations.find(([first]) => plainName(stops[first].name) === plainName(s.name) && Math.hypot(stops[first].at[0] - s.at[0], stops[first].at[1] - s.at[1]) <= 3000);
+    if (!group) stations.push(group = []);
+    group.push(i);
+    return group;
+  });
+}
