@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cells, entryTime, evenly, fillTimes, locateCalls, laneBeside, laneOf, passing, runsOn, simple, spread, standIn, yardAt } from "../src/builder/buses.mjs";
+import { cells, entryTime, evenly, fillTimes, locateCalls, laneBeside, laneOf, passing, runsOn, seconds, simple, spread, standIn, yardAt } from "../src/builder/buses.mjs";
 import { checkBuses } from "../src/check.mjs";
 import { alongAt, clockOf, departuresAt, needed, platformGroups, rideOf, secondsIn, serviceOf, shownAt, spotAt, tripsAt, wayOf } from "../src/engine/bus-times.ts";
 
@@ -100,8 +100,10 @@ test("boarding just before map entry is distinct from a drop-off-only stop", () 
 });
 
 test("only platforms of the same station share a departure board", () => {
-  const stops = [{ name: "Central", letter: "A" }, { name: "West", letter: "A" }, { name: "Central", letter: "B" }, { name: "Central" }];
-  assert.deepEqual(platformGroups(stops), [[0, 2], [1], [0, 2], [3]]);
+  const stop = (name, x, letter) => ({ name, at: [x, 0], letter });
+  assert.deepEqual(platformGroups([stop("Central", 0, "A"), stop("West", 100, "A"), stop("Central", 200, "B"), stop("Central", 0)]), [[0, 2], [1], [0, 2], [3]]);
+  // The station of the next town has the same name.
+  assert.deepEqual(platformGroups([stop("Station", 0, "A"), stop("Station", 50000, "A"), stop("Station", 200, "B")]), [[0, 2], [1], [0, 2]]);
 });
 
 test("missing GTFS distances and intermediate times use the route and exclude dwell time", () => {
@@ -114,8 +116,40 @@ test("missing GTFS distances and intermediate times use the route and exclude dw
   assert.deepEqual(calls.map((c) => [c.s, c.come, c.go]), [[0, 0, 20], [25, 40, 40], [50, 60, 60], [100, 100, 120]]);
   calls[3].come = 35;
   assert.throws(() => fillTimes(calls, "example"), /example/);
-  calls[0].come = null;
+  Object.assign(calls[0], { come: null, go: null });
   assert.throws(() => fillTimes(calls, "example"), /example/);
+});
+
+test("a first stop without an arrival and a last one without a departure have the time they do name", () => {
+  const calls = [{ stop: 0, s: 0, come: null, go: 20 }, { stop: 1, s: 90, come: 100, go: null }];
+  fillTimes(calls, "example");
+  assert.deepEqual(calls.map((c) => [c.come, c.go]), [[20, 20], [100, 100]]);
+});
+
+test("times may have no seconds", () => {
+  assert.deepEqual(["08:05:30", "8:05", "25:00:00", ""].map(seconds), [29130, 29100, 90000, null]);
+  assert.throws(() => seconds("8:75:00"), /8:75:00/);
+});
+
+test("stops of a loop and of a road driven twice keep their order", () => {
+  const places = (line, spots, s, long) => {
+    const calls = spots.map((_, stop) => ({ stop, s: s?.[stop] ?? null }));
+    locateCalls(calls, line, along(line), new Map(spots.map((at, i) => [i, { at }])), long);
+    return calls.map((c) => Math.round(c.s));
+  };
+  const loop = [[0, 0], [1000, 0], [1000, 1000], [0, 1000], [0, 0]];
+  // The first pole is a little closer to the end of the loop than to its start.
+  assert.deepEqual(places(loop, [[-3, 2], [1003, 2], [998, 1003], [-3, 2]]), [0, 1002, 2002, 3998]);
+  // The first pole is closest to the last piece, where the second one belongs.
+  assert.deepEqual(places([[0, 0], [500, 0], [500, 500], [0, 500], [0, -1000]], [[-3, 2], [-3, 300], [-3, -900]]), [0, 1700, 2900]);
+  // The trip ends on the way back, before its line does, and the feed says how long the line is.
+  const twice = [[0, 0], [100, 0], [0, 0], [0, 100]];
+  assert.deepEqual(places(twice, [[0, 0], [100, 0], [0, 0]], [0, 100, 200], 300), [0, 100, 200]);
+  // The feed counts in kilometers, with and without the length of the line, and in yards.
+  const straight = [[0, 0], [2000, 0]], poles = [[0, 2], [500, 2], [1000, 2]];
+  assert.deepEqual(places(straight, poles, [0, 0.5, 1], 2), [0, 500, 1000]);
+  assert.deepEqual(places(straight, poles, [0, 0.5, 1]), [0, 500, 1000]);
+  assert.deepEqual(places(straight, [...poles, [2000, 2]], [0, 547, 1094, 2187]), [0, 500, 1000, 2000]);
 });
 
 test("broken timetables are reported before the viewer loads them", () => {

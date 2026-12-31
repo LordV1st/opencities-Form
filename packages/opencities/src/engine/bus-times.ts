@@ -128,14 +128,14 @@ export function departuresAt(file: BusFile, stop: number, t: number, most: numbe
 /** A time as the timetable prints it. */
 export const clockOf = (t: number) => { const m = Math.floor((((t % DAY) + DAY) % DAY) / 60); return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 
-/** Lettered platforms share one marker and departure board per station. */
+/** Lettered platforms share one marker and one departure board per station. The next town can have a station of the same name, so they must also be within 300 meters of its first platform. */
 export function platformGroups(stops: BusStop[]) {
-  const stations = new Map<string, number[]>();
+  const stations: number[][] = [];
   return stops.map((s, i) => {
     if (!s.letter) return [i];
-    const group = stations.get(s.name) ?? [];
+    let group = stations.find(([first]) => stops[first].name === s.name && Math.hypot(stops[first].at[0] - s.at[0], stops[first].at[1] - s.at[1]) <= 3000);
+    if (!group) stations.push(group = []);
     group.push(i);
-    stations.set(s.name, group);
     return group;
   });
 }
