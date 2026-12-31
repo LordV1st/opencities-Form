@@ -3,7 +3,7 @@
 //   node eigene-seite/kurz.mjs --alt=/path/oelde-seite.zip                 compares with that version, as a zip or an unpacked folder
 //   node eigene-seite/kurz.mjs --alt=voll.zip,aenderung-1.zip              the same after a package of changes that this command made
 //   node eigene-seite/kurz.mjs --alt=… --blick=51.8199,8.1434,0,60,0.45,2  looks from there, as in a shared link. Without it, from the south
-// Also --name=spielplatz for the package, --ohne-bild for no pictures, and --fertig, --ohne=a2 as for bauen.mjs.
+// Also --name=spielplatz for the package, --ohne-bild for no pictures, and --fertig, --vorschau, --ohne=a2 as for bauen.mjs.
 // It ends with an error when something is wrong, and says when a change needs the full check after all.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -15,8 +15,8 @@ import { differencesOf, putTogether, sumOf, writeParcel } from "./vergleichen.mj
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), made = join(root, ".cache/eigene-seite"), start = performance.now();
 const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3), flag = (name) => process.argv.includes(`--${name}`);
 const say = (text) => console.log(`${((performance.now() - start) / 1000).toFixed(0).padStart(4)} s  ${text}`), fail = (text) => { console.error(text); process.exit(1); };
-const unknown = process.argv.slice(2).filter((a) => !/^--((alt|name|blick|ohne)=.*|ohne-bild|fertig)$/.test(a));
-if (unknown.length) fail(`${unknown.join(" ")} isn't something this command knows. It takes --alt=, --name=, --blick=, --ohne=, --ohne-bild and --fertig.`);
+const unknown = process.argv.slice(2).filter((a) => !/^--((alt|name|blick|ohne)=.*|ohne-bild|fertig|vorschau)$/.test(a));
+if (unknown.length) fail(`${unknown.join(" ")} isn't something this command knows. It takes --alt=, --name=, --blick=, --ohne=, --ohne-bild, --fertig and --vorschau.`);
 const from = option("alt")?.split(",").filter(Boolean).map((f) => resolve(f)) ?? [], name = option("name") ?? "aenderung";
 if (!from.length) fail("Say which version to compare with: node eigene-seite/kurz.mjs --alt=/path/oelde-seite.zip");
 if (!/^[a-z0-9-]+$/.test(name)) fail("--name can have small letters, digits and dashes.");
@@ -52,7 +52,7 @@ function unpacked(file, mark = "") {
 }
 const build = (async () => {
   await must(["site/scripts/prepare.mjs", "de/oelde"]);
-  await must(["eigene-seite/bauen.mjs", "--ordner", ...process.argv.slice(2).filter((a) => /^--(fertig|ohne=.*)$/.test(a))]);
+  await must(["eigene-seite/bauen.mjs", "--ordner", ...process.argv.slice(2).filter((a) => /^--(fertig|vorschau|ohne=.*)$/.test(a))]);
   say("Oelde ist gebaut.");
 })();
 let before = unpacked(from[0]);
