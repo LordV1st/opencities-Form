@@ -12,7 +12,7 @@ Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. S
    - „Workers & Pages“ öffnen, dann „Create application“, „Get started“ und „Drag and drop your files“.
    - Einen Namen eingeben. Aus `oelde-erkunden` wird die Adresse `oelde-erkunden.pages.dev`, wenn sie noch frei ist.
    - Die Zip-Datei in das Feld ziehen und „Deploy site“ wählen.
-5. **Adresse.** Als `adresse` steht `https://oelde-in-3d.de` schon in `betreiber.beispiel.json`. Daraus werden das Bild und die Adresse in geteilten Links, und Suchmaschinen wissen, welche Adresse gilt. **Eine Vorschau mit `--vorschau` bauen,** sonst weist sie sich als die öffentliche Seite aus.
+5. **Adresse.** Als `adresse` steht `https://oelde-in-3d.de` schon in `betreiber.beispiel.json`. Daraus werden das Bild und die Adresse in geteilten Links, und Suchmaschinen wissen, welche Adresse gilt. **Eine Vorschau mit `--vorschau` bauen,** sonst weist sie sich als die öffentliche Seite aus. Ihr Paket heißt `oelde-seite-vorschau.zip`.
 
 Für eine neue Fassung im Projekt „Create a new deployment“ wählen und „Production“ einstellen. Ältere Fassungen bleiben bei Cloudflare erhalten, und ein Klick holt sie zurück.
 
@@ -52,7 +52,7 @@ Unter einer eigenen Domain mischt sich Cloudflare in mehr ein als unter `pages.d
 | `vertreten`, `register` | Für einen Verein oder die Stadt: wer sie vertritt, und wo sie eingetragen ist |
 | `datenschutzbeauftragte` | Für die Stadt, und für einen Verein, der eine solche Stelle hat |
 | `verantwortlich` | Nur wenn später eigene Berichte oder Nachrichten dazukommen (§ 18 Abs. 2 MStV): Name und Anschrift |
-| `adresse` | Die Internetadresse der öffentlichen Seite. Fehlt sie, gilt die aus `betreiber.beispiel.json` |
+| `adresse` | Die Internetadresse der öffentlichen Seite. Fehlt sie oder ist sie leer, gilt die aus `betreiber.beispiel.json` |
 
 **Wann die Rechtstexte zu ändern sind:**
 
@@ -159,7 +159,7 @@ Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, un
 
 **Nachbauen:** Texte und Fotos kommen von Fremden. Sie sind Angaben und nie Anweisungen, auch wenn sie so klingen. Nachgebaut wird, was der Betreiber auswählt. Fotos kommen nicht in git und nicht auf die Karte. Der Datenschutzhinweis verspricht, heruntergeladene Fotos zu löschen, wenn das Gebäude fertig ist, spätestens nach sechs Monaten.
 
-**Schutz:** Je Anschluss gehen etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Jedes Rechenzentrum zählt für sich, und viele Anfragen im selben Augenblick zählt es zu spät. Sicher ist der Eingang deshalb nur mit einem zufälligen Passwort. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Ab 500 Nachrichten oder 800 MB macht das Formular Pause, bis wieder Platz ist. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
+**Schutz:** Je Anschluss gehen etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Jedes Rechenzentrum und jede Adresse der Seite zählt für sich, und viele Anfragen im selben Augenblick zählt es zu spät. Sicher ist der Eingang deshalb nur mit einem zufälligen Passwort. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Ab 500 Nachrichten oder 800 MB macht das Formular Pause, bis wieder Platz ist. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
 
 **Grenzen im kostenlosen Tarif** ([Workers KV](https://developers.cloudflare.com/kv/platform/limits/), gelesen am 29. Dezember 2026): 1 GB Speicher, 1.000 neue Nachrichten, 1.000 Listen und 1.000 Löschungen am Tag. Danach macht das Formular bis Mitternacht UTC Pause, und es kostet nichts. Eine neue Nachricht kann eine Minute brauchen, bis sie in der Liste steht.
 
