@@ -457,6 +457,8 @@ let uncovered = 0;
 const uncover = () => { clearTimeout(uncovered); uncovered = setTimeout(() => { coverMap(); sun?.fit(); }, 300); }, covering = new ResizeObserver(uncover);
 // The card of the TV mode comes, goes and moves without another size.
 $("tells").addEventListener("transitionend", uncover);
+// The sheet comes up with a move of its own, which a slow phone ends later than that.
+$("sheet").addEventListener("animationend", uncover);
 const nameStreets = async (on = !named) => {
   if (!city) return;
   const show = (now) => { named = now; $("names").setAttribute("aria-pressed", now); sheet.fresh("mehr"); };

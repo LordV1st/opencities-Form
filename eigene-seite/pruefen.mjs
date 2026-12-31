@@ -2908,9 +2908,15 @@ if (what === "pegel") {
   const tapSign = () => page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, gauge.name);
   await tapSign();
   await says("Niedrigster", "After a tap on the sign from far away");
+  await wait(1500);
+  // None of the signs may lie below the card, also on a slow device, where it comes up late.
+  const hides = await page.evaluate(() => { const card = document.querySelector("#sheet").getBoundingClientRect(); return [...document.querySelectorAll("#city button[aria-label]")].filter((b) => { const r = b.getBoundingClientRect(); return b.style.visibility === "visible" && r.bottom > card.top && r.top < card.bottom && r.right > card.left && r.left < card.right; }).map((b) => b.getAttribute("aria-label")); });
+  expect(!hides.length, `The card covers ${hides}`);
   await shot(`${device}-fern-karte`);
   await named("Heranzoomen");
   await page.waitForFunction(() => window.oelde.gaze().goal.distance < 40, null, { timeout: 30_000 }).catch(() => wrong.push("The card of the sensor doesn't lead there"));
+  // Beside one sensor, the signs of all others make room for what is written there.
+  await page.waitForFunction(([name, others]) => { const all = [...document.querySelectorAll("#city button[aria-label]")].filter((b) => b.style.visibility === "visible" && !b.getAttribute("aria-label").startsWith(name)); return all.length === others && all.every((b) => b.offsetWidth < 40); }, [gauge.name, Object.keys(GAUGES).length - 1], { timeout: 30_000 }).catch(() => wrong.push("Beside a sensor, the signs of others still show their numbers"));
   // Without the theme and the button, nothing would keep the card up to date, so it closes.
   await page.evaluate(() => document.querySelector("#chips [aria-label='Messstellen ausschalten']")?.click()); await lookFrom(2000, 0.6);
   await tapSign(); await says("Niedrigster", "After a tap without the theme");

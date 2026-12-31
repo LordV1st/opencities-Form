@@ -150,6 +150,8 @@ test("the soil sensor of a tree says how wet its ground is", () => {
 test("the page says how full the cistern is", () => {
   const now = (n) => readingOf(ID, { [ID]: [[NOW - MINUTE, n]] }, NOW), { full, liters } = GAUGES[ID];
   assert.deepEqual([briefly(now(full)), now(full).liters, now(full).level], ["100 % voll", liters, full]);
+  // One that says 100 % holds all of it, also when the sensor measures in whole centimeters.
+  assert.deepEqual([now(136).filled, now(136).liters], [100, liters]);
   assert.deepEqual([now(full / 2).filled, now(full / 2).liters, now(full + 20).filled, now(0.4).filled], [50, liters / 2, 100, 0]);
 });
 

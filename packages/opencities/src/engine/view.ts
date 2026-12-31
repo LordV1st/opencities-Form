@@ -535,11 +535,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   edge.userData.house = glow.userData.house = true;
   type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** What a tap on it does, when it is neither of those. */ tap?: () => void; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks, rides or looks through a phone. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
   /** The rank of a sign of `readings`. */
-  const METER = 100;
+  const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14;
   /** Behind the names that the page puts on the map. */
   const GOLD = "#f5c044";
   let pointed: Tag | null = null, /** What stands over the marked pillar. */ title: Tag | null = null;
-  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
+  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement; /** Where it stood in the last picture: `fromX` and `fromY` from its place or, for a round mark, from the corner of the map, and how far it still has to glide. */ last?: { x: number; y: number; fromX: number; fromY: number; small: boolean; slipX: number; slipY: number } }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
     const node = document.createElement(tap ? "button" : "span");
     node.textContent = text;
     node.style.cssText = `position:absolute;left:0;top:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:8px;padding:5px 10px;background:${color};color:#102638;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);${tap ? "cursor:pointer" : "pointer-events:none"}`;
@@ -1106,39 +1106,43 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; for (const { line } of meters.values()) line.style.visibility = "hidden"; };
   /** Gives a sign its words, or only its icon in a round mark with an arrow. */
   const worded = ({ node, says, arrow }: { node: HTMLElement; says: HTMLElement; arrow: HTMLElement }, on: boolean) => { says.style.display = on ? "" : "none"; arrow.style.display = on ? "none" : ""; Object.assign(node.style, on ? { width: "", padding: "0 11px 0 8px" } : { width: `${MARK - 4}px`, padding: "0" }); };
-  /** Puts up the signs of `readings`, so that all of them show from any height: beside each other where their places lie close together, and as a round mark at the edge while a place is out of the picture. */
-  const placeMeters = (used: [x: number, y: number, wide: number, tall: number][]) => {
+  /** Puts up the signs of `readings`, so that all of them show from any height: beside each other where their places lie close together, and as a round mark at the edge while a place is out of the picture. Beside a sensor, all others wait at the edge, so that none covers what is written there. */
+  const placeMeters = (used: [x: number, y: number, wide: number, tall: number][], dt: number) => {
     if (!meters.size) return;
-    const list = [...meters.values()], v = new THREE.Vector3(), away = Boolean(olden?.year) || inside();
-    const seen = away ? [] : list.map((m) => {
+    const list = [...meters.values()], v = new THREE.Vector3(), away = Boolean(olden?.year) || inside(), beside = list.map((m) => camera.position.distanceTo(m.at) < BESIDE), one = beside.includes(true);
+    const seen = away ? [] : list.map((m, i) => {
       // One with its icon alone keeps the width that it had with its words.
       const wide = m.wide ??= (worded(m, true), m.node.offsetWidth), { x, y, z } = v.copy(m.at).applyMatrix4(camera.matrixWorldInverse);
-      if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK }; }
+      if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK, aside: one && !beside[i] }; }
       const far = (width + height) / Math.max(1e-6, Math.hypot(x, y)); return { x: width / 2 + x * far, y: height / 2 - y * far, wide, tall: MARK };
     });
     const puts = spread(seen, { left: 8, right: width - 8, top: 8, bottom: height - 8 }, [...coverBoxes(), ...used.map(([x, y, w, h]) => ({ left: x - w / 2, right: x + w / 2, top: y - h, bottom: y }))]);
     for (const [i, m] of list.entries()) {
       // Whoever stands right beside a sensor needs no mark for it.
-      const { node, line, arrow, at } = m, put = puts[i], show = Boolean(put && !(put.small && camera.position.distanceTo(at) < 60)), long = show && !put!.small ? Math.hypot(seen[i].x - put!.x, seen[i].y - put!.y) : 0;
-      node.style.visibility = show ? "visible" : "hidden"; line.style.visibility = long > 3 ? "visible" : "hidden";
-      if (!show) continue;
-      const { x, y, small, turn } = put!, { x: toX, y: toY, wide } = seen[i];
+      const { node, line, arrow, last } = m, put = puts[i];
+      if (!put || (put.small && beside[i])) { node.style.visibility = line.style.visibility = "hidden"; m.last = undefined; continue; }
+      const { small, turn } = put, { x: toX, y: toY, wide } = seen[i], fromX = small ? put.x : put.x - toX, fromY = small ? put.y : put.y - toY;
+      // It moves along with the map at once. Only where it has to make room, or turns into a round mark and back, it glides.
+      const jumps = last && !still && (last.small !== small || Math.hypot(last.fromX - fromX, last.fromY - fromY) > JUMP), stays = Math.exp(-dt * 14);
+      const slipX = (jumps ? last.x - put.x : last?.slipX ?? 0) * stays, slipY = (jumps ? last.y - put.y : last?.slipY ?? 0) * stays, x = put.x + slipX, y = put.y + slipY, long = small ? 0 : Math.hypot(toX - x, toY - y);
+      m.last = { x, y, fromX, fromY, small, slipX, slipY };
+      node.style.visibility = "visible"; line.style.visibility = long > 3 ? "visible" : "hidden";
       worded(m, !small);
       if (small) arrow.style.transform = `rotate(${turn}deg) translateY(-22px)`;
       node.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-      used.push([x, y, small ? MARK : wide, MARK]);
+      used.push([put.x, put.y, small ? MARK : wide, MARK]);
       // It begins in the middle of the sign, which covers that end.
-      if (long > 3) { const fromY = y - MARK / 2; Object.assign(line.style, { width: `${Math.hypot(toX - x, toY - fromY)}px`, transform: `translate(${x}px, ${fromY}px) rotate(${Math.atan2(toY - fromY, toX - x)}rad)` }); }
+      if (long > 3) { const midY = y - MARK / 2; Object.assign(line.style, { width: `${Math.hypot(toX - x, toY - midY)}px`, transform: `translate(${x}px, ${midY}px) rotate(${Math.atan2(toY - midY, toX - x)}rad)` }); }
     }
   };
-  const placeTags = () => {
+  const placeTags = (dt: number) => {
     let named = 0, metered = false;
     // A chosen building shows its name where its pin was.
     const hidden = chosen || lit ? wanted : null;
     const v = new THREE.Vector3(), used: [x: number, y: number, wide: number, tall: number][] = [], /** What is in front of the camera but farther away than it draws has less than this, and what is behind it more. */ behind = (camera.far + camera.near) / (camera.far - camera.near);
     for (const t of [...tags].sort((a, b) => Number(b === chosen || b === lit) - Number(a === chosen || a === lit) || Number(b.pin === aimed && Boolean(aimed)) - Number(a.pin === aimed && Boolean(aimed)) || Number(Boolean(b.pin)) - Number(Boolean(a.pin)) || (b.fame ?? 99) - (a.fame ?? 99))) {
       // After what people chose and the stops of a tour, and before all names.
-      if (!metered && t !== chosen && t !== lit && t.pin === undefined) { metered = true; placeMeters(used); }
+      if (!metered && t !== chosen && t !== lit && t.pin === undefined) { metered = true; placeMeters(used, dt); }
       if (t.fame === METER) continue;
       // The names of villages are there all the time, but nobody sees them from close by. Asking how wide they are would make the browser lay out the page.
       if (t.beyond && (inside() || cam.distance <= t.beyond)) { t.node.style.visibility = "hidden"; continue; }
@@ -1346,7 +1350,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     picture();
     olden?.step(camera.position, cam.distance);
-    if (framing || shaft?.inside) hideTags(); else placeTags();
+    if (framing || shaft?.inside) hideTags(); else placeTags(dt);
     again();
   };
   /** Asks for the next picture, as long as something may move. */
@@ -2086,7 +2090,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }
       wake();
     },
-    /** Shows what sensors measure, each on a sign that keeps its size, so that people see it from far away too. All of them always show: signs that would hide each other move apart, with a line to their place, and one whose place is out of the picture waits at the edge as a round mark with an arrow. `covered` says where nothing may stand. Each has its `name` for screen readers, a short `text` such as "33 cm", a `color` behind white letters and an `icon`. `up` is how many meters above the ground it is, for one on a roof. A tap on one goes to `onReading`. A new list takes the place of the last one, and an empty one takes them away. It gives the ids of those that show. */
+    /** Shows what sensors measure, each on a sign that keeps its size, so that people see it from far away too. All of them always show: signs that would hide each other move apart, with a line to their place, and one whose place is out of the picture waits at the edge as a round mark with an arrow, as all others do for whoever is right beside a sensor. `covered` says where nothing may stand. Each has its `name` for screen readers, a short `text` such as "33 cm", a `color` behind white letters and an `icon`. `up` is how many meters above the ground it is, for one on a roof. A tap on one goes to `onReading`. A new list takes the place of the last one, and an empty one takes them away. It gives the ids of those that show. */
     readings(list?: { id: string; name: string; at: [lat: number, lon: number]; up?: number; text: string; color: string; icon?: Element }[]): string[] {
       if (list && !gone()) {
         for (const [id, tag] of meters) if (!list.some((r) => r.id === id)) { untag(tag); tag.line.remove(); meters.delete(id); }

@@ -1,9 +1,9 @@
 // Finds room on the screen for signs that all have to show, such as those of `readings`. Works without a browser, so it can be tested. All numbers are pixels, down from the top.
 
 export type Box = { left: number; right: number; top: number; bottom: number };
-/** A sign that belongs over the spot `x`, `y`, with its lower edge there. The spot can lie beside the picture, and even behind the camera when only the direction counts. */
-export type Sign = { x: number; y: number; wide: number; tall: number };
-/** Where the middle of its lower edge goes. `small` means that its place is out of sight, so only a round mark waits at the edge, `turn` degrees clockwise from up is where the place lies. */
+/** A sign that belongs over the spot `x`, `y`, with its lower edge there. The spot can lie beside the picture, and even behind the camera when only the direction counts. One that goes `aside` never stands over its place, but leaves that to whatever people look at. */
+export type Sign = { x: number; y: number; wide: number; tall: number; aside?: boolean };
+/** Where the middle of its lower edge goes. `small` means that its place is out of sight or that it goes `aside`, so only a round mark waits at the edge. `turn` degrees clockwise from up is where the place lies. */
 export type Put = { x: number; y: number; small: boolean; turn: number };
 
 /** Room between two signs, how far from its place a sign may stand, and how much room the arrow of a round mark needs at the edge. */
@@ -38,16 +38,16 @@ export function spread(signs: Sign[], room: Box, taken: Box[]): (Put | null)[] {
     out[i] = { x: cx, y: cy, small, turn: small ? (Math.atan2(x - cx, cy - tall / 2 - y) * 180) / Math.PI : 0 };
   };
   // Those with their place in sight come first, because they say the most.
-  for (const [i, { x, y, wide, tall }] of signs.entries()) {
-    const at = holds(room, x, y) && !taken.some((t) => holds(t, x, y)) && nearest(x, y, wide, tall, room, used);
+  for (const [i, { x, y, wide, tall, aside }] of signs.entries()) {
+    const at = !aside && holds(room, x, y) && !taken.some((t) => holds(t, x, y)) && nearest(x, y, wide, tall, room, used);
     if (at && Math.hypot(at[0] - x, at[1] - y) < FAR) put(i, at, wide, tall, false);
   }
   const inner = { left: room.left + ARROW, right: room.right - ARROW, top: room.top + ARROW, bottom: room.bottom - ARROW }, midX = (room.left + room.right) / 2, midY = (room.top + room.bottom) / 2;
-  for (const [i, { x, y }] of signs.entries()) {
+  for (const [i, { x, y, aside }] of signs.entries()) {
     if (out[i]) continue;
-    // The mark waits where the way from the middle of the picture to the place leaves it.
+    // The mark waits where the way from the middle of the picture to the place leaves it. One that goes aside does so at its own height, to the nearer side.
     const dx = x - midX, dy = y - midY, along = Math.min(1, (inner.right - midX - MARK / 2) / Math.abs(dx || 1e-9), (inner.bottom - midY - MARK / 2) / Math.abs(dy || 1e-9));
-    const at = nearest(midX + dx * along, midY + dy * along + MARK / 2, MARK, MARK, inner, used);
+    const at = nearest(aside && along === 1 ? (dx < 0 ? inner.left : inner.right) : midX + dx * along, midY + dy * along + MARK / 2, MARK, MARK, inner, used);
     if (at) put(i, at, MARK, MARK, true);
   }
   return out;

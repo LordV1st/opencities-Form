@@ -28,6 +28,8 @@ function curve({ kind, reading, example, now, full, stale = STALE }) {
   if (reading.level !== undefined) return { ...frame, title: title(reading.old, kind === "soil" ? "Wasser im Boden" : reading.rose ? reading.word : trendOf(reading)), shown, unit, points: reading.day };
   return wind && { ...frame, title: title(wind.old, `Wind, Böen bis ${number(wind.gust)} km/h`), shown, unit: "km/h", points: wind.day };
 }
+/** Between which heights the water stood, or at which one. */
+const between = ({ low, high }) => { const [from, to] = [low, high].map(centimeters); return from === to ? `bei ${from}` : `zwischen ${from} und ${to}`; };
 const silent = ({ never }) => (sensors.state.loading ? "Die Messwerte werden abgefragt …" : sensors.state.failed ? "Die Messwerte lassen sich gerade nicht abrufen." : never ? "Noch kein Messwert." : "Seit einem Tag gibt es keinen brauchbaren Messwert.");
 /** What stands below the numbers wherever they show. */
 const warning = ({ kind }) => ({
@@ -53,7 +55,8 @@ export const pegel = {
   on(city) { sensors.use(tell); return paint(city); },
   off(city) { sensors.leave(tell); sensors.signs(city, "theme", false); void city.pillars({ list: null }); },
   near: ({ count, distance }) => (distance < 400 && count(Object.values(GAUGES), 120) ? 0.7 : 0),
-  over: ({ near }) => ({ ...near(Object.values(GAUGES).map((g) => g.at), 45, 1, 0.5), lift: 2 }),
+  // The page begins with the first one, so the map shows that one too.
+  over: ({ near }) => ({ ...near([Object.values(GAUGES)[0].at], 45, 1, 0.5), lift: 2 }),
   panel(city, { visit }) {
     const all = readings(), [one] = all, { name, reading, example, now } = one, { loading, failed } = sensors.state;
     const rest = { items: [{ head: "Alle Messstellen" }, ...all.map((o) => ({ color: BLUE, name: o.name, line: o.never ? "Noch kein Messwert" : valueOf(o), press: () => visit(o.id) }))], note: ["Jeder Wert gilt nur für seine Stelle. Geprüft hat ihn niemand."] };
@@ -61,7 +64,7 @@ export const pegel = {
     if (!reading) return { text: loading || failed ? silent(one) : "", ...rest };
     return {
       curve: curve(one),
-      text: `${example ? `${EXAMPLE} So könnte ${name} aussehen.` : `${name}. Messung ${age(reading.at, now)}.`} In den letzten 24 Stunden stand das Wasser zwischen ${centimeters(reading.low)} und ${centimeters(reading.high)}.${reading.gaps ? ` ${GAPS}` : ""}`,
+      text: `${example ? `${EXAMPLE} So könnte ${name} aussehen.` : `${name}. Messung ${age(reading.at, now)}.`} In den letzten 24 Stunden stand das Wasser ${between(reading)}.${reading.gaps ? ` ${GAPS}` : ""}`,
       buttons: [{ name: "Zur Messstelle", press: () => visit(one.id) }],
       ...rest,
     };

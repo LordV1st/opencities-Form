@@ -51,8 +51,8 @@ function waterOf(list, now, stale, hangs) {
 const sinceOf = ({ at, day }) => { const hours = Math.round((at - day.find(([, n]) => n !== null)[0]) / HOUR); return { rose: true, word: hours ? `in ${hours} ${hours === 1 ? "Stunde" : "Stunden"}` : "Änderung" }; };
 /** How full a tank is with so many centimeters of water, in percent. */
 export const percentOf = (level, full) => Math.round(Math.min(1, level / full) * 100);
-/** How full it is, and with how many liters, to the thousand. */
-const tankOf = (level, full, liters) => ({ filled: percentOf(level, full), liters: Math.round((liters * Math.min(1, level / full)) / 1000) * 1000 });
+/** How full it is, and with how many liters, to the thousand. One that counts as full holds all of them. */
+const tankOf = (level, full, liters) => { const filled = percentOf(level, full); return { filled, liters: filled === 100 ? liters : Math.round((liters * level) / full / 1000) * 1000 }; };
 /** How much rain fell in the last hour and the last day, in millimeters. `hour` is null when the sensor was silent for so long that nobody knows when the rain fell. `since` is when the first number of the day came, for a day that isn't whole yet, or else null. `list` has `[time, tips of the bucket]`. Null without two numbers, because only the difference is rain. */
 function rainOf(list, now, tip) {
   const { day, old } = lastDay(list, now);

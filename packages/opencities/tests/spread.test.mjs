@@ -29,6 +29,12 @@ test("one whose place is out of the picture waits at the edge, with room for its
   assert.equal(Math.round(up.y - MARK), ROOM.top + 10); assert.equal(Math.round(Math.abs(up.turn)), 0);
 });
 
+test("one that goes aside waits at the nearer side at its own height, although its place is in sight", () => {
+  const [left, right] = spread([{ ...sign(180, 300), aside: true }, { ...sign(210, 400), aside: true }], ROOM, []);
+  assert.deepEqual([left.small, left.x - MARK / 2, left.y - MARK / 2], [true, ROOM.left + 10, 300]);
+  assert.deepEqual([right.small, right.x + MARK / 2, right.y - MARK / 2], [true, ROOM.right - 10, 400]);
+});
+
 test("without any room there is no sign", () => {
   assert.deepEqual(spread([sign(200, 300)], ROOM, [{ left: 0, right: 390, top: 0, bottom: 708 }]), [null]);
 });
