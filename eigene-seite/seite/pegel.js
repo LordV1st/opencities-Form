@@ -24,6 +24,7 @@ export const GAUGES = {
   wehr: { kind: "stream", hangs: null, name: "Mühlenteich am Klipp Klapp", place: "An der Brücke zum Axtbach, Vier-Jahreszeiten-Park", at: [51.81834, 8.14334], facing: 180 },
   "wetter-1": { kind: "weather", air: "luft-1", rain: "regen-1", wind: "wind-1", tip: 0.2, name: "Wetterstation Feuerwehr", place: "Auf dem Dach der Feuer- und Rettungswache", at: [51.82872, 8.16019], up: 11, facing: 180 },
   "wetter-2": { kind: "weather", air: "luft-2", rain: "regen-2", wind: "wind-2", tip: 0.2, name: "Wetterstation im Park", place: "Vier-Jahreszeiten-Park, Standort auf der Karte vorläufig", at: [51.81727, 8.14125], facing: 180 },
+  eiswiese: { kind: "soil", stale: 7 * HOUR, name: "Eiswiese am Rathausbach", place: "Wiese am Weg, westlich der Von-Galen-Straße", at: [51.82383, 8.13788], facing: 180 },
   benningloh: { kind: "soil", stale: 7 * HOUR, name: "Klimabäume Zum Benningloh", place: "Zum Benningloh, Standort auf der Karte vorläufig", at: [51.83961, 8.14185], facing: 180 },
   moorwiese: { kind: "soil", stale: 7 * HOUR, name: "Eichen an der Moorwiese", place: "Wiedenbrücker Straße, Standort auf der Karte vorläufig", at: [51.82846, 8.16092], facing: 180 },
 };

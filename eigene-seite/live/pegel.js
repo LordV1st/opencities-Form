@@ -102,6 +102,7 @@ export const DEVICES = {
   "luft-2": { device: "meteohelix002", read: helix, apart: 29.5 * MINUTE },
   "regen-2": { device: "meteorain-003", read: meteorain, apart: 29.5 * MINUTE },
   "wind-2": { device: "meteowind-002", read: meteowind, apart: 9.5 * MINUTE },
+  eiswiese: { device: "oelde-dragino-se01-03", read: soil, apart: 59.5 * MINUTE },
   benningloh: { device: "oelde-dragino-se01-04", read: soil, apart: 59.5 * MINUTE },
   moorwiese: { device: "oelde-dragino-se01-05", read: soil, apart: 59.5 * MINUTE },
 };
