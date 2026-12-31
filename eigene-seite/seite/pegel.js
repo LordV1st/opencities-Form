@@ -13,17 +13,19 @@ const ROUND = 4096, JUMP = 500;
 
 /**
  * Each place where something is measured, by its id. The page of the theme shows the first one, which holds water, and lists the others. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `up` is how many meters above the ground it stands, on a roof.
- *   kind   "tank", "stream" for water that can rise and flood something (none right now), "soil" for how much of the ground around the roots of trees is water, or "weather". Then `air`, `rain` and `wind` are the ids of its three sensors, and `tip` is how many millimeters of rain one tip of the bucket stands for
+ *   kind   "tank", "stream" for water that can rise and flood something, "soil" for how much of the ground around the roots of trees is water, or "weather". Then `air`, `rain` and `wind` are the ids of its three sensors, and `tip` is how many millimeters of rain one tip of the bucket stands for
  *   full   only for a tank: how high the water stands in centimeters when it is full, and `liters` how much it holds then. Between that the page counts evenly, as for a tank with upright walls
+ *   hangs  only for a sensor over the water that measures down to it: how many centimeters it hangs over the bed. Null while nobody has measured that. Then the page can only say how much the water has risen or fallen
  *   stale  after how long its number is too old. The one in the cistern speaks once an hour, those in the soil every two hours, and many of their messages get lost on the way
  * Where the cistern lies comes from an arrow that its operator drew on a picture of the map, so it is by some 3 m wrong.
  */
 export const GAUGES = {
   arena: { kind: "tank", stale: 4 * HOUR, name: "Zisterne an der Axtbach-Arena", place: "Unter der Erde vor der Halle", full: 136.3, liters: 258_000, at: [51.82753, 8.15605], facing: 165 },
+  wehr: { kind: "stream", hangs: null, name: "Mühlenteich am Klipp Klapp", place: "An der Brücke zum Axtbach, Vier-Jahreszeiten-Park", at: [51.81834, 8.14334], facing: 180 },
   "wetter-1": { kind: "weather", air: "luft-1", rain: "regen-1", wind: "wind-1", tip: 0.2, name: "Wetterstation Feuerwehr", place: "Auf dem Dach der Feuer- und Rettungswache", at: [51.82872, 8.16019], up: 11, facing: 180 },
   "wetter-2": { kind: "weather", air: "luft-2", rain: "regen-2", wind: "wind-2", tip: 0.2, name: "Wetterstation im Park", place: "Vier-Jahreszeiten-Park, Standort auf der Karte vorläufig", at: [51.81727, 8.14125], facing: 180 },
   benningloh: { kind: "soil", stale: 7 * HOUR, name: "Klimabäume Zum Benningloh", place: "Zum Benningloh, Standort auf der Karte vorläufig", at: [51.83961, 8.14185], facing: 180 },
-  moorwiese: { kind: "soil", stale: 7 * HOUR, name: "Eichen an der Moorwiese", place: "Wiedenbrücker Straße, Standort auf der Karte vorläufig", at: [51.82832, 8.16093], facing: 180 },
+  moorwiese: { kind: "soil", stale: 7 * HOUR, name: "Eichen an der Moorwiese", place: "Wiedenbrücker Straße, Standort auf der Karte vorläufig", at: [51.82846, 8.16092], facing: 180 },
 };
 /** Where the sign of a place stands. */
 export const signOf = ({ at, facing, up = 0 }) => ({ at, facing, up });
@@ -31,19 +33,21 @@ export const signOf = ({ at, facing, up = 0 }) => ({ at, facing, up });
 export const sensorsOf = (id) => { const { air, rain, wind } = GAUGES[id]; return air ? [air, rain, wind] : [id]; };
 
 export const centimeters = (n) => `${number(n)} cm`, millimeters = (n) => `${number(n, 1)} mm`;
-const KMH = 3.6;
+const KMH = 3.6, tenth = (n) => Math.round(n * 10) / 10;
 /** The entries of the last day, and whether the last one is too old. */
 const lastDay = (list, now, stale = STALE) => { const day = (list ?? []).filter(([t]) => t > now - SPAN), at = day.at(-1)?.[0]; return { day, old: !(now - at <= stale) }; };
 
-/** What the numbers of a gauge in water or in the soil say: the last one with its time, how it changed within an hour, and the lowest and the highest. `old` means that nobody knows how high the water is now, because the last number is from long ago or the sensor has not been able to measure since. `gaps` means that it could not for some of the day, so the water may have been lower than `low` or higher than `high`. Null without any number. `list` has `[time, centimeters or percent]`, the oldest first, with null from when on it could not measure. */
-function waterOf(list, now, stale) {
-  const { day, old } = lastDay(list, now, stale), heights = day.filter(([, n]) => n !== null), last = heights.at(-1);
+/** What the numbers of a gauge in water or in the soil say: the last one with its time, how it changed within an hour, and the lowest and the highest. `old` means that nobody knows how high the water is now, because the last number is from long ago or the sensor has not been able to measure since. `gaps` means that it could not for some of the day, so the water may have been lower than `low` or higher than `high`. Where nobody knows how high the sensor hangs, all of these count from the first number of the day. Null without any number. `list` has `[time, centimeters or percent]`, the oldest first, or centimeters down to the water with `hangs`, with null from when on it could not measure. */
+function waterOf(list, now, stale, hangs) {
+  const { day: said, old } = lastDay(list, now, stale), above = hangs === undefined ? null : hangs ?? said.find(([, n]) => n !== null)?.[1], day = above === null ? said : said.map(([t, n]) => [t, n === null ? null : tenth(hangs === null ? above - n : Math.max(0, above - n))]), heights = day.filter(([, n]) => n !== null), last = heights.at(-1);
   if (!last) return null;
   const [at, level] = last, levels = heights.map(([, n]) => n);
   // The number that lies closest to an hour before, if there is one.
   const [before] = heights.filter(([t]) => Math.abs(at - HOUR - t) < HOUR / 2).sort(([a], [b]) => Math.abs(at - HOUR - a) - Math.abs(at - HOUR - b));
   return { at, level, day, old: old || last !== day.at(-1), gaps: heights.length < day.length, change: before ? level - before[1] : null, low: Math.min(...levels), high: Math.max(...levels) };
 }
+/** For a change and not a height: `rose` says so, and `word` says in how many hours. */
+const sinceOf = ({ at, day }) => { const hours = Math.round((at - day.find(([, n]) => n !== null)[0]) / HOUR); return { rose: true, word: hours ? `in ${hours} ${hours === 1 ? "Stunde" : "Stunden"}` : "Änderung" }; };
 /** How full a tank is with so many centimeters of water, in percent. */
 export const percentOf = (level, full) => Math.round(Math.min(1, level / full) * 100);
 /** How full it is, and with how many liters, to the thousand. */
@@ -52,7 +56,7 @@ const tankOf = (level, full, liters) => ({ filled: percentOf(level, full), liter
 function rainOf(list, now, tip) {
   const { day, old } = lastDay(list, now);
   if (day.length < 2) return null;
-  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => Math.round(some.reduce((all, { mm }) => all + mm, 0) * 10) / 10;
+  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => tenth(some.reduce((all, { mm }) => all + mm, 0));
   const lately = fell.filter(({ t }) => t > now - HOUR), first = day[0][0];
   return { old, hour: lately.length && lately[0].before >= now - STALE ? sum(lately) : null, day: sum(fell), since: first > now - SPAN + HOUR ? first : null };
 }
@@ -70,8 +74,8 @@ function airOf(list, now) {
 }
 /** What a place says right now, with one `word` for what a number in percent is a part of, from the lists of all sensors, or null when none has a number of the last day. */
 export function readingOf(id, lists, now) {
-  const { kind, stale, air: airs, rain: rains, wind: winds, tip, full, liters } = GAUGES[id];
-  if (kind !== "weather") { const water = waterOf(lists[id], now, stale); return water && { ...water, unit: kind === "soil" ? "%" : "cm", word: { tank: "voll", soil: "feucht" }[kind] ?? "", ...(full && tankOf(water.level, full, liters)) }; }
+  const { kind, stale, hangs, air: airs, rain: rains, wind: winds, tip, full, liters } = GAUGES[id];
+  if (kind !== "weather") { const water = waterOf(lists[id], now, stale, hangs); return water && { ...water, unit: kind === "soil" ? "%" : "cm", word: { tank: "voll", soil: "feucht" }[kind] ?? "", ...(full && tankOf(water.level, full, liters)), ...(hangs === null && sinceOf(water)) }; }
   const rain = rainOf(lists[rains], now, tip), wind = windOf(lists[winds], now), air = airOf(lists[airs], now), at = Math.max(...sensorsOf(id).map((s) => lists[s]?.at(-1)?.[0] ?? 0));
   return rain || wind || air ? { at, old: [air, rain, wind].every((it) => it?.old ?? true), air, rain, wind } : null;
 }
@@ -80,8 +84,10 @@ export const windIn = ({ speed, from }) => (speed < 1 ? "windstill" : `${number(
 export const degreesIn = ({ degrees }) => `${number(degrees, 1)} °C`;
 /** The one number that matters most right now, with its unit, for the sign on the map and the large number over the line. Nothing when it is too old. */
 export const mainOf = ({ old, level, unit, filled, wind }) => (level === undefined ? (wind && !wind.old ? [wind.speed, "km/h"] : null) : old ? null : filled === undefined ? [level, unit] : [filled, "%"]);
+/** The same as words, such as "82 %", or "+3 cm" for a change. */
+export const mainIn = (it) => { const main = mainOf(it), n = main && (Math.round(main[0]) || 0); return main && `${it.rose && n > 0 ? "+" : ""}${number(n)} ${main[1]}`; };
 /** The numbers of right now in a few words, for a sign over the map. */
-export const briefly = (it) => { const main = mainOf(it), { air, rain } = it; return [air && !air.old && air.degrees !== null && degreesIn(air), main && `${[number(main[0]), main[1], it.word].filter(Boolean).join(" ")}`, rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · "); };
+export const briefly = (it) => { const main = mainIn(it), { air, rain } = it; return [air && !air.old && air.degrees !== null && degreesIn(air), main && [main, it.word].filter(Boolean).join(" "), rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · "); };
 /** Whether the water rises, in words, or nothing when nobody knows. */
 export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) < CALM ? "etwa gleich seit einer Stunde" : `${centimeters(Math.abs(change))} ${change > 0 ? "mehr" : "weniger"} als vor einer Stunde`);
 
@@ -89,9 +95,9 @@ export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) 
 export function exampleAt(now) {
   const step = 600_000, last = Math.floor(now / step) * step, made = (of) => Array.from({ length: 144 }, (_, i) => [last - (143 - i) * step, of(i / 6, i)]);
   const water = made((h, i) => Math.round(136 + 27 * (h < 9 ? 0 : h < 12 ? ((h - 9) / 3) ** 2 : Math.exp((12 - h) / 5)) + Math.sin(i * 1.7) * 0.7));
-  const { full } = GAUGES.arena, tank = water.map(([t, n]) => [t, Math.min(full, full + n - 163)]);
+  const stream = water.map(([t, n]) => [t, 270 - n]), { full } = GAUGES.arena, tank = water.map(([t, n]) => [t, Math.min(full, full + n - 163)]);
   const rain = made((h) => Math.round(4080 + 40 * Math.min(1, Math.max(0, (h - 9) / 3))) % ROUND), wind = made((h, i) => { const mean = 2 + 3 * Math.exp(-(((h - 11) / 3) ** 2)) + Math.sin(i * 1.3) * 0.4; return [mean, mean * 1.7, 250 + Math.round(Math.sin(i) * 15)]; });
-  const air = made((h, i) => [Math.round((6 - 2 * Math.cos((h - 9) / 4)) * 10) / 10, 90 + Math.round(Math.sin(i / 20) * 6), 988, Math.max(0, Math.round(200 * Math.sin((h - 17) / 2.5)))]);
-  const soil = made((h) => Math.round((42 + (h < 9 ? 0 : 3 * Math.min(1, (h - 9) / 3))) * 10) / 10);
-  return Object.fromEntries(Object.entries(GAUGES).flatMap(([id, { kind, air: a, rain: r, wind: w }]) => (a ? [[a, air], [r, rain], [w, wind]] : [[id, { tank, soil }[kind] ?? water]])));
+  const air = made((h, i) => [tenth(6 - 2 * Math.cos((h - 9) / 4)), 90 + Math.round(Math.sin(i / 20) * 6), 988, Math.max(0, Math.round(200 * Math.sin((h - 17) / 2.5)))]);
+  const soil = made((h) => tenth(42 + (h < 9 ? 0 : 3 * Math.min(1, (h - 9) / 3))));
+  return Object.fromEntries(Object.entries(GAUGES).flatMap(([id, { kind, air: a, rain: r, wind: w }]) => (a ? [[a, air], [r, rain], [w, wind]] : [[id, { tank, soil, stream }[kind]]])));
 }

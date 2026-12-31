@@ -3,7 +3,7 @@
 import { link, number } from "../bau.js";
 import { standing } from "../blick.js";
 import { age, clock } from "../laden.js";
-import { centimeters, degreesIn, GAUGES, mainOf, millimeters, percentOf, signOf, SPAN, STALE, trendOf, windIn } from "../pegel.js";
+import { centimeters, degreesIn, GAUGES, mainIn, mainOf, millimeters, percentOf, signOf, SPAN, STALE, trendOf, windIn } from "../pegel.js";
 import { BLUE, sensors, valueOf } from "../sensoren.js";
 
 /** How tall and how wide the sign of a place is, in meters, and how often the end of the line moves on, in milliseconds. */
@@ -15,17 +15,17 @@ let tell = () => {};
 const onSign = ({ reading, example }) => {
   const main = reading && mainOf(reading);
   if (!main) return { text: "–" };
-  const unit = `${main[1]} ${reading.word ?? ""}`.trim();
-  return { number: Math.round(main[0]), text: example ? `${unit}, Beispiel` : unit };
+  const words = reading.rose ? mainIn(reading) : `${main[1]} ${reading.word ?? ""}`.trim();
+  return { ...(!reading.rose && { number: Math.round(main[0]) }), text: example ? `${words}, Beispiel` : words };
 };
 /** The signs with the number of each place while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
 const paint = (city) => city.pillars({ list: readings().map((one) => ({ id: one.id, ...signOf(one), tall: TALL, wide: WIDE, color: BLUE, name: one.name, ...onSign(one) })) });
 
 /** The last day as a line, for the page and the card: the water, the soil or the wind. Nothing when a place has no number for it. */
 function curve({ kind, reading, example, now, full, stale = STALE }) {
-  const { wind, unit } = reading, main = mainOf(reading), shown = main ? `${number(main[0])} ${main[1]}` : "–", frame = { now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: stale, color: BLUE }, title = (old, words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words);
+  const { wind, unit } = reading, shown = mainIn(reading) ?? "–", frame = { now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: stale, color: BLUE }, title = (old, words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words);
   if (reading.filled !== undefined) return { ...frame, title: title(reading.old, reading.word), shown, unit: "%", scale: [0, 100], points: reading.day.map(([t, n]) => [t, n === null ? null : percentOf(n, full)]) };
-  if (reading.level !== undefined) return { ...frame, title: title(reading.old, kind === "soil" ? "Wasser im Boden" : trendOf(reading)), shown, unit, points: reading.day };
+  if (reading.level !== undefined) return { ...frame, title: title(reading.old, kind === "soil" ? "Wasser im Boden" : reading.rose ? reading.word : trendOf(reading)), shown, unit, points: reading.day };
   return wind && { ...frame, title: title(wind.old, `Wind, Böen bis ${number(wind.gust)} km/h`), shown, unit: "km/h", points: wind.day };
 }
 const silent = ({ never }) => (sensors.state.loading ? "Die Messwerte werden abgefragt …" : sensors.state.failed ? "Die Messwerte lassen sich gerade nicht abrufen." : never ? "Noch kein Messwert." : "Seit einem Tag gibt es keinen brauchbaren Messwert.");
@@ -39,6 +39,7 @@ const warning = ({ kind }) => ({
 /** The numbers of a place in rows, for its card. */
 function rowsOf({ reading }) {
   const { air, rain, wind } = reading, inUnit = (n) => `${number(n)} ${reading.unit}`;
+  if (reading.rose) return [["Schwankung", `${centimeters(reading.high - reading.low)} in dieser Zeit`], ["Wassertiefe", "nicht gemessen, die Zahl sagt nur, wie das Wasser gestiegen oder gefallen ist"], ...(reading.gaps ? [["Lücken", GAPS]] : [])];
   if (reading.level !== undefined) return [...(reading.filled !== undefined && !reading.old ? [["Wasser", `${centimeters(reading.level)} hoch, rund ${number(reading.liters)} Liter`]] : []), ["Niedrigster", inUnit(reading.low)], ["Höchster", inUnit(reading.high)], ...(reading.gaps ? [["Lücken", GAPS]] : [])];
   const known = (name, n, words) => (n === null ? [] : [[name, words]]);
   // Rain of a day that isn't whole yet says since when it was counted.
@@ -47,7 +48,7 @@ function rowsOf({ reading }) {
 
 export const pegel = {
   id: "pegel", name: "Messstellen", group: "natur", icon: "i-gauge", color: BLUE,
-  line: "Wasserstand, Wetter und Bodenfeuchte", words: ["Wasserstand", "Pegel", "Pegelstand", "Pegelsensor", "Sensor", "Sensoren", "Messstelle", "Zisterne", "Füllstand", "Regenwasser", "Temperatur", "Luftdruck", "Luftfeuchte", "Regen", "Regenmesser", "Niederschlag", "Wind", "Windmesser", "Wetterstation", "Feuerwehr", "Bodenfeuchte", "Klimabäume", "Bäume gießen"], layer: "city", taps: ["onPillar", "onReading"], live: "pegel", stays: true,
+  line: "Wasserstand, Wetter und Bodenfeuchte", words: ["Wasserstand", "Pegel", "Pegelstand", "Pegelsensor", "Sensor", "Sensoren", "Messstelle", "Mühlenteich", "Axtbach", "Bach", "Hochwasser", "Zisterne", "Füllstand", "Regenwasser", "Temperatur", "Luftdruck", "Luftfeuchte", "Regen", "Regenmesser", "Niederschlag", "Wind", "Windmesser", "Wetterstation", "Feuerwehr", "Bodenfeuchte", "Klimabäume", "Bäume gießen"], layer: "city", taps: ["onPillar", "onReading"], live: "pegel", stays: true,
   start(city, refresh) { tell = () => { void paint(city); refresh(); }; },
   on(city) { sensors.use(tell); return paint(city); },
   off(city) { sensors.leave(tell); void city.pillars({ list: null }); },

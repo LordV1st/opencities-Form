@@ -65,10 +65,17 @@ test("it keeps a day, in order, and leaves the free storage room", async () => {
   assert.ok(Object.values(DEVICES).reduce((all, { apart }) => all + 86_400_000 / apart, 0) < 700, "a thousand a day are free, and the letters need some");
 });
 
-test("a sensor that hangs over the water measures down to it", () => {
-  const over = { read: (up) => up.mm / 10, hangs: 180, range: [0, 180] };
-  assert.equal(measured(over, { mm: 1420 }), 38);
-  assert.equal(measured(over, { mm: 1900 }), null);
+test("a sensor that hangs over the water says how much it rose, and how high it stands once somebody has measured where it hangs", (t) => {
+  const list = [[NOW - 5 * 60 * MINUTE, 139.2], [NOW - 70 * MINUTE, 138.4], [NOW - 40 * MINUTE, null], [NOW - MINUTE, 136.5]], said = () => readingOf("wehr", { wehr: list }, NOW), known = GAUGES.wehr.hangs;
+  t.after(() => { GAUGES.wehr.hangs = known; });
+  GAUGES.wehr.hangs = null;
+  assert.deepEqual([said().level, said().low, said().high, said().gaps, briefly(said())], [2.7, 0, 2.7, true, "+3 cm in 5 Stunden"]);
+  assert.equal(briefly(readingOf("wehr", { wehr: list.slice(-1) }, NOW)), "0 cm Änderung");
+  assert.equal(briefly(readingOf("wehr", { wehr: [[NOW - 20 * 60 * MINUTE, null], [NOW - 60 * MINUTE, 136.5], [NOW, 136.8]] }, NOW)), "0 cm in 1 Stunde", "it counts from the first number, and there is no -0");
+  assert.equal(readingOf("wehr", { wehr: [[NOW, null]] }, NOW), null); assert.equal(readingOf("wehr", {}, NOW), null);
+  GAUGES.wehr.hangs = 180;
+  assert.deepEqual([said().level, said().low, briefly(said())], [43.5, 40.8, "44 cm"]);
+  GAUGES.wehr.hangs = 137; assert.equal(said().low, 0, "nothing stands below the bed");
 });
 
 test("the real messages of 31 December say how deep the probe lies, and one that lies dry says nothing", async () => {
@@ -85,13 +92,9 @@ test("the real messages of 31 December say how deep the probe lies, and one that
   assert.equal(measured(GAUGE, { decoded_payload: { Water_deep_cm: 500 } }), null); assert.equal(measured(GAUGE, {}), undefined); assert.equal(measured(GAUGE), undefined);
 });
 
-test("a sensor over the water: its real message says 304 mm, and no height comes out before somebody has measured how high the sensor hangs", () => {
-  const over = { read: gauge.apollon, hangs: 166.7, range: [-5, 1000] }, real = { f_port: 1, frm_payload: "ERHODWiQAAEwAAEwAA==", decoded_payload: { distance: 12288, signal_quality: 304, temperature: 16 } };
-  const with9 = (status) => btoa(String.fromCharCode(...[...atob(real.frm_payload)].map((c, i) => (i === 9 ? status : c.charCodeAt(0)))));
-  assert.equal(gauge.apollon(real), 30.4); assert.equal(measured(over, real), 136.3);
-  const away = (cm) => measured({ ...over, read: () => cm }, real); assert.deepEqual([away(166), away(168), away(400)], [0.7, 0, null], "an empty one says 0");
-  assert.equal(measured({ ...over, hangs: null }, real), undefined, "nothing is kept");
-  assert.equal(gauge.apollon({ frm_payload: with9(2) }), null, "the sensor itself says that it saw nothing");
+test("the Apollon-Q: its real message says 304 mm", () => {
+  const real = "ERHODWiQAAEwAAEwAA==", with9 = (status) => btoa(String.fromCharCode(...[...atob(real)].map((c, i) => (i === 9 ? status : c.charCodeAt(0)))));
+  assert.equal(gauge.apollon({ frm_payload: real }), 30.4); assert.equal(gauge.apollon({ frm_payload: with9(2) }), null, "the sensor itself says that it saw nothing");
   for (const bad of [undefined, 5, "", "?", "ERHO", "ERHODWiQAAEwAAEwA"]) assert.equal(gauge.apollon({ frm_payload: bad }), undefined, bad);
 });
 
@@ -114,6 +117,14 @@ test("the real messages of the rain and wind sensors are read from their bytes",
   const { env, send } = service();
   assert.equal((await send({ end_device_ids: { device_id: "meteowind-002" }, received_at: new Date(NOW).toISOString(), uplink_message: { frm_payload: inBase64(WIND[2][0]) } })).taken, true);
   assert.deepEqual((await pegel.load(null, NOW, {}, (id) => env.BRIEFKASTEN.get(`pegel-${id}`, "json")))["wind-2"], [[NOW, [1.7, 2.9, 273]]]);
+});
+
+test("the LDDS75 at the weir looks down to the water", () => {
+  const up = (hex, port = 2) => ({ f_port: port, frm_payload: inBase64(hex) });
+  // Real messages of 31 December 2026, over which the water rose by 2.7 cm.
+  assert.deepEqual(["0c96057000000001", "0c9c056d00000001", "0c96055500000001"].map((hex) => gauge.ldds(up(hex))), [139.2, 138.9, 136.5]);
+  for (const none of ["0c96001400000001", "0c96000000000001", "0c961f4000000001"]) assert.equal(gauge.ldds(up(none)), null);
+  for (const bad of [up("0c96"), up("0c96055500000001", 5), {}]) assert.equal(gauge.ldds(bad), undefined);
 });
 
 test("the MeteoHelix says what the air is like", () => {

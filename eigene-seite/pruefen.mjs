@@ -2929,8 +2929,14 @@ if (what === "pegel") {
   await says("In den letzten 24 Stunden", "With a whole day");
   expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
   // The list leads to a place with rain and wind, and back.
-  const weather = Object.values(GAUGES).find((g) => g.kind === "weather");
-  await page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), weather.name);
+  const open = (kind) => page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), Object.values(GAUGES).find((g) => g.kind === kind).name);
+  await open("stream");
+  await says("Amtliche Pegel und Warnungen", "The card of the water that can rise");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page a")].some((a) => a.hostname === "www.hochwasserportal.nrw")), "The link to the official gauges is missing");
+  await shot(`${device}-teich`);
+  await press("#back");
+  await says(last, "After the way back from the pond");
+  await open("weather");
   await says("in der letzten Stunde", "The card of the rain and wind"); await says("km/h aus", "The card of the rain and wind"); await says("Stärkste Bö", "The card of the rain and wind"); await says("hPa auf dieser Höhe", "The card of the rain and wind");
   await shot(`${device}-wetter`);
   await press("#back");

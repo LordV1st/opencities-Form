@@ -39,6 +39,12 @@ const bitsOf = (bytes, sizes) => {
  */
 export const apollon = (up) => { const bytes = bytesOf(up, 10); return bytes ? (bytes[9] ? null : (bytes[7] * 256 + bytes[8]) / 10) : undefined; };
 
+/**
+ * How many centimeters an LDDS75 of Dragino looks down to the water, by sound and by some 1.4 cm wrong at this height. It sees nothing closer than 28 cm or farther than 7.5 m, and says 20 mm then, or 0 without its probe:
+ * https://wiki.dragino.com/xwiki/bin/view/Main/User%20Manual%20for%20LoRaWAN%20End%20Nodes/LDDS75%20-%20LoRaWAN%20Distance%20Detection%20Sensor%20User%20Manual/
+ */
+export const ldds = (up) => { const bytes = up?.f_port === 2 ? bytesOf(up, 5) : null, mm = bytes && bytes[2] * 256 + bytes[3]; return bytes ? (mm < 280 || mm > 7500 ? null : mm / 10) : undefined; };
+
 /** How often the bucket of a MeteoRain Gen2 of Barani has tipped so far, from 0 to 4095 and around again. https://www.baranidesign.com/faq-articles/2026/6/23/barani-meteox-iot-pro-gen2-gt-allmeteo-via-akenza-master-guide */
 export const meteorain = (up) => { const bytes = bytesOf(up, 6); return bytes ? bitsOf(bytes, [-9, 12])[0] : undefined; };
 
@@ -80,16 +86,16 @@ export const meteowind = (up) => {
 /**
  * The sensors by the ids that seite/pegel.js knows them by.
  *   device  the "End device ID" in The Things Network
- *   read    takes what it measured out of its `uplink_message`: centimeters, or whatever seite/pegel.js can read. Null when the sensor says that it couldn't measure, undefined when the message has nothing
+ *   read    takes what it measured out of its `uplink_message`: centimeters of water, for a sensor that hangs over it centimeters down to it, or whatever seite/pegel.js can read. Null when the sensor says that it couldn't measure, undefined when the message has nothing
  *   apart   what comes sooner after the last one is left out, in milliseconds. The free plan writes a thousand times a day for all sensors together, and the letters of visitors need some of that. So each one gets as much as it needs: every message of the wind, because each has a gust of its own, but only every third one of the rain, which is counted up, so nothing of it gets lost
- *   range   only for water: the lowest and the highest in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds. An empty tank can come out a little below 0, because nobody knows to the centimeter where its bed is, and counts as 0
- *   hangs   only for a sensor that measures down to the water: how many centimeters it hangs over the bed. Null while nobody has measured that. Then none of its messages is kept
+ *   range   only for a probe in the water: the lowest and the highest in centimeters that it can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds
  * The first one is a Dragino PS-LB, a probe that lies in the water of the cistern and feels its pressure, up to 5 m deep and by 1 cm wrong, so that one that lies dry may say a little more than 0.
  * It sends once an hour. https://wiki.dragino.com/docs/LoRaWAN-End-Node/flow-pressure-weight-sensors/ps-lb-ps-ls/
  * All are known from real messages of 31 December 2026.
  */
 export const DEVICES = {
   arena: { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500], apart: 54.5 * MINUTE },
+  wehr: { device: "ldds75-001", read: ldds, apart: 29.5 * MINUTE },
   "luft-1": { device: "meteohelix001", read: helix, apart: 29.5 * MINUTE },
   "regen-1": { device: "meteorain-002", read: meteorain, apart: 29.5 * MINUTE },
   "wind-1": { device: "meteowind-001", read: meteowind, apart: 9.5 * MINUTE },
@@ -100,14 +106,12 @@ export const DEVICES = {
   moorwiese: { device: "oelde-dragino-se01-05", read: soil, apart: 59.5 * MINUTE },
 };
 
-/** What a sensor measured, null when it couldn't, or undefined when the message has nothing. Of water it is the height in centimeters. `up` is its `uplink_message`. */
-export function measured({ read, hangs, range }, up) {
-  // While nobody has measured how high it hangs, its messages say nothing about the water.
-  const said = up && hangs !== null ? read(up) : undefined;
+/** What a sensor measured, null when it couldn't, or undefined when the message has nothing. `up` is its `uplink_message`. */
+export function measured({ read, range }, up) {
+  const said = up && read(up);
   if (said === null || !range) return said;
   if (typeof said !== "number") return undefined;
-  const level = tenth(hangs === undefined ? said : hangs - said);
-  return level > range[0] && level < range[1] ? Math.max(0, level) : null;
+  return said > range[0] && said < range[1] ? tenth(said) : null;
 }
 
 /** What a gauge is called in the storage. worker.js lets `load` read only what begins with the name of its source. */
@@ -130,7 +134,7 @@ async function take(request, { env, now = Date.now() }) {
   const [id, device] = Object.entries(DEVICES).find(([, d]) => d.device === name) ?? [];
   if (!id) return left("not a gauge of the map");
   const value = measured(device, up);
-  if (value === undefined) return left(device.hangs === null ? `nobody has measured how high ${name} hangs` : `no measurement of ${name}`);
+  if (value === undefined) return left(`no measurement of ${name}`);
   // The network says when it heard the message. A repeated one can come late, and none comes from the future.
   const heard = Date.parse(up.received_at ?? said.received_at), at = Number.isFinite(heard) ? Math.min(heard, now) : now;
   try {
