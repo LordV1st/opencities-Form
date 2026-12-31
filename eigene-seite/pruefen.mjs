@@ -2133,16 +2133,17 @@ if (what === "flug") {
   const boardFlight = async () => {
     await named("Einsteigen");
     await page.waitForSelector("#center-flight:visible");
-    await wait(1200);
+    // Nothing glides here. Without a graphics card, each picture from up there takes seconds, so this waits for a few only.
+    await wait(300);
   };
   await boardFlight();
   expect((await status()).all.find((p) => p.id === "lh").y > 5000, "The passenger is still at map height");
   // The horizon stays level to the side too.
-  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
-  await wait(1000);
+  await page.evaluate(() => { for (let i = 0; i < 5; i++) document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+  await wait(300);
   await shot(`${device}-seitenblick`);
   await press("#center-flight");
-  await wait(500);
+  await wait(300);
   await shot(`${device}-fensterblick`);
   expect(await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true }))), "The window of an aircraft takes the browser's keys for the way back");
   await press("#land");
@@ -2185,7 +2186,8 @@ if (what === "flug") {
   // A link that someone opens there leads to its place, and not back to the flight.
   await page.evaluate(() => { location.hash = "#rathaus"; });
   await page.waitForSelector("#center-flight", { state: "hidden" });
-  await wait(5000);
+  await says("Rathaus", "After a link from the seat of an aircraft");
+  await wait(1500);
   expect(/Rathaus/.test(await words()) && !/Eurowings EWG7LD/.test(await words()), `A link from the seat of an aircraft leads to ${JSON.stringify(await words())}`);
   // Below them, where they are as high as they really are.
   await press("#go");
