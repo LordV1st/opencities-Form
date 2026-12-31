@@ -139,7 +139,7 @@
 ["Höster Berge","Naturschutzgebiet",51.81255,8.06778,190],
 ["Geisterholz","Naturschutzgebiet",51.83576,8.11033,190],
 ["Bewegungspark Oelde","Park",51.82124,8.16142,190],
-["Pumptrack Oelde","Sport",51.82183,8.16224,190],
+["Pumptrack Oelde","Sport",51.82183,8.16224,190,{"drive":{"walk":[51.821655,8.162346],"at":[51.821724,8.16227]}}],
 ["Die Langstrümpfe","Kita",51.8177,8.14822,190],
 ["Grillhütte im Letter Sportpark","Treffpunkt",51.88174,8.15707,190],
 ["Lambertus-Schule Stromberg","Schule",51.80162,8.2078,190],

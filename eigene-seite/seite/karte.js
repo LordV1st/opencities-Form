@@ -20,7 +20,7 @@ import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
-const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
+const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"], ["rc", "RC-Car"]];
 // `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
 const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180), /** Meters east and south of the center. */ flat = ([lat, lon]) => [(lon - CENTER[1]) * WIDE, (CENTER[0] - lat) * 111320];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -72,13 +72,15 @@ const inform = (words) => {
 /** Small print, as text or with links in it. */
 const small = (parts) => { const p = make("p", "", { className: "note" }); p.append(...[parts].flat()); return p; };
 const quiet = () => sheet.drop();
+/** The button for the small car, at places that say where it starts. */
+const driven = (drive) => (drive ? [{ name: "RC-Car fahren", icon: "i-car", press: () => setOut(drive, "rc") }] : []);
 /** Tells what changed at a building that people may still expect to be open. */
 const warn = ({ name, notice, text, source }) => inform({ name, notice, what: text, link: source });
 const picked = (it) => {
   const note = it && NOTES.find((n) => n.building === it.id);
   if (note) return warn(note);
   if (!it) return quiet();
-  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], { address, website: page, made, hours, lines, rows: numbers = [], foot: print } = names[it.id] ?? {}, height = it.edit?.facts?.height?.value;
+  const known = it.edit?.name ?? it.facts?.name ?? it.business?.name, i = SIGHTS.findIndex((s) => s.ids.includes(it.id)), sight = SIGHTS[i], { address, website: page, made, hours, lines, rows: numbers = [], foot: print, drive } = names[it.id] ?? {}, height = it.edit?.facts?.height?.value;
   // A theme may know more about it, such as why it is a monument.
   const thing = knowing.house(it.id), { name, note: text, rows = [], foot } = thing ? knowing.card(thing, city, {}) : {};
   const built = made ?? it.edit?.made, at = it.at ?? it.business?.at;
@@ -88,7 +90,7 @@ const picked = (it) => {
     rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", built ?? "vereinfacht"], ...rows, ...numbers],
     ...(known && { spot: { at, i } }),
     // Whoever has photos of a plain building can send them. It stands last and plain, because on a phone every line hides more of what the card is about.
-    more: [...(thing ? [closer(knowing, thing)] : []), ...(!built && it.type === "building" ? [{ name: "Fotos zum Nachbauen schicken", quiet: true, press: () => write({ at, name: known ?? name ?? "", building: it.id }) }] : [])],
+    more: [...driven(drive), ...(thing ? [closer(knowing, thing)] : []), ...(!built && it.type === "building" ? [{ name: "Fotos zum Nachbauen schicken", quiet: true, press: () => write({ at, name: known ?? name ?? "", building: it.id }) }] : [])],
   });
 };
 
@@ -723,7 +725,7 @@ const choose = (h) => {
   if (bare && !note) { if (!wide.matches) sheet.close(); toMap(); } else {
     // What people searched for belongs to the places, even if a theme was open before.
     sheet.base(ORTE);
-    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot });
+    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot, more: driven(h.drive) });
   }
   // By now the card says how much room is left above it.
   glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
@@ -827,8 +829,8 @@ const read = () => {
   document.body.classList.toggle("before", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
-/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
-const setOut = async (spot) => {
+/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. With `walk` it says itself where they stand, and `way` is how they get around from there. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
+const setOut = async (spot, way = "walk") => {
   if ($("go").disabled) return;
   stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
@@ -843,23 +845,30 @@ const setOut = async (spot) => {
   try {
     guide.names(city);
     // From high up the middle of the map can lie beside all of the theme, above all on a phone, where the sheet covers it.
-    const { goal } = city.gaze(), front = spot || animal ? null : close(active?.front?.(farFrom), Math.max(60, goal.distance * 0.4)), aim = spot ?? animal ?? front, from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
+    const { goal } = city.gaze(), front = spot || animal ? null : close(active?.front?.(farFrom), Math.max(60, goal.distance * 0.4)), aim = spot ?? animal ?? front, from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
     // Just too far away to scare it.
-    const to = animal ? me.beside(...flat(animal.at), animal.lets * 1.15 + 1.6, (animal.facing * Math.PI) / 180) : front && flat(front.walk);
+    const exact = front?.walk ?? spot?.walk, to = animal ? me.beside(...flat(animal.at), animal.lets * 1.15 + 1.6, (animal.facing * Math.PI) / 180) : exact && flat(exact);
     if (to) await me.go(...to, true);
     const near = (aim ? [aim] : SIGHTS).map(({ at }) => { const [x, z] = flat(at); return [x - me.at.x, z - me.at.z]; }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     // Whoever wants to know where the sun is looks there first, unless they chose something to look at.
-    const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !animal, way = sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null;
-    if (way !== null) { const off = way - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, sunward ? -4 * up : 0); }
+    const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !animal, facing = sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null;
+    if (facing !== null) { const off = facing - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, sunward ? -4 * up : 0); }
     pressWay("walk");
-    me.watch((now) => { rides = now.driving; steers = rides && !now.hovering; afoot = !rides && !now.high; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
+    me.watch((now) => {
+      remote = now.remote; rides = now.driving || remote; steers = rides && !now.hovering; afoot = !rides && !now.high;
+      $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high;
+      // Whoever drives the small car stands still, so one button is enough: the one that puts the car back on its wheels.
+      $("hover").hidden = remote; $("gaze").hidden = remote || !carried;
+      $("jump").textContent = remote ? "Auf die Räder" : "Springen";
+    });
     roaming(true);
     void guide.start(city, me);
     read(); reader = setInterval(read, 300);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
+    if (way !== "walk") void goBy(way);
+    else hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   city.animal({ keep: null });
@@ -868,13 +877,30 @@ const setOut = async (spot) => {
 $("go").onclick = () => setOut();
 const leave = () => { stroll?.stop(); me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
-const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
-WAYS.forEach(([way, name]) => {
-  const b = make("button", name);
-  b.dataset.way = way;
-  b.onclick = async () => { const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk"; pressWay(way); try { await me?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); pressWay(before); toast(`„${name}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); } };
-  $("ways").append(b);
+const pressWay = (way) => [...$("ways").children].forEach((b) => {
+  const now = b.dataset.way === way;
+  b.setAttribute("aria-pressed", now);
+  // On a phone the row is longer than the screen.
+  if (now) $("ways").scrollLeft = b.offsetLeft - $("ways").offsetLeft - ($("ways").clientWidth - b.offsetWidth) / 2;
 });
+/** The way that is chosen now. */
+const chosen = () => $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk";
+/** Changes how someone gets around, right where they are. */
+const goBy = async (way) => {
+  const who = me, before = chosen(), small = way === "rc", undo = () => { if (me === who && chosen() === way) pressWay(before); };
+  pressWay(way);
+  // What the last way needed doesn't help any more.
+  hint();
+  if (small) stroll?.stop();
+  try { await who?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); undo(); return toast(`„${WAYS.find(([w]) => w === way)[1]}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); }
+  // They may have left or chosen something else while it loaded.
+  if (!small || me !== who || chosen() !== way) return;
+  if (!remote) return undo();
+  // From now on the space bar is for the car, and not for the button that was just pressed.
+  $("walk").focus({ preventScroll: true });
+  hint(mouse ? "Mit den Pfeiltasten fahren, mit Umschalt Vollgas, Leertaste stellt das Auto auf die Räder. Noch einmal „RC-Car“ holt es zurück" : "Links steuern, ganz oben ist Vollgas. „Auf die Räder“ hilft nach einem Überschlag. Noch einmal „RC-Car“ holt es zurück", 9000);
+};
+WAYS.forEach(([way, name]) => { const b = make("button", name, { onclick: () => goBy(way) }); b.dataset.way = way; $("ways").append(b); });
 $("jump").onclick = () => me?.jump();
 /** Whoever walks sees with their own eyes where the phone points, until the next press. */
 $("gaze").onclick = async () => {
@@ -893,7 +919,7 @@ $("hover").onclick = () => me?.hover();
 heldDown($("down"), { down: () => me?.dive(true), up: () => me?.dive(false), press() { me?.dive(true); setTimeout(() => me?.dive(false), 600); } });
 
 /** Whether left and right turn a wheel, as in a car on the ground. */
-let steers = false, /** Whether they sit on or in something, on the ground or in the air. */ rides = false;
+let steers = false, /** Whether they sit on or in something, on the ground or in the air. */ rides = false, /** Whether they drive the small car from where they stand. */ remote = false;
 /** How many pixels of dragging turn the view by one radian. */
 const TURN = 200;
 /** Turns the view 30 degrees to the side, or a bit up or down, for whoever can't drag. The next one waits until it is done, so a key can be held down too. */
@@ -960,7 +986,12 @@ const LOOKS = { KeyQ: [-1, 0], KeyE: [1, 0], PageUp: [0, -1], PageDown: [0, 1] }
 addEventListener("keydown", (e) => {
   // The slider for the time needs the arrow keys itself.
   if (!me || document.querySelector("dialog[open]") || e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (KEYS[e.code]) { e.preventDefault(); hint(); me.held.add(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(true); }
+  if (KEYS[e.code]) {
+    e.preventDefault(); hint(); me.held.add(KEYS[e.code]);
+    if (KEYS[e.code] === "fast") me.dive(true);
+    // On a touch screen „Zurück zur Karte“ has the focus at first. Whoever walks with keys wants to jump with the space bar, and not to leave. Shift alone also goes back through the buttons, together with Tab.
+    else if (e.target === $("away")) $("walk").focus({ preventScroll: true });
+  }
   else if (LOOKS[e.code]) { e.preventDefault(); hint(); lookOver(...LOOKS[e.code]); }
   else if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) me.jump(); }
   else if (e.code === "Escape") { if (guide.large) guide.shrink(); else if (stroll?.on) stroll.stop(); else leave(); }

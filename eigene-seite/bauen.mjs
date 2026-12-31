@@ -112,6 +112,8 @@ for (const { building, address, website } of sought) if (address && !home(buildi
 // The card of any other 3D model only says that it is one.
 for (const id of drawn) if (/^[wr]\d/.test(id)) names[id] ??= { made: REBUILT };
 for (const [id, card] of Object.entries(schools.houses)) names[id] = { ...names[id], ...card };
+// Where people can drive the small car, a tap on the place offers it too.
+for (const [name, , , , , more] of list.orte) if (more?.drive) for (const id in names) if (facts[id]?.name === name) names[id].drive = more.drive;
 
 // The search and its cards know the same about shops and other places.
 for (const p of list.orte) if (p[1] === "Schule") p[5] = { ...p[5], ...schools.places[p[0]] };

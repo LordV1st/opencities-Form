@@ -138,6 +138,8 @@ export function streetsOf(scene: THREE.Scene, roads: Road[], green: number[][], 
     });
   };
   return {
+    /** Whether a spot lies in a park or on a lawn, so far east and south of the center in meters. */
+    grass: (x: number, z: number) => inPark(new THREE.Vector2(x, -z)),
     paths(data: Paths) {
       if (!paths) layers.push(mesh(5.15, 2), mesh(5.25, 3), mesh(5.3, 4));
       paths = data;
