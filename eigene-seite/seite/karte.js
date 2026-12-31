@@ -264,6 +264,17 @@ const windowed = async (load) => {
 };
 /** The button for the look at the sky, on devices that people carry. */
 const raises = (theme, id) => (theme.raise && carried ? [{ name: theme.raise[id ? "one" : "all"], icon: "i-raise", press: () => raise(theme, id) }] : []);
+/** The same window as the sky finder, without needing a phone or location permission. */
+const boardFlight = async (theme, id, name) => {
+  try { await forSky(); } catch { return toast("Der Fensterblick konnte nicht geladen werden."); }
+  if (busy() || me || active !== theme || city.planeStatus()?.chosen !== id) return;
+  awaited = null;
+  stopHere(); clear(); flight++; sheet.close();
+  skies.board({ city, toast, id, name, done: (back) => {
+    if (back) return void visitIn(theme, back);
+    showTheme(theme, true); overlook(theme, looksAt());
+  } });
+};
 /** Someone holds the phone up to the sky, to see what flies there, or to find one that they have chosen. */
 const raise = async (theme, id) => {
   if (!(await windowed(forSky))) return;
@@ -286,7 +297,7 @@ const tapped = async (theme, found, ...more) => {
 const cardFor = (theme, thing) => {
   // The button below the search may name what it is, such as a year.
   if (active === theme && theme.now) showChips();
-  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround, sunlight }); return { ...card, what: note, theme, more: [...more, ...(theme.close?.(thing) ? [closer(theme, thing)] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
+  inform(() => { const { note, more = [], ...card } = theme.card(thing, city, { visit: (id) => visitIn(theme, id), lookAround, sunlight, board: (name) => boardFlight(theme, thing, name) }); return { ...card, what: note, theme, more: [...more, ...(theme.close?.(thing) ? [closer(theme, thing)] : []), ...raises(theme, thing), ...(active === theme && theme.next ? [{ name: theme.more, press: () => nextOf(theme) }] : [])] }; });
 };
 /** What the map tells about taps, and who answers. */
 const hears = Object.fromEntries(THEMES.flatMap(hearsOf).map((taps) => [taps, (...told) => tapped(answering(taps, active), ...told)]));

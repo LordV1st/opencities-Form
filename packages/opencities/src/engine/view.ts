@@ -497,7 +497,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** What someone rides in, from `board`: a train, a bus or a car that drives by itself. While they look out of its front, it is the `vehicle` too. */
   let aboard: (Followed & { seat: import("./aboard.ts").Seat | null; front: ReturnType<typeof import("./aboard.ts").windshield> | null; getOff: (over: boolean) => void }) | null = null, /** What waits for them to get in, or what they got `off` from, and for how many more seconds it drives by the time of the ride. */ left: { boarded: import("./aboard.ts").Boarded; rest: number; off?: boolean } | null = null;
   /** Someone looks out of their phone as if it were a window: where their eye is and how many meters `over` the ground, which way they look, and how far away the map was before. `x`, `z` and `high` are what the page asked for, and `stand` is what `standAt` found there among so many `squares`. */
-  let outlook: { x: number; z: number; high: number; stand: ReturnType<typeof standAt>; squares: number; eye: THREE.Vector3; over: number; turn: THREE.Quaternion; from: number } | null = null;
+  type Phone = { x: number; z: number; high: number; stand: ReturnType<typeof standAt>; squares: number; eye: THREE.Vector3; over: number; turn: THREE.Quaternion; from: number };
+  type Cabin = { id: string; yaw: number; pitch: number; over: number };
+  let outlook: Phone | Cabin | null = null;
   /** Whether the view is that of an eye in the city, and not the map from above. */
   const inside = () => Boolean(person || vehicle?.frame || outlook);
   const camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), look = new THREE.Vector3();
@@ -977,7 +979,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const dense = () => sharp || renderer.getPixelRatio();
   const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
   const lens = () => {
-    camera.fov = inside() ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
+    camera.fov = inside() && !(outlook && "id" in outlook) ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (inside()) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
   };
   const resize = () => {
@@ -1063,7 +1065,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** From how far away the map would show as much as someone sees from so many meters over the ground. */
   const sightFrom = (over: number) => Math.min(4000, Math.max(100, (over * OUTLOOK) / OVER));
   /** Looks where the phone points. */
-  const peer = ({ eye, over, turn }: NonNullable<typeof outlook>, by: number) => {
+  const peer = ({ eye, over, turn }: Phone, by: number) => {
     const { y } = camera.position, far = sightFrom(over);
     camera.position.lerp(eye, by);
     // Up and down goes more slowly, like in a lift.
@@ -1077,6 +1079,22 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.far.value = Math.max(hazeAt(Math.max(OUTLOOK, far)), air) * city.sight();
     // Turning on the spot shouldn't load the ground of a whole circle, so it is sharp below the eye.
     city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), far);
+  };
+  /** Keep the city in view even after the aircraft passes it. Turning only moves the eye's direction. */
+  const windowSeat = (seat: Cabin) => {
+    if (!planes?.eye(seat.id, camera.position)) return;
+    look.set(0, groundAt(0, 0), 0);
+    const distance = camera.position.distanceTo(look);
+    seat.over = camera.position.y - look.y;
+    camera.lookAt(look);
+    camera.rotateY(seat.yaw);
+    camera.rotateX(seat.pitch);
+    camera.near = Math.max(1, distance / 1000);
+    camera.far = Math.max(60_000, distance + 25_000);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    city.far.value = Math.max(air, distance * 1.65, 16_000);
+    city.follow(camera.position, look, distance);
   };
   /** The spot nearest to this one where a tag of this width can be read as a whole. It moves down from under a bar at the top, such as a search, up from the edge of a sheet at the bottom, and beside anything else at its height. */
   const clearSpot = (x: number, y: number, wide: number, tall: number): [x: number, y: number] => {
@@ -1221,6 +1239,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (releaseLanding) cancelLanding();
     }
     else if (vehicle?.frame) { if (aboard?.front) vehicle.frame = aboard.front.frame(aboard.seat!, dt); chase(vehicle.frame); }
+    else if (outlook && "id" in outlook) windowSeat(outlook);
     else if (outlook) peer(outlook, still ? 1 : steady(dt));
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air) * city.sight(); city.follow(camera.position, look, cam.distance); }
     if (shaft && !shaft.step(elapsed, dt, flow, camera.position, width, height)) { shaft.dispose(); shaft = digging = null; }
@@ -1265,7 +1284,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (top) { title ??= Object.assign(tagAt(top.name, new THREE.Vector3(), GOLD), { from: 1400 }); title.at.copy(top.at); }
     const was = watches && !roams && !follows ? planes?.where() : null;
     // Whoever holds the phone up compares them with the real sky, which nobody can hold still.
-    planes?.step(dt, outlook ? dt : flow, camera, roams);
+    planes?.step(dt, outlook ? dt : flow, camera, roams, outlook && "id" in outlook ? outlook.id : undefined);
     const is = was && planes!.where();
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
@@ -1307,7 +1326,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     picture();
     olden?.step(camera.position, cam.distance);
-    if (framing || shaft?.inside) hideTags(); else placeTags();
+    if (framing || shaft?.inside || (outlook && "id" in outlook)) hideTags(); else placeTags();
     again();
   };
   /** Asks for the next picture, as long as something may move. */
@@ -2062,13 +2081,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
      * The eye is a little over the roofs, so that no house or tree of the map hides what people see, or `high` meters over the ground, and `by`
      * times as high for whoever goes up or down. It gives where the eye is, in meters as `planeStatus()` counts them, how many of them it is `over`
      * the ground, the `high` to ask for next, and whether that is the `lowest` or the `highest` there is, or null when all of that doesn't work right now.
+     * An aircraft id instead puts the eye at its real height, looking at the center of the map with yaw and pitch offsets in radians.
      * With null, the map comes back over the same spot, from as far away as before.
      */
-    outlook(next: (Pane & { at: [lat: number, lon: number]; high?: number; by?: number }) | null) {
+    outlook(next: (Pane & { at: [lat: number, lon: number]; high?: number; by?: number }) | { id: string; yaw: number; pitch: number } | null) {
       if (next) aboard?.getOff(false);
       if (gone() || person || enteringStreet || vehicle || loadingVehicle) return null;
       if (!next) {
         if (!outlook) return null;
+        if ("id" in outlook) {
+          outlook = null;
+          camera.far = 60_000;
+          planes?.jump(false);
+          resize(); wake();
+          return null;
+        }
         goal.distance = outlook.from;
         outlook = null;
         camera.getWorldDirection(look);
@@ -2079,6 +2106,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         resize(); wake();
         return null;
       }
+      if ("id" in next) {
+        if ((outlook && !("id" in outlook)) || !planes?.eye(next.id, foot)) return null;
+        const first = !outlook;
+        outlook = { ...next, over: foot.y };
+        if (first) { letGo(); follows = false; planes.jump(true); resize(); }
+        windowSeat(outlook);
+        wake();
+        return { x: camera.position.x, y: camera.position.y, z: camera.position.z, over: outlook.over };
+      }
+      if (outlook && "id" in outlook) return null;
       const [x, z] = spotOf(next.at), { turn } = windowOf(next), high = climbed(next.high ?? OVER, next.by, outlook?.over), squares = streaming ? held.size : here.length, first = !outlook;
       // More houses may have come in since.
       const stays = outlook && outlook.squares === squares && Math.hypot(outlook.x - x, outlook.z - z) <= 1;

@@ -60,10 +60,12 @@ for (const [id, way] of [["higher", 1], ["lower", -1]]) {
 const stop = ({ why, id } = {}) => {
   if (!page) return;
   const { city, toast, done } = page;
+  if (!why && page.seated) id = page.id;
   finder?.stop();
   page = climb = finder = null;
-  quit(); how.stop(); cancelAnimationFrame(frame);
+  quit(); how?.stop(); how = null; cancelAnimationFrame(frame);
   city.outlook(null);
+  $("center-flight").hidden = true;
   $("sky").hidden = $("ring").hidden = $("height").hidden = true;
   document.body.classList.remove("skies");
   if (why) toast(why);
@@ -79,6 +81,48 @@ addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPro
 
 export const heaven = {
   get on() { return Boolean(page); },
+  /** A passenger can follow the town, or turn the view by dragging or using the arrow keys. */
+  board(given) {
+    page = { ...given, seated: true };
+    came = document.activeElement;
+    const { city, id, name } = given, map = $("city"), center = $("center-flight");
+    const controller = new AbortController(), { signal } = controller;
+    let yaw = 0, pitch = 0, finger = null;
+    const update = () => {
+      if (!city.outlook({ id, yaw, pitch })) stop({ why: "Für diesen Flug gibt es keine aktuellen Positionsdaten mehr." });
+    };
+    const turn = (x, y) => {
+      yaw += x;
+      pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch + y));
+      update();
+    };
+    map.addEventListener("pointerdown", (e) => {
+      if (finger || e.button !== 0) return;
+      finger = e;
+      map.setPointerCapture(e.pointerId);
+    }, { signal });
+    map.addEventListener("pointermove", (e) => {
+      if (finger?.pointerId !== e.pointerId) return;
+      const scale = 1.2 / map.clientHeight;
+      turn((e.clientX - finger.clientX) * scale, (e.clientY - finger.clientY) * scale);
+      finger = e;
+    }, { signal });
+    map.addEventListener("lostpointercapture", () => { finger = null; }, { signal });
+    addEventListener("keydown", (e) => {
+      const by = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
+      if (by) { e.preventDefault(); e.stopPropagation(); turn(...by); }
+    }, { signal, capture: true });
+    center.addEventListener("click", () => { yaw = pitch = 0; update(); }, { signal });
+    document.body.classList.add("skies");
+    $("sky").hidden = center.hidden = $("sky").querySelector("small").hidden = false;
+    $("flight").hidden = true;
+    $("sky").setAttribute("aria-label", "Blick aus dem Flugzeug");
+    say(name, ["3D-Ansicht mit Live-Flugdaten", "Ziehen oder Pfeiltasten zum Umsehen"]);
+    const check = setInterval(update, 500);
+    quit = () => { controller.abort(); clearInterval(check); };
+    center.focus({ preventScroll: true });
+    update();
+  },
   /** Opens it, right after the phone allowed to read its compass. `beyond` says how far outside the map a spot is, `planes` whether it looks for aircraft and `id` is one to lead people to, and otherwise `stars` promises the real sky, with `glance`, `live`, `now` and `behind` for `starFinder`, `phone` follows the phone in place of `follow` where the page does so already, and `done` hears when it ends, with the id of an aircraft whose card should open. */
   start(given) {
     page = given;
