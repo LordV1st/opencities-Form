@@ -1337,6 +1337,7 @@ Watch the drive from behind the car as well. The scenery can change hands before
 
 People can walk around every place, so the same data is also seen from eye level. Nothing extra is needed to make a place walkable.
 
+- **The camera behind someone on foot stays out of the trees.** Many crowns begin 1 to 2 m above the ground, just where it stands. `underLeaves` in `explore/sight.ts` lets it look from under such a crown, or come closer. Along 857 streets of Oelde, leaves hid the person for 2.5 % of the time before and for 0.2 % since. `shows()` on the walker tells a page whether someone who looks a certain way can be seen at all, so ask it before you turn them somewhere they didn't choose.
 - **What comes from the map:** where streets run, how wide they are, building outlines, bridges, hills and trees.
 - **What is typical, not recorded:** sidewalks, lane lines, crosswalks, lamp posts, traffic lights and shopfronts.
 - **Shop signs** (`explore/shops.ts`) are real names from `street.json`, hung on the nearest wall that faces a street. A shop with no free wall, or on another floor, gets no sign. The wall is our choice, so a sign can be a few meters from the real door. Opening hours show only when they are fully understood.

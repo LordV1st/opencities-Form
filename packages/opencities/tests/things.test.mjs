@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PALM, withShape } from "../src/engine/tree-shapes.mjs";
 import { worldOf } from "../src/engine/explore/collide.ts";
 import { driveOf } from "../src/engine/explore/drive.ts";
 import { roadsOf } from "../src/engine/explore/roads.ts";
@@ -23,6 +24,14 @@ test("a palm's trunk is thin and reaches its leaves", () => {
   assert.equal(things.push({ x: 0.55, y: 0, z: 0 }, 0.35, 1.8), false);
   assert.equal(things.push({ x: 0.1, y: 7, z: 0 }, 0.35, 1.8), true);
   assert.equal(things.push({ x: 0.1, y: 9, z: 0 }, 0.35, 1.8), false);
+});
+test("it knows the crowns around someone that can hide them", () => {
+  // Two trees close by, a palm, whose leaves begin high up, and a tree far away.
+  const list = new Int16Array([0, 0, 80, 10, 0, 300, 4, 4, withShape(80, PALM), 400, 0, 80]), near = (bare) => { const things = thingsOf(flat, none, bare); things.plant(list); return things.crowns({ x: 0, y: 0, z: 4 }, 5); };
+  const all = near();
+  assert.equal(all.length, 2);
+  assert.ok(Math.abs(all[0].y - all[0].high - 1.44) < 0.01 && all[0].wide > 3, JSON.stringify(all));
+  assert.deepEqual(near((size) => size === 80), [all[1]], "without its leaves a tree hides nobody");
 });
 test("a tree recorded in the middle of a road isn't in the way", () => {
   const things = thingsOf(flat, roadsOf([[12, -200, 0, 200, 0]]));

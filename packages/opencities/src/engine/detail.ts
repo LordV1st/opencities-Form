@@ -413,6 +413,8 @@ export function buildDetail({ base, photos, spots, conifers, christmas, first, s
     },
     /** Shows the trees on a day of the year, or with null as they always are. */
     year(next: Year | null) { year = next; kit?.year(next); around?.changed(); },
+    /** Whether a tree of this height and shape shows few leaves or none now. */
+    leafless: (size: number) => kit?.leafless(size) ?? false,
     /** Lets the trees sink where the ground opens. */
     sink(next: Gap) { const was = Boolean(opened()); gap = next; kit?.sink(next); if (Boolean(opened()) !== was) around?.changed(); },
     /** Builds the shaders for that ahead. Trees that come later build their own. */
