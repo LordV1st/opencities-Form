@@ -34,14 +34,14 @@ export const place = /* glsl */ `
   }
 `;
 
-/** The drawings of bare branches that bare.ts makes: how many there are, how many pixels each one is wide, and what it shows, in heights of a tree: how wide, and how far to the left of the spot where all branches begin and below it. */
-export const TWIGS = { ACROSS: 4, DOWN: 2, SIDE: 256, WIDE: 1.5, LEFT: 0.75, LOW: 0.57 } as const;
+/** The color of twigs in winter. Nobody measured it. */
+export const TWIGS = "vec3(0.36, 0.315, 0.28)";
 
 /** How many days earlier or later than others of its kind a tree may be. */
 export const SPREAD = 7;
 /**
- * What a day of the year does to a tree, only while a page shows one (`YEAR`). Every tree has its own week. The pictures are of trees in summer, so before its leaves come and after they
- * fell, a tree shows its trunk and a fan of branches where its crown is.
+ * What a day of the year does to a tree, only while a page shows one (`YEAR`). Every tree has its own week. The pictures and boughs are of trees in summer. What shows before the leaves
+ * come and after they fell is in bare.ts.
  */
 export const yearOf = /* glsl */ `
   #ifdef YEAR
@@ -69,8 +69,8 @@ const inYear = /* glsl */ `
     vec3 turned = much * mix(vAutumn, vAutumn * vec3(1.1, 0.9, 0.86), vYear.w);
     return mix(leaf * mix(vec3(1.0), vec3(1.32, 1.34, 0.98), vYear.y), turned, smoothstep(which * 0.5, which * 0.5 + 0.5, vYear.z));
   }
-  /** Wood in winter, a little lighter where the sky reaches it. */
-  vec3 wood(float much) { return vec3(0.47, 0.42, 0.375) * (0.75 + 0.5 * much); }
+  /** The stems between the leaves, a little lighter where the sky reaches them. */
+  vec3 wood(float much) { return ${TWIGS} * (1.0 + 0.6 * much); }
   /** What shows on that day of a color in a tree's picture: with the tint of its kind, how much of it is a leaf and not wood, its number for the colors, how much of it is there, and how much light its branch gets. */
   vec3 dressed(vec3 paint, vec3 tint, float green, float which, float stays, float open) {
     // In their pictures the leaves of young trees are nearly gray. Beside trees that just turned green they would look dead.
@@ -79,17 +79,11 @@ const inYear = /* glsl */ `
   }
   /** Whether a leaf is there. */
   float there(float which) { return smoothstep(which * 0.8, which * 0.8 + 0.2, vYear.x); }
-  uniform sampler2D uTwigs;
-  /** Branches that fan out from a spot below the crown, from one of the drawings that bare.ts makes. The spot counts from there in heights of the tree, the second number is how wide a pixel is, and the third one chooses the drawing. */
-  float branches(vec2 p, float px, float which) {
-    float n = floor(fract(which) * ${TWIGS.ACROSS * TWIGS.DOWN}.0);
-    return textureLod(uTwigs, (vec2(mod(n, ${TWIGS.ACROSS}.0), floor(n / ${TWIGS.ACROSS}.0)) + (p + vec2(${TWIGS.LEFT}, ${TWIGS.LOW})) / ${TWIGS.WIDE.toFixed(1)}) / vec2(${TWIGS.ACROSS}.0, ${TWIGS.DOWN}.0), log2(px * ${(TWIGS.SIDE / TWIGS.WIDE).toFixed(1)})).r;
-  }
   #endif
 `;
 
 /** Which picture shows a tree from which side: the upper half of a ball, unfolded onto a square. The same idea as three.ez's octahedral-impostor (MIT, Andrea Gargaro). */
-const pictures = /* glsl */ `
+export const pictures = /* glsl */ `
   const float LAST = ${VIEWS - 1}.0;
   uniform vec2 uSheet; // how many shapes lie side by side and one above the other
   vec2 cellOf(vec3 d) { vec3 o = d / (abs(d.x) + abs(d.y) + abs(d.z)); return vec2(1.0 + o.x + o.z, 1.0 + o.z - o.x) * 0.5 * LAST; }
@@ -144,13 +138,23 @@ const fromPicture = /* glsl */ `
   }
 `;
 
+/** How much of a pixel the branches of a tree without its leaves cover, from the pictures of them that bare.ts takes, from the same sides as the others. */
+const bareSeen = /* glsl */ `
+  uniform sampler2D uBare; uniform float uFiner; // and by how many steps the other pictures are finer
+  float bareSeen() {
+    float level = max(vLevel.x - uFiner, 0.0), much = vWeight.x * within(vAt.xy) * textureLod(uBare, vMiddle.xy + fromMiddle(vAt.xy), level).r;
+    if (vWeight.x < 1.0) much += vWeight.y * within(vAt.zw) * textureLod(uBare, vMiddle.zw + fromMiddle(vAt.zw), level).r + vWeight.z * within(vAt3) * textureLod(uBare, vMiddle3 + fromMiddle(vAt3), level).r;
+    return much;
+  }
+`;
+
 /** How near a tree has to be until all of its leaves are its own. At 1 it would only just get the first. */
 export const GROWN = 0.42;
 /**
  * Which trees stand close enough for their real shape. Among many trees, one is always about to change, so nobody may notice when. On the way closer, boughs first grow out of the
  * picture one after the other, in the picture's own light. Only when all are there the picture fades, and the light inside the crown takes over.
  */
-const closeness = /* glsl */ `
+export const closeness = /* glsl */ `
   uniform float uClose; // how many times its own height away a tree gets its first real leaves
   float nearness(float away) { return away / max(aTree.z * uClose, 0.01); }
 `;
@@ -166,7 +170,7 @@ export const sunny = /* glsl */ `
  * How far a bough up close swings in an ordinary wind. `much` is how far its tip goes in a usual breeze. It moves with gusts of the same kind as those that bend whole trees, only smaller ones, about 60 m from one to the next.
  * The directions belong to the bough and not to the wind, or all of them would jump when it turns.
  */
-const swing = /* glsl */ `
+export const swing = /* glsl */ `
   uniform float uSway;
   vec3 swung(vec3 p, float much, float own) {
     float gust = gusts((p.xz - uGale.zw) * 3.5), a = uTime * (1.5 + 1.1 * own) + 40.0 * (own + aTree.w), b = uTime * (6.0 + 3.0 * own) + 70.0 * own;
@@ -174,7 +178,7 @@ const swing = /* glsl */ `
     return p + way * much * uSway * (0.3 + 1.2 * gust);
   }
 `;
-const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
+export const grain = /* glsl */ `float grain() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`;
 
 /** How leaves and bark look in the light: their own color, from where light reaches a spot, how open that spot is, a number that varies the tree, and how much sun and sky the houses and trees around leave it. */
 export const look = /* glsl */ `
@@ -207,9 +211,7 @@ export const edge = /* glsl */ `
 `;
 
 /** How far the tip of a bough swings in a usual breeze, in heights of its tree. A bough is about an eighth of that long. */
-const SWING = "0.005";
-/** How much of a tree's boughs is left without leaves. */
-const BARE = "0.5";
+export const SWING = "0.005";
 
 /** Trees up close. With `GROWN` for those that have all of their own leaves, which leaves out the pictures. Those are drawn as wood and as leaves, because the graphics chip skips wood that something hides, but nothing behind a cutout: `LEAF` says which one it is. */
 export const closeTreeVertex = /* glsl */ `
@@ -233,9 +235,9 @@ export const closeTreeVertex = /* glsl */ `
   varying vec4 vIn; varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying vec3 vLeaf; varying vec2 vSunny; flat varying vec4 vBark; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
     #ifdef YEAR
-    // Without leaves people see through a crown, so every bough behind it is drawn too. Half of them are enough then.
+    // With few leaves people see through a crown, so every bough behind it is drawn too. Half of them are enough then, and none without leaves.
     season(); vAutumn = uAutumn[int(aGround.w)];
-    if (aLeaf.z - 1.0 > mix(${BARE}, 1.0, smoothstep(0.0, 0.4, vYear.x))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (aLeaf.z > 0.5 && (vYear.x <= 0.0 || aLeaf.z - 1.0 > mix(0.5, 1.0, smoothstep(0.0, 0.4, vYear.x)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     #endif
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), p = position; float fades = 1.0, sways = 1.0;
     #ifndef GROWN
@@ -293,11 +295,10 @@ export const closeTreeFragment = /* glsl */ `
       cover *= smoothstep(0.1, 0.4, abs(dot(face, eye)));
       if (cover < 0.1) discard;
       #ifdef YEAR
-      // Every leaf falls by itself. The twigs stay.
-      vec2 size = vec2(textureSize(uBoughs, 0)), sheet = vec2(uKinds, 2.0);
-      float green = leafy(bough.rgb); which = dice(floor(vLeaf.xy * size / 9.0));
-      float stays = mix(1.0, there(which), green); left = mix(vYear.x, stays, green);
-      if (stays < 1.0) cover *= max(stays, (1.0 - vYear.x) * branches((fract(vLeaf.xy * sheet) - vec2(0.5, 0.0)) * 0.9, length(texel / size * sheet), vYear.w + vLeaf.z * 7.0));
+      // Every leaf falls by itself. The stems in the picture go with the last ones, because the tree has twigs of its own then.
+      float green = leafy(bough.rgb); which = dice(floor(vLeaf.xy * vec2(textureSize(uBoughs, 0)) / 9.0));
+      float stays = mix(smoothstep(0.0, 0.3, vYear.x), there(which), green); left = mix(vYear.x, stays, green);
+      cover *= stays;
       if (cover < 0.1) discard;
       paint = dressed(bough.rgb, vTint, green, which, stays, 0.5);
       #endif
@@ -339,15 +340,21 @@ export const cardVertex = /* glsl */ `
   ${closeness}
   ${pictures}
   ${toPicture}
-  uniform float uWide[${KINDS}]; uniform vec3 uTint[${KINDS}];
+  uniform float uWide[${KINDS}]; uniform vec3 uTint[${KINDS}]; uniform vec3 uBark[${KINDS}];
   varying vec3 vPos; varying float vDist; varying vec2 vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
   ${yearOf}
   #ifdef YEAR
-  varying vec3 vCard; // where a spot of the card is, and how much of its trunk a tree shows from there
+  varying vec2 vCard; // where a spot of the card is
+  flat varying vec4 vBranches; // the color of the branches, and whether they still show here
   #endif
   void main() {
     mat2 turn = turnOf(); vec3 size = sizeOf(), middle = stand(MIDDLE, turn, size), right, up;
-    float away = distance(cameraPosition, middle), shown = smoothstep(0.5, 0.76, nearness(away));
+    float away = distance(cameraPosition, middle), near = nearness(away), shown = smoothstep(0.5, 0.76, near);
+    #ifdef YEAR
+    // The branches of its own take over all at once from those in the picture, while leaves do it one bough after the other.
+    season(); vBranches = vec4(mix(${TWIGS}, uBark[int(aGround.w)] * 0.9, 0.35), smoothstep(0.76, 1.0, near));
+    if (vYear.x <= 0.0) shown = vBranches.w;
+    #endif
     vec3 cam = inside(cameraPosition - middle, turn, size), d = normalize(cam), seen = normalize(vec3(d.x, max(d.y, 0.02), d.z));
     axes(d, right, up);
     vec3 p = right * position.x * uWide[int(aGround.w)] + up * position.y * ${(HALF * 0.97).toFixed(3)}, ray = p - cam;
@@ -356,7 +363,7 @@ export const cardVertex = /* glsl */ `
     vTurn = vec4(turn[0], fract(aTree.w * 91.7), shown); vTint = uTint[int(aGround.w)];
     vSunny = sunnyAt(vPos, middle);
     #ifdef YEAR
-    season(); vAutumn = uAutumn[int(aGround.w)]; vCard = vec3(position.x * uWide[int(aGround.w)], position.y * ${(HALF * 0.97).toFixed(3)}, length(d.xz));
+    vAutumn = uAutumn[int(aGround.w)]; vCard = vec2(position.x * uWide[int(aGround.w)], position.y * ${(HALF * 0.97).toFixed(3)});
     #endif
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
@@ -373,29 +380,33 @@ export const cardFragment = /* glsl */ `
   ${fromPicture}
   ${inYear}
   #ifdef YEAR
-  varying vec3 vCard;
+  varying vec2 vCard; flat varying vec4 vBranches;
+  ${bareSeen}
   #endif
   varying vec3 vPos; varying float vDist; varying vec2 vSunny; flat varying vec4 vTurn; flat varying vec3 vTint;
   void main() {
     if (vTurn.w < 1.0 && grain() >= vTurn.w) discard;
-    vec3 l; vec4 s = seen(l); float cover = covered(s.a, vLevel.y);
+    vec3 l; vec4 s = seen(l); float cover = covered(s.a, vLevel.y), open = l.g;
+    #ifndef YEAR
     if (cover < 0.1) discard;
     vec3 paint = tinted(s.rgb, vTint);
-    #ifdef YEAR
+    #else
     // Leaves come and go in tufts. Where a tree is too small on the screen for them, all of it changes a little.
     float green = leafy(s.rgb), px = length(fwidth(vCard.xy)) * 0.7, tiny = smoothstep(0.006, 0.014, px), which = 0.5, stays = vYear.x;
     if (tiny < 1.0) { which = mix(tufts(vCard.xy * 34.0) * 0.6 + tufts(vCard.yx * 81.0) * 0.4, 0.5, tiny); stays = mix(there(which), vYear.x, tiny); }
-    paint = dressed(s.rgb, vTint, green, which, stays, l.g);
-    if (stays < 1.0) {
-      // From the side no branch hangs down, and from above they go everywhere.
-      vec2 crown = vCard.xy + vec2(0.0, 0.26 * vCard.z);
-      float up = 1.0 - vCard.z * smoothstep(1.2, 2.0, abs(atan(crown.x, crown.y))), stem = 1.0 - smoothstep(0.006, 0.006 + px, abs(crown.x) + max(0.0, crown.y) * 0.02 + step(0.3 * vCard.z, abs(crown.y)));
-      float bare = max(up * branches(crown, px, vYear.w), stem) * 0.62 + 0.3 + 0.12 * (dice(floor(vCard.xy * 70.0)) - 0.5) * (1.0 - smoothstep(0.004, 0.01, px));
-      cover *= mix(1.0, mix(bare, 1.0, stays), green);
+    vec3 paint = dressed(s.rgb, vTint, green, which, stays, l.g);
+    if (vYear.x < 1.0) {
+      cover *= mix(1.0, stays, green);
+      // Between the leaves that are left, and where there are none, the same branches show as up close.
+      float bare = grain() < vBranches.w ? bareSeen() * (1.0 - cover) : 0.0, wooden = (bare + cover * (1.0 - green) * (1.0 - vYear.x)) / max(cover + bare, 0.001);
+      paint = mix(paint, vBranches.rgb, wooden); open = mix(l.g, 0.85, wooden);
+      cover += bare;
+      // The canvas knows only a few steps between nothing and all of a pixel.
+      if (cover < 0.9) cover += (grain() - 0.5) * 0.25;
     }
-    if (cover < 0.06) discard;
+    if (cover < 0.1) discard;
     #endif
-    gl_FragColor = vec4(haze(lit(paint, fromLit(l, vTurn.xy), l.g, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
+    gl_FragColor = vec4(haze(lit(paint, fromLit(l, vTurn.xy), open, vTurn.z, vSunny, normalize(cameraPosition - vPos)), vDist), cover);
   }
 `;
 
@@ -434,14 +445,14 @@ export const cardShadowFragment = /* glsl */ `
   uniform sampler2D uTrees; uniform float uStorm; uniform float uFar; uniform float uDark; uniform vec3 uGround;
   varying float vDist; varying vec2 vAt;
   #ifdef YEAR
-  flat varying vec4 vYear;
+  flat varying vec4 vYear; uniform sampler2D uBare;
   #endif
   void main() {
-    if (texture2D(uTrees, vAt, -0.5).a < 0.4) discard;
-    float full = 1.0;
+    float full = texture2D(uTrees, vAt, -0.5).a < 0.4 ? 0.0 : 1.0;
     #ifdef YEAR
-    full = mix(0.38, 1.0, vYear.x);
+    full = max(full * vYear.x, 0.85 * texture2D(uBare, vAt, -0.5).r);
     #endif
+    if (full < 0.02) discard;
     gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, full * uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uFar * 0.4, uFar, vDist)));
   }
 `;
