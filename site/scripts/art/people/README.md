@@ -53,6 +53,7 @@ Lessons:
 - Finding the spots by optical flow bent the mouth and made the eyes squint. So did moving each hairline to the one in the guide, which cut the picture. Hair is laid to where it was painted instead: `shell` ends there.
 - Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
 - A thinner shape folds over itself in a few spots, beside an eye or behind an ear, and no light gets there, so a black triangle is baked into the sheet. `unfold` turns those edges.
+- Left alone, the second shape has about 100 triangles for a face, and the mouth breaks open. On a phone that is the shape of most passers. So `thin` lets a head keep more of them, and the clothes make do with fewer.
 - Skin comes through simpler hair as bright dots. `sunk` lets it go in below the hair, but not close to the hairline, where it would leave a dark gap.
 
 **The steps** are from [recordings of 30 people](https://doi.org/10.6084/m9.figshare.25592865) that Riglet and others made for research in 2024. They are CC0, which we checked on December 30, 2026, on that page. We keep only the turns of the joints, and nothing in them says who it was.

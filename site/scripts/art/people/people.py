@@ -170,8 +170,8 @@ def flat(o):
     return fresh
 
 
-def thin(o, faces):
-    """Fewer faces, with the seams of the pictures where they were."""
+def thin(o, faces, middle=None):
+    """Fewer faces, with the seams of the pictures where they were. Around the `middle` of a head they keep more than their share, first in the face, or a mouth breaks open."""
     bpy.context.view_layer.objects.active = o
     o.data.calc_loop_triangles()
     have = len(o.data.loop_triangles)
@@ -179,9 +179,17 @@ def thin(o, faces):
         was = tree_in(o)
         m = o.modifiers.new("thin", "DECIMATE")
         m.ratio, m.use_collapse_triangulate, m.delimit = faces / have, True, {"SEAM", "UV"}
+        if middle is not None:
+            x, y, z = (corners(o) - middle).T
+            head = (np.abs(x) < .1) & (z > -.21) & (z < .06)
+            m.vertex_group, m.vertex_group_factor, m.invert_vertex_group = o.vertex_groups.new(name="dear").name, .15, True
+            for on, much in ((head, .2), (head & (np.abs(x) < .07) & (y < -.03) & (z > -.125), .5)):
+                o.vertex_groups["dear"].add(np.flatnonzero(on).tolist(), much, "REPLACE")
         bpy.context.view_layer.update()
         o.data = applied(o)
         o.modifiers.clear()
+        if middle is not None:
+            o.vertex_groups.remove(o.vertex_groups["dear"])
         unfold(o, was)
     return o
 
@@ -774,8 +782,9 @@ def make(name):
     Image.fromarray((np.clip(sheet[::-1], 0, 1) * 255).round().astype(np.uint8)).save(ROOT / "made" / f"{name}.png", compress_level=1)
     scale = p["tall"] / p["raw"]
     shapes = [shape_of(whole, scale)]
-    for faces in p["faces"][1:]:
-        shapes.append(shape_of(thin(whole, faces), scale))
+    for k, faces in enumerate(p["faces"][1:]):
+        # Whoever is only seen in the last one has a head of a few pixels, and needs the faces for the clothes.
+        shapes.append(shape_of(thin(whole, faces, None if k else p["middle"]), scale))
     turned = lambda x: [round(float(q) * scale, 4) for q in (x[0], x[2], -x[1])]
     kinds_of_number = dict(at="<i2", normal="i1", uv="<u2", bones="u1", weights="u1", index="<u2")
     data = b""
