@@ -2905,7 +2905,7 @@ if (what === "pegel") {
   await shot(`${device}-fern`);
   if (await page.evaluate(() => document.querySelector("#tools").classList.contains("open"))) await press("#look");
   // A tap on it opens its card, and the card leads there.
-  // A page that covers the whole map also hides the signs for a moment, and then a tap would mean the house below.
+  // A page that covers the whole map also hides the signs, and then a tap would mean the house below.
   const tapSign = async () => { await signed(true, "Before a tap on it"); await page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, gauge.name); };
   await tapSign();
   await says("Niedrigster", "After a tap on the sign from far away");
@@ -2919,7 +2919,9 @@ if (what === "pegel") {
   // Beside one sensor, the signs of all others make room for what is written there.
   await page.waitForFunction(([name, others]) => { const all = [...document.querySelectorAll("#city button[aria-label]")].filter((b) => b.style.visibility === "visible" && !b.getAttribute("aria-label").startsWith(name)); return all.length === others && all.every((b) => b.offsetWidth < 40); }, [gauge.name, Object.keys(GAUGES).length - 1], { timeout: 30_000 }).catch(() => wrong.push("Beside a sensor, the signs of others still show their numbers"));
   // Without the theme and the button, nothing would keep the card up to date, so it closes.
-  await page.evaluate(() => document.querySelector("#chips [aria-label='Messstellen ausschalten']")?.click()); await lookFrom(2000, 0.6);
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Messstellen ausschalten']")?.click());
+  // On a phone, whoever leaves from the page of the theme is back at the list of all themes. It covers the whole map, and no sign shows there.
+  await page.evaluate(() => { if (document.body.classList.contains("reads")) document.querySelector("#t-themen").click(); }); await lookFrom(2000, 0.6);
   await tapSign(); await says("Niedrigster", "After a tap without the theme");
   await page.evaluate(() => document.querySelector("#sensors").click());
   await signed(false, "After the button was pressed again");
@@ -2944,6 +2946,13 @@ if (what === "pegel") {
   await shot(`${device}-teich`);
   await press("#back");
   await says(last, "After the way back from the pond");
+  // Over the map the sign of a station is short, and an arrow says that there is more. The mouse shows it, and a sign with only one number has no arrow.
+  if (device === "computer") {
+    await page.evaluate((at) => window.oelde.setCamera({ at, facing: 0, distance: 1500, rise: 0.8, lift: 0 }), Object.values(GAUGES).find((g) => g.kind === "weather").at); await arrived(); await wait(1500);
+    const chip = () => page.evaluate((name) => { const b = [...document.querySelectorAll("#city button[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)), r = b.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2, wide: r.width, says: b.innerText }; }, Object.values(GAUGES).find((g) => g.kind === "weather").name);
+    const short = await chip(); await page.mouse.move(short.x, short.y); await wait(1500); const long = await chip(); await shot(`${device}-maus`); await page.mouse.move(short.x, short.y + 150); await wait(1500); const again = await chip();
+    expect(!/km\/h/.test(short.says) && /°C[^]*mm\/h[^]*km\/h/.test(long.says) && long.wide > short.wide + 80 && Math.abs(again.wide - short.wide) < 2, `Under the mouse the sign says ${JSON.stringify([short, long, again])}`);
+  }
   await open("weather");
   // Each number of a station can be chosen, and then its last day shows below them.
   for (const said of ["letzte Stunde", "aus ", "Luftfeuchte", "°C in 24 Stunden"]) await says(said, "The card of the weather");

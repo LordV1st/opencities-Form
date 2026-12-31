@@ -29,7 +29,7 @@ export const sensors = {
   /** Keeps the numbers up to date until `leave`, and calls `tell` after every change. */
   use(tell) { users.add(tell); live().start(); },
   leave(tell) { users.delete(tell); if (!users.size) live().stop(); },
-  /** Puts the signs over the map for `who`, with the numbers of right now. Where a place measures several things, the sign grows as soon as it has room for all of them. They go once nobody wants them any more. */
+  /** Puts the signs over the map for `who`, with the numbers of right now. Where a place measures several things, an arrow on the sign says that there is more, and it shows once the mouse is on it. They go once nobody wants them any more. */
   signs(city, who, on) {
     if (on) wanted.add(who); else wanted.delete(who);
     city.readings(wanted.size ? readings().map((one) => {

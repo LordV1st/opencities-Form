@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MARK, spread } from "../src/engine/spread.ts";
+import { MARK, spread, widened } from "../src/engine/spread.ts";
 
 const ROOM = { left: 8, right: 382, top: 8, bottom: 700 }, WIDE = 150, sign = (x, y) => ({ x, y, wide: WIDE, tall: MARK });
 const boxes = (signs, puts) => puts.map((p, i) => { const w = p.small ? MARK : signs[i].wide; return { left: p.x - w / 2, right: p.x + w / 2, top: p.y - MARK, bottom: p.y }; });
@@ -35,14 +35,11 @@ test("one that goes aside waits at the nearer side at its own height, although i
   assert.deepEqual([right.small, right.x + MARK / 2, right.y - MARK / 2], [true, ROOM.right - 10, 400]);
 });
 
-test("a sign says all that it can where that hides nothing, and keeps to it until something is in the way", () => {
-  const one = { ...sign(195, 300), long: 260 }, beside = { ...sign(195, 380) };
-  assert.equal(spread([one], ROOM, [])[0].long, true);
-  const both = spread([one, beside], ROOM, []); assert.deepEqual(both.map((p) => Boolean(p.long)), [true, false]);
-  apart([{ left: both[0].x - 130, right: both[0].x + 130, top: both[0].y - MARK, bottom: both[0].y }, boxes([beside], [both[1]])[0]]);
-  // 280 pixels are enough to stay, but not to begin.
-  const wall = [{ left: 288, right: 390, top: 0, bottom: 708 }]; assert.deepEqual([false, true].map((grown) => Boolean(spread([{ ...one, x: 150, grown }], ROOM, wall)[0].long)), [false, true]);
-  assert.equal(spread([{ ...one, x: 5000 }], ROOM, [])[0].long, undefined, "at the edge there is only its icon");
+test("a sign that says more grows to the right, or to the left where no room is, and stays under the mouse", () => {
+  const at = (x, taken = []) => widened(sign(x, 300), 260, ROOM, taken), under = (x, middle) => assert.ok(middle - 130 <= x - WIDE / 2 + 0.1 && middle + 130 >= x + WIDE / 2 - 0.1);
+  assert.equal(at(100), 155); assert.equal(at(300), 245); assert.equal(at(195), 250);
+  assert.equal(at(195, [{ left: 340, right: 382, top: 250, bottom: 320 }]), 140, "a button is in the way");
+  for (const x of [83, 100, 195, 250, 300, 307]) under(x, at(x));
 });
 
 test("without any room there is no sign", () => {
