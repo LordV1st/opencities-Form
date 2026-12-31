@@ -535,11 +535,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   edge.userData.house = glow.userData.house = true;
   type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** What a tap on it does, when it is neither of those. */ tap?: () => void; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks, rides or looks through a phone. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
   /** The rank of a sign of `readings`. */
-  const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14;
+  const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14, /** How many seconds a sign takes to grow under the mouse. */ GROWS = 0.35;
   /** Behind the names that the page puts on the map. */
   const GOLD = "#f5c044";
   let pointed: Tag | null = null, /** What stands over the marked pillar. */ title: Tag | null = null;
-  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement; /** Where it stood in the last picture: `fromX` and `fromY` from its place or, for a round mark, from the corner of the map, and how far it still has to glide. */ last?: { x: number; y: number; fromX: number; fromY: number; small: boolean; slipX: number; slipY: number }; /** What it says while the mouse is on it, how wide it is then, whether it does, and the mark that says that there is more. */ more: HTMLElement; long?: number; grown?: boolean; hint: HTMLElement; /** The icons that point somewhere on the map, in degrees. */ turns: [icon: Element, turn: number][]; /** What it said last. */ said?: string }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
+  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement; /** Where it stood in the last picture: `fromX` and `fromY` from its place or, for a round mark, from the corner of the map, and how far it still has to glide. */ last?: { x: number; y: number; fromX: number; fromY: number; small: boolean; slipX: number; slipY: number }; /** What it says while the mouse is on it, how wide it is then, how far it has grown to that from 0 to 1, and the mark that says that there is more. */ more: HTMLElement; long?: number; open?: number; hint: HTMLElement; /** The icons that point somewhere on the map, in degrees. */ turns: [icon: Element, turn: number][]; /** What it said last. */ said?: string }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
     const node = document.createElement(tap ? "button" : "span");
     node.textContent = text;
     node.style.cssText = `position:absolute;left:0;top:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:8px;padding:5px 10px;background:${color};color:#102638;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);${tap ? "cursor:pointer" : "pointer-events:none"}`;
@@ -1107,15 +1107,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** The sign that the mouse or the keyboard is on. */
   let pointedAt: Tag | null = null;
   const pointAt = (tag: Tag | null) => { if (tag === pointedAt) return; pointedAt = tag; nudge(); };
-  /** Gives a sign its words, all that it can say when it is `long`, or only its icon in a round mark with an arrow. */
-  const worded = ({ node, says, more, hint, arrow }: { node: HTMLElement; says: HTMLElement; more: HTMLElement; hint: HTMLElement; arrow: HTMLElement }, on: boolean, long = false) => { says.style.display = on ? "" : "none"; more.style.display = long ? "flex" : "none"; hint.style.display = on && !long && more.firstChild ? "" : "none"; arrow.style.display = on ? "none" : ""; Object.assign(node.style, on ? { width: "", padding: "0 11px 0 8px" } : { width: `${MARK - 4}px`, padding: "0" }); };
+  /** Gives a sign its words, or only its icon in a round mark with an arrow. `open` says how far it has grown to say all that it can, from 0 to 1, and `wide` how wide it is on the way there: its edge uncovers the rest, and takes along the mark that says that there is more, which fades. */
+  const worded = ({ node, says, more, hint, arrow }: { node: HTMLElement; says: HTMLElement; more: HTMLElement; hint: HTMLElement; arrow: HTMLElement }, on: boolean, open = 0, wide = 0) => {
+    const moves = open > 0 && open < 1;
+    says.style.display = on ? "" : "none"; arrow.style.display = on ? "none" : "";
+    Object.assign(more.style, { display: on && open ? "flex" : "none", opacity: moves ? `${Math.max(0, open * 1.4 - 0.4)}` : "" });
+    Object.assign(hint.style, { display: on && open < 1 && more.firstChild ? "" : "none", opacity: moves ? `${Math.max(0, 1 - open * 3)}` : "", position: moves ? "absolute" : "", right: moves ? "11px" : "" });
+    Object.assign(node.style, on ? { width: moves ? `${wide - 23}px` : "", padding: "0 11px 0 8px" } : { width: `${MARK - 4}px`, padding: "0" }, { overflow: moves ? "hidden" : "visible", justifyContent: moves ? "flex-start" : "center" });
+  };
   /** Puts up the signs of `readings`, so that all of them show from any height: beside each other where their places lie close together, and as a round mark at the edge while a place is out of the picture. Beside a sensor, all others wait at the edge, so that none covers what is written there. */
   const placeMeters = (used: [x: number, y: number, wide: number, tall: number][], dt: number) => {
     if (!meters.size) return;
     const list = [...meters.values()], v = new THREE.Vector3(), away = Boolean(olden?.year) || inside(), beside = list.map((m) => camera.position.distanceTo(m.at) < BESIDE), one = beside.includes(true);
     const seen = away ? [] : list.map((m, i) => {
       // One with its icon alone keeps the width that it had with its words.
-      if (m.wide === undefined) { worded(m, true); m.wide = m.node.offsetWidth; m.long = undefined; if (m.more.firstChild) { worded(m, true, true); m.long = m.node.offsetWidth; } }
+      if (m.wide === undefined) { worded(m, true); m.wide = m.node.getBoundingClientRect().width; m.long = undefined; if (m.more.firstChild) { worded(m, true, 1); m.long = m.node.getBoundingClientRect().width; } }
       const wide = m.wide, { x, y, z } = v.copy(m.at).applyMatrix4(camera.matrixWorldInverse);
       if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK, aside: one && !beside[i] }; }
       const far = (width + height) / Math.max(1e-6, Math.hypot(x, y)); return { x: width / 2 + x * far, y: height / 2 - y * far, wide, tall: MARK };
@@ -1126,15 +1132,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     for (const [i, m] of list.entries()) {
       // Whoever stands right beside a sensor needs no mark for it.
       const { node, line, arrow, last } = m, put = puts[i];
-      if (!put || (put.small && beside[i])) { node.style.visibility = line.style.visibility = "hidden"; m.last = undefined; continue; }
+      if (!put || (put.small && beside[i])) { node.style.visibility = line.style.visibility = "hidden"; m.last = undefined; m.open = 0; continue; }
       const { small, turn } = put, { x: toX, y: toY, wide } = seen[i], tells = m === pointedAt && !small && Boolean(m.long), fromX = small ? put.x : put.x - toX, fromY = small ? put.y : put.y - toY;
+      // It grows softly, and shrinks the same way.
+      const goal = Number(tells), step = dt / GROWS, open = m.open = small || !m.long ? 0 : still ? goal : tells ? Math.min(1, (m.open ?? 0) + step) : Math.max(0, (m.open ?? 0) - step), grown = open * open * (3 - 2 * open);
       // It moves along with the map at once. Only where it has to make room, or turns into a round mark and back, it glides.
       const jumps = last && !still && (last.small !== small || Math.hypot(last.fromX - fromX, last.fromY - fromY) > JUMP), stays = Math.exp(-dt * 14);
-      const slipX = (jumps ? last.x - put.x : last?.slipX ?? 0) * stays, slipY = (jumps ? last.y - put.y : last?.slipY ?? 0) * stays, at = put.x + slipX, y = put.y + slipY, x = tells ? widened({ x: at, y, wide, tall: MARK }, m.long!, room, panels) : at, long = small ? 0 : Math.hypot(toX - x, toY - y);
+      const slipX = (jumps ? last.x - put.x : last?.slipX ?? 0) * stays, slipY = (jumps ? last.y - put.y : last?.slipY ?? 0) * stays, at = put.x + slipX, y = put.y + slipY, x = grown ? at + (widened({ x: at, y, wide, tall: MARK }, m.long!, room, panels) - at) * grown : at, long = small ? 0 : Math.hypot(toX - x, toY - y);
       m.last = { x: at, y, fromX, fromY, small, slipX, slipY };
       node.style.visibility = "visible"; line.style.visibility = long > 3 ? "visible" : "hidden";
-      worded(m, !small, tells);
-      if (tells !== Boolean(m.grown)) { m.grown = tells; node.style.zIndex = tells ? "1" : ""; if (tells && !still) m.more.animate({ opacity: [0, 1] }, 180); }
+      worded(m, !small, grown, wide + ((m.long ?? wide) - wide) * grown); node.style.zIndex = grown ? "1" : "";
       for (const [icon, to] of m.turns) (icon as SVGElement).style.transform = `rotate(${to - facing}deg)`;
       if (small) arrow.style.transform = `rotate(${turn}deg) translateY(-22px)`;
       node.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
@@ -2109,7 +2116,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           if (!tag) {
             const tap = () => { select(null); onReading?.(id); };
             const says = document.createElement("span"), line = document.createElement("span"), arrow = document.createElement("span"), rest = document.createElement("span"), hint = document.createElement("span");
-            rest.style.cssText = "display:none;align-items:center;gap:5px";
+            // While the sign grows, its edge cuts them off, and nothing is squeezed.
+            says.style.flex = "none";
+            rest.style.cssText = "display:none;flex:none;align-items:center;gap:5px";
             // A small arrow to the right, behind a thin line.
             hint.style.cssText = "display:none;height:16px;margin-left:3px;padding-left:6px;border-left:1px solid rgba(255,255,255,.6)";
             hint.append(document.createElement("i")); (hint.firstChild as HTMLElement).style.cssText = "display:block;width:6px;height:6px;margin:4px 2px 0 0;border:solid #fff;border-width:2px 2px 0 0;transform:rotate(45deg)";

@@ -2950,7 +2950,11 @@ if (what === "pegel") {
   if (device === "computer") {
     await page.evaluate((at) => window.oelde.setCamera({ at, facing: 0, distance: 1500, rise: 0.8, lift: 0 }), Object.values(GAUGES).find((g) => g.kind === "weather").at); await arrived(); await wait(1500);
     const chip = () => page.evaluate((name) => { const b = [...document.querySelectorAll("#city button[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)), r = b.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2, wide: r.width, says: b.innerText }; }, Object.values(GAUGES).find((g) => g.kind === "weather").name);
-    const short = await chip(); await page.mouse.move(short.x, short.y); await wait(1500); const long = await chip(); await shot(`${device}-maus`); await page.mouse.move(short.x, short.y + 150); await wait(1500); const again = await chip();
+    const measure = () => page.evaluate((name) => { const b = [...document.querySelectorAll("#city button[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)); window.widths = []; const look = () => { window.widths.push(b.getBoundingClientRect().width); requestAnimationFrame(look); }; look(); }, Object.values(GAUGES).find((g) => g.kind === "weather").name);
+    const short = await chip(), until = (long) => page.waitForFunction(([w, long]) => { const now = window.widths.at(-1); return (long ? now > w + 80 : Math.abs(now - w) < 2) && window.widths.at(-4) === now; }, [short.wide, long], { timeout: 30_000 }).catch(() => wrong.push(`The sign ${long ? "doesn't grow under" : "stays long without"} the mouse`));
+    await measure(); await page.mouse.move(short.x, short.y); await until(true); const long = await chip(); await shot(`${device}-maus`); await page.mouse.move(short.x, short.y + 150); await until(false); const again = await chip();
+    // This check asks for less motion, as some people do on their device. Then the sign doesn't grow softly.
+    expect(await page.evaluate(([a, b]) => !window.widths.some((w) => w > a + 10 && w < b - 10), [short.wide, long.wide]), "The sign moves although the device asks for less motion");
     expect(!/km\/h/.test(short.says) && /°C[^]*mm\/h[^]*km\/h/.test(long.says) && long.wide > short.wide + 80 && Math.abs(again.wide - short.wide) < 2, `Under the mouse the sign says ${JSON.stringify([short, long, again])}`);
   }
   await open("weather");
