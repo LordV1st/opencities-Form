@@ -40,7 +40,7 @@ function measured(one) {
   const ofAir = (id, name, place, unit, { digits = 0, where = "", ...line } = {}) => {
     const points = (air?.day ?? []).map(([t, all]) => [t, all[place]]).filter(([, n]) => n !== null), all = points.map(([, n]) => n), last = air?.day.at(-1)[1][place] ?? null, words = (n) => number(n, digits);
     // One that the last message left out has no number of right now.
-    return points.length ? [it(id, name, { old: air.old || last === null }, `${words(last)} ${unit}`, "", { title: `${where}${words(Math.min(...all))} bis ${words(Math.max(...all))} ${unit} in 24 Stunden`, unit, digits, points, ...line, ...(line.step && { scale: around(points, line.step) }) })] : [];
+    return points.length ? [it(id, name, { old: air.old || last === null }, `${words(last)} ${unit}`, "", { title: `${where}${[...new Set([Math.min(...all), Math.max(...all)].map(words))].join(" bis ")} ${unit} in 24 Stunden`, unit, digits, points, ...line, ...(line.step && { scale: around(points, line.step) }) })] : [];
   };
   return [
     ...ofAir("temperature", "Temperatur", 0, "°C", { digits: 1, step: 5 }),
