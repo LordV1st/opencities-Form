@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
+import { pacer } from "./later.ts";
 import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wireVertex } from "./rail-shaders.ts";
-import { buildThings, pacer, soften, type Things } from "./rail-parts.ts";
+import { buildThings, soften, type Things } from "./rail-parts.ts";
 import type { Boarded } from "./aboard.ts";
 import { secondsIn, shownAt, until } from "./bus-times.ts";
 import { timeline, type Way } from "./timetable.ts";

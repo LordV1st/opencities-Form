@@ -2,9 +2,10 @@ import { FLOOR_FAR } from "./floors.ts";
 import { patches, scanOf, scans } from "./floor-shader.ts";
 import { FLOORS } from "./draft-shapes.ts";
 import { lamplight } from "./lamplight.ts";
-import { turf, weathered } from "./lawn-shaders.ts";
+import { turf } from "./lawn-shaders.ts";
 import { fog, sunlight } from "./shaders.ts";
 import { nearer } from "./solar-shaders.ts";
+import { weathered } from "./weathered.ts";
 
 export const draftVertex = /* glsl */ `
   attribute vec3 aFloor; flat varying vec3 vFloor; varying vec3 vPos; varying float vDist;

@@ -1,6 +1,6 @@
 # How the trees are made
 
-The trees in `packages/opencities/src/engine/trees/` are grown and photographed in Blender, never while someone looks at the map. You only need this folder to change them.
+The trees in `packages/opencities/src/engine/trees/` are grown and photographed in Blender, never while someone looks at the map. Only the twigs of trees without leaves grow there, from the branches that `wood.py` writes down. You only need this folder to change them.
 
 1. **Get what is scanned** from [ambientCG](https://ambientcg.com) (CC0): LeafSet001, 004, 009, 010, 014, 016 and 024 as 1K PNG, and Bark001 as 1K JPG. Unpack each into its own folder, such as `/tmp/trees-made/leaves/LeafSet016/`.
 2. **Set up Python:** `pip install bpy numpy scipy pillow OpenEXR`. That is all of Blender, so nothing has to be installed on the computer, and it needs no graphics card.
@@ -16,5 +16,6 @@ The trees in `packages/opencities/src/engine/trees/` are grown and photographed 
 | `close.py` | Makes the version for up close: boughs on flat cards, trunk and branches, and a grid of the light in the crown |
 | `pack.py` | Lays everything on sheets, in a size for computers and one for phones |
 | `write.mjs` | Packs the sheets into files the viewer can import |
+| `wood.py` | Writes down all branches of the trees that lose their leaves, for a day in winter. It needs only numpy and scipy, so it also runs without Blender and without the other steps. Run it again after a change to `grow.py` |
 
 After a change, look at one tree just before and after it turns from a picture into cards. Both must be equally bright. `.79` in `pack.py` sets that.

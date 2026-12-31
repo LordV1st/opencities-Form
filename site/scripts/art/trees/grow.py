@@ -1,8 +1,11 @@
 """Grows the trees of the map in Blender, each 1 tall: broadleaf trees with scanned leaves from ambientCG (CC0), and two conifers.
 The other scripts in this folder use it. README.md says how to run them."""
-import bpy, math, glob, os
+import math, glob, os
 import numpy as np
-from mathutils import Matrix, Vector
+try:
+    import bpy
+    from mathutils import Matrix, Vector
+except ImportError: pass  # wood.py grows only the branches, which needs no Blender
 from scipy.spatial import cKDTree
 from scipy import ndimage
 

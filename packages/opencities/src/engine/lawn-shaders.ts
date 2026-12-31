@@ -3,6 +3,7 @@ import { clouds } from "./floor-shader.ts";
 import { lamplight } from "./lamplight.ts";
 import { fog, sunlight } from "./shaders.ts";
 import { nearer } from "./solar-shaders.ts";
+import { weathered } from "./weathered.ts";
 
 /** What grass grows on: a lawn that is mown, and a verge that nobody mows. */
 export const LAWN = FLOORS.indexOf("lawn"), VERGE = FLOORS.indexOf("verge");
@@ -24,15 +25,6 @@ export const turf = /* glsl */ `
     float dry = smoothstep(0.30, 0.95, 0.5 * cloud(p * 0.13 + own * 40.0) + 0.3 * cloud(p * 0.61) + 0.35 * own);
     vec3 c = mix(vec3(0.345, 0.420, 0.232), vec3(0.420, 0.452, 0.285), dry);
     return mix(c * (1.0 + 0.055 * mown), c * vec3(1.05, 0.97, 0.98), wild);
-  }`;
-
-/** What snow, rain, the shade of houses and the light do to a color on the ground, so that blades and their lawn stay alike. `away` is how many meters off the spot is, and `snow` how much of it snow covers. Goes after `sunlight` and `lamplight`. */
-export const weathered = /* glsl */ `
-  uniform float uStorm;
-  vec3 weathered(vec3 c, vec3 spot, float away, float snow) {
-    c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * snow);
-    c *= 1.0 - 0.14 * uWet * (1.0 - uSnow);
-    return onGround(c, spot, unblocked(spot, vec3(0.0, 1.0, 0.0), away), uStorm, lamplight(spot));
   }`;
 
 /** Draws the lawns from straight above into the map that the blades read: what grows at a spot, the number of its lawn, and in two numbers how high the ground is. */

@@ -6,12 +6,13 @@ export function aside(renderer: Pick<WebGLRenderer, "xr">, draw: () => void) {
   renderer.xr.enabled = false;
   try { draw(); } finally { renderer.xr.enabled = enabled; }
 }
-/** Draws into a picture of its own, which starts out clear, and leaves the renderer as it was. */
-export function into(renderer: WebGLRenderer, target: WebGLRenderTarget, draw: () => void) {
-  const before = renderer.getRenderTarget(), color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha();
-  renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear();
+/** Draws into a picture of its own, which starts out clear unless it is no longer `fresh`, and leaves the renderer as it was. */
+export function into(renderer: WebGLRenderer, target: WebGLRenderTarget, draw: () => void, fresh = true) {
+  const before = renderer.getRenderTarget(), color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha(), { autoClear } = renderer;
+  renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); if (fresh) renderer.clear();
+  renderer.autoClear = false;
   aside(renderer, draw);
-  renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
+  renderer.autoClear = autoClear; renderer.setRenderTarget(before); renderer.setClearColor(color, alpha);
 }
 /** Builds the shaders of something before `scene` shows it, so that the map doesn't stand still then. Beside another map, a surface first learns what to leave out, because that changes its shader. See `teach` in beside.ts. */
 export function early(renderer: WebGLRenderer, what: Object3D, scene: Scene) {
