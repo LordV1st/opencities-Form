@@ -11,7 +11,7 @@ from scipy.ndimage import binary_dilation, binary_erosion, distance_transform_ed
 from scipy.spatial import cKDTree
 
 from mesh import corners, look_up, luma, smooth, triangles, unit
-from views import VIEWS, someone_in
+from views import VIEWS, halves, someone_in
 
 #: How many meters each picture is wide.
 WIDE = .36
@@ -47,10 +47,9 @@ def spill(im, mask, good=True, mirror=False):
 
 def sheet_of(path, short):
     """The four views of a sheet, each going on beyond its outline: once for skin, once for hair, and 1 wherever there is hair. `short` hair stays on the picture of the skin, because it ends there softly. Long hair only hangs in front of it, and goes."""
-    whole = np.asarray(Image.open(path), dtype=np.float32) / 255
-    half, skin, hair, where = len(whole) // 2, {}, {}, {}
-    for k, view in enumerate(VIEWS):
-        im, locks = np.split(whole[k // 2 * half:][:half, k % 2 * half:][:, :half], [3], 2)
+    skin, hair, where = {}, {}, {}
+    for view, im in zip(VIEWS, halves(np.asarray(Image.open(path), dtype=np.float32) / 255)):
+        im, locks = np.split(im, [3], 2)
         someone, locks = someone_in(im, .10), locks[..., 0] > .5
         lum = luma(np.stack([gaussian_filter(im[..., c], 2) for c in range(3)], -1))
         # What lies in the shade of long hair goes with it.
@@ -66,6 +65,10 @@ def sheet_of(path, short):
 
 def tree_of(v, tri):
     return BVHTree.FromPolygons(v.tolist(), tri.tolist())
+
+
+def tree_in(o):
+    return tree_of(corners(o), triangles(o)[0])
 
 
 def seen(tree, at, n, to):
@@ -107,9 +110,9 @@ def off_skin(v, tri, at):
 # The shape of hair
 
 
-def fringe(hair, middle, where):
-    """Pulls up what hangs over the eyes, so that a fringe ends above the brows, and closer what reaches far over the forehead. `where` is how far it goes to each side, and where it begins in front of and above the middle of the head."""
-    side, y0, z0 = where[0], middle[1] + where[1], middle[2] + where[2]
+def fringe(hair, middle, side=.075, front=-.075, above=.055):
+    """Pulls up what hangs over the eyes, so that a fringe ends above the brows, and closer what reaches far over the forehead. It goes `side` meters to each side, and begins there in `front` of and `above` the middle of the head."""
+    y0, z0 = middle[1] + front, middle[2] + above
     v = corners(hair)
     among = smooth(side + .02, side, np.abs(v[:, 0]))
     v[:, 2] -= np.minimum(0, v[:, 2] - z0) * .8 * among * smooth(y0 + .03, y0, v[:, 1])
@@ -120,7 +123,7 @@ def fringe(hair, middle, where):
 
 def slimmed(hair, body, share, deep=.03):
     """Brings hair closer to the skin, so that only a `share` of how far it stood off is left. What stood off by more than `deep`, such as a braid, comes closer as one piece."""
-    tree = tree_of(corners(body), triangles(body)[0])
+    tree = tree_in(body)
     for v in hair.data.vertices:
         spot, _, _, far = tree.find_nearest(v.co)
         v.co += (spot - v.co) * (1 - share) * min(1, deep / max(far, 1e-9))
@@ -129,7 +132,7 @@ def slimmed(hair, body, share, deep=.03):
 
 def lifted(hair, body, front, air=.004, deep=.022):
     """Lifts hair off the skin where MakeHuman lets it run through a temple or a cheek. `front` is where the ears begin."""
-    tree = tree_of(corners(body), triangles(body)[0])
+    tree = tree_in(body)
     for v in hair.data.vertices:
         spot, normal, _, _ = tree.find_nearest(v.co, deep + .01)
         if v.co.y < front and spot is not None and -deep < (v.co - spot).dot(normal) < air:
@@ -137,21 +140,14 @@ def lifted(hair, body, front, air=.004, deep=.022):
     hair.data.update()
 
 
-def cleared(hair, body, low, air=.0015, deep=.008):
-    """Lifts the large faces of simpler hair until no skin comes through their middle. Not below `low`, where the ears begin."""
-    tree, tri = tree_of(corners(body), triangles(body)[0]), triangles(hair)[0]
-    for _ in range(3):
-        v = corners(hair)
-        push, most = np.zeros_like(v), np.zeros(len(v))
-        for share in ([1, 1, 1], [1, 1, 0], [0, 1, 1], [1, 0, 1]):
-            for three, x in zip(tri, np.average(v[tri], axis=1, weights=share)):
-                spot, normal, _, _ = tree.find_nearest(Vector(x), deep) if x[2] > low else (None,) * 4
-                need = 0 if spot is None else air - (Vector(x) - spot).dot(normal)
-                if need > 0:
-                    more = three[most[three] < need]
-                    push[more], most[more] = np.array(normal) * need, need
-        hair.data.vertices.foreach_set("co", (v + push).ravel())
-    hair.data.update()
+def sunk(body, hair, low, deep=.008):
+    """Lets the skin below hair, given as a tree, go in, or it would come through the simpler shapes. Not at the edge of the hair, where both meet, nor below `low`."""
+    v = body.data.vertices
+    under = np.array([x.co.z > low and hair.ray_cast(x.co, x.normal, .03)[0] is not None for x in v])
+    at = corners(body)
+    for i, far in zip(np.flatnonzero(under), cKDTree(at[~under]).query(at[under])[0]):
+        v[i].co -= v[i].normal * min(deep, max(0, far - .004))
+    body.data.update()
 
 
 def shell(hair, body, middle, pictures, where):

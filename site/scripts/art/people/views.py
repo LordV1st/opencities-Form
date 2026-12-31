@@ -18,3 +18,14 @@ def someone_in(view, least):
     out = np.abs(view - plain(view)).max(2) > least
     out[:8] = False
     return out
+
+
+def halves(sheet):
+    """The views of a sheet, in the order of `VIEWS`."""
+    half = len(sheet) // 2
+    return [sheet[r * half:(r + 1) * half, c * half:(c + 1) * half] for r in (0, 1) for c in (0, 1)]
+
+
+def whole(views):
+    """A sheet from its views."""
+    return np.vstack([np.hstack(views[:2]), np.hstack(views[2:])])

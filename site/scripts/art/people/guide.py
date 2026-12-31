@@ -39,7 +39,7 @@ def draw(name):
     render(cam, middle, people.ROOT / f"{name}-guide.png")
     # Once more, with nothing to see but white hair.
     world.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
-    sun.data.energy, scene.cycles.samples, scene.cycles.max_bounces = 0, 4, 0
+    sun.data.energy, scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.max_bounces = 0, 4, False, 0
     for o in parts:
         for slot in o.material_slots:
             tree = slot.material.node_tree
