@@ -626,9 +626,10 @@ def joined(name, p):
     # Before the clothes fall, because MakeHuman's lie farther off the skin, and less of it pokes through.
     bare, rim = bareness(body, made, neck)
     if "views" in p:
-        # A cheek below a lock of hair is no scalp.
-        _, y, z = p["middle"]
-        bare = ["skin" if kind == "scalp" and f.center.y < y and f.center.z < z + .04 else kind for kind, f in zip(bare, body.data.polygons)]
+        # A cheek below a lock of hair is no scalp. The top of a head is one wherever hair lies over it, or its skin shows as bright dots from farther away.
+        (_, y, z), cover = p["middle"], tree_of(corners(parts["hair"]), triangles(parts["hair"])[0])
+        below = lambda f: all(cover.ray_cast(v.co, v.normal, .03)[0] for v in (body.data.vertices[i] for i in f.vertices))
+        bare = [kind if kind == "hidden" else ("scalp" if below(f) else kind) if f.center.z > z + .04 else "skin" if f.center.y < y else kind for kind, f in zip(bare, body.data.polygons)]
     if p.get("lifts"):
         loosen([o for o, kind, _ in made if kind != "hair"], whole, joints)
     bpy.data.objects.remove(whole)
