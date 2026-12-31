@@ -2,11 +2,11 @@
 
 The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde's own page in `eigene-seite/figur/`, are grown and dressed with [MakeHuman](https://static.makehumancommunity.org), in Blender, never while someone looks at the map. You only need this folder to change them.
 
-1. **Set up Python 3.13:** `pip install bpy numpy pillow`. That is all of Blender, so nothing has to be installed on the computer, and it needs no graphics card.
+1. **Set up Python 3.13:** `pip install bpy numpy pillow scipy`. That is all of Blender, so nothing has to be installed on the computer, and it needs no graphics card.
 2. **Get MPFB,** MakeHuman's plugin for Blender, from [its repository](https://github.com/makehumancommunity/mpfb2) and install it. It is a Blender extension: `bpy.ops.extensions.package_install_files(repo='user_default', filepath='mpfb.zip', enable_on_install=True, overwrite=True)`. Set `BLENDER_USER_RESOURCES` to a folder of its own first, and keep it set for step 4.
 3. **Get what people wear:** the packs [makehuman_system_assets](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip), [hair01](https://files.makehumancommunity.org/asset_packs/hair01/hair01_cc0.zip) and [hats01](https://files.makehumancommunity.org/asset_packs/hats01/hats01_cc0.zip). Athletes also need [underwear04](https://files.makehumancommunity.org/asset_packs/underwear04/underwear04_cc0.zip) for their high socks, and [skins02](https://files.makehumancommunity.org/asset_packs/skins02/skins02_cc0.zip). Unpack them into `extensions/.user/user_default/mpfb/data/` in that folder.
 4. **Make them:** `python people.py`, or `python people.py loader mate` for some. Each takes two to four minutes, most of it for the cloth. Several run next to each other if you start them with different names.
-5. **Pack them:** `node write.mjs`, or `node write.mjs athletes` for one set, and `node figure.mjs` for `you`, the one who roams. Don't replace one of their bones alone: they fit only each other.
+5. **Pack them:** `node write.mjs`, or `node write.mjs athletes` for one set and `node write.mjs karin` for one person, and `node figure.mjs` for `you`, the one who roams. Don't replace one of their bones alone: they fit only each other.
 
 **Only how the one who roams moves?** Change `moves.mjs` or `record.py` and run `node clips.mjs`. That needs none of the steps above, and takes a second.
 
@@ -17,6 +17,10 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 | `people.py` | Grows each person from the numbers in `PEOPLE`, dresses them, cuts away what clothes hide, lays skin and clothes on one picture with the light in their folds, and makes three shapes, from 6,400 triangles to 340 |
 | `drape.py` | Lets the coat and the trousers fall over the body, and works out the light in their folds. `CLOTH` says how stiff each is |
 | `mesh.py` | The joints, and how a mesh of Blender is read, for both. Also what keeps a coat whole below an arm that someone lifts |
+| `faces.py` | Lays a painted head over skin, eyes and hair, and makes one smooth shape out of the strands of short hair |
+| `guide.py` | Draws the guide that a painter of heads keeps to |
+| `match.py` | Moves painted heads onto that guide |
+| `faces/` | The painted heads, and in `points.json` where the eyes, the nose and the mouth of each are |
 | `made.mjs` | Reads what `people.py` made, for the two scripts that pack it |
 | `figure.mjs` | Packs `you` as the glTF files that `explore/avatar.ts` reads: the figure for computers and for phones. Then it runs `clips.mjs`. Its bones have the names that every avatar has, so gear and rides fit it |
 | `clips.mjs` | Packs how it stands, walks, runs at three speeds and jumps, for the bones of the figure that is there |
@@ -31,8 +35,20 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 
 **Athletes wear what MakeHuman has for every day,** because we found no free sportswear among its packs: a shirt and jeans that are cut off above the knee, laid in softer folds and painted over as plain cloth with stripes. `short` in `PEOPLE` says where the trousers end, and `plain` paints them, for a tracksuit too. The socks take the color of the shirt. `face` moves a face away from the others with MakeHuman's own numbers, such as a wider chin.
 
+**Clothes of several suits** go together: `takes` in `PEOPLE` says which parts of each suit someone wears, and as what, such as a T-shirt below the jacket of another suit. Give a suit that lies close to the skin a place in `NARROW`, so that its hems don't roll up. Then look at the figure from behind too, because skin comes through narrow clothes first there.
+
+**Painted heads.** MakeHuman's faces look like dolls: brows and lashes are flaps cut out of a picture, and hair is a helmet or a pile of strips. `you` and `karin` have a face and hair that an image model painted (Nano Banana 3 in Google Gemini, December 31, 2026). To paint another one:
+
+1. Give them a better shape first, with `face` and `hair` in `PEOPLE`. Look at the hair of all packs. Long hair needs a smooth shape. Short hair may be made of strips, with `shell=True`, which lays one skin over them, and `fringe`, which keeps them out of the eyes.
+2. `python guide.py karin` draws four views on one square: front, back, left and right.
+3. Have it painted over. Ask for a made-up person who resembles nobody, the same person in all four views, every head at the same place and size, even light without shadows, and no jewelry. Never upload a photo of anybody.
+4. `pip install opencv-python-headless`, then `python match.py karin-guide.png painted.png faces/karin.webp`. The painter made Karin's heads a fifth too large, and this puts them back by their outline. For the face, mark the same spots in both pictures in `faces/points.json`, in pixels of a view that is 664 wide: pupils, corners of the eyes, brows, nostrils, mouth and chin. In the side views of long hair, mark its front edge too. A fourth picture shows both on top of each other: `python match.py … check.png`.
+5. Make and pack them as above. Whoever has a picture in `faces/` gets no flaps for brows and lashes.
+
+Finding the spots by optical flow bent the mouth and made the eyes squint, so mark them by hand. Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
+
 **The steps** are from [recordings of 30 people](https://doi.org/10.6084/m9.figshare.25592865) that Riglet and others made for research in 2024. They are CC0, which we checked on December 30, 2026, on that page. We keep only the turns of the joints, and nothing in them says who it was.
 
 **The fastest run** (`dash`) is `sprint` from [Booca All Sports](https://github.com/marcohildebrandmh-ops/booca-all-sports), because nobody in those recordings ran as fast as someone who roams. Its movements are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which we checked on December 30, 2026, in its `LICENSE-DATA`. This one is partly a recording from the [CMU motion capture database](http://mocap.cs.cmu.edu), which is free for any project but not to be sold as data, and partly rebuilt. So keep both credits, which are in `eigene-seite/seite/quellen.html`. Of its 1,928 movements 1,743 are only rebuilt, and its own `FLAGGED.md` doubts 838, so look at another one before you take it.
 
-**Nobody here is a real person.** Don't model one after a photo.
+**Nobody here is a real person.** Don't model one after a photo, and don't let a painter do it either.
