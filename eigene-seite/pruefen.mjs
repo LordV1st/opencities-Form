@@ -3385,20 +3385,21 @@ if (what === "nachthimmel") {
   await page.clock.setFixedTime(new Date(LATER));
   await find("ISS");
   await saysThere("^ISS über Oelde um 01:00 Uhr \\| Von .* nach .*, bis 48 Grad hoch. Im Erdschatten", "Asking for the next pass");
+  // The pass goes by the page's own clock. A slow computer draws so few pictures meanwhile that it would be over before anyone looks, so there this clock runs slowly until the pass is stopped.
+  if (PATIENCE > 1) await page.evaluate(() => { const own = performance.now, real = own.bind(performance), began = real(); performance.now = () => began + (real() - began) / 30; window.hurry = () => { performance.now = own; }; });
   await press("#later");
   await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
-  // On a slow computer the pass may be over by now. Then it is now again, and the button is gone.
-  await page.waitForFunction((slow) => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden || (slow && document.querySelector("#later").hidden), PATIENCE > 1, { timeout: 30_000 });
+  await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
   await shot("ueberflug");
   // From there it goes straight on to the moon, and without it back to now.
   await find("Mond");
   await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
   expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
   await find("Mond");
-  // The same goes for the end of the pass here.
-  await page.waitForFunction((slow) => { const later = document.querySelector("#later"); return later.hidden ? slow : later.textContent === "Zurück zu jetzt"; }, PATIENCE > 1, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
-  if (await page.isVisible("#later")) await press("#later");
+  await page.waitForFunction(() => document.querySelector("#later").textContent === "Zurück zu jetzt", null, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
+  await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
+  await page.evaluate(() => window.hurry?.());
   expect(!(await page.isVisible("#later")), "After the pass was stopped, the button still leads back to now");
   await press("#land");
   await turnsTo("follows", "After looking at the sky");
