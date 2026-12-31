@@ -11,6 +11,8 @@ import numpy as np
 from scipy.interpolate import RBFInterpolator
 from scipy.optimize import minimize
 
+from views import FACES, VIEWS, plain, someone_in
+
 VIEW = 664
 
 
@@ -19,43 +21,41 @@ def halves(sheet):
 
 
 def person(view):
-    """1 where someone is, 0 on the plain background. The rim belongs to the picture next to it."""
-    out = (np.abs(view.astype(float) - np.median(view[8:24].reshape(-1, 3), 0)).max(2) > 30).astype(np.uint8)
-    out[:8] = 0
-    out = cv2.morphologyEx(out, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    """1 where someone is, 0 on the plain background."""
+    out = cv2.morphologyEx(someone_in(view, 30).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     return cv2.morphologyEx(out, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
 
 
 def closest(guide, painted):
     """How far to move and stretch a painted head so that its outline covers that of the guide."""
-    small = 4
+    small, half = 4, VIEW / 2
     blur = lambda m: cv2.GaussianBlur(cv2.resize(m.astype(np.float32), None, fx=1 / small, fy=1 / small, interpolation=cv2.INTER_AREA), (0, 0), 1.5)
     a, b = blur(guide), blur(painted)
     # The shoulders say little, and painters like to change them.
-    a[int(len(a) * .84):] = 0
+    low = int(len(a) * .84)
+    a[low:] = 0
 
-    def matrix(q, by=1):
-        wide, tall, x, y = q[0], q[1], q[2] * 40 / by, q[3] * 40 / by
-        half = VIEW / 2 / by
-        return np.float32([[wide, 0, half * (1 - wide) + x], [0, tall, half * (1 - tall) + y]])
+    def matrix(q):
+        wide, tall, x, y = q
+        return np.float32([[wide, 0, half * (1 - wide) + 40 * x], [0, tall, half * (1 - tall) + 40 * y]])
 
     def off(q):
-        c = cv2.warpAffine(b, matrix(q, small), b.shape[::-1])
-        c[int(len(c) * .84):] = 0
+        c = cv2.warpAffine(b, matrix(q) / [1, 1, small], b.shape[::-1])
+        c[low:] = 0
         return float(np.abs(a - c).sum() / a.sum())
 
-    ys, xs = np.nonzero(a > .5)
-    yt, xt = np.nonzero(b[:int(len(b) * .84)] > .5)
-    wide = np.ptp(xs) / np.ptp(xt)
-    first = [wide, wide, ((xs.min() + xs.max()) / 2 - VIEW / 2 / small - wide * ((xt.min() + xt.max()) / 2 - VIEW / 2 / small)) * small / 40, (ys.min() - VIEW / 2 / small - wide * (yt.min() - VIEW / 2 / small)) * small / 40]
+    # Left, right and top of both heads, in pixels from the middle of the view.
+    (l, r, t), (l2, r2, t2) = ((x.min() * small - half, x.max() * small - half, y.min() * small - half) for y, x in (np.nonzero(m[:low] > .5) for m in (a, b)))
+    wide = (r - l) / (r2 - l2)
+    first = [wide, wide, (l + r - wide * (l2 + r2)) / 80, (t - wide * t2) / 40]
     best = min((minimize(off, start, method="Nelder-Mead", options=dict(initial_simplex=np.array([start] + [np.add(start, d) for d in np.diag([.05, .05, .3, .3])]), maxiter=400, xatol=1e-4, fatol=1e-5)) for start in (first, [1, 1, 0, 0])), key=lambda r: r.fun)
     return matrix(best.x), best.fun, off([1, 1, 0, 0])
 
 
-def features(guide, painted, move, points):
+def features(outline, painted, move, points):
     """Where each pixel of the guide lies in the painted view: the fitted outline, and in between the marked points of the face, such as pupils and the corners of the mouth."""
     back = cv2.invertAffineTransform(move)
-    line = max(cv2.findContours(person(guide), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[::30, 0].astype(float)
+    line = max(cv2.findContours(outline, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[::30, 0].astype(float)
     at, goal = np.array(points["guide"], float), np.array(points["painted"], float)
     line = line[np.linalg.norm(line[:, None] - at, axis=2).min(1) > 60]
     off = goal - (at @ back[:, :2].T + back[:, 2])
@@ -71,12 +71,12 @@ def features(guide, painted, move, points):
 def matched(guide, painted, points):
     """The painted sheet with every head where the guide has it."""
     out = []
-    for name, a, b in zip(("front", "back", "left", "right"), halves(guide), halves(painted)):
-        move, now, before = closest(person(a), person(b))
-        plain = [int(x) for x in np.median(b[8:24].reshape(-1, 3), 0)]
+    for name, a, b in zip(VIEWS, halves(guide), halves(painted)):
+        seen, behind = person(a), [int(x) for x in plain(b)]
+        move, now, before = closest(seen, person(b))
         b = b.copy()
-        b[:6] = plain
-        moved = features(a, b, move, points[name]) if name in points else cv2.warpAffine(b, move, (VIEW, VIEW), flags=cv2.INTER_CUBIC, borderValue=plain)
+        b[:6] = behind
+        moved = features(seen, b, move, points[name]) if name in points else cv2.warpAffine(b, move, (VIEW, VIEW), flags=cv2.INTER_CUBIC, borderValue=behind)
         print(f"{name}: {move[0, 0]:.3f} x {move[1, 1]:.3f}, outline off by {before:.3f}, now {now:.3f}")
         out.append(moved)
     return np.vstack([np.hstack(out[:2]), np.hstack(out[2:])])
@@ -85,7 +85,7 @@ def matched(guide, painted, points):
 if __name__ == "__main__":
     read = lambda path: cv2.resize(cv2.imread(path), (2 * VIEW, 2 * VIEW), interpolation=cv2.INTER_AREA)
     guide, painted = read(sys.argv[1]), read(sys.argv[2])
-    points = json.loads((Path(__file__).parent / "faces/points.json").read_text()).get(Path(sys.argv[3]).stem, {})
+    points = json.loads((FACES / "points.json").read_text()).get(Path(sys.argv[3]).stem, {})
     sheet = matched(guide, painted, points)
     cv2.imwrite(sys.argv[3], sheet, [cv2.IMWRITE_WEBP_QUALITY, 94])
     if len(sys.argv) > 4:

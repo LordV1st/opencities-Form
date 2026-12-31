@@ -1,27 +1,20 @@
 """Lays four painted views of a head over its skin, its eyes and its hair, and gives hair a shape that suits a picture."""
 import math
-from pathlib import Path
 
 import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.kdtree import KDTree
 from PIL import Image
 from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, binary_opening, distance_transform_edt, gaussian_filter, label
+from scipy.spatial import cKDTree
 
-from mesh import corners, smooth, triangles
+from mesh import corners, look_up, luma, smooth, triangles, unit
+from views import VIEWS, someone_in
 
-FACES = Path(__file__).parent / "faces"
-#: The views of a sheet, line by line: the turn around the head and the height of each camera, in degrees.
-VIEWS = {"front": (0, 0), "back": (180, 25), "left": (90, 0), "right": (-90, 0)}
 #: How many meters each picture is wide.
 WIDE = .36
-
-
-def unit(x):
-    return x / np.maximum(1e-9, np.linalg.norm(x, axis=-1, keepdims=True))
 
 
 def frame(view):
@@ -32,7 +25,7 @@ def frame(view):
     return right, np.cross(to, right), to
 
 
-def middle_of(body, rig):
+def middle_of(rig):
     """The spot that all cameras look at, in the middle of a head."""
     head = rig.matrix_world @ rig.data.bones["head"].head_local
     return np.array([0, head.y - .015, head.z + .07])
@@ -55,7 +48,7 @@ def spill(im, mask, good=True, mirror=False):
 def hair_in(im, someone):
     """Which pixels of a picture show hair."""
     r, g, b = (gaussian_filter(im[..., c], 2) for c in range(3))
-    lum = .3 * r + .59 * g + .11 * b
+    lum = luma(np.stack([r, g, b], -1))
     # Brown lies halfway between red and yellow. An ear in the shade is as dark as hair, but redder.
     dark = someone & ((lum < .40) | ((lum < .56) & (r - b < .10))) & ((r - g < 2 * (g - b)) | (lum < .15))
     number, _ = label(binary_opening(dark, iterations=3))
@@ -72,8 +65,7 @@ def sheet_of(path, short):
     half, skin, hair = len(whole) // 2, {}, {}
     for k, view in enumerate(VIEWS):
         im = whole[k // 2 * half:][:half, k % 2 * half:][:, :half]
-        someone = np.abs(im - np.median(im[8:24].reshape(-1, 3), 0)).max(2) > .10
-        someone[:8] = False
+        someone = someone_in(im, .10)
         locks, lum = hair_in(im, someone)
         bare = someone
         if not short:
@@ -94,9 +86,8 @@ def tree_of(v, tri):
 
 def seen(tree, at, n, to):
     """Which spots a camera far away in the direction `to` sees."""
-    out = np.zeros(len(at), bool)
-    for i in np.flatnonzero(n @ to > .02):
-        out[i] = tree.ray_cast(Vector(at[i] + n[i] * .0008 + to * .0015), Vector(to), .5)[0] is None
+    out, way = n @ to > .02, Vector(to)
+    out[out] = [tree.ray_cast(x, way, .5)[0] is None for x in (at[out] + n[out] * .0008 + to * .0015).tolist()]
     return out
 
 
@@ -105,31 +96,21 @@ def laid(pictures, middle, at, n, tree=None, front=1):
     total, weight = np.zeros((len(at), 3)), np.zeros(len(at))
     for view, im in pictures.items():
         right, up, to = frame(view)
-        size, off = len(im), at - middle
-        x, y = (off @ right / WIDE + .5) * size - .5, (.5 - off @ up / WIDE) * size - .5
-        inside = (x > 2) & (x < size - 3) & (y > 2) & (y < size - 3)
+        uv = np.stack([(at - middle) @ right / WIDE + .5, .5 - (at - middle) @ up / WIDE], 1)
+        inside = (np.abs(uv - .5) < .5 - 2.5 / len(im)).all(1)
         if tree:
             inside &= seen(tree, at, n, to)
-        i, j = np.clip(x, 0, size - 2).astype(int), np.clip(y, 0, size - 2).astype(int)
-        fx, fy = np.clip(x - i, 0, 1)[:, None], np.clip(y - j, 0, 1)[:, None]
-        color = (im[j, i] * (1 - fx) + im[j, i + 1] * fx) * (1 - fy) + (im[j + 1, i] * (1 - fx) + im[j + 1, i + 1] * fx) * fy
         w = inside * np.clip(n @ to, 0, 1) ** 3 * (front if view == "front" else 1)
-        total += color * w[:, None]
+        total += look_up(im * 255, uv) * w[:, None]
         weight += w
     return total / np.maximum(1e-9, weight)[:, None], weight
 
 
 def filled(rgb, weight, at, least=.03):
     """Where no camera sees a spot well, it takes the color of the closest ones that some camera does."""
-    good = np.flatnonzero(weight > least)[::3]
-    tree = KDTree(len(good))
-    for k, i in enumerate(good):
-        tree.insert(at[i], k)
-    tree.balance()
-    out = rgb.copy()
-    for i in np.flatnonzero(weight <= least):
-        near = rgb[[good[k] for _, k, _ in tree.find_n(at[i], 3)]].mean(0)
-        out[i] = near + (rgb[i] - near) * weight[i] / least
+    good, poor, out = np.flatnonzero(weight > least)[::3], weight <= least, rgb.copy()
+    near = rgb[good[cKDTree(at[good]).query(at[poor], 3)[1]]].mean(1)
+    out[poor] = near + (rgb[poor] - near) * weight[poor, None] / least
     return out
 
 
@@ -165,14 +146,12 @@ def lifted(hair, body, front, air=.004, deep=.022):
 
 def shell(hair, body, middle, pictures):
     """One smooth skin over the strands of short hair, which its picture turns into locks. Strands alone would each show as a block."""
-    ball = bpy.data.meshes.new("ball")
     b = bmesh.new()
     bmesh.ops.create_icosphere(b, subdivisions=6, radius=1)
-    b.to_mesh(ball)
+    b.verts.index_update()
     ways, tri = unit(np.array([v.co for v in b.verts])), np.array([[v.index for v in f.verts] for f in b.faces])
     edges = np.array([[v.index for v in e.verts] for e in b.edges])
     b.free()
-    bpy.data.meshes.remove(ball)
     n, pairs = len(ways), np.concatenate([edges, edges[:, ::-1]])
     count = np.bincount(pairs[:, 0], minlength=n)
 
@@ -195,23 +174,22 @@ def shell(hair, body, middle, pictures):
 
     far, skin = reach(hair), reach(body)
     # Gaps between strands close, and single strands that stick out go.
-    has = (far > skin + .003).astype(float)
+    has = far > skin + .003
     for f in [np.maximum] * 3 + [np.minimum] * 5 + [np.maximum] * 2:
         has = near(f, has)
-    has = has > 0
     r = np.where(has, np.maximum(far, skin), skin)
     for f in [np.maximum] * 2 + [np.minimum] * 2:
         r = np.where(has, near(f, r), r)
     for _ in range(14):
         r = np.where(has, (r + mean(r)) / 2, r)
     # Hair grows out of the skin and doesn't lie on it like a cap.
-    deep, rest = np.zeros(n), has.astype(float)
+    deep, rest = np.zeros(n), has
     for _ in range(12):
         deep += rest
         rest = near(np.minimum, rest)
     lift = smooth(0, 9, deep)
     # Bright locks lie higher than the dark gaps between them.
-    lum = laid(pictures, middle, middle + ways * r[:, None], ways)[0] @ [.3, .59, .11]
+    lum = luma(laid(pictures, middle, middle + ways * r[:, None], ways)[0])
     around = lum
     for _ in range(6):
         around = mean(around)
@@ -225,9 +203,7 @@ def shell(hair, body, middle, pictures):
     side = unit(np.cross(top, [1, 0, 0]))
     x, y = ways[used] @ side, ways[used] @ np.cross(top, side)
     out = np.arccos(np.clip(ways[used] @ top, -1, 1)) / np.maximum(1e-9, np.hypot(x, y)) / 7
-    loops = np.empty(len(mesh.loops), int)
-    mesh.loops.foreach_get("vertex_index", loops)
-    mesh.uv_layers.new(name="own").data.foreach_set("uv", (np.stack([x * out, y * out], 1) + .5)[loops].astype(np.float32).ravel())
+    mesh.uv_layers.new(name="own").data.foreach_set("uv", (np.stack([x * out, y * out], 1) + .5)[faces.ravel()].astype(np.float32).ravel())
     o = bpy.data.objects.new(hair.name + "_shell", mesh)
     bpy.context.collection.objects.link(o)
     o.vertex_groups.new(name="head").add(list(range(len(used))), 1, "REPLACE")

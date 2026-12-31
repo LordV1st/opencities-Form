@@ -10,16 +10,16 @@ from mathutils import Vector
 from PIL import Image
 
 import people
-from faces import VIEWS, WIDE, frame, middle_of
+from faces import WIDE, frame, middle_of
+from views import VIEWS
 
 SIDE = 640
 
 
 def draw(name):
-    # As MakeHuman paints it, with brows and lashes, and without clothes.
-    people.painted = lambda p: None
-    rig, parts, whole = people.grow({"name": name, **people.PEOPLE[name], "wear": []})
-    middle, scene = Vector(middle_of(whole, rig)), bpy.context.scene
+    # As MakeHuman paints it, with brows and lashes, and without clothes or what is done to them.
+    rig, parts, _ = people.grow({**{k: x for k, x in people.PEOPLE[name].items() if k not in ("short", "takes")}, "wear": []})
+    middle, scene = Vector(middle_of(rig)), bpy.context.scene
     for o in scene.objects:
         o.hide_render = o not in parts
     for o in parts:

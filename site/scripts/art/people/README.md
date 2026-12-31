@@ -18,6 +18,7 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 | `drape.py` | Lets the coat and the trousers fall over the body, and works out the light in their folds. `CLOTH` says how stiff each is |
 | `mesh.py` | The joints, and how a mesh of Blender is read, for both. Also what keeps a coat whole below an arm that someone lifts |
 | `faces.py` | Lays a painted head over skin, eyes and hair, and makes one smooth shape out of the strands of short hair |
+| `views.py` | How a sheet with four painted views is laid out, for `faces.py`, `guide.py` and `match.py` |
 | `guide.py` | Draws the guide that a painter of heads keeps to |
 | `match.py` | Moves painted heads onto that guide |
 | `faces/` | The painted heads, and in `points.json` where the eyes, the nose and the mouth of each are |
@@ -44,6 +45,8 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 3. Have it painted over. Ask for a made-up person who resembles nobody, the same person in all four views, every head at the same place and size, even light without shadows, and no jewelry. Never upload a photo of anybody.
 4. `pip install opencv-python-headless`, then `python match.py karin-guide.png painted.png faces/karin.webp`. The painter made Karin's heads a fifth too large, and this puts them back by their outline. For the face, mark the same spots in both pictures in `faces/points.json`, in pixels of a view that is 664 wide: pupils, corners of the eyes, brows, nostrils, mouth and chin. In the side views of long hair, mark its front edge too. A fourth picture shows both on top of each other: `python match.py … check.png`.
 5. Make and pack them as above. Whoever has a picture in `faces/` gets no flaps for brows and lashes.
+
+**What the next ones need.** These two have brown hair and light skin, and `hair_in` in `faces.py` tells hair from skin by just that. Gray, blond or red hair, and hair on dark skin, need another way, such as a mask that `guide.py` draws along with the guide. Hair below the shoulders, such as a ponytail or a braid, is outside of the views.
 
 Finding the spots by optical flow bent the mouth and made the eyes squint, so mark them by hand. Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
 
