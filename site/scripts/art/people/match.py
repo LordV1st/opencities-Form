@@ -141,7 +141,8 @@ def hair_in(sheet, guess):
     a, b = np.median(hair, 0), np.median(skin, 0)
     way = np.linalg.solve(np.cov(hair.T) + np.cov(skin.T) + np.eye(3), a - b)
     # A pale rim of light on dark skin has no more color than hair, but it is brighter.
-    low, high = np.percentile(hair[:, 0], (1, 99)) + (-15, 15)
+    low, high = np.percentile(hair[:, 0], (1, 99))
+    low, high = low - .3 * (high - low), high + .3 * (high - low)
     out = (((lab - (a + b) / 2) @ way > 0) & (lab[..., 0] > low) & (lab[..., 0] < high) & someone & near(guess, 61)).astype(np.uint8)
     # Neither single strands nor bright locks inside of it are pieces of their own.
     for how, wide in ((cv2.MORPH_OPEN, 7), (cv2.MORPH_CLOSE, 15)):

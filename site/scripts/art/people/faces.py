@@ -118,12 +118,12 @@ def fringe(hair, middle, where):
     hair.data.update()
 
 
-def slimmed(hair, body, share):
-    """Brings hair closer to the skin, so that only a `share` of how far it stood off is left."""
+def slimmed(hair, body, share, deep=.03):
+    """Brings hair closer to the skin, so that only a `share` of how far it stood off is left. What stood off by more than `deep`, such as a braid, comes closer as one piece."""
     tree = tree_of(corners(body), triangles(body)[0])
     for v in hair.data.vertices:
-        spot = tree.find_nearest(v.co)[0]
-        v.co = spot + (v.co - spot) * share
+        spot, _, _, far = tree.find_nearest(v.co)
+        v.co += (spot - v.co) * (1 - share) * min(1, deep / max(far, 1e-9))
     hair.data.update()
 
 
@@ -134,6 +134,23 @@ def lifted(hair, body, front, air=.004, deep=.022):
         spot, normal, _, _ = tree.find_nearest(v.co, deep + .01)
         if v.co.y < front and spot is not None and -deep < (v.co - spot).dot(normal) < air:
             v.co = spot + normal * air
+    hair.data.update()
+
+
+def cleared(hair, body, low, air=.0015, deep=.008):
+    """Lifts the large faces of simpler hair until no skin comes through their middle. Not below `low`, where the ears begin."""
+    tree, tri = tree_of(corners(body), triangles(body)[0]), triangles(hair)[0]
+    for _ in range(3):
+        v = corners(hair)
+        push, most = np.zeros_like(v), np.zeros(len(v))
+        for share in ([1, 1, 1], [1, 1, 0], [0, 1, 1], [1, 0, 1]):
+            for three, x in zip(tri, np.average(v[tri], axis=1, weights=share)):
+                spot, normal, _, _ = tree.find_nearest(Vector(x), deep) if x[2] > low else (None,) * 4
+                need = 0 if spot is None else air - (Vector(x) - spot).dot(normal)
+                if need > 0:
+                    more = three[most[three] < need]
+                    push[more], most[more] = np.array(normal) * need, need
+        hair.data.vertices.foreach_set("co", (v + push).ravel())
     hair.data.update()
 
 

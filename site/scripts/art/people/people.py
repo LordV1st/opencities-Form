@@ -13,7 +13,7 @@ from PIL import Image, ImageFilter
 from scipy.spatial import cKDTree
 
 from drape import drape
-from faces import WIDE, filled, fringe, laid, lifted, middle_of, off_skin, sheet_of, shell, slimmed, tree_of
+from faces import WIDE, cleared, filled, fringe, laid, lifted, middle_of, off_skin, sheet_of, shell, slimmed, tree_of
 from mesh import CURL, NAMES, applied, corners, grouped, holds, look_up, loosen, luma, only, pieces, smooth, spread, strongest, triangles, unit
 from views import FACES as PAINTED
 
@@ -67,8 +67,8 @@ PEOPLE = {
     "ole": dict(KIT, wear=["male_casualsuit02", "joepal_crude_high_socks", "shoes04"], gloves=(.80, .82, .80), tall=1.90, gender=1, age=.54, muscle=.68, weight=.56, race=WHITE, skin="toigo_light_skin_male_ginger", eyes="green", hair="culturalibre_hair_02", shell=True, hairs=["#643a22"], face={**MAN, "head/head-rectangular": .6, "nose/nose-greek-incr": .5, "chin/chin-cleft-incr": .5}),
     "lea": dict(KIT, tall=1.71, gender=0, age=.47, muscle=.62, weight=.44, race=WHITE, skin="young_caucasian_female2", eyes="brownlight", hair="ponytail01", hairs=["#513a29", "#6b4e35"], face={**WOMAN, "head/head-oval": .4, "cheek/l-cheek-bones-incr": .4}),
     "yuna": dict(KIT, tall=1.64, gender=0, age=.5, muscle=.6, weight=.46, race={"asian": .9, "caucasian": .1}, skin="young_asian_female", eyes="brown", hair="rehmanpolanski_hair_bun_brown", hairs=["#1f1b18", "#33261f"], face={**WOMAN, "eyes/l-eye-corner2-up": .3, "head/head-diamond": .3}),
-    "nele": dict(KIT, tall=1.38, gender=0, age=.2, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_female", eyes="green", hair="braid01", fringe=(.075, -.075, .055), hairs=["#b8925c"], face={"eyes/l-eye-scale-incr": .25, "eyes/l-eye-height2-incr": .3, "nose/nose-scale-horiz-decr": .3, "cheek/l-cheek-volume-incr": .2, "head/head-round": .4}),
-    "udo": dict(plain=True, tall=1.77, gender=1, age=.8, muscle=.5, weight=.68, race=WHITE, skin="old_caucasian_male", eyes="grey", wear=["male_casualsuit02", "shoes04"], hair="short01", shell=True, hairs=["#8d8a86"], face={**MAN, "head/head-round": .5, "nose/nose-hump-incr": .4}),
+    "nele": dict(KIT, tall=1.38, gender=0, age=.2, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_female", eyes="green", hair="braid01", fringe=(.075, -.075, .055), slim=.35, hairs=["#957656"], face={"eyes/l-eye-scale-incr": .25, "eyes/l-eye-height2-incr": .3, "nose/nose-scale-horiz-decr": .3, "cheek/l-cheek-volume-incr": .2, "head/head-round": .4}),
+    "udo": dict(plain=True, tall=1.77, gender=1, age=.8, muscle=.5, weight=.68, race=WHITE, skin="old_caucasian_male", eyes="grey", wear=["male_casualsuit02", "shoes04"], hair="short01", shell=True, hairs=["#7e7369"], face={**MAN, "head/head-round": .5, "nose/nose-hump-incr": .4}),
     # Whoever roams the map, seen from close behind all the time. `figure.mjs` packs them.
     "you": dict(lifts=True, tall=1.76, gender=1, age=.48, muscle=.55, weight=.48, race=WHITE, skin="young_caucasian_male", eyes="brownlight", wear=["male_casualsuit05", "shoes01"], hair="culturalibre_hair_05", shell=True, fringe=(.075, -.075, .055), face={"eyes/l-eye-scale-incr": .3, "eyes/l-eye-height2-incr": .35, "eyes/l-eye-eyefold-up": .3, "nose/nose-scale-horiz-decr": .25, "nose/nose-width3-decr": .2, "nose/nose-hump-decr": .2, "mouth/mouth-upperlip-volume-incr": .2, "mouth/mouth-lowerlip-volume-incr": .2, "mouth/mouth-scale-horiz-incr": .2, "chin/chin-bones-incr": .25, "chin/chin-prominent-incr": .25, "head/head-oval": .3, "neck/neck-scale-horiz-decr": .4, "eyebrows/eyebrows-trans-up": .2, "cheek/l-cheek-bones-incr": .35}, dyed={"coat": (.62, .11, .09), "shirt": (.86, .85, .81), "trousers": (.17, .24, .37), "hair": (.27, .18, .12)}, side=2048, faces=(16000,)),
 }
@@ -182,6 +182,20 @@ def thin(o, faces):
         o.data = applied(o)
         o.modifiers.clear()
     return o
+
+
+def unfolded(o, was):
+    """Turns the edges at which a simpler skin lies folded over itself, because such a spot gets no light. `was` is the skin before, as a tree."""
+    b = bmesh.new()
+    b.from_mesh(o.data)
+    for _ in range(4):
+        b.normal_update()
+        for f in [f for f in b.faces if f.normal.dot(was.find_nearest(f.calc_center_median())[1]) < 0]:
+            # One of its corners has crossed the edge on the other side.
+            if f.is_valid and (across := max(f.edges, key=lambda e: e.calc_length())).is_manifold:
+                bmesh.utils.edge_rotate(across)
+    b.to_mesh(o.data)
+    b.free()
 
 
 def order_of(suit, p):
@@ -488,7 +502,7 @@ def portray(p, sheet, face, at, out, v, tri, kinds, J):
         lum = luma(rgb[locks])
         rgb[locks] = .62 * np.clip(lum / np.median(lum), .35, 1.6)[:, None]
     # The painted skin ends softly on the neck, and a ponytail goes on below the pictures in the colors it had.
-    much = np.where(kind == "skin", smooth(neck + .005, neck + .045, spot[:, 2]) * smooth(0, .02, sure), np.where(locks, smooth(.005, .025, spot[:, 2] - middle[2] + WIDE / 2), 1))[:, None]
+    much = np.where(kind == "skin", smooth(neck + .005, neck + .045, spot[:, 2]) * smooth(0, .02, sure), np.where(locks, smooth(.005, .09, spot[:, 2] - middle[2] + WIDE / 2), 1))[:, None]
     was[:, :3] += (rgb - was[:, :3]) * much
     sheet[on] = was
 
@@ -664,8 +678,12 @@ def joined(name, p):
             f.data.uv_layers.remove(layer)
         todo.append((f, SHARES[kind]))
     total = sum(x for _, x in todo)
+    was = tree_of(corners(body), triangles(body)[0])
     for f, share in todo:
         thin(f, int(p["faces"][0] * share / total))
+    unfolded(body, was)
+    if "views" in p and "hair" in p and "shell" not in p:
+        cleared(parts["hair"], body, p["middle"][2] - .015)
     for x in list(bpy.context.selected_objects):
         x.select_set(False)
     for f, _ in todo:
