@@ -20,8 +20,8 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 | `faces.py` | Lays a painted head over skin, eyes and hair, and makes one smooth shape out of the strands of short hair |
 | `views.py` | How a sheet with four painted views is laid out, for `faces.py`, `guide.py` and `match.py` |
 | `guide.py` | Draws the guide that a painter of heads keeps to |
-| `match.py` | Moves painted heads onto that guide |
-| `faces/` | The painted heads, and in `points.json` where the eyes, the nose and the mouth of each are |
+| `match.py` | Moves painted heads onto that guide, and marks their hair |
+| `faces/` | The painted heads. What isn't see-through is hair |
 | `made.mjs` | Reads what `people.py` made, for the two scripts that pack it |
 | `figure.mjs` | Packs `you` as the glTF files that `explore/avatar.ts` reads: the figure for computers and for phones. Then it runs `clips.mjs`. Its bones have the names that every avatar has, so gear and rides fit it |
 | `clips.mjs` | Packs how it stands, walks, runs at three speeds and jumps, for the bones of the figure that is there |
@@ -36,19 +36,25 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 
 **Athletes wear what MakeHuman has for every day,** because we found no free sportswear among its packs: a shirt and jeans that are cut off above the knee, laid in softer folds and painted over as plain cloth with stripes. `short` in `PEOPLE` says where the trousers end, and `plain` paints them, for a tracksuit too. The socks take the color of the shirt. `face` moves a face away from the others with MakeHuman's own numbers, such as a wider chin.
 
-**Clothes of several suits** go together: `takes` in `PEOPLE` says which parts of each suit someone wears, and as what, such as a T-shirt below the jacket of another suit. Give a suit that lies close to the skin a place in `NARROW`, so that its hems don't roll up. What a coat covers of another suit is cut away, or it would come through in the simpler shapes. Then look at all three shapes, and from behind too, because skin comes through narrow clothes first there.
+**Clothes of several suits** go together: `takes` in `PEOPLE` says which parts of each suit someone wears, and as what, such as a T-shirt below the jacket of another suit. Give a suit that lies close to the skin a place in `NARROW`, so that its hems don't roll up. `tucked` cuts away what a shirt or a coat covers before the simpler shapes are made, or it would come through there. Then look at all three shapes, and from behind too, because skin comes through narrow clothes first there.
 
-**Painted heads.** MakeHuman's faces look like dolls: brows and lashes are flaps cut out of a picture, and hair is a helmet or a pile of strips. `you` and `karin` have a face and hair that an image model painted (Nano Banana 3 in Google Gemini, December 31, 2026). To paint another one:
+**Painted heads.** MakeHuman's faces look like dolls: brows and lashes are flaps cut out of a picture, and hair is a helmet or a pile of strips. So everybody has a face and hair that an image model painted (Nano Banana 3 in Google Gemini, December 31, 2026). To paint another one:
 
-1. Give them a better shape first, with `face` and `hair` in `PEOPLE`. Look at the hair of all packs. Long hair needs a smooth shape. Short hair may be made of strips, with `shell=True`, which lays one skin over them, and `fringe`, which keeps them out of the eyes.
-2. `python guide.py karin` draws four views on one square: front, back, left and right.
-3. Have it painted over. Ask for a made-up person who resembles nobody, the same person in all four views, every head at the same place and size, even light without shadows, and no jewelry. Never upload a photo of anybody.
-4. `pip install opencv-python-headless`, then `python match.py karin-guide.png painted.png faces/karin.webp`. The painter made Karin's heads a fifth too large, and this puts them back by their outline. For the face, mark the same spots in both pictures in `faces/points.json`, in pixels of a view that is 664 wide: pupils, corners of the eyes, brows, nostrils, mouth and chin. In the side views of long hair, mark its front edge too. A fourth picture shows both on top of each other: `python match.py … check.png`.
-5. Make and pack them as above. Whoever has a picture in `faces/` gets no flaps for brows and lashes.
+1. Give them a better shape first, with `face` and `hair` in `PEOPLE`. Look at the hair of all packs. Long hair needs a smooth shape. Short hair may be made of strips, with `shell=True`, which lays one skin over them. `fringe` keeps hair out of the eyes, and `slim` brings hair that stands off like a hat closer to the head. Without `hair`, it is painted on the skin, for whoever has it cropped.
+2. `python guide.py karin` draws four views on one square: front, back, left and right. A second picture shows where the hair is.
+3. Have the first one painted over. Ask for the character sheet of a made-up person in a game about a town, who resembles nobody: the same person in all four views, every head at the same place and size, even light without shadows, and no jewelry. If no picture comes, ask again. If only one profile fails, mirror the other one. Never upload a photo of anybody.
+4. Put the heads back where the guide has them, because no painter keeps to the lines: `python match.py karin-guide.png painted.png faces/karin.webp check.png`, with `karin-hair.png` beside the guide. It needs `pip install mediapipe matplotlib opencv-python-headless`, on Linux also `apt-get install libegl1 libgles2`, and [MediaPipe's model for faces](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task), with its path in `FACE_MARKS`. It moves each head by its outline, then eyes, nose and mouth in front, and nose, lips, chin and ear from the side. The last picture shows both on top of each other, and which parts count as hair.
+5. Set `hairs` close to the painted color, because the hairline is painted on the skin, which isn't tinted.
+6. Make and pack them as above. Whoever has a picture in `faces/` gets no flaps for brows and lashes.
+7. Look at all three shapes, from every side. What is wrong in the simpler ones is easy to miss.
 
-**What the next ones need.** These two have brown hair and light skin, and `hair_in` in `faces.py` tells hair from skin by just that. Gray, blond or red hair, and hair on dark skin, need another way, such as a mask that `guide.py` draws along with the guide. Hair below the shoulders, such as a ponytail or a braid, is outside of the views.
+Lessons:
 
-Finding the spots by optical flow bent the mouth and made the eyes squint, so mark them by hand. Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
+- Finding the spots by optical flow bent the mouth and made the eyes squint. So did moving each hairline to the one in the guide, which cut the picture. Hair is laid to where it was painted instead: `shell` ends there.
+- Hair takes its color from the direction it lies in, not from the way each strip faces, or every strip shows as a block.
+- A thinner shape folds over itself in a few spots, beside an eye or behind an ear, and no light gets there, so a black triangle is baked into the sheet. `unfold` turns those edges.
+- Left alone, the second shape has about 100 triangles for a face, and the mouth breaks open. On a phone that is the shape of most passers. So `thin` lets a head keep more of them, and the clothes make do with fewer.
+- Skin comes through simpler hair as bright dots. `sunk` lets it go in below the hair, but not close to the hairline, where it would leave a dark gap.
 
 **The steps** are from [recordings of 30 people](https://doi.org/10.6084/m9.figshare.25592865) that Riglet and others made for research in 2024. They are CC0, which we checked on December 30, 2026, on that page. We keep only the turns of the joints, and nothing in them says who it was.
 

@@ -7,11 +7,11 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
-from scipy.ndimage import binary_closing, binary_dilation, binary_erosion, binary_opening, distance_transform_edt, gaussian_filter, label
+from scipy.ndimage import binary_dilation, binary_erosion, distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
 from mesh import corners, look_up, luma, smooth, triangles, unit
-from views import VIEWS, someone_in
+from views import VIEWS, halves, someone_in
 
 #: How many meters each picture is wide.
 WIDE = .36
@@ -45,36 +45,22 @@ def spill(im, mask, good=True, mirror=False):
     return im[np.where(mask, y, j), np.where(mask, x, i)]
 
 
-def hair_in(im, someone):
-    """Which pixels of a picture show hair."""
-    r, g, b = (gaussian_filter(im[..., c], 2) for c in range(3))
-    lum = luma(np.stack([r, g, b], -1))
-    # Brown lies halfway between red and yellow. An ear in the shade is as dark as hair, but redder.
-    dark = someone & ((lum < .40) | ((lum < .56) & (r - b < .10))) & ((r - g < 2 * (g - b)) | (lum < .15))
-    number, _ = label(binary_opening(dark, iterations=3))
-    locks = number == np.bincount(number.ravel())[1:].argmax() + 1
-    # Bright locks inside of it belong to it, and the face doesn't.
-    locks = binary_closing(locks, iterations=6) & someone
-    holes, _ = label(~locks)
-    return locks | np.isin(holes, np.flatnonzero(np.bincount(holes.ravel()) < .02 * locks.size)), lum
-
-
 def sheet_of(path, short):
-    """The four views of a sheet: once for skin and once for hair, each going on beyond its outline. `short` hair stays on the picture of the skin, because it ends there softly. Long hair only hangs in front of it, and goes."""
-    whole = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32) / 255
-    half, skin, hair = len(whole) // 2, {}, {}
-    for k, view in enumerate(VIEWS):
-        im = whole[k // 2 * half:][:half, k % 2 * half:][:, :half]
-        someone = someone_in(im, .10)
-        locks, lum = hair_in(im, someone)
-        bare = someone
-        if not short:
-            # Every strand that hangs from the hair goes too, and what lies in its shade.
-            number, _ = label(locks | binary_opening(someone & (lum < .50), iterations=2))
-            bare = someone & ~binary_dilation(np.isin(number, np.unique(number[locks])), iterations=7)
-        skin[view] = spill(im, binary_erosion(bare, iterations=5), good=short or lum > .5)
-        hair[view] = spill(im, binary_erosion(locks, iterations=5), mirror=True)
-    return skin, hair
+    """The four views of a sheet, each going on beyond its outline: once for skin, once for hair, and 1 wherever there is hair. `short` hair stays on the picture of the skin, because it ends there softly. Long hair only hangs in front of it, and goes."""
+    skin, hair, where = {}, {}, {}
+    for view, im in zip(VIEWS, halves(np.asarray(Image.open(path), dtype=np.float32) / 255)):
+        im, locks = np.split(im, [3], 2)
+        someone, locks = someone_in(im, .10), locks[..., 0] > .5
+        bare = good = someone
+        if locks.any() and not short:
+            # What lies in the shade of long hair goes with it, and so does the shirt of a child: skin is never blue, nor a strong orange.
+            soft = np.stack([gaussian_filter(im[..., c], 2) for c in range(3)], -1)
+            bare = someone & ~binary_dilation(locks, iterations=7) & (np.abs(soft[..., 2] / soft[..., 0] - .65) < .3)
+            good = luma(soft) > .7 * np.median(luma(soft)[bare])
+        skin[view] = spill(im, binary_erosion(bare, iterations=5), good)
+        hair[view] = spill(im, binary_erosion(locks, iterations=5), mirror=True) if locks.any() else im
+        where[view] = spill(locks[..., None].astype(np.float32), binary_erosion(someone, iterations=5))
+    return skin, hair, where
 
 
 # Laying them on
@@ -82,6 +68,10 @@ def sheet_of(path, short):
 
 def tree_of(v, tri):
     return BVHTree.FromPolygons(v.tolist(), tri.tolist())
+
+
+def tree_in(o):
+    return tree_of(corners(o), triangles(o)[0])
 
 
 def seen(tree, at, n, to):
@@ -123,9 +113,9 @@ def off_skin(v, tri, at):
 # The shape of hair
 
 
-def fringe(hair, middle, where):
-    """Pulls up what hangs over the eyes, so that a fringe ends above the brows, and closer what reaches far over the forehead. `where` is how far it goes to each side, and where it begins in front of and above the middle of the head."""
-    side, y0, z0 = where[0], middle[1] + where[1], middle[2] + where[2]
+def fringe(hair, middle, side=.075, front=-.075, above=.055):
+    """Pulls up what hangs over the eyes, so that a fringe ends above the brows, and closer what reaches far over the forehead. It goes `side` meters to each side, and begins there in `front` of and `above` the middle of the head."""
+    y0, z0 = middle[1] + front, middle[2] + above
     v = corners(hair)
     among = smooth(side + .02, side, np.abs(v[:, 0]))
     v[:, 2] -= np.minimum(0, v[:, 2] - z0) * .8 * among * smooth(y0 + .03, y0, v[:, 1])
@@ -134,9 +124,18 @@ def fringe(hair, middle, where):
     hair.data.update()
 
 
+def slimmed(hair, body, share, deep=.03):
+    """Brings hair closer to the skin, so that only a `share` of how far it stood off is left. What stood off by more than `deep`, such as a braid, comes closer as one piece."""
+    tree = tree_in(body)
+    for v in hair.data.vertices:
+        spot, _, _, far = tree.find_nearest(v.co)
+        v.co += (spot - v.co) * (1 - share) * min(1, deep / max(far, 1e-9))
+    hair.data.update()
+
+
 def lifted(hair, body, front, air=.004, deep=.022):
     """Lifts hair off the skin where MakeHuman lets it run through a temple or a cheek. `front` is where the ears begin."""
-    tree = tree_of(corners(body), triangles(body)[0])
+    tree = tree_in(body)
     for v in hair.data.vertices:
         spot, normal, _, _ = tree.find_nearest(v.co, deep + .01)
         if v.co.y < front and spot is not None and -deep < (v.co - spot).dot(normal) < air:
@@ -144,8 +143,18 @@ def lifted(hair, body, front, air=.004, deep=.022):
     hair.data.update()
 
 
-def shell(hair, body, middle, pictures):
-    """One smooth skin over the strands of short hair, which its picture turns into locks. Strands alone would each show as a block."""
+def sunk(body, hair, low, deep=.008):
+    """Lets the skin below hair, given as a tree, go in, or it would come through the simpler shapes. Not within 2 cm of its edge, or a gap would show there, nor below `low`."""
+    v = body.data.vertices
+    under = np.array([x.co.z > low and hair.ray_cast(x.co, x.normal, .03)[0] is not None for x in v])
+    at = corners(body)
+    for i, far in zip(np.flatnonzero(under), cKDTree(at[~under]).query(at[under])[0]):
+        v[i].co -= v[i].normal * min(deep, max(0, far - .02) * .4)
+    body.data.update()
+
+
+def shell(hair, body, middle, pictures, where):
+    """One smooth skin over the strands of short hair, which its picture turns into locks. Strands alone would each show as a block. It ends `where` the hair of the pictures does."""
     b = bmesh.new()
     bmesh.ops.create_icosphere(b, subdivisions=6, radius=1)
     b.verts.index_update()
@@ -174,7 +183,7 @@ def shell(hair, body, middle, pictures):
 
     far, skin = reach(hair), reach(body)
     # Gaps between strands close, and single strands that stick out go.
-    has = far > skin + .003
+    has = (far > skin + .0015) & (laid(where, middle, middle + ways * np.maximum(far, skin)[:, None], ways)[0][:, 0] > .5)
     for f in [np.maximum] * 3 + [np.minimum] * 5 + [np.maximum] * 2:
         has = near(f, has)
     r = np.where(has, np.maximum(far, skin), skin)
