@@ -1116,7 +1116,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       t.node.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     }
   };
-  let coming: ReturnType<typeof bringIn> | null = null, person: Awaited<ReturnType<typeof explorer>> | null = null, shops: Promise<ShopFile | null> | null = null;
+  let coming: ReturnType<typeof bringIn> | null = null, person: Awaited<ReturnType<typeof explorer>> | null = null, shops: Promise<ShopFile | null> | null = null, bumps: Promise<import("./explore/bumps.ts").BumpsFile | null> | null = null;
   // Landmarks with a detailed version show it when the view comes close.
   let close: ReturnType<typeof import("./near.ts").nearby> | null = null;
   const sights: import("./near.ts").Spot[] = [];
@@ -2667,7 +2667,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const own = !at && place.walk && Math.hypot(goal.x - home.x, goal.z - home.z) < 1 ? place.walk : null, start = at ?? own?.at, spot = start && flat(start), way = own?.facing ?? facing;
         select(null);
         const high = stop && approach(stop), solid = streaming ? [] : walls();
-        const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: solid, street: streaming ? streetLoading : undefined, cancelled, gentle, decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
+        const next = await explorer({ buses: () => buses, stands: () => things, parked: () => parked, tunnels: data.hills?.tunnels, pits: data.hills?.pits, city, renderer, solids: solid, street: streaming ? streetLoading : undefined, cancelled, gentle, bumps: () => (bumps ??= place.bumps ? large<import("./explore/bumps.ts").BumpsFile | null>("bumps.json", null).catch(() => null) : Promise.resolve(null)), decks: data.decks ?? [], floors: data.floors, deckPaths: data.deckPaths, green: data.green, roads: data.roads, reach: place.reach, highest: highestOf(city.hills), left: drivesLeft(place.id), shops: (shops ??= large<ShopFile | null>("street.json", null).catch(() => null)), spot: (a) => { const [x, y] = flat(a); return [x / 2, -y / 2]; } }, folder, avatar, where && spot ? { x: Math.max(-place.reach, Math.min(place.reach, spot[0] / 2)), z: Math.max(-place.reach, Math.min(place.reach, -spot[1] / 2)), facing: where.facing, exact: true, high: where.y - zeroOf(data.hills, place), hold: true } : high ? { ...high, exact: true } : spot ? { x: spot[0] / 2, z: -spot[1] / 2, facing: (-way * Math.PI) / 180, exact: Boolean(own), rise: own?.rise } : { x: goal.x, z: goal.z, facing: goal.angle });
         if (cancelled()) { next?.leave(); return null; }
         if (!next) return null;
         if (shaft?.inside) shaft.up(paint);

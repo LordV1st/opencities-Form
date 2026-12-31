@@ -20,7 +20,9 @@ import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
-const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"]];
+const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"], ["rc", "RC-Car"]];
+/** The pump track: what orte.json calls it, and where a small car starts on it, at its highest hump. It looks down the slope from there. */
+const PUMPTRACK = { name: "Pumptrack Oelde", at: [51.821655, 8.162346], toward: [51.821724, 8.16227] };
 // `bauen.mjs` puts the map's id, its center and what it draws here, in meters west, south, east and north.
 const { id: PLACE, center: CENTER } = KARTE, WIDE = 111320 * Math.cos((CENTER[0] * Math.PI) / 180), /** Meters east and south of the center. */ flat = ([lat, lon]) => [(lon - CENTER[1]) * WIDE, (CENTER[0] - lat) * 111320];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -723,7 +725,7 @@ const choose = (h) => {
   if (bare && !note) { if (!wide.matches) sheet.close(); toMap(); } else {
     // What people searched for belongs to the places, even if a theme was open before.
     sheet.base(ORTE);
-    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot });
+    if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot, more: h.name === PUMPTRACK.name ? [{ name: "RC-Car fahren", icon: "i-car", press: () => setOut(null, "rc") }] : [] });
   }
   // By now the card says how much room is left above it.
   glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
@@ -827,14 +829,14 @@ const read = () => {
   document.body.classList.toggle("before", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
-/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
-const setOut = async (spot) => {
+/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. With `toy` they stand on the pump track instead and drive the small car there. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
+const setOut = async (spot, toy) => {
   if ($("go").disabled) return;
   stopHere();
   // Whoever is still on the way to a sight starts there, not halfway.
   land();
   // An animal that people look at waits until they stand beside it.
-  const close = (s, far = 60) => (s && farFrom(s.at) < far ? s : null), animal = spot ? null : close(city.animal({}));
+  const close = (s, far = 60) => (s && farFrom(s.at) < far ? s : null), animal = spot || toy ? null : close(city.animal({}));
   if (animal) city.animal({ keep: animal.id });
   // None of them works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = $("photos").disabled = true;
@@ -843,23 +845,30 @@ const setOut = async (spot) => {
   try {
     guide.names(city);
     // From high up the middle of the map can lie beside all of the theme, above all on a phone, where the sheet covers it.
-    const { goal } = city.gaze(), front = spot || animal ? null : close(active?.front?.(farFrom), Math.max(60, goal.distance * 0.4)), aim = spot ?? animal ?? front, from = spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
+    const { goal } = city.gaze(), front = spot || toy || animal ? null : close(active?.front?.(farFrom), Math.max(60, goal.distance * 0.4)), aim = spot ?? animal ?? front, from = toy ? null : spot ? SIGHTS[spot.i] : SIGHTS.find((s) => s.walk && farFrom(cameraOf(s).at) < 25), walker = await city.explore("./figur", mouse ? "figur" : "figur-klein", toy ? PUMPTRACK.at : from?.walk ?? spot?.at ?? goal.at, facingOf(goal));
     if (!walker) throw new Error("No street here.");
     me = walker;
     // Just too far away to scare it.
-    const to = animal ? me.beside(...flat(animal.at), animal.lets * 1.15 + 1.6, (animal.facing * Math.PI) / 180) : front && flat(front.walk);
+    const to = animal ? me.beside(...flat(animal.at), animal.lets * 1.15 + 1.6, (animal.facing * Math.PI) / 180) : toy ? flat(PUMPTRACK.at) : front && flat(front.walk);
     if (to) await me.go(...to, true);
-    const near = (aim ? [aim] : SIGHTS).map(({ at }) => { const [x, z] = flat(at); return [x - me.at.x, z - me.at.z]; }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    const near = (toy ? [{ at: PUMPTRACK.toward }] : aim ? [aim] : SIGHTS).map(({ at }) => { const [x, z] = flat(at); return [x - me.at.x, z - me.at.z]; }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     // Whoever wants to know where the sun is looks there first, unless they chose something to look at.
-    const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !animal, way = sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null;
+    const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !toy && !animal, way = sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null;
     if (way !== null) { const off = way - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, sunward ? -4 * up : 0); }
     pressWay("walk");
-    me.watch((now) => { rides = now.driving; steers = rides && !now.hovering; afoot = !rides && !now.high; $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high; });
+    me.watch((now) => {
+      rides = now.driving || now.remote; steers = rides && !now.hovering; afoot = !rides && !now.high;
+      $("hover").setAttribute("aria-pressed", now.hovering); $("down").hidden = !now.high;
+      // Whoever drives the small car stands still, so one button is enough: the one that puts the car back on its wheels.
+      $("hover").hidden = now.remote; $("gaze").hidden = now.remote || !carried;
+      $("jump").textContent = now.remote ? "Auf die Räder" : "Springen";
+    });
     roaming(true);
     void guide.start(city, me);
     read(); reader = setInterval(read, 300);
     say();
-    hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
+    if (toy) await goBy("rc");
+    else hint(mouse ? "Mit den Pfeiltasten gehen, mit Umschalt rennen, mit der Maus ziehen zum Umsehen, Leertaste zum Springen" : "Links steuern, ganz außen rennt die Figur. Rechts ziehen zum Umsehen", 9000);
     $(mouse ? "walk" : "away").focus({ preventScroll: true });
   } catch (error) { console.error(error); say("Hier hat das Loslaufen nicht geklappt. Bitte an einer anderen Stelle versuchen."); setTimeout(() => say(), 3500); }
   city.animal({ keep: null });
@@ -869,12 +878,17 @@ $("go").onclick = () => setOut();
 const leave = () => { stroll?.stop(); me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => b.setAttribute("aria-pressed", b.dataset.way === way));
-WAYS.forEach(([way, name]) => {
-  const b = make("button", name);
-  b.dataset.way = way;
-  b.onclick = async () => { const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk"; pressWay(way); try { await me?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); pressWay(before); toast(`„${name}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); } };
-  $("ways").append(b);
-});
+/** Changes how someone gets around, right where they are. */
+const goBy = async (way) => {
+  const before = $("ways").querySelector("[aria-pressed=true]")?.dataset.way ?? "walk";
+  pressWay(way);
+  try {
+    if (way === "rc") stroll?.stop();
+    await me?.use(way, "red", "./drive/car.bin");
+    if (way === "rc") hint(mouse ? "Mit den Pfeiltasten fahren, mit Umschalt Vollgas, Leertaste stellt das Auto auf die Räder. Noch einmal „RC-Car“ holt es zurück" : "Links steuern, ganz oben ist Vollgas. „Auf die Räder“ hilft nach einem Überschlag. Noch einmal „RC-Car“ holt es zurück", 9000);
+  } catch (error) { console.error(error); pressWay(before); toast(`„${WAYS.find(([w]) => w === way)[1]}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); }
+};
+WAYS.forEach(([way, name]) => { const b = make("button", name, { onclick: () => goBy(way) }); b.dataset.way = way; $("ways").append(b); });
 $("jump").onclick = () => me?.jump();
 /** Whoever walks sees with their own eyes where the phone points, until the next press. */
 $("gaze").onclick = async () => {

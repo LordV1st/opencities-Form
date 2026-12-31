@@ -1,0 +1,30 @@
+// The ground of Oelde's Bewegungspark as small wheels feel it, in places/de/oelde/bumps.json: the asphalt of the pump track with its waves and banks, the grass between its lanes, and the paving beside it.
+// The map's own ground has a height every 2 m and lies below all of that, so that it never comes through. Run it again after a change to oelde-pump.json or oelde-park.json: node site/scripts/art/oelde-bumps.mjs
+import { writeFileSync } from "node:fs";
+import { AREAS, DATA, FLOORS, FOLDER, heights, inside, mapOf, PUMP, within } from "./oelde-park-data.mjs";
+import { floorAt } from "./oelde-park-kit.mjs";
+
+const { ceil, floor, max, min, round } = Math, STEP = PUMP.ground.step;
+const asphalt = (p) => inside(PUMP.asphalt, p) && !PUMP.islands.some((ring) => inside(ring, p));
+/** How high a spot is drawn, in centimeters above the map's zero, and whether it is hard. Null where the map's own ground is seen. */
+const spot = (p) => {
+  if (asphalt(p)) return [heights(...p) + 0.02, 1];
+  if (inside(PUMP.around, p)) return [heights(...p) - 0.012, 0];
+  return within(AREAS[0], p) || FLOORS.some((ring) => within(ring, p)) ? [floorAt(...p) + 0.03, 1] : null;
+};
+const all = [PUMP.around, DATA.areas.yellow, ...FLOORS.map(([ring]) => ring)].flat(), [west, east] = [min(...all.map((p) => p[0])), max(...all.map((p) => p[0]))], [north, south] = [min(...all.map((p) => p[1])), max(...all.map((p) => p[1]))];
+// Counted in steps from the center of the city, so that every spot of a finer drawing is one of these.
+const [x0, y0] = mapOf([0, 0]), rows = [];
+for (let r = floor(north / STEP); r <= ceil(south / STEP); r++) {
+  let row = null, was = 0;
+  for (let c = floor(west / STEP); c <= ceil(east / STEP); c++) {
+    const found = spot([c * STEP, r * STEP]);
+    if (!found) { row = null; continue; }
+    const now = round(found[0] * 100) * 2 + found[1];
+    if (row) row.push(now - was); else rows.push(row = [c + x0 / STEP, r - y0 / STEP, now]);
+    was = now;
+  }
+}
+const file = `${FOLDER}bumps.json`;
+writeFileSync(file, `{\n "source": "Geobasis NRW, bildbasiertes Digitales Oberflächenmodell (bDOM50)", "license": "Datenlizenz Deutschland Zero 2.0",\n "step": ${STEP},\n "rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n ]\n}\n`);
+console.log(`${file}: ${rows.length} rows, ${rows.reduce((n, r) => n + r.length - 2, 0)} spots`);

@@ -639,6 +639,19 @@ Twelve kinds of animals live on Oelde's map, from deer to hornets, in their real
 - **A car keeps its place in the traffic.** Someone gets into one of those that are out already, some kilometers before the spot, and it brakes and changes nothing for them. At night, when few are out, one that waits for the day sets out.
 - **Whoever moves the map by hand turns their head,** and stays in. The ride ends with `leave()`, when the page moves the view, or at the edge of the map. `ended(true)` tells the last case from the others, so a page can say so.
 
+## A small car with a remote control
+
+On Oelde's own page, whoever roams can put a small car on the ground and drive it with a remote control, best on the pump track. It is the only thing here that moves by its own physics (`explore/rc`). The other rides follow the ground and know no weight, no springs and no rolling over.
+
+- **One stiff body on four springs is enough.** `physics.ts` works out what four springs, four tires and gravity do to one body, 240 times a second. That is 4 KB and takes 0.02 ms for each picture in Node. A finished engine such as Rapier is close to a megabyte, and only pays off once several things should fall on each other.
+- **It draws nothing,** so `rc.test.mjs` drives a lap on the real pump track in Node. Change a number in `BUILD` or a grip and run it first. Its sizes are typical for a car at a scale of 1 to 8 and aren't measured.
+- **What made it feel right:** the weight 9 cm above the ground, since with 16 cm it fell over in the first bend. Soft springs that a landing presses all the way. Tires that hold less once they slide, and the front ones a bit better, so the tail comes around first. Whatever turns a wheel turns the body the other way, so gas lifts the nose in the air and the brake lowers it. Axles that are locked to each other, or a wheel in the air takes all the push and it gets up no bank.
+- **Divide each picture into even steps** instead of saving up the rest of a step for the next one. That rest moves back and forth between pictures, and someone who sees the car from 2 m sees it tremble.
+- **Small wheels feel what is drawn, not the map.** The map has a height every 2 m, and lies up to 1.1 m below the asphalt of the track. So `bumps.json` holds the drawn ground every 25 cm, 31 KB packed, and loads with the car. `site/scripts/art/oelde-bumps.mjs` writes it from the same heights as the 3D model. Phones draw the track with every second height, and `bumpsOf` then does the same, or the wheels would hang in the air or sink in. Elsewhere the car drives on the map's own ground.
+- **Ask for each spot of the ground once.** The wheels want to know its height some 4,000 times a second, and looking for roofs and bridges takes long. `groundUnder` keeps the answers.
+- **Its shadow is a sheet that follows every wave.** For each spot the shader looks toward the sun and sees whether one of seven boxes is in the way, so it needs no picture of its own. In depth the sheet counts as 5 cm closer than it is, or the waves between its corners cut through it.
+- **It waits until someone gives gas,** also on a slope. Otherwise it rolls off while people still read the hint.
+
 ## Aircraft in the sky
 
 `city.planes({ list })` shows aircraft that a page knows of, such as those that antennas hear right now, and `onPlane` hears taps on them. The viewer asks nobody for them itself. `eigene-seite/live/flug.js` and `eigene-seite/seite/themen/flug.js` are the example. Nothing of it loads before a page asks for it.

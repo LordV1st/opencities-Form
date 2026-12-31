@@ -52,7 +52,8 @@ test("every flying gear can be worn, shown, hidden and thrown away", () => {
     bones.forEach((b, i) => assert.ok(b.quaternion.angleTo(rest[i]) < 1e-6, `${name} left ${b.name} bent`));
     let puffs = 0;
     gear.nozzles((at, way) => { puffs++; assert.ok([at.x, at.y, at.z, way.x, way.y, way.z].every(Number.isFinite), `${name} has a trail from nowhere`); });
-    assert.ok(name === "balloons" || puffs > 0, `${name} leaves nothing behind`);
+    // Balloons and a remote control have none.
+    assert.ok(["balloons", "rc"].includes(name) || puffs > 0, `${name} leaves nothing behind`);
     // Light enough that nobody notices it being made.
     assert.ok(triangles(body) < 12000, `${name} has ${triangles(body)} triangles`);
     gear.dispose();
