@@ -101,7 +101,7 @@ let active = null, /** Until the active theme lies on the map. */ laying = null;
 /** The pages with nothing but text: name, what they tell and address. */
 const PAGES = [["Quellen", "Woher die Daten kommen", "./quellen"], ["Impressum", "Wer die Seite betreibt", "./impressum"], ["Datenschutz", "Ohne Cookies, ohne Anmeldung", "./datenschutz"]];
 const ORTE = { id: "orte", tab: "orte", title: "Orte", full: true }, THEMEN = { id: "themen", tab: "themen", title: "Themen", full: true }, MEHR = { id: "mehr", tab: "mehr", title: "Mehr", full: true };
-/** How the map sits on the screen, for a view that has to show something whole. On a phone that is the part between the search and the open sheet, and `down` brings its middle there, as in `raised`: the camera looks at a spot that stands at 60 % of the height. `ahead` counts on a card that is about to open low, and on the name over what the view shows. */
+/** How the map sits on the screen, for a view that has to show something whole. On a phone that is the part between the search and the open sheet, and `down` brings its middle there, as in `raised`: the camera looks at a spot that stands at 60 % of the height. `ahead` counts on a card that is about to open low, and on the name over what the view shows. On a computer the middle stays free even where the sheet lies over the map. */
 const frame = (ahead) => {
   const { width: w, height: h, top } = $("city").getBoundingClientRect(), { fov } = city.gaze(), sees = { wide: w / h, up: fov };
   if (wide.matches) return { ...sees, free: 0.8, down: 0 };
@@ -189,8 +189,8 @@ const goTo = ({ pose, choose, landed: then }) => {
     if (facing !== free.facing || rise !== free.rise) glide(aimed({ ...pose, facing, rise }));
   }, 800); }, then && (() => then(false)));
   mark(-1); choose?.();
-  // On a phone the sheet would lie over what the view follows. The button below the search brings it back.
-  if (then && !wide.matches) sheet.close();
+  // On a phone, or beside a folded menu, the sheet would lie over what the view follows. The button below the search brings it back.
+  if (then) sheet.clear();
 };
 /** The button on a card that goes close to what the card is about, and never farther away if it says so. Something large needs more room than a card leaves on a phone. */
 const closer = (theme, thing) => { const name = theme.close(thing); return { name, press: () => {
@@ -369,7 +369,7 @@ const judge = async () => {
 setInterval(judge, 700);
 let room = 0;
 // The row is wider without the menu beside the map.
-new ResizeObserver(([{ contentRect: { width } }]) => { if (width === room) return; room = width; setTimeout(showChips); }).observe($("over"));
+new ResizeObserver(([{ contentRect: { width } }]) => { if (!width || width === room) return; room = width; setTimeout(showChips); }).observe($("over"));
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
 const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active?.places) aim(-1); };
@@ -645,7 +645,7 @@ const watch = async (alone = false) => {
   try { ({ tv } = await import("./tv.js")); } catch (error) { console.error(error); if (alone) keepTrying(); return toast("Der TV-Modus konnte nicht geladen werden. Bitte noch einmal versuchen."); }
   if (me || busy() || $("go").disabled) return;
   stopHere(); clear(); leaveTheme(); mark(-1); flight++;
-  if (!wide.matches) sheet.close();
+  sheet.clear();
   tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: (there) => { showChips(); expected(); if (there) glide(there); }, rest: toMenu });
 };
 // Letters to whoever runs the page, with photos and a spot on the map. Most people never write one, so the form comes with the first.
@@ -662,7 +662,7 @@ const write = async (house) => {
   post.open({
     get city() { return city; }, get theme() { return active; }, address, toast, land, rest: toMenu,
     // Nobody should pass on where they are without knowing it, and in the dark nobody sees which house the pin means.
-    free() { stopHere(); clear(); hint(); mark(-1); daytime.brighten(); if (!wide.matches) sheet.close(); },
+    free() { stopHere(); clear(); hint(); mark(-1); daytime.brighten(); sheet.clear(); },
     fly: (pose) => glide({ ...pose, free: true }), linkOf: seen, done: () => expected(),
     seek(pick) { picks = pick; if (!pick) { shut(); $("q").value = ""; } },
   }, house);
@@ -727,7 +727,7 @@ const choose = (h) => {
   city.point(halt || n >= 0 ? null : [h.lat, h.lon], h.name);
   const spot = { at: [h.lat, h.lon], far: h.far }, pose = viewOf(spot);
   // The card of a stop hangs over the map, and a street has nothing to tell, so the map stays free.
-  if (bare && !note) { if (!wide.matches) sheet.close(); toMap(); } else {
+  if (bare && !note) { sheet.clear(); toMap(); } else {
     // What people searched for belongs to the places, even if a theme was open before.
     sheet.base(ORTE);
     if (note) warn(note); else inform({ name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot, more: driven(h.drive) });
@@ -790,7 +790,7 @@ const layers = () => {
   if (tv?.on) return [["tv", tv.stop]];
   const bus = city?.busCard(), dialog = document.querySelector("dialog[open]");
   return [
-    active && ["theme", () => { leaveTheme(); if (!wide.matches) sheet.close(); }], me && ["walk", leave], stroll?.on && ["gaze", stroll.stop], me && guide.large && ["plan", guide.shrink], fotos?.on && ["photo", fotos.stop], skies?.on && ["sky", () => skies.stop()], sun?.on && ["sun", sun.stop], post?.on && ["place", post.back],
+    active && ["theme", () => { leaveTheme(); sheet.clear(); }], me && ["walk", leave], stroll?.on && ["gaze", stroll.stop], me && guide.large && ["plan", guide.shrink], fotos?.on && ["photo", fotos.stop], skies?.on && ["sky", () => skies.stop()], sun?.on && ["sun", sun.stop], post?.on && ["place", post.back],
     // The page of a theme and the one of the sun go together with what they show.
     ...sheet.steps.filter(({ id }) => ![active?.id, sun?.id].includes(id)).map((page) => [page, sheet.leave]), bus && ["bus", bus], !$("hits").hidden && ["hits", shut], dialog && [dialog, () => dialog.close()],
   ].filter(Boolean);
@@ -845,7 +845,7 @@ const setOut = async (spot, way = "walk") => {
   if (animal) city.animal({ keep: animal.id });
   // None of them works while the street loads, or the map would pull away someone who is about to walk.
   $("go").disabled = $("here").disabled = $("photos").disabled = true;
-  hint(); clear(); if (!wide.matches) sheet.close();
+  hint(); clear(); sheet.clear();
   say("Die Straße wird geladen …", { wait: true });
   try {
     guide.names(city);
