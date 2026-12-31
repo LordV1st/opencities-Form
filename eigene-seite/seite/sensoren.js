@@ -5,7 +5,7 @@ import { follow } from "./live.js";
 import { briefly, exampleAt, GAUGES, readingOf, sensorsOf, signOf } from "./pegel.js";
 
 export const BLUE = "#1f5f8b";
-export const iconOf = ({ kind }) => (kind === "weather" ? "i-rain" : "i-gauge");
+export const iconOf = ({ kind }) => ({ weather: "i-rain", soil: "i-leaf" })[kind] ?? "i-gauge";
 const users = new Set();
 let asking = null;
 /** What the page asks for. It begins only when somebody wants to know. */

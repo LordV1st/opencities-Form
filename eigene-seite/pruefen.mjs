@@ -125,7 +125,7 @@ import { SIGHTS } from "./seite/ziele.js";
 import { stepAt } from "./seite/ziehen.js";
 import { GAUGE_PASSWORD, PASSWORD, serve } from "./zeigen.mjs";
 import { DEVICES, keyOf as gaugeKey } from "./live/pegel.js";
-import { exampleAt, GAUGES, readingOf, signOf } from "./seite/pegel.js";
+import { exampleAt, GAUGES, percentOf, readingOf, signOf } from "./seite/pegel.js";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
@@ -2875,7 +2875,7 @@ if (what === "bauland") {
 }
 
 if (what === "pegel") {
-  const device = process.env.GERAET ?? "handy", id = "klipp-klapp", sign = signOf(GAUGES[id]), { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
+  const device = process.env.GERAET ?? "handy", id = "arena", gauge = GAUGES[id], full = (cm) => `${percentOf(cm, gauge.full)} %`, sign = signOf(gauge), { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
   page.on("request", (r) => { if (/\/(live\/pegel|pillars-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
   // First everything is real: a message comes in as from the network, and the page asks our own program.
   const send = (level, password = GAUGE_PASSWORD) => fetch(`${home}/post/pegel`, { method: "POST", headers: { Authorization: gaugeKey(password) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { decoded_payload: { Water_deep_cm: level } } }) });
@@ -2888,13 +2888,13 @@ if (what === "pegel") {
   await wait(1500);
   expect(!asked.length, `The gauge loads before anybody asks for it: ${asked}`);
   // The button puts signs over the map that show from far away, without a theme.
-  const signed = (there, during) => page.waitForFunction(([id, on]) => window.oelde.readings().includes(id) === on, [id, there], { timeout: 30_000 }).catch(() => wrong.push(`${during}, the sign of the sensor is ${there ? "not " : ""}on the map`)), signText = () => page.evaluate(() => [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith("Axtbach am Klipp Klapp"))?.textContent);
+  const signed = (there, during) => page.waitForFunction(([id, on]) => window.oelde.readings().includes(id) === on, [id, there], { timeout: 30_000 }).catch(() => wrong.push(`${during}, the sign of the sensor is ${there ? "not " : ""}on the map`)), signText = () => page.evaluate((name) => [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name))?.textContent, gauge.name);
   if (await page.evaluate(() => Boolean(document.querySelector("#look").getClientRects().length))) await press("#look");
   // Where nothing of them is in the picture, the page says so.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8256, 8.12], facing: 270, distance: 300, rise: 0.8, lift: 0 })); await arrived();
   await press("#sensors");
   await saysIn("#toast", "Sensoren liegen gerade neben");
-  await page.waitForFunction(() => [...document.querySelectorAll("#city button")].some((b) => b.textContent === "43 cm"), null, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of 43 cm`));
+  await page.waitForFunction((said) => [...document.querySelectorAll("#city button")].some((b) => b.textContent === said), `${full(43)} voll`, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of ${full(43)} voll`));
   expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The button doesn't say that it is on");
   await wait(1500);
   await shot(`${device}-schalter`);
@@ -2904,7 +2904,7 @@ if (what === "pegel") {
   await shot(`${device}-fern`);
   if (await page.evaluate(() => document.querySelector("#tools").classList.contains("open"))) await press("#look");
   // A tap on it opens its card, and the card leads there.
-  const tapSign = () => page.evaluate(() => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith("Axtbach am Klipp Klapp")).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); });
+  const tapSign = () => page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, gauge.name);
   await tapSign();
   await says("Niedrigster", "After a tap on the sign from far away");
   await shot(`${device}-fern-karte`);
@@ -2917,28 +2917,21 @@ if (what === "pegel") {
   await signed(false, "After the button was pressed again");
   expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#page").innerText))), "The card of the sensor stays open although nothing updates it any more");
   await theme("Messstellen");
-  await says("43 cm", "After the first message");
+  await says(full(43), "After the first message");
   expect(!/Beispiel/.test(await words()), "A real value is called an example");
   expect((await page.evaluate(() => document.querySelectorAll("#page .curve").length)) === 1, "The page has no line for the last day");
   // From here on the answers are made up: a whole day, an old one, an empty one and none.
   let data = null;
   await page.route("**/live/pegel", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 1, keep: data ? 900 : 0, failed: !data, data } }));
   data = exampleAt(Date.now());
-  const last = `${data[id].at(-1)[1]} cm`;
+  const last = full(data[id].at(-1)[1]);
   await says(last, "With a whole day");
   await says("In den letzten 24 Stunden", "With a whole day");
-  expect(await page.evaluate(() => [...document.querySelectorAll("#page a")].some((a) => a.hostname === "www.hochwasserportal.nrw")), "The link to the official gauges is missing");
   expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
   // The list leads to a place with rain and wind, and back.
-  const [tankId, tank] = Object.entries(GAUGES).find(([, g]) => g.full), inTank = readingOf(tankId, data, Date.now());
-  await page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), tank.name);
-  await says(`${inTank.filled} %`, "The card of the cistern"); await says(`rund ${inTank.liters.toLocaleString("de-DE")} Liter`, "The card of the cistern");
-  await shot(`${device}-zisterne`);
-  await press("#back");
-  await says(last, "After the way back from the cistern");
   const weather = Object.values(GAUGES).find((g) => g.kind === "weather");
   await page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), weather.name);
-  await says("in der letzten Stunde", "The card of the rain and wind"); await says("km/h aus", "The card of the rain and wind"); await says("Stärkste Bö", "The card of the rain and wind");
+  await says("in der letzten Stunde", "The card of the rain and wind"); await says("km/h aus", "The card of the rain and wind"); await says("Stärkste Bö", "The card of the rain and wind"); await says("hPa auf dieser Höhe", "The card of the rain and wind");
   await shot(`${device}-wetter`);
   await press("#back");
   await says(last, "After the way back");
@@ -2947,13 +2940,15 @@ if (what === "pegel") {
   // A finger on the line tells the value of another time.
   const reads = (test, during) => page.waitForFunction(([t, big]) => (document.querySelector("#page .curve strong").textContent === big) === t, [test, last], { timeout: 15_000 }).catch(async () => wrong.push(`${during} the page says ${JSON.stringify(await page.textContent("#page .curve figcaption"))}`));
   // An answer comes every second here, much more often than on the real page, and one that arrives right then draws the line anew under the mouse.
-  for (let i = 0; i < 6; i++) { await page.locator("#page .curve svg").hover({ position: { x: 150 + i, y: 40 } }); if ((await page.textContent("#page .curve strong")) !== last) break; }
-  await reads(false, "In the middle of the line");
+  // So what counts is that it was there once, and not that it still is a moment later.
+  let there = last;
+  for (let i = 0; i < 20 && there === last; i++) { await page.locator("#page .curve svg").hover({ position: { x: 150 + i, y: 40 } }); there = await page.textContent("#page .curve strong"); }
+  expect(there !== last, `In the middle of the line the page still says ${there}`);
   await shot(`${device}-linie`);
   await page.mouse.move(5, 5);
   await reads(true, "Beside the line");
   await named("Zur Messstelle");
-  await says("Niedrigster", "On the card");
+  await says("Niedrigster", "On the card"); await says(`rund ${readingOf(id, data, Date.now()).liters.toLocaleString("de-DE")} Liter`, "On the card");
   await arrived();
   await calm();
   await shot(`${device}-karte`);
@@ -2968,7 +2963,7 @@ if (what === "pegel") {
   await shot(`${device}-alt`);
   // A probe that lies dry can't measure, so the number from before no longer holds.
   data = exampleAt(Date.now());
-  await says("Stunde", "After a new value");
+  await says("Liter", "After a new value");
   data = { [id]: [...exampleAt(Date.now() - 600_000)[id], [Date.now(), null]] };
   await says("Kein aktueller Wert", "While the sensor can't measure");
   // Later the line has a gap there, and the page says so.

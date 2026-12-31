@@ -8,7 +8,7 @@ import { box, cache } from "./zeigen.mjs";
 
 const { DEVICES, keyOf, measured, pegel } = gauge;
 const NOW = Date.UTC(2026, 11, 31, 10, 0), PASSWORD = "ein langes Pässwort für Pegel", MINUTE = 60_000;
-const ID = "klipp-klapp", GAUGE = DEVICES[ID], { device } = GAUGE;
+const ID = "arena", GAUGE = DEVICES[ID], { device } = GAUGE;
 /** A message as The Things Network sends it, with much that the page never needs. */
 const message = (level, at = NOW, more = {}) => ({ end_device_ids: { device_id: device, dev_eui: "0004A30B001C0530" }, received_at: new Date(at).toISOString(), uplink_message: { decoded_payload: { Water_deep_cm: level, Bat_V: 3.54 }, received_at: new Date(at).toISOString(), rx_metadata: [{ gateway_ids: { gateway_id: "secret-gateway" }, location: { latitude: 51.8, longitude: 8.1 } }] }, ...more });
 const service = (env = {}) => {
@@ -58,10 +58,10 @@ test("what the map can't use is left out without an error, or the network would 
 
 test("it keeps a day, in order, and leaves the free storage room", async () => {
   const { send, list } = service(), at = (minutes) => NOW + minutes * MINUTE;
-  for (const m of [-26 * 60, -23 * 60, -35, -8, 0]) await send(message(30, at(m)), { now: at(m) });
-  assert.deepEqual((await list()).map(([t]) => (t - NOW) / MINUTE), [-23 * 60, -35, 0]);
-  await send(message(50, at(-60))); assert.equal((await list()).length, 3, "an old one that comes late");
-  await send(message(31, at(600)), { now: at(30) }); assert.equal((await list()).at(-1)[0], at(30), "none comes from the future");
+  for (const m of [-26 * 60, -23 * 60, -60, -8, 0]) await send(message(30, at(m)), { now: at(m) });
+  assert.deepEqual((await list()).map(([t]) => (t - NOW) / MINUTE), [-23 * 60, -60, 0]);
+  await send(message(50, at(-90))); assert.equal((await list()).length, 3, "an old one that comes late");
+  await send(message(31, at(600)), { now: at(55) }); assert.equal((await list()).at(-1)[0], at(55), "none comes from the future");
   assert.ok(Object.values(DEVICES).reduce((all, { apart }) => all + 86_400_000 / apart, 0) < 700, "a thousand a day are free, and the letters need some");
 });
 
@@ -85,12 +85,12 @@ test("the real messages of 31 December say how deep the probe lies, and one that
   assert.equal(measured(GAUGE, { decoded_payload: { Water_deep_cm: 500 } }), null); assert.equal(measured(GAUGE, {}), undefined); assert.equal(measured(GAUGE), undefined);
 });
 
-test("the cistern: its real message says 304 mm, and no height comes out before somebody has measured how high the sensor hangs", () => {
-  const { zisterne } = DEVICES, real = { f_port: 1, frm_payload: "ERHODWiQAAEwAAEwAA==", decoded_payload: { distance: 12288, signal_quality: 304, temperature: 16 } };
+test("a sensor over the water: its real message says 304 mm, and no height comes out before somebody has measured how high the sensor hangs", () => {
+  const over = { read: gauge.apollon, hangs: 166.7, range: [-5, 1000] }, real = { f_port: 1, frm_payload: "ERHODWiQAAEwAAEwAA==", decoded_payload: { distance: 12288, signal_quality: 304, temperature: 16 } };
   const with9 = (status) => btoa(String.fromCharCode(...[...atob(real.frm_payload)].map((c, i) => (i === 9 ? status : c.charCodeAt(0)))));
-  assert.equal(gauge.apollon(real), 30.4); assert.equal(measured(zisterne, real), GAUGES.zisterne.full, "it was full on that day");
-  const away = (cm) => measured({ ...zisterne, read: () => cm }, real); assert.deepEqual([away(166), away(168), away(400)], [0.7, 0, null], "an empty one says 0");
-  assert.equal(measured({ ...zisterne, hangs: null }, real), undefined, "nothing is kept");
+  assert.equal(gauge.apollon(real), 30.4); assert.equal(measured(over, real), 136.3);
+  const away = (cm) => measured({ ...over, read: () => cm }, real); assert.deepEqual([away(166), away(168), away(400)], [0.7, 0, null], "an empty one says 0");
+  assert.equal(measured({ ...over, hangs: null }, real), undefined, "nothing is kept");
   assert.equal(gauge.apollon({ frm_payload: with9(2) }), null, "the sensor itself says that it saw nothing");
   for (const bad of [undefined, 5, "", "?", "ERHO", "ERHODWiQAAEwAAEwA"]) assert.equal(gauge.apollon({ frm_payload: bad }), undefined, bad);
 });
@@ -116,8 +116,28 @@ test("the real messages of the rain and wind sensors are read from their bytes",
   assert.deepEqual((await pegel.load(null, NOW, {}, (id) => env.BRIEFKASTEN.get(`pegel-${id}`, "json")))["wind-2"], [[NOW, [1.7, 2.9, 273]]]);
 });
 
+test("the MeteoHelix says what the air is like", () => {
+  // Real messages of 31 December 2026, and what the decoder in The Things Network made of them.
+  assert.deepEqual(gauge.helix({ frm_payload: "bwrAA5Mw6AAAAP8=" }), [6.7, 91.4, 987.9, 0]); assert.deepEqual(gauge.helix({ frm_payload: "bwpAA9UxEAAAAP8=" }), [6.5, 98, 988.1, 0]);
+  // A number whose bits are all 1 is none, and another type of message is about something else.
+  assert.deepEqual(gauge.helix({ frm_payload: inBase64(`7f${"ff".repeat(10)}`) }), [null, null, null, null]);
+  for (const bad of [undefined, "bwrA", inBase64("ff".repeat(11))]) assert.equal(gauge.helix({ frm_payload: bad }), undefined);
+  const [id, { air, wind }] = Object.entries(GAUGES).find(([, g]) => g.kind === "weather"), now = (degrees, ago = 1) => briefly(readingOf(id, { [air]: [[NOW - ago * MINUTE, [degrees, 90, 988, 0]]], [wind]: [[NOW, [2, 4, 268]]] }, NOW));
+  assert.deepEqual([now(6.7), now(-0.4), now(null), now(6.7, 200)], ["6,7 °C · 7 km/h", "-0,4 °C · 7 km/h", "7 km/h", "7 km/h"]);
+});
+
+test("the soil sensor of a tree says how wet its ground is", () => {
+  // The example of the maker's guide: 15 %.
+  const up = (port, wet) => ({ f_port: port, frm_payload: inBase64(`0b45010505dc010500c800`.replace("05dc", wet)) });
+  assert.equal(gauge.soil(up(2, "05dc")), 15); assert.equal(gauge.soil(up(2, "0000")), null);
+  // Real ones of 31 December 2026. The last sensor has lost its probe.
+  for (const [raw, wet] of [["EDIMzAvNAuEAUBA=", 30.2], ["ECwMzBQXAvMA7hA=", 51.4], ["EFAMzBHkAxcAjxA=", 45.8], ["DiJ//wAAAP////8=", null]]) assert.equal(gauge.soil({ f_port: 2, frm_payload: raw }), wet);
+  assert.equal(briefly(readingOf("moorwiese", { moorwiese: [[NOW - 300 * MINUTE, 45.8]] }, NOW)), "46 % feucht");
+  for (const bad of [up(5, "05dc"), up(2, "ffff"), { f_port: 2, frm_payload: "ERHO" }, {}]) assert.equal(gauge.soil(bad), undefined);
+});
+
 test("the page says how full the cistern is", () => {
-  const now = (n) => readingOf("zisterne", { zisterne: [[NOW - MINUTE, n]] }, NOW), { full, liters } = GAUGES.zisterne;
+  const now = (n) => readingOf(ID, { [ID]: [[NOW - MINUTE, n]] }, NOW), { full, liters } = GAUGES[ID];
   assert.deepEqual([briefly(now(full)), now(full).liters, now(full).level], ["100 % voll", liters, full]);
   assert.deepEqual([now(full / 2).filled, now(full / 2).liters, now(full + 20).filled, now(0.4).filled], [50, liters / 2, 100, 0]);
 });
@@ -148,6 +168,6 @@ test("the page says how the water changes, and when nobody knows it any more", (
 
 test("the made-up numbers of a draft fill a day", () => {
   const all = exampleAt(NOW), it = readingOf(ID, all, NOW), weather = readingOf(Object.keys(GAUGES).find((id) => GAUGES[id].kind === "weather"), all, NOW);
-  assert.equal(it.day.length, 144); assert.ok(it.low > 130 && it.high < 170 && !it.old);
+  assert.equal(it.day.length, 144); assert.ok(it.low > 100 && it.high === GAUGES[ID].full && !it.old);
   assert.equal(weather.rain.day, 8); assert.ok(weather.wind.most < 60 && !weather.old);
 });

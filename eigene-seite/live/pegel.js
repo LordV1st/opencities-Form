@@ -1,4 +1,4 @@
-// What our own sensors measure: how high the water stands, how much it rains and how the wind blows. They send over The Things Network, a radio network for sensors, and that
+// What our own sensors measure: how high the water stands, what the weather is like and how wet the soil is. They send over The Things Network, a radio network for sensors, and that
 // hands on each message to /post/pegel right away (a webhook). Its own storage isn't meant for what is happening right now, says
 // https://www.thethingsindustries.com/docs/integrations/storage/. README.md says how to set it up, under "Live-Daten".
 //
@@ -35,12 +35,30 @@ const bitsOf = (bytes, sizes) => {
 /**
  * How many centimeters an Apollon-Q of Sentinum looks down to the water, null when it saw none. The distance stands at byte 7 and whether
  * it is valid at byte 9: https://docs.sentinum.de/en/apollon-q-t/r/tr-dataconverter-en. What The Things Network made of ours in December
- * 2026 was off by one byte, 12288 instead of 304 mm.
+ * 2026 was off by one byte, 12288 instead of 304 mm. Ours is still being tried out, so DEVICES leaves it out until it hangs where it belongs.
  */
 export const apollon = (up) => { const bytes = bytesOf(up, 10); return bytes ? (bytes[9] ? null : (bytes[7] * 256 + bytes[8]) / 10) : undefined; };
 
 /** How often the bucket of a MeteoRain Gen2 of Barani has tipped so far, from 0 to 4095 and around again. https://www.baranidesign.com/faq-articles/2026/6/23/barani-meteox-iot-pro-gen2-gt-allmeteo-via-akenza-master-guide */
 export const meteorain = (up) => { const bytes = bytesOf(up, 6); return bytes ? bitsOf(bytes, [-9, 12])[0] : undefined; };
+
+/**
+ * The air around a MeteoHelix of Barani over ten minutes: degrees, percent of humidity, pressure at its own height in hectopascals and sunlight in
+ * watts per square meter. A number whose bits are all 1 is one that it couldn't measure, and then it is null here:
+ * https://www.baranidesign.com/meteohelix-message-decoder. Its counter of rain stays at 0, because no rain gauge hangs on ours.
+ */
+export const helix = (up) => {
+  const bytes = bytesOf(up, 11);
+  if (!bytes || bytes[0] >> 6 !== 1) return undefined;
+  const [warm, wet, heavy, sunny] = bitsOf(bytes, [-7, 11, -12, 9, 14, 10]), known = (n, bits, of) => (n === 2 ** bits - 1 ? null : tenth(of));
+  return [known(warm, 11, warm / 10 - 100), known(wet, 9, wet / 5), known(heavy, 14, heavy / 20 + 500), known(sunny, 10, sunny * 2)];
+};
+
+/**
+ * How many percent of the soil around a Dragino SE01 are water, null when it says exactly 0, as one that has lost its probe does (`oelde-dragino-se01-02` in December 2026). Only messages on
+ * port 2 have numbers of right now: https://wiki.dragino.com/docs/LoRaWAN-End-Node/soil-agriculture-sensors/se01-lb/
+ */
+export const soil = (up) => { const bytes = up?.f_port === 2 ? bytesOf(up, 11) : null, wet = bytes && (bytes[4] * 256 + bytes[5]) / 100; return !bytes || wet > 100 ? undefined : wet ? tenth(wet) : null; };
 
 const tenth = (n) => Math.round(n * 10) / 10;
 /**
@@ -63,21 +81,23 @@ export const meteowind = (up) => {
  * The sensors by the ids that seite/pegel.js knows them by.
  *   device  the "End device ID" in The Things Network
  *   read    takes what it measured out of its `uplink_message`: centimeters, or whatever seite/pegel.js can read. Null when the sensor says that it couldn't measure, undefined when the message has nothing
- *   apart   what comes sooner after the last one is left out, in milliseconds. The free plan writes a thousand times a day for all sensors together, and the letters of visitors need some of that. So each one gets as much as it needs: every message of the wind, because each has a gust of its own, but only every second one of the rain, which is counted up, so nothing of it gets lost
+ *   apart   what comes sooner after the last one is left out, in milliseconds. The free plan writes a thousand times a day for all sensors together, and the letters of visitors need some of that. So each one gets as much as it needs: every message of the wind, because each has a gust of its own, but only every third one of the rain, which is counted up, so nothing of it gets lost
  *   range   only for water: the lowest and the highest in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds. An empty tank can come out a little below 0, because nobody knows to the centimeter where its bed is, and counts as 0
  *   hangs   only for a sensor that measures down to the water: how many centimeters it hangs over the bed. Null while nobody has measured that. Then none of its messages is kept
- * The first one is a Dragino PS-LB, a probe that lies in the water and feels its pressure, up to 5 m deep and by 1 cm wrong, so that one that lies dry may say a little more than 0.
+ * The first one is a Dragino PS-LB, a probe that lies in the water of the cistern and feels its pressure, up to 5 m deep and by 1 cm wrong, so that one that lies dry may say a little more than 0.
  * It sends once an hour. https://wiki.dragino.com/docs/LoRaWAN-End-Node/flow-pressure-weight-sensors/ps-lb-ps-ls/
- * The cistern was full with 136.3 cm of water on 31 December 2026, as its operator says, while its sensor looked down 30.4 cm. So it hangs 166.7 cm over the bed.
  * All are known from real messages of 31 December 2026.
  */
 export const DEVICES = {
-  "klipp-klapp": { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500], apart: 29.5 * MINUTE },
-  zisterne: { device: "apollon-q-01", read: apollon, hangs: 166.7, range: [-5, 1000], apart: 19.5 * MINUTE },
-  "regen-1": { device: "meteorain-002", read: meteorain, apart: 14.5 * MINUTE },
+  arena: { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500], apart: 54.5 * MINUTE },
+  "luft-1": { device: "meteohelix001", read: helix, apart: 29.5 * MINUTE },
+  "regen-1": { device: "meteorain-002", read: meteorain, apart: 29.5 * MINUTE },
   "wind-1": { device: "meteowind-001", read: meteowind, apart: 9.5 * MINUTE },
-  "regen-2": { device: "meteorain-003", read: meteorain, apart: 14.5 * MINUTE },
+  "luft-2": { device: "meteohelix002", read: helix, apart: 29.5 * MINUTE },
+  "regen-2": { device: "meteorain-003", read: meteorain, apart: 29.5 * MINUTE },
   "wind-2": { device: "meteowind-002", read: meteowind, apart: 9.5 * MINUTE },
+  benningloh: { device: "oelde-dragino-se01-04", read: soil, apart: 59.5 * MINUTE },
+  moorwiese: { device: "oelde-dragino-se01-05", read: soil, apart: 59.5 * MINUTE },
 };
 
 /** What a sensor measured, null when it couldn't, or undefined when the message has nothing. Of water it is the height in centimeters. `up` is its `uplink_message`. */
@@ -128,7 +148,7 @@ async function take(request, { env, now = Date.now() }) {
 
 export const pegel = {
   every: 300, keep: 900, optional: true,
-  about: `Messstellen: eigene Sensoren für Wasserstand, Regen und Wind in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
+  about: `Messstellen: eigene Sensoren für Wasserstand, Wetter und Bodenfeuchte in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
   take,
   /** The last day of each gauge by its id: `[time, what it measured]`, the oldest first, with null from when on the sensor could not measure. Nobody else is asked, because the values lie here already. */
   load: async (get, now, notes, stored) => Object.fromEntries(await Promise.all(Object.keys(DEVICES).map(async (id) => [id, (await stored(id)) ?? []]))),
