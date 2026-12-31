@@ -148,7 +148,8 @@ page.setDefaultTimeout(120_000);
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
 // The two that hold the clock still have a light of their own. With such a clock, this would also never stop to click.
-await page.addInitScript((stay) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, ["tageszeit", "nachthimmel", "sonne"].includes(what));
+// Whoever holds the phone up to the sky sees little of the light between the houses. Without a graphics card, working it out takes up to 20 seconds for each picture of the map, so a slow computer leaves it out there.
+await page.addInitScript(([stay, plain]) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); if (plain) window.oelde.deepen(false); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, [["tageszeit", "nachthimmel", "sonne"].includes(what), PATIENCE > 1 && ["himmel", "nachthimmel"].includes(what)]);
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
 await page.addInitScript(() => {
   const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), held = new Map(), later = new Map();
@@ -950,11 +951,20 @@ if (what === "anhalten") {
   // With a time of their own, buses and trains don't catch up with the clock every half minute while everything stands. On a slow computer one of those moments falls into every look.
   await page.evaluate(() => { window.oelde.buses(window.oelde.buses().clock); window.oelde.trains(window.oelde.trains().clock); });
   const clocks = () => page.evaluate(() => [window.oelde.buses().clock, window.oelde.trains().clock]);
+  const { default: sharp } = await import("sharp");
+  /** Whether something moved between two pictures. Without a graphics card, the computers of GitHub draw a few single pixels a little lighter or darker each time, about one in a thousand and by 13 of 255 at most, which nobody sees. */
+  const moved = async (a, b) => {
+    const [one, two] = await Promise.all([a, b].map((picture) => sharp(picture).removeAlpha().raw().toBuffer()));
+    let many = 0, most = 0;
+    for (let i = 0; i < one.length; i += 3) { const by = Math.max(...[0, 1, 2].map((k) => Math.abs(one[i + k] - two[i + k]))); many += by > 0; most = Math.max(most, by); }
+    return most > 20 || many > one.length / 3 / 200;
+  };
   /** Looks whether the picture changes within some seconds, and whether buses and trains go on. A slow computer still lays the last trees and streets for a while, so a picture that should stand has a few tries. Cars and clouds never pass one. */
   const is = async (should, text, tries = should ? 1 : 10) => {
     const before = await snap(), was = await clocks();
     await wait(3000);
-    const now = await clocks(), after = await snap(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    const now = await clocks(), after = await snap(), moves = { picture: should ? !before.equals(after) : await moved(before, after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
+    if (should) console.log(`While everything may move, ${await moved(before, after) ? "a picture shows it clearly" : "a picture hardly shows it"}`);
     if (tries > 1 && Object.values(moves).some(Boolean)) return is(should, text, tries - 1);
     // Whoever reads that something moves wants to see what.
     if (!should && moves.picture) for (const [name, picture] of [["vorher", before], ["nachher", after]]) writeFileSync(join(pictures, `${what}-${name}.png`), picture);
