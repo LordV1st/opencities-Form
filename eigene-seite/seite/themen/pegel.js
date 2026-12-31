@@ -18,8 +18,8 @@ const onSign = ({ reading, example }) => {
   const words = reading.rose ? mainIn(reading) : `${main[1]} ${reading.word ?? ""}`.trim();
   return { ...(!reading.rose && { number: Math.round(main[0]) }), text: example ? `${words}, Beispiel` : words };
 };
-/** The signs with the number of each place while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
-const paint = (city) => city.pillars({ list: readings().map((one) => ({ id: one.id, ...signOf(one), tall: TALL, wide: WIDE, color: BLUE, name: one.name, ...onSign(one) })) });
+/** The small signs that keep their size, and the ones beside each place with its number while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
+const paint = (city) => { sensors.signs(city, "theme", true); return city.pillars({ list: readings().map((one) => ({ id: one.id, ...signOf(one), tall: TALL, wide: WIDE, color: BLUE, name: one.name, ...onSign(one) })) }); };
 
 /** The last day as a line, for the page and the card: the water, the soil or the wind. Nothing when a place has no number for it. */
 function curve({ kind, reading, example, now, full, stale = STALE }) {
@@ -51,7 +51,7 @@ export const pegel = {
   line: "Wasserstand, Wetter und Bodenfeuchte", words: ["Wasserstand", "Pegel", "Pegelstand", "Pegelsensor", "Sensor", "Sensoren", "Messstelle", "Mühlenteich", "Axtbach", "Bach", "Hochwasser", "Zisterne", "Füllstand", "Regenwasser", "Temperatur", "Luftdruck", "Luftfeuchte", "Regen", "Regenmesser", "Niederschlag", "Wind", "Windmesser", "Wetterstation", "Feuerwehr", "Bodenfeuchte", "Klimabäume", "Bäume gießen"], layer: "city", taps: ["onPillar", "onReading"], live: "pegel", stays: true,
   start(city, refresh) { tell = () => { void paint(city); refresh(); }; },
   on(city) { sensors.use(tell); return paint(city); },
-  off(city) { sensors.leave(tell); void city.pillars({ list: null }); },
+  off(city) { sensors.leave(tell); sensors.signs(city, "theme", false); void city.pillars({ list: null }); },
   near: ({ count, distance }) => (distance < 400 && count(Object.values(GAUGES), 120) ? 0.7 : 0),
   over: ({ near }) => ({ ...near(Object.values(GAUGES).map((g) => g.at), 45, 1, 0.5), lift: 2 }),
   panel(city, { visit }) {

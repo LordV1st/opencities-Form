@@ -89,6 +89,8 @@ export const mainOf = ({ old, level, unit, filled, wind }) => (level === undefin
 export const mainIn = (it) => { const main = mainOf(it), n = main && (Math.round(main[0]) || 0); return main && `${it.rose && n > 0 ? "+" : ""}${number(n)} ${main[1]}`; };
 /** The numbers of right now in a few words, for a sign over the map. */
 export const briefly = (it) => { const main = mainIn(it), { air, rain } = it; return [air && !air.old && air.degrees !== null && degreesIn(air), main && [main, it.word].filter(Boolean).join(" "), rain && !rain.old && millimeters(rain.day)].filter(Boolean).join(" · "); };
+/** The one of them that says the most, for the signs over the map. They are short, so that many fit beside each other. */
+export const shortly = (it) => (it.rose ? mainIn(it) : briefly(it).split(" · ")[0]);
 /** Whether the water rises, in words, or nothing when nobody knows. */
 export const trendOf = ({ change }) => (change === null ? "" : Math.abs(change) < CALM ? "etwa gleich seit einer Stunde" : `${centimeters(Math.abs(change))} ${change > 0 ? "mehr" : "weniger"} als vor einer Stunde`);
 

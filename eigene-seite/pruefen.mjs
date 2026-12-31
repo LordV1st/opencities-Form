@@ -2890,10 +2890,11 @@ if (what === "pegel") {
   // The button puts signs over the map that show from far away, without a theme.
   const signed = (there, during) => page.waitForFunction(([id, on]) => window.oelde.readings().includes(id) === on, [id, there], { timeout: 30_000 }).catch(() => wrong.push(`${during}, the sign of the sensor is ${there ? "not " : ""}on the map`)), signText = () => page.evaluate((name) => [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name))?.textContent, gauge.name);
   if (await page.evaluate(() => Boolean(document.querySelector("#look").getClientRects().length))) await press("#look");
-  // Where nothing of them is in the picture, the page says so.
+  // Where no place is in the picture, all of them wait at the edge.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.8256, 8.12], facing: 270, distance: 300, rise: 0.8, lift: 0 })); await arrived();
   await press("#sensors");
-  await saysIn("#toast", "Sensoren liegen gerade neben");
+  await page.waitForFunction((n) => window.oelde.readings().length === n, Object.keys(GAUGES).length, { timeout: 30_000 }).catch(async () => wrong.push(`Beside the places only ${await page.evaluate(() => window.oelde.readings())} show`));
+  await shot(`${device}-rand`);
   await page.waitForFunction((said) => [...document.querySelectorAll("#city button")].some((b) => b.textContent === said), `${full(43)} voll`, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of ${full(43)} voll`));
   expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The button doesn't say that it is on");
   await wait(1500);

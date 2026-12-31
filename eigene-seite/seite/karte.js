@@ -475,12 +475,12 @@ const nameStreets = async (on = !named) => {
 $("names").onclick = () => nameStreets();
 /** Whether the signs of our own sensors stand over the map, with what they measure right now. They stay with every theme until someone takes them off. A page without gauges has no button for it. */
 let sensing = false;
-const showSensors = () => { city.readings(sensors.signs()); sheet.fresh("card"); };
+const showSensors = () => { sensors.signs(city, "button", true); sheet.fresh("card"); };
 const senseMap = (on = !sensing) => {
   if (!city) return;
   sensing = on; $("sensors").setAttribute("aria-pressed", on); sheet.fresh("mehr");
   if (!on) {
-    sensors.leave(showSensors); city.readings([]);
+    sensors.leave(showSensors); sensors.signs(city, "button", false);
     // Without the theme, nothing keeps the card of a sensor up to date any more.
     const theme = sheet.page?.card && sheet.page.theme;
     if (theme?.taps?.includes("onReading") && active !== theme) quiet();
@@ -489,7 +489,6 @@ const senseMap = (on = !sensing) => {
   sensors.use(showSensors); showSensors();
   setTimeout(async () => {
     if ((await city.past())?.year) return sensing && toast("Auf alten Karten und Luftbildern stehen keine Sensordaten. Sie erscheinen, sobald die Zeitreise aus ist.");
-    if (sensing && !me && !city.readings().length) toast("Die Sensoren liegen gerade neben dem Bild. Weiter weg sind sie zu sehen, oder über „Themen“, „Messstellen“.");
   }, 1500);
 };
 if ($("sensors")) $("sensors").onclick = () => senseMap();

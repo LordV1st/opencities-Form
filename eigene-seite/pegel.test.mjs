@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as gauge from "./live/pegel.js";
 import program, { answer } from "./live/worker.js";
-import { exampleAt, GAUGES, briefly, readingOf, sensorsOf, SPAN, trendOf, windIn } from "./seite/pegel.js";
+import { exampleAt, GAUGES, briefly, readingOf, sensorsOf, shortly, SPAN, trendOf, windIn } from "./seite/pegel.js";
 import { box, cache } from "./zeigen.mjs";
 
 const { DEVICES, keyOf, measured, pegel } = gauge;
@@ -69,7 +69,7 @@ test("a sensor that hangs over the water says how much it rose, and how high it 
   const list = [[NOW - 5 * 60 * MINUTE, 139.2], [NOW - 70 * MINUTE, 138.4], [NOW - 40 * MINUTE, null], [NOW - MINUTE, 136.5]], said = () => readingOf("wehr", { wehr: list }, NOW), known = GAUGES.wehr.hangs;
   t.after(() => { GAUGES.wehr.hangs = known; });
   GAUGES.wehr.hangs = null;
-  assert.deepEqual([said().level, said().low, said().high, said().gaps, briefly(said())], [2.7, 0, 2.7, true, "+3 cm in 5 Stunden"]);
+  assert.deepEqual([said().level, said().low, said().high, said().gaps, briefly(said()), shortly(said())], [2.7, 0, 2.7, true, "+3 cm in 5 Stunden", "+3 cm"]);
   assert.equal(briefly(readingOf("wehr", { wehr: list.slice(-1) }, NOW)), "0 cm Änderung");
   assert.equal(briefly(readingOf("wehr", { wehr: [[NOW - 20 * 60 * MINUTE, null], [NOW - 60 * MINUTE, 136.5], [NOW, 136.8]] }, NOW)), "0 cm in 1 Stunde", "it counts from the first number, and there is no -0");
   assert.equal(readingOf("wehr", { wehr: [[NOW, null]] }, NOW), null); assert.equal(readingOf("wehr", {}, NOW), null);
@@ -164,7 +164,7 @@ test("the page counts rain by its tips and says how the wind blows", () => {
   assert.deepEqual([late.hour, late.day], [null, Math.round(50 * tip * 10) / 10]);
   // A counter that begins again after a new battery is no cloudburst, and one of the two may be silent.
   assert.equal(readingOf(id, { [rain]: [[at(-20), 1500], [at(-1), 3]] }, NOW).rain.day, 0);
-  assert.equal(briefly(readingOf(id, { ...lists, [rain]: [] }, NOW)), "7 km/h"); assert.equal(readingOf(id, {}, NOW), null);
+  assert.equal(briefly(readingOf(id, { ...lists, [rain]: [] }, NOW)), "7 km/h"); assert.equal(readingOf(id, {}, NOW), null); assert.equal(shortly(it), "7 km/h");
   assert.equal(readingOf(id, lists, at(180)).old, true);
 });
 
