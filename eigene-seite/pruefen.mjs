@@ -96,7 +96,7 @@
 // Pictures land in .cache/eigene-seite/bilder, twice as sharp with SCHARF=2. Without a graphics card, each run takes some minutes.
 // For a slow computer, SCHARF=0.5 draws a quarter of the pixels, and GEDULD=2 waits twice as long for everything.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -161,9 +161,11 @@ await page.addInitScript(() => {
 const drawn = (times) => page.evaluate((n) => new Promise((done) => { const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), times);
 /** Takes a picture of what shows. */
 const snap = async (options) => { const held = await page.evaluate(() => { const was = Boolean(window.poses); window.pose(true); return was; }); try { return await page.screenshot({ timeout: 120_000, ...options }); } finally { await page.evaluate((was) => window.pose(was), held); } };
+/** How long the map takes for a picture, and whether it still works out the light between the houses. That says why something is late on a slow computer. */
+const pace = async () => { const began = performance.now(); await drawn(3).catch(() => {}); return `The map takes ${((performance.now() - began) / 3000).toFixed(1)} s for each, light ${JSON.stringify(await page.evaluate(() => window.oelde?.depth()))}`; };
 const shot = async (name) => {
   // Nobody misses one of these pictures on a slow computer, and what the page should do is looked at without them.
-  await snap({ path: join(pictures, `${what}-${name}.png`) }).catch((error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}`); });
+  await snap({ path: join(pictures, `${what}-${name}.png`) }).catch(async (error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}. ${await pace()}`); });
   console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`);
 };
 const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(text); };
@@ -954,7 +956,9 @@ if (what === "anhalten") {
     await wait(3000);
     const now = await clocks(), after = await snap(), moves = { picture: !before.equals(after), buses: now[0] !== was[0], trains: now[1] !== was[1] };
     if (tries > 1 && Object.values(moves).some(Boolean)) return is(should, text, tries - 1);
-    expect(Object.values(moves).every((m) => m === should), `${text}: ${JSON.stringify(moves)}`);
+    // Whoever reads that something moves wants to see what.
+    if (!should && moves.picture) for (const [name, picture] of [["vorher", before], ["nachher", after]]) writeFileSync(join(pictures, `${what}-${name}.png`), picture);
+    if (!Object.values(moves).every((m) => m === should)) wrong.push(`${text}: ${JSON.stringify(moves)}. ${await pace()}`);
   };
   /** Presses the button under "Mehr", and puts the sheet away again. */
   const hold = async (should) => { await press("#t-mehr"); await press("#hold"); expect(await page.getAttribute("#hold", "aria-pressed") === String(should), `The button to hold everything still doesn't say ${should}`); await press("#close"); await wait(2000); };
@@ -2416,7 +2420,8 @@ if (what === "tiere") {
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
-  expect(!asked.length, `Something of the animals loads before anybody asks for it: ${asked}`);
+  // At night, the picture of the moon comes a few seconds after the map.
+  expect(!asked.some((f) => !f.startsWith("mond-")), `Something of the animals loads before anybody asks for it: ${asked}`);
   await theme("Tiere");
   await says("Hornisse", "With the theme on");
   await settled(cells.length);
