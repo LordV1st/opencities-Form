@@ -126,6 +126,7 @@ Was sich laufend ändert, holt nicht der Browser beim Anbieter, sondern ein klei
 3. **In `live/pegel.js`** in `DEVICES` eintragen, wie das Gerät bei TTN heißt, welches Feld aus `decoded_payload` zählt und in welcher Einheit. `hangs` ist für Sensoren, die von oben den Abstand zum Wasser messen. In `seite/pegel.js` steht unter derselben Kennung, wo der Sensor ist und wo sein Schild auf der Karte steht. **Die Angaben zum ersten Sensor sind angenommen,** bis eine echte Nachricht vorliegt.
 
 - **Was bleibt:** nur Uhrzeit und Zentimeter, einen Tag lang. Schweigt ein Sensor, verschwindet auch das nach sieben Tagen. Kennung, Empfänger und Standort aus der Nachricht legt das Programm nicht ab. Steht ein Sensor an einem Wohnhaus, verrät schon sein Ort etwas Privates. Dann vorher fragen.
+- **Zwei Wege auf der Karte:** Das Thema „Wasserstand“ zeigt ein Schild am Ufer und den Verlauf. Der Knopf „Sensoren“ unter „Ansicht“ zeigt jeden Sensor als blaues Zeichen mit seinem Wert, aus jeder Entfernung und neben jedem Thema. Beide nehmen ihre Werte aus `seite/sensoren.js`.
 - **Ältere Werte:** Nach zwei Stunden ohne Messung zeigt das Schild einen Strich statt einer Zahl.
 - **Grenzen im kostenlosen Tarif:** 1.000 neue Einträge am Tag, geteilt mit den Nachrichten der Besucher. Deshalb nimmt das Programm je Sensor höchstens alle 4,5 Minuten einen Wert, also bis zu 320 am Tag. Mehr als zwei Sensoren brauchen einen größeren Abstand (`APART`), und `pegel.test.mjs` rechnet nach.
 - **Immer 200:** Wer das Passwort kennt, bekommt auch bei unbrauchbaren Nachrichten keinen Fehler, weil TTN einen Webhook nach mehreren Fehlern eine Zeit lang abschaltet. Warum etwas fehlt, steht in der Antwort (`why`) und im Protokoll bei Cloudflare.
@@ -237,7 +238,7 @@ Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, d
 | `seite/wetter.js` | Macht aus den Messwerten von `live/wetter.js` das Wetter der Karte und die Wörter der Anzeige |
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt: oben der Regler für die Tageszeit, darunter die Messwerte |
 | `seite/warnung.js` | Wie lange eine Wetterwarnung gilt, in Worten, und welche Böen sie ankündigt |
-| `live/pegel.js`, `seite/pegel.js` | Nimmt die Messungen eigener Pegel an, und wo sie stehen und was ihre Werte in Worten heißen. Siehe „Pegel“ unter „Live-Daten“ |
+| `live/pegel.js`, `seite/pegel.js`, `seite/sensoren.js` | Nimmt die Messungen eigener Pegel an, und wo sie stehen und was ihre Werte in Worten heißen. Siehe „Pegel“ unter „Live-Daten“ |
 | `seite/warnstreifen.js` | Der Streifen unter der Karte und das Blatt mit dem Wortlaut der Warnungen. Ohne Warnung gibt es keinen Streifen |
 | `seite/foto.js` | Der Fotomodus: Rahmen über der Karte, Format, Licht, Auslöser und das fertige Bild. Er lädt erst, wenn ihn jemand öffnet |
 | `seite/tv.js`, `programm.js` | Der TV-Modus: Die Karte fliegt von selbst von Halt zu Halt. `programm.js` ist die Liste der Halte mit Blick, Dauer, Thema und Licht. Siehe „TV-Modus“ |

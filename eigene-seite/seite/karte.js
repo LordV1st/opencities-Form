@@ -9,6 +9,7 @@ import { SIGHTS } from "./ziele.js";
 import { search } from "./suche.js";
 import { answering, GROUPS, hearsOf, MENU, THEMES, fitting } from "./themen.js";
 import { mit } from "./themen/mit.js";
+import { sensors } from "./sensoren.js";
 import { busNow } from "./fahrten.js";
 import { warning } from "./warnstreifen.js";
 import { weather } from "./wetterknopf.js";
@@ -472,6 +473,26 @@ const nameStreets = async (on = !named) => {
   if (on) setTimeout(async () => { if (named && !(await city.streetNames()).shown.length) toast("Von hier aus ist kein Straßenname zu lesen. Näher heran und von oben erscheinen sie."); }, 1500);
 };
 $("names").onclick = () => nameStreets();
+/** Whether the signs of our own sensors stand over the map, with what they measure right now. They stay with every theme until someone takes them off. A page without gauges has no button for it. */
+let sensing = false;
+const showSensors = () => { city.readings(sensors.signs()); sheet.fresh("card"); };
+const senseMap = (on = !sensing) => {
+  if (!city) return;
+  sensing = on; $("sensors").setAttribute("aria-pressed", on); sheet.fresh("mehr");
+  if (!on) {
+    sensors.leave(showSensors); city.readings([]);
+    // Without the theme, nothing keeps the card of a sensor up to date any more.
+    const theme = sheet.page?.card && sheet.page.theme;
+    if (theme?.taps?.includes("onReading") && active !== theme) quiet();
+    return;
+  }
+  sensors.use(showSensors); showSensors();
+  setTimeout(async () => {
+    if ((await city.past())?.year) return sensing && toast("Auf alten Karten und Luftbildern stehen keine Sensordaten. Sie erscheinen, sobald die Zeitreise aus ist.");
+    if (sensing && !me && !city.readings().length) toast("Der Sensor liegt gerade neben dem Bild. Weiter weg ist er zu sehen, oder über „Themen“, „Wasserstand“.");
+  }, 1500);
+};
+if ($("sensors")) $("sensors").onclick = () => senseMap();
 MEHR.body = () => {
   const box = make("div", "", { className: "list" });
   const add = (name, line, press) => { const b = make("button", name, { onclick: press }); b.append(make("small", line)); box.append(b); return b; };
@@ -480,6 +501,7 @@ MEHR.body = () => {
   add("Ansicht teilen", "Ein Link zu genau diesem Blick", () => share()).id = "share";
   const signs = add("Straßennamen", "Liegen auf der Fahrbahn und folgen jeder Kurve", () => nameStreets());
   signs.id = "signs"; signs.setAttribute("aria-pressed", named);
+  if ($("sensors")) { const senses = add("Sensordaten", "Was eigene Sensoren gerade messen, auch von weit weg", () => senseMap()); senses.id = "senses"; senses.setAttribute("aria-pressed", sensing); }
   add("Foto machen", "Ausschnitt und Licht wählen, Bild sichern oder teilen", () => snap());
   add("TV-Modus", "Die Karte fliegt von selbst durch Oelde", () => watch());
   if (!calm) {
@@ -666,7 +688,7 @@ const write = async (house) => {
 const busy = () => fotos?.on || tv?.on || skies?.on || post?.on;
 
 // Search. It knows the themes, the sights and the kinds of places too, and not only names.
-const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Abend", "Nacht"], open: weather.open }, { name: "Sonnenstand", kind: "Licht", words: ["Sonne", "Sonnenbahn", "Sonnenverlauf", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Terrasse", "Himmelsrichtung"], open: sunlight }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), ...(warning.there ? [{ name: "Wetterwarnung", kind: "Jetzt", words: ["Unwetter", "Warnung", "Amtliche Warnung", "Sturm", "Sturmwarnung", "Gewitter", "Glatteis", "Glätte", "Hitzewarnung", "Deutscher Wetterdienst", "DWD"], open: warning.open }] : []), { name: "Straßennamen", kind: "Karte", words: ["Straßenname", "Straßenschilder", "Beschriftung"], open: () => nameStreets(true) }, { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, { name: "Rückmeldung und Fotos", kind: "Mehr", words: ["Fehler melden", "Feedback", "Kontakt", "E-Mail", "Hinweis", "Kritik", "Lob", "Idee", "Vorschlag", "Fotos einreichen", "Nachbauen", "Nachbau"], open: () => write() }, { name: "Hilfe", kind: "Mehr", words: ["Bedienung", "Anleitung"], open: () => $("help").showModal() }, ...PAGES.map(([name, , href]) => ({ name, kind: "Mehr", open: () => location.assign(href) })), ...(carried ? [{ name: "Standort zeigen", kind: "Karte", words: ["Mein Standort", "Wo bin ich", "Ortung", "GPS"], open: () => { if (!mine || (mine.at && !mine.follows)) $("here").click(); } }] : [])];
+const ENTRIES = [...entriesOf(THEMES), { name: "Tageszeit", kind: "Licht", words: ["Uhrzeit", "Abend", "Nacht"], open: weather.open }, { name: "Sonnenstand", kind: "Licht", words: ["Sonne", "Sonnenbahn", "Sonnenverlauf", "Sonnenaufgang", "Sonnenuntergang", "Schatten", "Terrasse", "Himmelsrichtung"], open: sunlight }, ...($("about-weather") ? [{ name: "Wetter", kind: "Jetzt", words: ["Wetterbericht", "Temperatur", "Regen", "Schnee"], open: weather.open }] : []), ...(warning.there ? [{ name: "Wetterwarnung", kind: "Jetzt", words: ["Unwetter", "Warnung", "Amtliche Warnung", "Sturm", "Sturmwarnung", "Gewitter", "Glatteis", "Glätte", "Hitzewarnung", "Deutscher Wetterdienst", "DWD"], open: warning.open }] : []), { name: "Straßennamen", kind: "Karte", words: ["Straßenname", "Straßenschilder", "Beschriftung"], open: () => nameStreets(true) }, ...($("sensors") ? [{ name: "Sensordaten", kind: "Karte", words: ["Messwerte", "Sensoren", "LoRaWAN", "The Things Network"], open: () => senseMap(true) }] : []), { name: "Foto machen", kind: "Karte", words: ["Fotomodus", "Kamera", "Bild", "Screenshot", "Bildschirmfoto"], open: snap }, { name: "TV-Modus", kind: "Karte", words: ["Fernseher", "Rundflug", "Vorführung", "Präsentation", "Diashow", "Film", "Bildschirm", "Automatisch"], open: watch }, { name: "Rückmeldung und Fotos", kind: "Mehr", words: ["Fehler melden", "Feedback", "Kontakt", "E-Mail", "Hinweis", "Kritik", "Lob", "Idee", "Vorschlag", "Fotos einreichen", "Nachbauen", "Nachbau"], open: () => write() }, { name: "Hilfe", kind: "Mehr", words: ["Bedienung", "Anleitung"], open: () => $("help").showModal() }, ...PAGES.map(([name, , href]) => ({ name, kind: "Mehr", open: () => location.assign(href) })), ...(carried ? [{ name: "Standort zeigen", kind: "Karte", words: ["Mein Standort", "Wo bin ich", "Ortung", "GPS"], open: () => { if (!mine || (mine.at && !mine.follows)) $("here").click(); } }] : [])];
 /** What the empty field offers, so that nobody has to guess which words it knows. */
 const OFFERS = OFFERED.map((id) => ENTRIES.find((entry) => (entry.theme ?? entry.list)?.id === id));
 let list = null, hits = [], at = -1, /** What the search finds inside a theme, such as a route, by the theme's id. */ inside = {}, /** What the open list answers. */ answered = null, /** Who wants a place from the search and nothing else, such as the form for letters. */ picks = null;

@@ -53,7 +53,7 @@
 //                                           their end. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs klima     the pillars on the market square, one for each year: the slider, a tap, the way to a pillar and a walk along them.
 //                                           GERAET=computer does it on a computer
-//   node eigene-seite/pruefen.mjs pegel     the sign of a gauge beside its stream: a message sent as The Things Network does, the page, the sign, the card, an old value,
+//   node eigene-seite/pruefen.mjs pegel     the sign of a gauge beside its stream: a message sent as The Things Network does, the button "Sensoren", the page, the sign, the card, an old value,
 //                                           none, no answer and a walk to the sign. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs muell     the tours of the dustcarts: the search, another district, a ride along, and one that is broken off. GERAET=computer
 //                                           does it on a computer
@@ -2887,6 +2887,34 @@ if (what === "pegel") {
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
   await wait(1500);
   expect(!asked.length, `The gauge loads before anybody asks for it: ${asked}`);
+  // The button puts signs over the map that show from far away, without a theme.
+  const signed = (there, during) => page.waitForFunction(([id, on]) => window.oelde.readings().includes(id) === on, [id, there], { timeout: 30_000 }).catch(() => wrong.push(`${during}, the sign of the sensor is ${there ? "not " : ""}on the map`)), signText = () => page.evaluate(() => [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith("Axtbach am Klipp Klapp"))?.textContent);
+  if (await page.evaluate(() => Boolean(document.querySelector("#look").getClientRects().length))) await press("#look");
+  await press("#sensors");
+  // From where the map opens, a phone doesn't show the spot, so the page says so.
+  if (device === "handy") await saysIn("#toast", "Sensor liegt gerade neben");
+  await page.waitForFunction(() => [...document.querySelectorAll("#city button")].some((b) => b.textContent === "43 cm"), null, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of 43 cm`));
+  expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The button doesn't say that it is on");
+  await wait(1500);
+  await shot(`${device}-schalter`);
+  const lookFrom = async (distance, rise) => { await page.evaluate(([at, distance, rise]) => window.oelde.setCamera({ at, facing: 0, distance, rise, lift: 0 }), [sign.at, distance, rise]); await arrived(); await wait(1500); };
+  await lookFrom(5000, 0.6);
+  await signed(true, "From 5 km away");
+  await shot(`${device}-fern`);
+  if (await page.evaluate(() => document.querySelector("#tools").classList.contains("open"))) await press("#look");
+  // A tap on it opens its card, and the card leads there.
+  const tapSign = () => page.evaluate(() => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith("Axtbach am Klipp Klapp")).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); });
+  await tapSign();
+  await says("Niedrigster", "After a tap on the sign from far away");
+  await shot(`${device}-fern-karte`);
+  await named("Heranzoomen");
+  await page.waitForFunction(() => window.oelde.gaze().goal.distance < 40, null, { timeout: 30_000 }).catch(() => wrong.push("The card of the sensor doesn't lead there"));
+  // Without the theme and the button, nothing would keep the card up to date, so it closes.
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Wasserstand ausschalten']")?.click()); await lookFrom(2000, 0.6);
+  await tapSign(); await says("Niedrigster", "After a tap without the theme");
+  await page.evaluate(() => document.querySelector("#sensors").click());
+  await signed(false, "After the button was pressed again");
+  expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#page").innerText))), "The card of the sensor stays open although nothing updates it any more");
   await theme("Wasserstand");
   await says("43 cm", "After the first message");
   expect(!/Beispiel/.test(await words()), "A real value is called an example");
@@ -2904,7 +2932,8 @@ if (what === "pegel") {
   await shot(device);
   // A finger on the line tells the value of another time.
   const reads = (test, during) => page.waitForFunction(([t, big]) => (document.querySelector("#page .curve strong").textContent === big) === t, [test, last], { timeout: 15_000 }).catch(async () => wrong.push(`${during} the page says ${JSON.stringify(await page.textContent("#page .curve figcaption"))}`));
-  await page.locator("#page .curve svg").hover();
+  // An answer comes every second here, much more often than on the real page, and one that arrives right then draws the line anew under the mouse.
+  for (let i = 0; i < 6; i++) { await page.locator("#page .curve svg").hover({ position: { x: 150 + i, y: 40 } }); if ((await page.textContent("#page .curve strong")) !== last) break; }
   await reads(false, "In the middle of the line");
   await shot(`${device}-linie`);
   await page.mouse.move(5, 5);
