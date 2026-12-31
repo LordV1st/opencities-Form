@@ -908,7 +908,7 @@ if (what === "falten") {
   };
   await page.goto(`${home}/#blick=51.8262,8.1437,60,700,0.9,5`);
   await page.waitForFunction(() => window.oelde?.buses() && !document.querySelector("#go").disabled, null, { timeout: 240_000 });
-  await shows("At first", 340, "#folds", "#menu", "#sheet"); await overlaps("At first");
+  await shows("At first", 340, "#folds", "#menu", "#sheet"); await overlaps("At first"); await wait(1500); await shot("ganz");
   // A list that people opened waits while the menu is a strip, and comes back with it.
   await press("#t-themen");
   await press("#narrow");
@@ -924,6 +924,14 @@ if (what === "falten") {
   await theme("Busse und Bahn"); await wait(1500); await overlaps("With a theme"); await shot("schmal-thema");
   await press("#narrow"); await shows("Whole again", 340, "#folds", "#menu", "#sheet");
   expect(await title() === "Busse und Bahn" && await name() === "Menü verkleinern", `Whole again, the menu shows "${await title()}", and its button is called "${await name()}"`);
+  // Whatever frees the map leaves that page waiting: a street from the search, the photo mode and a tap on the map.
+  await press("#narrow"); await page.click("#chips .on button"); await shows("With the page of the theme", 92, "#folds", "#menu", "#sheet");
+  await page.mouse.click(900, 420); await page.waitForFunction(() => document.querySelector("#sheet").hidden || document.querySelector("#sheet").matches(".card"), null, { timeout: 30_000 }).catch(() => wrong.push("A tap on the map leaves the page of the theme over it"));
+  await page.evaluate(() => { if (!document.querySelector("#sheet").hidden) document.querySelector("#close").click(); });
+  await press("#narrow"); await press("#t-themen"); await theme("Busse und Bahn"); await press("#narrow");
+  await page.fill("#q", "Lange Straße"); await page.waitForSelector("#hits li"); await wait(300); await page.keyboard.press("Enter"); await wait(500); await shows("After the search for a street", 92, "#folds", "#menu");
+  await press("#photos"); await page.waitForFunction(() => document.body.classList.contains("shoots")); await press("#ready"); await shows("After a photo with a theme", 92, "#folds", "#menu");
+  await press("#narrow"); expect(await title() === "Busse und Bahn", `After a street and a photo, the menu comes back with "${await title()}"`);
   // Folded away, only the button on the map is left. The theme stays on.
   await press("#fold"); await shows("Folded away", 0, "#unfold"); await overlaps("Folded away");
   expect(await on() === "unfold" && (await seen("#chips .on")).length, `Folded away, the keyboard is on "${await on()}", or the theme is gone`);
@@ -946,7 +954,9 @@ if (what === "falten") {
   expect(await on() === "walk", `On foot the arrow keys go to "${await on()}"`);
   await wait(500); await shot("zu-gehen");
   await press("#unfold"); await shows("On foot with the strip again", 92, "#folds", "#ways");
-  await press("#away"); await wait(500); await shows("Back on the map", 92, "#folds", "#menu");
+  await press("#fold"); await press("#away"); await wait(500); await shows("Back on the map", 0, "#unfold");
+  expect(await on() === "unfold", `Back on the map, the keyboard is on "${await on()}"`);
+  await press("#unfold"); await shows("Back on the map with the strip", 92, "#folds", "#menu");
   // Smaller windows have no room for a menu that folds, and the page is as ever there. It is a strip again afterwards.
   await page.setViewportSize({ width: 900, height: 600 }); await wait(500); await overlaps("In a small window");
   await press("#t-themen"); await wait(300); await overlaps("In a small window with the themes"); await shot("klein");

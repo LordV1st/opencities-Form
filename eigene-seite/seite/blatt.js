@@ -140,6 +140,8 @@ const stand = () => {
   stood = now;
   draw();
 };
+/** Takes the sheet off the map. A card goes, and the other pages wait out of sight. */
+const rests = () => { const free = swap(stack.filter((page) => !page.card)); out = stood = false; draw(); free(); };
 /** Remembers how far people have read the page on the screen. After `base` the last one may not be on it yet, and keeps its own place. */
 const keep = () => { const page = stack.at(-1); if (page && page === drawn && !$("sheet").hidden) page.scroll = $("page").scrollTop; };
 
@@ -167,8 +169,8 @@ export const sheet = {
   base(page) { if (stack[0] === page) return; const free = swap([page]); free(); },
   back() { if (stack.length < 2) return; const free = swap(stack.slice(0, -1)); draw(true); free(); },
   close() { const free = swap([]); out = false; draw(); free(); },
-  /** Closes it only where it lies over the map, so that nothing hides what comes there. */
-  clear() { if (!beside()) sheet.close(); },
+  /** Puts it away only where it lies over the map, so that nothing hides what comes there. Its pages come back with a menu that is folded. */
+  clear() { if (beside()) return; if (wide.matches) { keep(); rests(); } else sheet.close(); },
   /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
   drop() {
     if (!stack.some((p) => p.card)) return;
@@ -180,12 +182,10 @@ export const sheet = {
   },
   /** Takes a page out, wherever it is. */
   remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (!stack.length) out = false; draw(); },
-  /** The menu folds or opens again, once the page has `changed` for that. Folded, the map is free: a card goes, and the other pages wait out of sight until the menu is back. */
+  /** The menu folds or opens again, once the page has `changed` for that. Folded, the map is free, and the menu brings its pages back. */
   fold(change) {
     keep(); change();
-    if (beside()) return stand();
-    const free = swap(stack.filter((page) => !page.card));
-    out = stood = false; draw(); free();
+    if (beside()) stand(); else rests();
   },
   /** On a phone: leaves only the first lines of the open page, so that the map has room for what it is about. People pull it up again. */
   lower() { const { page } = sheet; if (!page || wide.matches) return; settle(page, { low: true, tall: false }); if ($("page").contains(document.activeElement)) $("title").focus({ preventScroll: true }); },

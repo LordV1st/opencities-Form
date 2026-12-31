@@ -1,7 +1,7 @@
 // The page around the map: search, places, themes, hints, walking and sharing. It keeps nothing on the visitor's device and
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
-import { $, about, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, lazy, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
+import { $, about, badge, beyondOf, farOf, focusOn, heldDown, hostOf, icon, inWords, lazy, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
 import { bars, beside, buttons, details, gauge, items, legend as legendOf, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS, OFFERED } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
@@ -595,8 +595,8 @@ const touch = { down: new Set(), most: 0, /** This one took a find in the shaft 
 $("city").addEventListener("pointerdown", (e) => { if (e.target.tagName !== "CANVAS") return; if (!touch.down.size) Object.assign(touch, { most: 0, held: false, x: e.clientX, y: e.clientY, angle: city?.gaze().goal.angle }); touch.down.add(e.pointerId); touch.most = Math.max(touch.most, touch.down.size); });
 $("city").addEventListener("pointermove", (e) => { if (touch.most === 1 && touch.down.has(e.pointerId) && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10 && !city?.gesture) letGo(); });
 for (const name of ["pointerup", "pointercancel"]) $("city").addEventListener(name, (e) => { if (touch.down.delete(e.pointerId) && touch.most > 1 && !touch.down.size && mine?.follows && Math.abs(city.gaze().goal.angle - touch.angle) > 0.35) letGo(); });
-// A tap on the map frees it on a phone, unless it opened a card or a window. A theme stays on, and its button below the search opens its page again.
-const onTap = async () => { const { page } = sheet, mine = answer; if (touch.held || wide.matches || !page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); };
+// A tap on the map frees it on a phone, or beside a folded menu, unless it opened a card or a window. A theme stays on, and its button below the search opens its page again.
+const onTap = async () => { const { page } = sheet, mine = answer; if (touch.held || beside() || !page || page.card) return; await mine?.catch(() => {}); if (mine === answer && sheet.page === page) sheet.close(); };
 $("city").addEventListener("pointerdown", taken);
 $("city").addEventListener("wheel", taken, { passive: true });
 $("city").addEventListener("keydown", (e) => { if (/^Arrow|^[+=-]$/.test(e.key)) taken(); if (/^Arrow/.test(e.key)) letGo(); });
@@ -634,7 +634,7 @@ const snap = async () => {
   // Whoever looks through the phone while they walk keeps that view, and turns it with a finger from now on.
   const through = Boolean(stroll?.on);
   if (through) { me.eyes(true); stroll.stop(); }
-  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && beside()) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), ...toMenu()] });
+  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && wide.matches) { reopen(active); sheet.clear(); } expected(); }, rest: () => [$("snap"), $("look"), ...toMenu()] });
 };
 $("photos").onclick = $("snap").onclick = snap;
 
@@ -881,7 +881,7 @@ const setOut = async (spot, way = "walk") => {
   $("go").disabled = $("here").disabled = $("photos").disabled = false;
 };
 $("go").onclick = () => setOut();
-const leave = () => { stroll?.stop(); me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); $("go").focus({ preventScroll: true }); };
+const leave = () => { stroll?.stop(); me = null; reads = false; document.body.classList.remove("before"); clearInterval(reader); guide.stop(); city.leave(); roaming(false); showChips(); mark(-1); hint(); focusOn([$("go"), $("unfold")]); };
 $("away").onclick = leave;
 const pressWay = (way) => [...$("ways").children].forEach((b) => {
   const now = b.dataset.way === way;
