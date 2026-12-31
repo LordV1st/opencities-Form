@@ -659,9 +659,7 @@ def joined(name, p):
     parts, (hip, knee, ankle) = {kind: o for o, kind, _ in made}, (joints[k][2] for k in ("thigh_l", "calf_l", "foot_l"))
     suits = {kind: pictures[n][2] for _, kind, n in made}
     narrow = {kind for kind, suit in suits.items() if suit in NARROW}
-    # A coat wasn't made to lie over the shirt or the trousers of another suit.
-    mixed = [kind for kind in ("shirt", "trousers") if "coat" in suits and suits.get(kind, suits["coat"]) != suits["coat"]]
-    if "shirt" in mixed:
+    if "coat" in suits and suits.get("shirt", suits["coat"]) != suits["coat"]:
         # The sleeves of the coat shall not fall onto those of the shirt.
         less(parts["shirt"], [abs(f.center.x) < joints["upperarm_l"][0] for f in parts["shirt"].data.polygons])
     if "short" in p:
@@ -683,12 +681,6 @@ def joined(name, p):
         loosen([o for o, kind, _ in made if kind != "hair"], whole, joints)
     bpy.data.objects.remove(whole)
     p["folds"] = drape(made, joints, suits.get("coat") in BUTTONED, "short" in p, narrow)
-    if mixed:
-        # In the simpler shapes, what a coat covers would come through it. Some of it stays along the edge, for the steps.
-        coat = tree_in(parts["coat"])
-        for o in (parts[kind] for kind in mixed):
-            shows = cKDTree([v.co for v in o.data.vertices if not coat.ray_cast(v.co, v.normal, .08)[0]])
-            less(o, shows.query([f.center for f in o.data.polygons])[0] < .045)
     todo = []
     for f, kind, n in made:
         kinds = bare if f == body else [kind] * len(f.data.polygons)
@@ -732,6 +724,24 @@ def faces_of(o):
     me.loop_triangles.foreach_get("material_index", slot)
     names = [m.name.split(".")[0].split("|") for m in me.materials]
     return np.array([k for _, k in names])[slot], np.array([int(n) for n, _ in names])[slot]
+
+
+def tucked(o):
+    """Takes away skin and trousers below a shirt, and all of it below a coat, because they come through it in the simpler shapes. Some of it stays along the edge, for the steps, and goes in."""
+    v, (tri, _), (kinds, _) = corners(o), triangles(o), faces_of(o)
+    normals, stays = np.array([c.normal for c in o.data.vertices]), np.ones(len(tri), bool)
+    # The corners of a large face can all lie below, and its middle not.
+    parts = np.concatenate([np.eye(3), (1 - np.eye(3)) / 2, np.full((1, 3), 1 / 3)])
+    for kind, over, near in ("skin", ("shirt", "coat", "trousers"), .03), ("trousers", ("shirt", "coat"), .08), ("shirt", ("coat",), .08):
+        cover, own = tree_of(v, tri[np.isin(kinds, over)]), kinds == kind
+        spots, out = (np.einsum("ij,fjk->fik", parts, x[tri[own]]).reshape(-1, 3) for x in (v, normals))
+        shows = np.array([cover.ray_cast(Vector(s), Vector(n), near)[0] is None for s, n in zip(spots, out)], bool)
+        if shows.any() and not shows.all():
+            far = cKDTree(spots[shows])
+            stays[own] = (far.query(spots)[0].reshape(-1, len(parts)) < .045).any(1)
+            for i in np.unique(tri[own]):
+                o.data.vertices[i].co -= Vector(normals[i]) * min(far.query(v[i])[0] * .4, .015)
+    less(o, stays)
 
 
 def outward(v, tri):
@@ -783,6 +793,7 @@ def make(name):
     Image.fromarray((np.clip(sheet[::-1], 0, 1) * 255).round().astype(np.uint8)).save(ROOT / "made" / f"{name}.png", compress_level=1)
     scale = p["tall"] / p["raw"]
     shapes = [shape_of(whole, scale)]
+    tucked(whole)
     for k, faces in enumerate(p["faces"][1:]):
         # Whoever is only seen in the last one has a head of a few pixels, and needs the faces for the clothes.
         shapes.append(shape_of(thin(whole, faces, None if k else p["middle"]), scale))
