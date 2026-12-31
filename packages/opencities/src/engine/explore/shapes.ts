@@ -4,19 +4,20 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 /** A color as the city's own pictures have it, so nothing comes out washed. */
 export const paint = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
 
+/** Gives a whole shape one color. */
+export function colored(g: THREE.BufferGeometry, hex: number) {
+  const flat = g.index ? g.toNonIndexed() : g, c = paint(hex), n = flat.attributes.position.count, colors = new Float32Array(n * 3);
+  if (flat !== g) g.dispose();
+  flat.deleteAttribute("uv");
+  for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+  return flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+}
+
 /** Collects simple shapes, each in one color, and joins them into one mesh. */
 export function shapesOf() {
   const parts: THREE.BufferGeometry[] = [];
   return {
-    add(g: THREE.BufferGeometry, hex: number) {
-      const flat = g.index ? g.toNonIndexed() : g, c = paint(hex), n = flat.attributes.position.count, colors = new Float32Array(n * 3);
-      if (flat !== g) g.dispose();
-      flat.deleteAttribute("uv");
-      for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
-      flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      parts.push(flat);
-      return flat;
-    },
+    add(g: THREE.BufferGeometry, hex: number) { const flat = colored(g, hex); parts.push(flat); return flat; },
     /** The joined shape. `order` is when it is drawn: 10 for something to ride, 12 for something worn. */
     mesh(order: number, more: THREE.MeshLambertMaterialParameters = {}) {
       const shape = mergeGeometries(parts), solid = new THREE.Mesh(shape, new THREE.MeshLambertMaterial({ vertexColors: true, ...more }));

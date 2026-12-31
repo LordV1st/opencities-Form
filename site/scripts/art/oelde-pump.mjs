@@ -9,8 +9,9 @@ const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math;
 // Colors in typical daylight.
 const TAR = [102, 102, 102], PAINTS = { w: "#d9cba4", b: "#3b8ac6", r: "#93483d" };
 /** The paving between the asphalt, the shelter and the two paths. No grass grows there. */
-const APRON = [[126.2, 34.8], [127.1, 34.95], [128.2, 35.5], [131, 37.45], [133.5, 39.3], [135.5, 40.8], [138.1, 42.7], [137.3, 44.3], [134.95, 44.25], [128.2, 41.1], [126.6, 44.3], [125.6, 42.6], [123.6, 44.2], [121.2, 41.9]];
-const NO_GRASS = [[126.25, 34.8], [121, 41.8], [123, 46], [141.5, 47], [140.6, 44], [138.95, 42.75], [138.1, 42.6], [135.5, 40.7], [133.5, 39.2], [131, 37.35], [128.2, 35.4], [127.1, 34.85]];
+export const APRON = [[126.2, 34.8], [127.1, 34.95], [128.2, 35.5], [131, 37.45], [133.5, 39.3], [135.5, 40.8], [138.1, 42.7], [137.3, 44.3], [134.95, 44.25], [128.2, 41.1], [126.6, 44.3], [125.6, 42.6], [123.6, 44.2], [121.2, 41.9]];
+/** Where the map's own ground is seen beside it. */
+export const NO_GRASS = [[126.25, 34.8], [121, 41.8], [123, 46], [141.5, 47], [140.6, 44], [138.95, 42.75], [138.1, 42.6], [135.5, 40.7], [133.5, 39.2], [131, 37.35], [128.2, 35.4], [127.1, 34.85]];
 
 const hex = (c) => `#${c.map((v) => max(0, min(255, round(v / 3) * 3)).toString(16).padStart(2, "0")).join("")}`;
 /** Asphalt: fine stones in tar. Nearly white, so that the color of each spot shows. */
@@ -57,13 +58,16 @@ function* dashes(at, wide, long, gap, bend) {
   }
 }
 
+/** The height of the grass around the outside, which sinks from the edge of the asphalt into the map's own ground. `up` is the measured height. */
+export const turfAt = (up, x, y) => { const t = min(1, edgeOf(PUMP.asphalt, [x, y]) / 1.4); return up(x, y) * (1 - t) + (ground(x, y) + 0.055) * t; };
+
 /** Draws the track. `phone` draws it with a quarter of the triangles. Taking corners away afterwards would tear the lines, because they lie only a centimeter above the asphalt. */
 export function track(m, { pic, P, level, phone }) {
   const g = PUMP.ground, up = phone ? COARSE.heights : heights, fine = phone ? COARSE.step : g.step, close = { up, fine, from: [g.x, g.y], smooth: 0.2 }, grown = { ...close, fine: g.step * 2 };
-  // Grass in the islands, and around the outside, where it sinks into the map's own ground.
+  // Grass in the islands, and around the outside, as `turfAt` says.
   const turf = { ...grown, size: 2.4, turn: 17, tint: lawn }, green = pic(P.turf, "#7a8e62");
   for (const r of PUMP.islands) m.lay(green, r, -0.012, turf);
-  const outer = PUMP.asphalt, sink = (x, y) => { const t = min(1, edgeOf(outer, [x, y]) / 1.4); return up(x, y) * (1 - t) + (ground(x, y) + 0.055) * t; };
+  const outer = PUMP.asphalt, sink = (x, y) => turfAt(up, x, y);
   for (const piece of strip(outer, PUMP.around)) if (!inside(NO_GRASS, middle(piece))) m.lay(green, piece, -0.012, { ...turf, up: sink, smooth: 0.4 });
   // The asphalt itself, a little thicker than the grass beside it.
   m.lay(pic(P.asphalt, "#66686b"), outer, 0.02, { ...close, holes: PUMP.islands, size: 1.7, turn: 31, tint: tar });

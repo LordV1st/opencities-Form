@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
-const MANY = 1600, LIFE = 0.75;
+const LIFE = 0.75;
 
-/** White puffs of compressed air. They stay where they were let out, and spread when they meet the ground. `color` makes them something else, such as sparkles, which also keep their color after dark. */
-export function jetsOf(renderer: THREE.WebGLRenderer, night: THREE.IUniform, color?: [number, number, number]) {
+/** White puffs of compressed air. They stay where they were let out, and spread when they meet the ground. `color` makes them something else, such as sparkles, which also keep their color after dark. `MANY` is how many can be there at once. */
+export function jetsOf(renderer: THREE.WebGLRenderer, night: THREE.IUniform, color?: [number, number, number], MANY = 1600) {
   const at = new Float32Array(MANY * 3), age = new Float32Array(MANY).fill(9), size = new Float32Array(MANY), move = new Float32Array(MANY * 3), g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(at, 3)); g.setAttribute("aAge", new THREE.BufferAttribute(age, 1)); g.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
   const material = new THREE.ShaderMaterial({

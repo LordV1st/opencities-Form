@@ -5,6 +5,7 @@ import { balloonsOf } from "./balloons.ts";
 import { birdOf } from "./bird.ts";
 import { broomOf } from "./broom.ts";
 import { cloudOf } from "./cloud.ts";
+import { remoteOf } from "./remote.ts";
 
 /** `up` goes from 0 on the ground to 1 in the air, and `pace` from 0 standing to 1 running. */
 export type Moving = { up: number; pace: number };
@@ -24,6 +25,6 @@ export type Gear = {
   trail?: { color: [number, number, number]; big: number; fast: number; many: number };
 };
 
-const MAKERS: Record<Worn, (body: THREE.Object3D) => Gear> = { jetpack: jetpackOf, balloons: balloonsOf, bird: birdOf, broom: broomOf, cloud: cloudOf };
+const MAKERS: Record<Worn, (body: THREE.Object3D) => Gear> = { jetpack: jetpackOf, balloons: balloonsOf, bird: birdOf, broom: broomOf, cloud: cloudOf, rc: remoteOf };
 /** Call it while the body still rests as it was loaded. */
 export const gearOf = (name: Worn, body: THREE.Object3D): Gear => MAKERS[name](body);

@@ -54,6 +54,22 @@ function surroundings(renderer: THREE.WebGLRenderer, light: Light) {
   return map;
 }
 
+/** What paint and glass reflect, made again whenever the light has changed. */
+export function reflectionsOf(renderer: THREE.WebGLRenderer, light: Light) {
+  const look = () => light.uMid.value.getHexString() + light.uDisc.value.x.toFixed(1);
+  let map = surroundings(renderer, light), seen = look(), since = 0;
+  return {
+    get map() { return map; },
+    step(dt: number, materials: Iterable<THREE.Material>) {
+      since += dt;
+      if (since <= 0.6 || look() === seen) return;
+      since = 0; seen = look(); map.dispose(); map = surroundings(renderer, light);
+      for (const m of materials) if ("envMap" in m && m.envMap) m.envMap = map;
+    },
+    dispose() { map.dispose(); },
+  };
+}
+
 type Parts = Map<string, THREE.BufferGeometry>;
 /** Where the four people sit, in meters from the middle of the car on the road: the one who drives, the one beside them, and two behind. */
 const SEATS: [number, number, number][] = [[0.36, -0.24, -0.14], [-0.36, -0.24, -0.14], [0.27, -0.2, -1.02], [-0.27, -0.2, -1.02]];
@@ -112,10 +128,9 @@ const UNDER = [[-0.72, 0.95], [0.72, 0.95], [-0.72, -1.85], [0.72, -1.85]], BACK
 /** The car, with jets of compressed air that lift it off the road. */
 export async function loadCar(url: string, renderer: THREE.WebGLRenderer, light: Light, color = "#a5160f", /** Brings its own light, for a place without `lampOf`. */ lit = true) {
   const parts = await loadParts(url);
-  let env = surroundings(renderer, light), seen = "", since = 0, spin = 0, left = 0, lean = 0, nose = 0, dip = 0, burst = 0, was = 0;
-  const look = () => light.uMid.value.getHexString() + light.uDisc.value.x.toFixed(1);
-  seen = look();
-  const { root, wheels, tail, materials } = coupe(parts, env, color), group = new THREE.Group(), pivot = new THREE.Group(), jets = jetsOf(renderer, light.uNight);
+  const env = reflectionsOf(renderer, light);
+  let spin = 0, left = 0, lean = 0, nose = 0, dip = 0, burst = 0, was = 0;
+  const { root, wheels, tail, materials } = coupe(parts, env.map, color), group = new THREE.Group(), pivot = new THREE.Group(), jets = jetsOf(renderer, light.uNight);
   // Rolls turn around the middle of the car, not its wheels.
   pivot.position.y = 0.62; root.position.y = -0.62; pivot.rotation.order = "YXZ";
   pivot.add(root);
@@ -163,8 +178,7 @@ export async function loadCar(url: string, renderer: THREE.WebGLRenderer, light:
       if (boost) for (const nx of BACK) for (let i = 0; i < 4; i++) blow(nx, 0.38, -2.35, 0, 0, -1, 0.6);
       jets.step(dt, group.position, high);
       // New reflections when the light has changed.
-      since += dt;
-      if (since > 0.6 && look() !== seen) { since = 0; seen = look(); const old = env; env = surroundings(renderer, light); for (const m of materials) if ("envMap" in m && m.envMap) m.envMap = env; old.dispose(); }
+      env.step(dt, materials);
       if (lamp) { lamp.step(true); lamp.group.rotation.y = -heading; }
     },
     dispose() {

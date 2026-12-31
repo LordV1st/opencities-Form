@@ -273,5 +273,11 @@ test("nonsense finds nothing", () => {
 test("the viewer knows every way to get around that the page offers", () => {
   const ways = readFileSync(new URL("./seite/karte.js", import.meta.url), "utf8").match(/^const WAYS = (.+);$/m)[1], names = JSON.parse(ways).map(([way]) => way);
   assert.ok(names.length > 1);
-  for (const way of names) assert.ok(way === "walk" || isRide(way) || isGear(way), way);
+  for (const way of names) assert.ok(way === "walk" || way === "rc" || isRide(way) || isGear(way), way);
+});
+
+test("the small car starts where its place is, and looks somewhere", () => {
+  const some = all.filter((p) => p.drive), far = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 0.618) * 111320;
+  assert.ok(some.some((p) => p.name === "Pumptrack Oelde"));
+  for (const { name, lat, lon, drive: { walk, at } } of some) assert.ok(far(walk, [lat, lon]) < 60 && far(walk, at) > 2 && far(walk, at) < 100, name);
 });

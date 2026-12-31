@@ -16,7 +16,7 @@ export const isSight = (p) => SEEN.has((p.plain ??= plain(p.name)));
 const TOWNS = { Stadt: 3500, Ort: 2000 };
 const apart = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180)) * 111320;
 
-/** Every place with its `town`, and with a `label` that says all that it is, on which `street` if several have its name, and in which village. `what` says the same with its address, for its card. Those whose last day, `until`, was before `day` are gone. */
+/** Every place with its `town`, and with a `label` that says all that it is, on which `street` if several have its name, and in which village. `what` says the same with its address, for its card. Where people can drive a small car, `drive` says from where, `walk`, and which way, toward `at`. Those whose last day, `until`, was before `day` are gone. */
 export function placesOf(orte, day = dayOf(Date.now())) {
   const all = orte.map(([name, kind, lat, lon, far, more]) => ({ name, kind, lat, lon, far, ...more })).filter((p) => !p.until || p.until >= day), towns = all.filter((p) => TOWNS[p.kind]);
   for (const p of all) {
