@@ -61,3 +61,15 @@ export function underLeaves(aim: Spot, yaw: number, down: number, far: number, c
   } while (free < far && duck < MOST);
   return best;
 }
+
+/** The fastest that the camera comes closer because of leaves, in meters per second. */
+const CALM = 9;
+
+/**
+ * How far away the camera is `dt` seconds later, on its way to `room`. It comes in quickly for `walls`, so that they never fill the view, and goes out slowly.
+ * For leaves and what stands under them it comes gently: someone who runs out of a crown would see a jump, and leaves in front of them for a moment bother less.
+ */
+export function easeTo(away: number, room: number, walls: number, dt: number) {
+  const wall = away > walls ? (away - walls) * Math.min(1, dt * 30) : 0, leaves = away > room ? Math.min(CALM * dt, (away - room) * Math.min(1, dt * 8)) : 0;
+  return away > room ? away - Math.max(wall, leaves) : away + (room - away) * Math.min(1, dt * 3);
+}

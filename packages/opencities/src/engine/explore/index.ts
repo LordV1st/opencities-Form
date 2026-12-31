@@ -22,7 +22,7 @@ import { driveOf } from "./drive.ts";
 import { airPace, footOf, footPace, keyShare, LEAST, MOST, soft, STRAIGHT } from "./gait.ts";
 import { ceilingOf, diveOf, FALL, hoverOf, launch, liftOf } from "./jump.ts";
 import { backOf } from "../closer.ts";
-import { clearSight, underLeaves } from "./sight.ts";
+import { clearSight, easeTo, underLeaves } from "./sight.ts";
 import { postsOf } from "./posts.ts";
 import { FLYING, heldFor, ON_FOOT, rushOf, gearOf } from "./rush.ts";
 import type { Rc } from "./rc/index.ts";
@@ -127,8 +127,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   };
   /** What the camera has to stay over: the ground, and the floors and roofs at the height of `from`. */
   const under = (from: THREE.Vector3) => (x: number, z: number) => Math.max(world.floor(x, from.y, z), city.surface(x, z));
-  /** Where the camera behind someone on foot sees them, with neither walls nor leaves in between. */
-  const behind = (from: THREE.Vector3, way: number, down: number, far: number) => underLeaves(from, way, down, roomBehind(from, backOf({ angle: way, rise: down }), far), things.crowns(from, far), under(from));
+  /** Where the camera behind someone on foot sees them, with neither walls nor leaves in between, and how far it could go back if there were only the walls. */
+  const behind = (from: THREE.Vector3, way: number, down: number, far: number) => { const walls = roomBehind(from, backOf({ angle: way, rise: down }), far); return { ...underLeaves(from, way, down, walls, things.crowns(from, far), under(from)), walls }; };
   /** Whether someone on foot who looks `way` can be seen. With a wall or a tree right behind them, the camera would be too close. */
   const shows = (way: number) => own || behind(at.clone().setY(at.y + EYES), way, LEVEL, BACK).far > SEEN;
   /** Puts the person beside the nearest street or on the nearest bridge, never inside a building. */
@@ -721,10 +721,11 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const leaves = sitting || rc || soaring ? null : behind(aim, yaw, usual, far);
       duck += ((leaves?.duck ?? 0) - duck) * Math.min(1, dt * 6);
       const ducks = duck > 0.01, back = backOf({ angle: yaw, rise: usual - duck });
-      let room = Math.min(leaves?.far ?? far, !leaves || ducks ? roomBehind(aim, back, far) : far);
+      let walls = !leaves || ducks ? roomBehind(aim, back, far) : leaves.walls;
       // The view of someone on foot is high enough to look over most hedges, unless it ducks. Behind the small car, one would fill the picture.
       const least = rc?.closest ?? 0;
-      if (least || ducks) room = things.behind(aim, back, room);
+      if (least) walls = things.behind(aim, back, walls);
+      let room = Math.min(walls, leaves?.far ?? far, ducks ? things.behind(aim, back, walls) : far);
       // The camera stops at the inside of a tunnel wall unless the ray goes out a portal.
       const tunnel = tunnels.length ? tunnelAt(tunnels, aim.x, aim.y, aim.z, 0) : null;
       if (tunnel) {
@@ -734,13 +735,12 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
           const along = tunnel.along + distance * (back.x * tunnel.dx + back.z * tunnel.dz);
           if (distance >= 0 && along >= 0 && along <= tunnel.length) {
             const inside = Math.max(0.05, distance - 0.35);
-            room = Math.min(room, inside);
+            room = Math.min(room, inside); walls = Math.min(walls, inside);
             away = Math.min(away, inside);
           }
         }
       }
-      // In quickly, so a wall never fills the view, and out slowly.
-      away += (room - away) * Math.min(1, dt * (room < away ? 30 : 3));
+      away = easeTo(away, room, walls, dt);
       // With no room behind, the person would fill the view.
       avatar.group.visible = rc ? Math.hypot(at.x + back.x * away - rc.stands.at.x, at.z + back.z * away - rc.stands.at.z) > 0.7 : (!driving || Boolean(car?.seat)) && away > SEEN;
       if (car) car.group.visible = driving && away > (drive.cycling ? 1.5 : 3);
