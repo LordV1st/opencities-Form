@@ -16,7 +16,7 @@ import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Daylight, Sun } from "./light.ts";
-import { AMONG, climbed, HIGHEST, LOWEST, type Pane, standAt, steady, windowOf } from "./pane.ts";
+import { AMONG, climbed, HIGHEST, LOWEST, type Pane, seatOf, standAt, steady, windowOf } from "./pane.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
@@ -1082,13 +1082,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   };
   /** Keep the city in view even after the aircraft passes it. Turning only moves the eye's direction. */
   const windowSeat = (seat: Cabin) => {
-    if (!planes?.eye(seat.id, camera.position)) return;
+    const eye = camera.position;
+    if (!planes?.eye(seat.id, eye)) return;
     look.set(0, groundAt(0, 0), 0);
-    const distance = camera.position.distanceTo(look);
-    seat.over = camera.position.y - look.y;
-    camera.lookAt(look);
-    camera.rotateY(seat.yaw);
-    camera.rotateX(seat.pitch);
+    const distance = eye.distanceTo(look), { turn, pitch } = seatOf(eye, look, seat.yaw, seat.pitch);
+    seat.over = eye.y - look.y;
+    seat.pitch = pitch;
+    camera.quaternion.copy(turn);
     camera.near = Math.max(1, distance / 1000);
     camera.far = Math.max(60_000, distance + 25_000);
     camera.updateProjectionMatrix();
@@ -2081,7 +2081,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
      * The eye is a little over the roofs, so that no house or tree of the map hides what people see, or `high` meters over the ground, and `by`
      * times as high for whoever goes up or down. It gives where the eye is, in meters as `planeStatus()` counts them, how many of them it is `over`
      * the ground, the `high` to ask for next, and whether that is the `lowest` or the `highest` there is, or null when all of that doesn't work right now.
-     * An aircraft id instead puts the eye at its real height, looking at the center of the map with yaw and pitch offsets in radians.
+     * An aircraft id instead puts the eye at its real height, looking at the center of the map with yaw and pitch offsets in radians. It gives the `pitch` that was possible.
      * With null, the map comes back over the same spot, from as far away as before.
      */
     outlook(next: (Pane & { at: [lat: number, lon: number]; high?: number; by?: number }) | { id: string; yaw: number; pitch: number } | null) {
@@ -2113,7 +2113,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (first) { letGo(); follows = false; planes.jump(true); resize(); }
         windowSeat(outlook);
         wake();
-        return { x: camera.position.x, y: camera.position.y, z: camera.position.z, over: outlook.over };
+        return { x: camera.position.x, y: camera.position.y, z: camera.position.z, over: outlook.over, pitch: outlook.pitch };
       }
       if (outlook && "id" in outlook) return null;
       const [x, z] = spotOf(next.at), { turn } = windowOf(next), high = climbed(next.high ?? OVER, next.by, outlook?.over), squares = streaming ? held.size : here.length, first = !outlook;

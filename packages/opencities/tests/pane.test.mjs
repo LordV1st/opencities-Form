@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { AMONG, climbed, HIGHEST, LOWEST, standAt, windowOf } from "../src/engine/pane.ts";
+import { AMONG, climbed, HIGHEST, LOWEST, seatOf, standAt, windowOf } from "../src/engine/pane.ts";
 import { blockOf } from "../src/engine/pick.ts";
 
 const near = (a, b) => assert.ok(Math.hypot(...a.map((n, i) => n - b[i])) < 1e-9, `${a} instead of ${b}`);
@@ -18,6 +18,22 @@ test("a camera looks where the phone points, and leans with it", () => {
   near(sees(side, [0, 1, 0]), [0, 0, -1]);
   // Straight up.
   near(sees(over, [0, 0, -1]), [0, 1, 0]);
+});
+
+test("the horizon stays level from the seat of an aircraft, wherever someone looks", () => {
+  const eye = new THREE.Vector3(6000, 5600, -5000), town = new THREE.Vector3(0, 40, 0), seat = (yaw, pitch) => seatOf(eye, town, yaw, pitch);
+  near(sees(seat(0, 0), [0, 0, -1]), town.clone().sub(eye).normalize().toArray());
+  for (const yaw of [-2, 0, 0.5, Math.PI / 2, Math.PI]) for (const pitch of [-3, -0.6, 0, 0.6, 3]) {
+    const { turn } = seat(yaw, pitch), [, right] = sees({ turn }, [1, 0, 0]), [, up] = sees({ turn }, [0, 1, 0]);
+    assert.ok(Math.abs(right) < 1e-9 && up > 0, `leans or stands on its head at ${yaw}, ${pitch}`);
+  }
+  // To the left of the town, seen from the northeast, is the southeast.
+  const [x, , z] = sees(seat(Math.PI / 2, 0), [0, 0, -1]);
+  assert.ok(x > 0 && z > 0);
+  // Whoever drags on at the end finds the way back at once.
+  const far = seat(0, -3).pitch;
+  assert.ok(far < 0 && far > -1);
+  assert.ok(Math.abs(seat(0, far).pitch - far) < 1e-9);
 });
 
 test("someone over a house looks from above its roof, or from beside it", () => {

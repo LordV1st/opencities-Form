@@ -22,6 +22,8 @@ type Host = {
 
 /** On the map every aircraft is this much lower than in the sky, or an airliner would be out of the picture. */
 const LOWER = 0.2;
+/** An aircraft stays at least so many meters over the ground. One that lands sinks on until the next message, and would end up in the ground. */
+const CLEAR = 10;
 /** An aircraft flies on by itself for so many seconds, and no farther. By then someone should have heard it again. */
 const ALONE = 120;
 /** How long it takes to come back to where it really is after a new message, in seconds, and to appear. */
@@ -66,8 +68,8 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
   scene.add(group);
 
   let chosen: string | null = null, /** How much of its height an aircraft has on the map. */ k = LOWER, time = 0, /** When everything was last where `onward` says, apart from what it still has to catch up. */ last = Date.now();
-  /** Meters over the zero of the map. Low ones stay over the hills. */
-  const over = (high: number) => top * (1 - k) + (high - low) * k;
+  /** How many meters over the zero of the map one is drawn that is so high over the sea, with this `share` of its height. Low ones stay over the hills. */
+  const over = ({ x, y: high, z }: THREE.Vector3, share = k) => Math.max(ground(x, z) + CLEAR, top * (1 - share) + (high - low) * share);
   const shouldBe = ({ plane, base }: Flying, now: number) => { const { x, z, high } = onward(plane, base, now); return new THREE.Vector3(x, high, z); };
   const drop = (id: string) => { const f = all.get(id)!; f.mesh.removeFromParent(); untag(f.tag); all.delete(id); };
   const v = new THREE.Vector3(), end = new THREE.Vector3();
@@ -107,7 +109,7 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
         // How far it was from where it should have been shrinks a little each time, whether a message or a pause made it so.
         if (flow > 0 || still) at.sub(shouldBe(f, last)).multiplyScalar(1 - ease).add(shouldBe(f, now));
         f.grown = Math.min(1, f.grown + dt / GROW);
-        mesh.position.set(at.x, over(at.y), at.z);
+        mesh.position.set(at.x, over(at), at.z);
         mesh.visible = id !== aboard;
         if (!mesh.visible) continue;
         const away = camera.position.distanceTo(mesh.position), big = aboard ? 1 : Math.max(1, (LEAST[kind] * uDense.value * away) / (scale.value * size.long)) * (gold ? 1.3 : 1) * (0.05 + 0.95 * f.grown);
@@ -118,7 +120,7 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
         f.tag.at.copy(mesh.position).y += size.top * big + away * 0.004;
         const ink = gold ? GOLD : WHITE;
         // What floats has no trail.
-        if (kind !== "balloon") { end.set(at.x - Math.sin(turn) * speed * TRAIL, over(at.y - climb * TRAIL), at.z + Math.cos(turn) * speed * TRAIL); add(v.set(0, 0, size.tail * 0.8).applyMatrix4(mesh.matrixWorld), end, ink, (gold ? 0.95 : 0.6) * f.grown, gold ? 4 : 3, MARK.trail); }
+        if (kind !== "balloon") { end.set(at.x - Math.sin(turn) * speed * TRAIL, at.y - climb * TRAIL, at.z + Math.cos(turn) * speed * TRAIL); end.y = over(end); add(v.set(0, 0, size.tail * 0.8).applyMatrix4(mesh.matrixWorld), end, ink, (gold ? 0.95 : 0.6) * f.grown, gold ? 4 : 3, MARK.trail); }
         // On the map, a line shows which spot of the ground it is over.
         const stands = f.grown * (1 - THREE.MathUtils.smoothstep(away, NEAR[0], NEAR[1])) * (1 - THREE.MathUtils.smoothstep(k, LOWER, 0.5));
         end.set(at.x, ground(at.x, at.z), at.z);
@@ -146,13 +148,13 @@ export function planesOf({ scene, uniforms, scale, dense, ground, low, top, spot
     eye(id: string, into: THREE.Vector3) {
       const f = all.get(id);
       if (!f) return false;
-      into.copy(f.now).y -= low;
+      into.copy(f.now).y = over(f.now, 1);
       return true;
     },
     /** Where the chosen one is drawn, or null. */
     where: () => { const f = chosen !== null && all.get(chosen); return f ? { x: f.now.x, z: f.now.z } : null; },
     /** Where each is drawn, in meters from the middle and over the zero of the map. `marks` counts the lines and dots. */
-    status: () => ({ chosen, marks: many, all: [...all].map(([id, { now: { x, y, z } }]) => ({ id, x, y: over(y), z })) }),
+    status: () => ({ chosen, marks: many, all: [...all].map(([id, { now }]) => ({ id, x: now.x, y: over(now), z: now.z })) }),
     dispose() { for (const id of [...all.keys()]) drop(id); group.removeFromParent(); for (const { g } of shapes.values()) g.dispose(); quad.dispose(); for (const m of [paint, gilt, inks]) m.dispose(); },
   };
 }

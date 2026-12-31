@@ -57,10 +57,10 @@ for (const [id, way] of [["higher", 1], ["lower", -1]]) {
   heldDown($(id), { down() { climb = { way, due: performance.now() + HELD }; press(); }, up() { climb = null; }, press });
 }
 
+/** Ends it for something else, such as a link that someone opened. */
 const stop = ({ why, id } = {}) => {
   if (!page) return;
   const { city, toast, done } = page;
-  if (!why && page.seated) id = page.id;
   finder?.stop();
   page = climb = finder = null;
   quit(); how?.stop(); how = null; cancelAnimationFrame(frame);
@@ -72,28 +72,31 @@ const stop = ({ why, id } = {}) => {
   done(id);
   focusOn([came, $("t-themen")]);
 };
-$("land").onclick = () => stop();
+/** Ends it for whoever is done looking. A passenger comes `back` to the card of their flight. */
+const leave = () => stop({ id: page?.back });
+$("land").onclick = leave;
 // Whoever presses it moves the phone, and another one may come into the middle meanwhile.
 let meant = null;
 $("flight").onpointerdown = () => { meant = aimed; };
 $("flight").onclick = (e) => stop({ id: e.detail ? meant : aimed });
-addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPropagation(); stop(); } }, true);
+addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPropagation(); leave(); } }, true);
 
 export const heaven = {
   get on() { return Boolean(page); },
   /** A passenger can follow the town, or turn the view by dragging or using the arrow keys. */
   board(given) {
-    page = { ...given, seated: true };
+    page = { ...given, back: given.id };
     came = document.activeElement;
     const { city, id, name } = given, map = $("city"), center = $("center-flight");
     const controller = new AbortController(), { signal } = controller;
     let yaw = 0, pitch = 0, finger = null;
     const update = () => {
-      if (!city.outlook({ id, yaw, pitch })) stop({ why: "Für diesen Flug gibt es keine aktuellen Positionsdaten mehr." });
+      const eye = city.outlook({ id, yaw, pitch });
+      if (!eye) return stop({ why: "Für diesen Flug gibt es keine aktuellen Positionsdaten mehr." });
+      ({ pitch } = eye);
     };
     const turn = (x, y) => {
-      yaw += x;
-      pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch + y));
+      yaw += x; pitch += y;
       update();
     };
     map.addEventListener("pointerdown", (e) => {
@@ -109,6 +112,8 @@ export const heaven = {
     }, { signal });
     map.addEventListener("lostpointercapture", () => { finger = null; }, { signal });
     addEventListener("keydown", (e) => {
+      // With Alt or Cmd the arrows are the browser's way back.
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const by = { ArrowLeft: [0.1, 0], ArrowRight: [-0.1, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
       if (by) { e.preventDefault(); e.stopPropagation(); turn(...by); }
     }, { signal, capture: true });
@@ -152,5 +157,5 @@ export const heaven = {
     frame = requestAnimationFrame(step);
     $("land").focus({ preventScroll: true });
   },
-  stop,
+  stop, leave,
 };

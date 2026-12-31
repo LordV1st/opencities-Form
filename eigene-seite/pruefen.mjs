@@ -2120,7 +2120,7 @@ if (what === "flug") {
   expect((await Promise.all(["DLH2V nach Frankfurt", "THY3PJ nach Istanbul", "LGL35EK"].map(inSight))).some(Boolean), "The first view doesn't look to where most aircraft are");
   expect(/Fluggesellschaften[^]*Lufthansa nach Frankfurt[^]*Kleine und private Flugzeuge[^]*Hubschrauber[^]*adsb\.lol[^]*ODbL/.test(await words()), `The list says ${JSON.stringify(await words())}`);
   // From the list.
-  await page.evaluate(() => [...document.querySelectorAll("#page .items button")].find((b) => /Lufthansa/.test(b.textContent)).click());
+  await begins("Lufthansa");
   await says("Lufthansa DLH2V", "After a tap in the list");
   await wait(4000);
   // The target keeps moving, so wait for rendered frames instead of a stationary camera.
@@ -2137,9 +2137,14 @@ if (what === "flug") {
   };
   await boardFlight();
   expect((await status()).all.find((p) => p.id === "lh").y > 5000, "The passenger is still at map height");
-  await page.keyboard.press("ArrowRight");
+  // The horizon stays level to the side too.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await wait(1000);
+  await shot(`${device}-seitenblick`);
   await press("#center-flight");
+  await wait(500);
   await shot(`${device}-fensterblick`);
+  expect(await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true }))), "The window of an aircraft takes the browser's keys for the way back");
   await press("#land");
   await says("Lufthansa DLH2V", "After leaving the aircraft");
   await wait(4000);
@@ -2147,7 +2152,7 @@ if (what === "flug") {
   // While the card is open, news keeps coming, it stays the same card, and the view turns with the aircraft.
   const before = asked;
   await wait(12_000);
-  expect(asked > before && /Lufthansa DLH2V/.test(await words()), "News closes the card, or none comes");
+  expect(asked > before && /Lufthansa DLH2V/.test(await words()), `After ${asked - before} more answers, the open card says ${JSON.stringify(await words())}`);
   expect(await inSight("DLH2V nach Frankfurt"), "The flight whose card is open flies out of the picture");
   await named("Nächstes Flugzeug");
   await wait(4000);
@@ -2167,8 +2172,28 @@ if (what === "flug") {
   await wait(1000);
   await page.waitForSelector("#center-flight", { state: "hidden" });
   expect((await status()).chosen === null && !/Turkish/.test(await words()), `The card of an aircraft that is gone stays open: ${JSON.stringify(await words())}`);
+  // One that lands: its last message is a minute old and would lead it below the ground.
+  sky.push(one("ld", [-4, 4], 70, 170, -4, "jet", { ago: 60, line: "Eurowings", call: "EWG7LD", type: "Airbus A320" }));
+  await says("Eurowings", "Once another aircraft is heard");
+  await begins("Eurowings");
+  await says("Eurowings EWG7LD", "After a tap in the list");
+  await boardFlight();
+  // The zero of the map is its lowest ground.
+  const eye = await page.evaluate(() => window.oelde.outlook({ id: "ld", yaw: 0, pitch: 0 }).y);
+  expect(eye > 0, `Someone in an aircraft that lands is ${(-eye).toFixed(0)} m below the lowest ground`);
+  await shot(`${device}-landung`);
+  // A link that someone opens there leads to its place, and not back to the flight.
+  await page.evaluate(() => { location.hash = "#rathaus"; });
+  await page.waitForSelector("#center-flight", { state: "hidden" });
+  await wait(5000);
+  expect(/Rathaus/.test(await words()) && !/Eurowings EWG7LD/.test(await words()), `A link from the seat of an aircraft leads to ${JSON.stringify(await words())}`);
   // Below them, where they are as high as they really are.
   await press("#go");
+  if (device === "computer") {
+    // Nobody can board while the street loads, and nothing may claim that the flight is gone.
+    await theme("Flugzeuge"); await begins("Eurowings"); await named("Einsteigen"); await wait(500);
+    expect(await page.evaluate(() => document.querySelector("#center-flight").hidden && !/Positionsdaten/.test(document.querySelector("#toast").textContent)), "Someone who is about to walk can still board an aircraft, or reads that it is gone");
+  }
   await onFoot();
   await page.waitForFunction(() => window.oelde.planeStatus()?.all.find((p) => p.id === "lh")?.y > 5000, null, { timeout: 60_000 }).catch(() => wrong.push("Over someone who walks, the aircraft aren't at their real height"));
   await shot(`${device}-fuss`);

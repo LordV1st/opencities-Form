@@ -267,7 +267,7 @@ const raises = (theme, id) => (theme.raise && carried ? [{ name: theme.raise[id 
 /** The same window as the sky finder, without needing a phone or location permission. */
 const boardFlight = async (theme, id, name) => {
   try { await forSky(); } catch { return toast("Der Fensterblick konnte nicht geladen werden."); }
-  if (busy() || me || active !== theme || city.planeStatus()?.chosen !== id) return;
+  if (busy() || me || $("go").disabled || active !== theme || city.planeStatus()?.chosen !== id) return;
   awaited = null;
   stopHere(); clear(); flight++; sheet.close();
   skies.board({ city, toast, id, name, done: (back) => {
@@ -796,7 +796,7 @@ const layers = () => {
   if (tv?.on) return [["tv", tv.stop]];
   const bus = city?.busCard(), dialog = document.querySelector("dialog[open]");
   return [
-    active && ["theme", () => { leaveTheme(); if (!wide.matches) sheet.close(); }], me && ["walk", leave], stroll?.on && ["gaze", stroll.stop], me && guide.large && ["plan", guide.shrink], fotos?.on && ["photo", fotos.stop], skies?.on && ["sky", () => skies.stop()], sun?.on && ["sun", sun.stop], post?.on && ["place", post.back],
+    active && ["theme", () => { leaveTheme(); if (!wide.matches) sheet.close(); }], me && ["walk", leave], stroll?.on && ["gaze", stroll.stop], me && guide.large && ["plan", guide.shrink], fotos?.on && ["photo", fotos.stop], skies?.on && ["sky", skies.leave], sun?.on && ["sun", sun.stop], post?.on && ["place", post.back],
     // The page of a theme and the one of the sun go together with what they show.
     ...sheet.steps.filter(({ id }) => ![active?.id, sun?.id].includes(id)).map((page) => [page, sheet.leave]), bus && ["bus", bus], !$("hits").hidden && ["hits", shut], dialog && [dialog, () => dialog.close()],
   ].filter(Boolean);
