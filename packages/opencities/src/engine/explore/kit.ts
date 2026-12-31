@@ -5,12 +5,12 @@ export const PAINTS = { red: "#a5160f", blue: "#12408f", yellow: "#d8a50d", gree
 export type PaintName = keyof typeof PAINTS;
 /** What someone can choose to fly with. Without it they fly with the jetpack, which is no choice: it shows by itself in the air. */
 export const GEAR = ["cloud"] as const;
-/** What one person has alone: flying gear, and a small car with a remote control. opencities.dev doesn't offer it, because everything there takes someone along, but a page of its own can. */
-export const SOLO = ["balloons", "bird", "broom", "rc"] as const;
+/** Flying gear for one person alone. opencities.dev doesn't offer it, because everything there takes someone along, but a page of its own can. */
+export const SOLO = ["balloons", "bird", "broom"] as const;
 export type SoloName = (typeof SOLO)[number];
 export type GearName = (typeof GEAR)[number] | SoloName;
-/** What a body can have on. */
-export type Worn = GearName | "jetpack";
+/** What a body can have on. `rc` is the remote control of a small car, which a page of its own can offer too. */
+export type Worn = GearName | "jetpack" | "rc";
 /** How many people fit, with whoever drives. Everything that can be chosen takes someone along. */
 export const SEATS = { coupe: 4, bike: 2, carpet: 2, duck: 2, tub: 2, cloud: 2 } as const;
 /** The person at this screen, as the one who takes others along. */

@@ -347,3 +347,5 @@ const MODELS = {
 };
 const wanted = process.argv.slice(2);
 for (const [name, [id, o]] of Object.entries(MODELS)) if (!wanted.length || wanted.includes(name)) await putOnMap(id, o, pictures);
+// The ground that small wheels and feet feel there follows what was just drawn.
+await import("./oelde-bumps.mjs");

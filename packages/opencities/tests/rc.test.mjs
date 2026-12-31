@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { checkBumps } from "../src/check.mjs";
 import { bumpsOf } from "../src/engine/explore/bumps.ts";
-import { groundUnder } from "../src/engine/explore/rc/ground.ts";
+import { groundUnder, spotBefore } from "../src/engine/explore/rc/ground.ts";
 import { BUILD, physicsOf } from "../src/engine/explore/rc/physics.ts";
 import { lookOf } from "../src/engine/explore/rc/shapes.ts";
 
 const OELDE = new URL("../../../places/de/oelde/", import.meta.url), read = (name) => JSON.parse(readFileSync(new URL(name, OELDE), "utf8"));
 const on = (floor, hard = () => true) => groundUnder(floor, hard), flat = on(() => 5), FRAME = 1 / 60;
 /** A car that has come to rest on some ground, looking south. */
-const parked = (feel, y = 5) => { const car = physicsOf(feel); car.put(0, y, 0, 0); for (let i = 0; i < 120; i++) car.step(FRAME, 0, 0, true); return car; };
+const parked = (ground, y = 5) => { const car = physicsOf(ground); car.put(0, y, 0, 0); for (let i = 0; i < 120; i++) car.step(FRAME, 0, 0, true); return car; };
 const drive = (car, seconds, gas, steer = 0, each = () => {}) => { for (let i = 0; i < seconds / FRAME; i++) { car.step(FRAME, gas, steer); each(); } };
 /** Which way it looks, from 0 for south, growing toward the east. */
 const facing = (car) => Math.atan2(car.ahead.x, car.ahead.z);
@@ -122,11 +122,21 @@ test("the finer ground is flat between its spots, and says where it knows nothin
 
 test("spots of the ground are asked for only once, and again after a bridge", () => {
   let asked = 0;
-  const feel = groundUnder((x, y) => (asked++, y > 8 ? 9 : 5), () => true), into = {};
-  assert.equal(feel(0.1, 5, 0.1, into).high, 5);
+  const ground = groundUnder((x, y) => (asked++, y > 8 ? 9 : 5), () => true);
+  assert.equal(ground.under(0.1, 5, 0.1).high, 5);
   const once = asked;
-  feel(0.11, 5.1, 0.12, into); assert.equal(asked, once);
-  assert.equal(feel(0.1, 9.2, 0.1, into).high, 9);
+  ground.under(0.11, 5.1, 0.12); assert.equal(asked, once);
+  assert.equal(ground.under(0.1, 9.2, 0.1).high, 9);
+});
+
+test("it is put down in front of someone, but never behind a wall", () => {
+  // A long wall, 20 cm thick, whose near side is 60 cm south of whoever stands at 0, and one more at their back.
+  const walls = (list) => ({ floor: () => 5, push(p, radius) { let hit = false; for (const z of list) if (Math.abs(p.z - z) < radius + 0.1) { p.z = z + (p.z < z ? -1 : 1) * (radius + 0.1); hit = true; } return hit; } });
+  const down = (list) => spotBefore(walls(list), { x: 0, y: 5, z: 0 }, 0);
+  const free = down([]), one = down([0.7]), two = down([0.7, -0.7]);
+  assert.ok(Math.abs(free.z - 1.3) < 0.1 && Math.abs(free.x) < 0.01, `${free.x}, ${free.z}`);
+  for (const p of [one, two]) assert.ok(p.z < 0.6 && Math.hypot(p.x, p.z) > 0.9, `${p.x}, ${p.z}`);
+  assert.ok(two.z > -0.6);
 });
 
 test("the check finds what is wrong with bumps.json", () => {

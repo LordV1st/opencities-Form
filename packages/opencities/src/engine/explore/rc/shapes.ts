@@ -1,35 +1,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { paint } from "../shapes.ts";
-import { BUILD, type Wheel } from "./physics.ts";
+import { colored, paint, rod } from "../shapes.ts";
+import { BUILD, LOW, SUNK, type Wheel } from "./physics.ts";
 
 // A buggy at a scale of about 1 to 8: a painted shell on a black tub, big tires, and an arm, a shaft and a spring for each wheel that move with it. No real make was copied.
 // Everything is in meters from the middle of its weight, facing +z, with its left on +x.
 const { PI, abs, cos, max, min, sign, sin } = Math, V = THREE.Vector3;
 const SHELL = 0xf06a16, STRIPE = 0xf4f1e8, GLASS = 0x10161c, BLACK = 0x1b1c1f, CARBON = 0x2b2d31, RUBBER = 0x1d1d1e, RIM = 0xe9e7df, NUT = 0x3a8fd6, STEEL = 0xaeb3b8, SPRING = 0x2f9be0, LAMP = 0xfff6dc, TAIL = 0xc3211b;
-/** Where a wheel's middle is while the car stands. */
-const LOW = BUILD.wheel - BUILD.middle;
 
-type Paint = number | ((x: number, y: number, z: number) => number);
-/** Gives every corner of a shape its color. */
-function colored(g: THREE.BufferGeometry, color: Paint) {
-  const flat = g.index ? g.toNonIndexed() : g, at = flat.getAttribute("position"), n = at.count, colors = new Float32Array(n * 3);
-  if (flat !== g) g.dispose();
-  flat.deleteAttribute("uv");
-  // A triangle has one color, so that a stripe ends in a sharp line.
-  for (let i = 0; i < n; i += 3) {
-    const mean = (k: 0 | 1 | 2) => (at.getComponent(i, k) + at.getComponent(i + 1, k) + at.getComponent(i + 2, k)) / 3, c = paint(typeof color === "number" ? color : color(mean(0), mean(1), mean(2)));
-    for (let k = 0; k < 3; k++) colors.set([c.r, c.g, c.b], (i + k) * 3);
-  }
-  flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return flat;
-}
 const box = (w: number, h: number, l: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, l).translate(x, y, z);
-/** A rod from one spot to another. */
-function rod(from: number[], to: number[], thick: number, sides = 6) {
-  const a = new V(...(from as [number, number, number])), b = new V(...(to as [number, number, number])), g = new THREE.CylinderGeometry(thick, thick, a.distanceTo(b), sides);
-  return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-}
+const bar = (from: [number, number, number], to: [number, number, number], thick: number, sides?: number) => rod(new V(...from), new V(...to), thick, sides);
 
 /** Slices from the nose to the tail: where it is, half its width, its lowest and highest point, and how square it is. */
 type Slice = [z: number, half: number, low: number, high: number, square: number];
@@ -81,7 +61,7 @@ function shellOf() {
 
 /** Everything black below and around the shell: the tub, the bumpers, the towers that hold the springs, the wing's struts and the bar with its lamps. */
 function frameOf() {
-  const parts: THREE.BufferGeometry[] = [], put = (g: THREE.BufferGeometry, c: Paint) => parts.push(colored(g, c));
+  const parts: THREE.BufferGeometry[] = [], put = (g: THREE.BufferGeometry, c: number) => parts.push(colored(g, c));
   put(box(0.15, 0.01, 0.36, 0, -0.041, 0), CARBON);
   // The tub bends up at both ends, so it slides over what it hits.
   for (const f of [1, -1]) { put(box(0.105, 0.008, 0.075).rotateX(-f * 0.3).translate(0, -0.031, f * 0.212), CARBON); put(box(0.062, 0.05, 0.052, 0, -0.012, f * 0.17), BLACK); put(box(0.112, 0.062, 0.006, 0, 0.03, f * 0.137), CARBON); }
@@ -89,9 +69,9 @@ function frameOf() {
   put(new THREE.CapsuleGeometry(0.013, 0.12, 4, 8).rotateZ(PI / 2).scale(1, 1, 1.4).translate(0, -0.018, 0.268), BLACK);
   put(box(0.1, 0.02, 0.012, 0, -0.016, -0.246), BLACK);
   for (const s of [1, -1]) {
-    put(rod([s * 0.074, -0.038, 0.09], [s * 0.112, -0.024, 0.055], 0.005), BLACK); put(rod([s * 0.112, -0.024, 0.055], [s * 0.112, -0.024, -0.055], 0.005), BLACK); put(rod([s * 0.112, -0.024, -0.055], [s * 0.074, -0.038, -0.09], 0.005), BLACK);
-    put(rod([s * 0.034, 0.05, -0.2], [s * 0.05, 0.126, -0.246], 0.005), CARBON);
-    put(rod([s * 0.05, 0.12, -0.02], [s * 0.05, 0.142, -0.01], 0.003), BLACK);
+    put(bar([s * 0.074, -0.038, 0.09], [s * 0.112, -0.024, 0.055], 0.005), BLACK); put(bar([s * 0.112, -0.024, 0.055], [s * 0.112, -0.024, -0.055], 0.005), BLACK); put(bar([s * 0.112, -0.024, -0.055], [s * 0.074, -0.038, -0.09], 0.005), BLACK);
+    put(bar([s * 0.034, 0.05, -0.2], [s * 0.05, 0.126, -0.246], 0.005), CARBON);
+    put(bar([s * 0.05, 0.12, -0.02], [s * 0.05, 0.142, -0.01], 0.003), BLACK);
   }
   put(box(0.118, 0.013, 0.012, 0, 0.143, -0.01), BLACK);
   // The motor looks out at the back, as it needs air.
@@ -128,7 +108,6 @@ function coilOf() {
   return colored(g, SPRING);
 }
 
-export type Look = ReturnType<typeof lookOf>;
 /** The whole car. `env` is what its paint reflects. */
 export function lookOf(env: THREE.Texture) {
   const group = new THREE.Group(), owned: { dispose(): void }[] = [], own = <T extends { dispose(): void }>(x: T) => { owned.push(x); return x; };
@@ -140,7 +119,7 @@ export function lookOf(env: THREE.Texture) {
   const tone = [BLACK, BLACK, BLACK, STEEL, STEEL, NUT, STEEL].map((c) => paint(c));
   for (let i = 0; i < 4 * PER; i++) rods.setColorAt(i, tone[i % PER]);
   // The antenna is as long as the car is high, and carries a small flag.
-  const whip = new THREE.Group(), pole = mesh(mergeGeometries([colored(rod([0, 0, 0], [0, 0.2, 0], 0.0013, 5), BLACK), colored(new THREE.PlaneGeometry(0.05, 0.028).rotateY(PI / 2).translate(0, 0.183, -0.026), SHELL)]), own(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  const whip = new THREE.Group(), pole = mesh(mergeGeometries([colored(bar([0, 0, 0], [0, 0.2, 0], 0.0013, 5), BLACK), colored(box(0.0008, 0.028, 0.05, 0, 0.183, -0.026), SHELL)]), dull);
   whip.position.set(0.056, 0.062, -0.14); whip.add(pole); group.add(whip);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tilt = new THREE.Quaternion(), size = new V(), from = new V(), way = new V(), up = new V(0, 1, 0), hub = new V(), foot = new V(), top = new V(), X = new V(1, 0, 0), Y = up;
   const lay = (into: THREE.InstancedMesh, i: number, a: THREE.Vector3, b: THREE.Vector3, thick: number, starts = 0, ends = 1) => {
@@ -153,8 +132,8 @@ export function lookOf(env: THREE.Texture) {
     /** Moves the wheels with their arms and springs to where the physics have them. */
     move(wheels: readonly Wheel[], steered: number) {
       wheels.forEach((w, i) => {
-        const s = w.side, z = (w.front ? 1 : -1) * BUILD.base * 0.5, y = LOW + max(-0.03, min(0.06, w.pressed - (BUILD.weight * 9.81) / 4 / BUILD.spring)), k = i * PER;
-        hub.set((s * BUILD.track) / 2, y, z);
+        const { side: s, z } = w, y = LOW + max(-0.03, min(0.06, w.pressed - SUNK)), k = i * PER;
+        hub.set(w.x, y, z);
         // The outside of a wheel looks away from the car, so those on the right are turned around.
         q.setFromAxisAngle(Y, (w.front ? steered : 0) + (s < 0 ? PI : 0)).multiply(tilt.setFromAxisAngle(X, s * w.turned));
         tires.setMatrixAt(i, m.compose(hub, q, size.set(1, 1, 1)));
