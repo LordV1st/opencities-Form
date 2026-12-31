@@ -123,7 +123,7 @@ import { onDay } from "./seite/sonnenbahn.js";
 import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { stepAt } from "./seite/ziehen.js";
-import { GAUGE_PASSWORD, PASSWORD, saidAt, serve } from "./zeigen.mjs";
+import { GAUGE_PASSWORD, PASSWORD, serve } from "./zeigen.mjs";
 import { DEVICES, keyOf as gaugeKey } from "./live/pegel.js";
 import { exampleAt, GAUGES } from "./seite/pegel.js";
 
@@ -155,8 +155,8 @@ page.setDefaultTimeout(120_000);
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
 // The two that hold the clock still have a light of their own. With such a clock, this would also never stop to click.
-// Whoever holds the phone up to the sky sees little of the light between the houses. Without a graphics card, working it out takes up to 20 seconds for each picture of the map, so a slow computer leaves it out there.
-await page.addInitScript(([stay, plain]) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); if (plain) window.oelde.deepen(false); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, [["tageszeit", "nachthimmel", "sonne"].includes(what), PATIENCE > 1 && ["himmel", "nachthimmel"].includes(what)]);
+// Whoever holds the phone up to the sky sees little of the light between the houses, and a gauge needs none. Without a graphics card, working it out takes up to 20 seconds for each picture of the map, so a slow computer leaves it out there.
+await page.addInitScript(([stay, plain]) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); if (plain) window.oelde.deepen(false); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, [["tageszeit", "nachthimmel", "sonne"].includes(what), PATIENCE > 1 && ["himmel", "nachthimmel", "pegel"].includes(what)]);
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
 await page.addInitScript(() => {
   const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), held = new Map(), later = new Map();
@@ -2875,13 +2875,13 @@ if (what === "bauland") {
 }
 
 if (what === "pegel") {
-  const device = process.env.GERAET ?? "handy", [[id, { sign }]] = Object.entries(GAUGES), { device: name, field } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
+  const device = process.env.GERAET ?? "handy", id = "klipp-klapp", { sign } = GAUGES[id], { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
   page.on("request", (r) => { if (/\/(live\/pegel|pillars-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
   // First everything is real: a message comes in as from the network, and the page asks our own program.
-  const send = (level, password = GAUGE_PASSWORD) => fetch(`${home}/post/pegel`, { method: "POST", headers: { Authorization: gaugeKey(password) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { decoded_payload: { [field]: saidAt(DEVICES[id], level) } } }) });
+  const send = (level, password = GAUGE_PASSWORD) => fetch(`${home}/post/pegel`, { method: "POST", headers: { Authorization: gaugeKey(password) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { decoded_payload: { Water_deep_cm: level } } }) });
   expect((await send(12, "falsch")).status === 401, "A message with a wrong password is taken");
   expect((await (await send(43)).json()).taken, "The message of the sensor isn't taken");
-  // The answer stays as it is, but the page asks again soon instead of after two minutes.
+  // The answer stays as it is, but the page asks again soon instead of after some minutes.
   await page.route("**/live/pegel", async (r) => { const answer = await r.fetch(); await r.fulfill({ json: { ...(await answer.json()), next: 1 } }); });
   await page.goto(home);
   await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
@@ -2890,9 +2890,10 @@ if (what === "pegel") {
   // The button puts signs over the map that show from far away, without a theme.
   const signed = (there, during) => page.waitForFunction(([id, on]) => window.oelde.readings().includes(id) === on, [id, there], { timeout: 30_000 }).catch(() => wrong.push(`${during}, the sign of the sensor is ${there ? "not " : ""}on the map`)), signText = () => page.evaluate(() => [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith("Axtbach am Klipp Klapp"))?.textContent);
   if (await page.evaluate(() => Boolean(document.querySelector("#look").getClientRects().length))) await press("#look");
+  // Where nothing of them is in the picture, the page says so.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8256, 8.12], facing: 270, distance: 300, rise: 0.8, lift: 0 })); await arrived();
   await press("#sensors");
-  // From where the map opens, a phone doesn't show the spot, so the page says so.
-  if (device === "handy") await saysIn("#toast", "Sensor liegt gerade neben");
+  await saysIn("#toast", "Sensoren liegen gerade neben");
   await page.waitForFunction(() => [...document.querySelectorAll("#city button")].some((b) => b.textContent === "43 cm"), null, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of 43 cm`));
   expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The button doesn't say that it is on");
   await wait(1500);
@@ -2927,7 +2928,7 @@ if (what === "pegel") {
   await says(last, "With a whole day");
   await says("In den letzten 24 Stunden", "With a whole day");
   expect(await page.evaluate(() => [...document.querySelectorAll("#page a")].some((a) => a.hostname === "www.hochwasserportal.nrw")), "The link to the official gauges is missing");
-  expect((await signs())?.length === 1, `The map has ${(await signs())?.length ?? "no"} signs instead of one`);
+  expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
   await calm();
   await shot(device);
   // A finger on the line tells the value of another time.
@@ -2949,18 +2950,18 @@ if (what === "pegel") {
   await press("#back");
   await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all[0], spot = window.oelde.inFront(x, z, tall * 0.7); window.oelde.tap(spot.x, spot.y); });
   await says("Niedrigster", "After a tap on the sign");
-  data = { [id]: exampleAt(Date.now() - 3 * HOUR) };
+  data = { [id]: exampleAt(Date.now() - 5 * HOUR) };
   await says("Kein aktueller Wert", "With an old value");
   await shot(`${device}-alt`);
-  // Water right below the sensor is out of its reach, so the number from before no longer holds.
+  // A probe that lies dry can't measure, so the number from before no longer holds.
   data = { [id]: exampleAt(Date.now()) };
   await says("Stunde", "After a new value");
   data = { [id]: [...exampleAt(Date.now() - 600_000), [Date.now(), null]] };
   await says("Kein aktueller Wert", "While the sensor can't measure");
-  // Later the line has a gap there, and the page says that the water may have been higher.
+  // Later the line has a gap there, and the page says so.
   data = { [id]: exampleAt(Date.now()).map(([t, n], i) => [t, i > 70 && i < 78 ? null : n]) };
   await page.waitForFunction(() => document.querySelector("#page .curve path").getAttribute("d").match(/M/g).length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The line goes on where nobody knows the height"));
-  await says("außer Reichweite", "After a time without a value");
+  await says("Zeitweise konnte der Sensor nichts messen", "After a time without a value");
   await shot(`${device}-luecke`);
   data = { [id]: [] };
   // A draft (`bauen.mjs --ausblick`) fills the gap with made-up numbers, and then it has to say so.

@@ -21,14 +21,12 @@ export const box = () => {
     delete: async (name) => { all.delete(name); },
   };
 };
-export const PASSWORD = "nur-zum-Ausprobieren", /** What a sensor sends along. */ GAUGE_PASSWORD = "nur-zum-Ausprobieren-Pegel", /** How many centimeters a sensor hangs over the bed while nobody has measured it. */ GAUGE_HANGS = 200;
-/** What a sensor that hangs over the water says when it stands so many centimeters high. */
-export const saidAt = ({ hangs, scale }, level) => Math.round(((hangs ?? GAUGE_HANGS) - level) / scale);
+export const PASSWORD = "nur-zum-Ausprobieren", /** What a sensor sends along. */ GAUGE_PASSWORD = "nur-zum-Ausprobieren-Pegel";
 /** Shows a folder at a port. */
 export function serve(folder, port) {
   const rules = [], pattern = (path) => new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`);
   // What the operator sets up at Cloudflare.
-  const env = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, PEGEL_PASSWORT: GAUGE_PASSWORD, PEGEL_PROBE: GAUGE_HANGS };
+  const env = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, PEGEL_PASSWORT: GAUGE_PASSWORD };
   for (const line of (existsSync(join(folder, "_headers")) ? readFileSync(join(folder, "_headers"), "utf8") : "").split("\n")) {
     if (/^\S/.test(line)) rules.push([pattern(line.trim()), []]);
     else if (line.trim()) { const [, name, value] = line.match(/^\s+([^:]+):\s*(.*)$/); rules.at(-1)[1].push([name, value]); }

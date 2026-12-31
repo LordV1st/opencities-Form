@@ -20,27 +20,39 @@ export const SPAN = 86_400_000;
 const KEPT = 7 * 86400;
 
 /**
- * The gauges by the ids that seite/pegel.js knows them by.
- *   device  the "End device ID" in The Things Network
- *   field   the name of the value in `decoded_payload`
- *   scale   how many centimeters one of its units is, such as 0.1 for millimeters
- *   hangs   only for a sensor that measures down to the water: how many centimeters it hangs over the bed of the stream. Null while nobody has measured that. Then no value is taken, because every one of them would be made up
- *   reach   the nearest and the farthest that the sensor can measure, in its own unit. It says the same for whatever is nearer or farther, so these two are no height, but they do say that the last height no longer holds
- *   range   the lowest and the highest water in centimeters that can be true. Sensors send odd numbers when they fail
- * The first one is an ELSYS ELT Ultrasonic. Device and field are from a real message of 31 December 2026, which comes every 20 minutes.
- * It measures from 300 to 5000 mm: https://cdn.shopify.com/s/files/1/0067/0249/7890/files/ELT_Ultrasonic_datasheet.pdf. Water that rises to 30 cm below it is out of its reach.
+ * How many centimeters an Apollon-Q of Sentinum looks down to the water, null when it saw none. This reads the message itself, in which
+ * the distance stands at byte 7 and whether it is valid at byte 9: https://docs.sentinum.de/en/apollon-q-t/r/tr-dataconverter-en. What
+ * The Things Network made of ours in December 2026 was off by one byte, 12288 instead of 304 mm.
  */
-export const DEVICES = {
-  "klipp-klapp": { device: "elsys-elt-ultrasonic-01", field: "distance", scale: 0.1, hangs: null, reach: [300, 5000], range: [0, 400] },
+export const apollon = ({ frm_payload: raw }) => {
+  if (typeof raw !== "string" || !/^[A-Za-z0-9+/]{14,}={0,2}$/.test(raw) || raw.length % 4) return undefined;
+  const bytes = [...atob(raw)].map((c) => c.charCodeAt(0));
+  return bytes[9] ? null : (bytes[7] * 256 + bytes[8]) / 10;
 };
 
-/** The height of the water in centimeters, null when it is out of the sensor's reach, or undefined when the message has none that can be true. */
-export function levelOf({ field, scale, hangs, reach: [near, far] = [-Infinity, Infinity], range: [least, most] }, decoded) {
-  const said = decoded?.[field];
+/**
+ * The gauges by the ids that seite/pegel.js knows them by.
+ *   device  the "End device ID" in The Things Network
+ *   read    takes the centimeters out of its `uplink_message`, null when the sensor says that it couldn't measure
+ *   hangs   only for a sensor that measures down to the water: how many centimeters it hangs over the bed. Null while nobody has measured that. Then none of its messages is kept
+ *   range   the lowest and the highest water in centimeters that the sensor can measure. What lies on these two or beyond is no height, but it does say that the last height no longer holds
+ * The first one is a Dragino PS-LB, a probe that lies in the water and feels its pressure, up to 5 m deep and by 1 cm wrong, so that one that lies dry may say a little more than 0.
+ * It sends once an hour. https://wiki.dragino.com/docs/LoRaWAN-End-Node/flow-pressure-weight-sensors/ps-lb-ps-ls/
+ * The second one looks down into a cistern. Both are known from real messages of 31 December 2026.
+ */
+export const DEVICES = {
+  "klipp-klapp": { device: "oelde-dragino-ps-01", read: ({ decoded_payload: said }) => said?.Water_deep_cm ?? undefined, range: [2, 500] },
+  zisterne: { device: "apollon-q-01", read: apollon, hangs: null, range: [0, 1000] },
+};
+
+/** The height of the water in centimeters, null when the sensor can't measure it, or undefined when the message has none. `up` is its `uplink_message`. */
+export function levelOf({ read, hangs, range: [least, most] }, up) {
+  // While nobody has measured how high it hangs, its messages say nothing about the water.
+  const said = up && hangs !== null ? read(up) : undefined;
+  if (said === null) return null;
   if (typeof said !== "number") return undefined;
-  if (said <= near || said >= far) return null;
-  const level = Math.round((hangs === undefined ? said * scale : hangs - said * scale) * 10) / 10;
-  return level >= least && level <= most ? level : undefined;
+  const level = Math.round((hangs === undefined ? said : hangs - said) * 10) / 10;
+  return level > least && level < most ? level : null;
 }
 
 /** What a gauge is called in the storage. worker.js lets `load` read only what begins with the name of its source. */
@@ -60,13 +72,10 @@ async function take(request, { env, now = Date.now() }) {
   const left = (why) => { console.warn(`pegel: ${why}`); return reply({ taken: false, why }); };
   if (Number(request.headers.get("Content-Length")) > MOST) return left("too large");
   const said = await request.json().catch(() => null), name = said?.end_device_ids?.device_id, up = said?.uplink_message;
-  const [id, known] = Object.entries(DEVICES).find(([, d]) => d.device === name) ?? [];
+  const [id, device] = Object.entries(DEVICES).find(([, d]) => d.device === name) ?? [];
   if (!id) return left("not a gauge of the map");
-  // PEGEL_PROBE is only there when somebody tries the page on a computer of their own, see zeigen.mjs.
-  const device = { ...known, hangs: known.hangs === null ? env.PEGEL_PROBE ?? null : known.hangs };
-  if (device.hangs === null) return left("nobody has measured yet how high the sensor hangs");
-  const level = levelOf(device, up?.decoded_payload);
-  if (level === undefined) return left(`no height in "${device.field}" that can be true`);
+  const level = levelOf(device, up);
+  if (level === undefined) return left(device.hangs === null ? `nobody has measured how high ${name} hangs` : `no measurement of ${name}`);
   // The network says when it heard the message. A repeated one can come late, and none comes from the future.
   const heard = Date.parse(up.received_at ?? said.received_at), at = Number.isFinite(heard) ? Math.min(heard, now) : now;
   try {
@@ -83,9 +92,9 @@ async function take(request, { env, now = Date.now() }) {
 }
 
 export const pegel = {
-  every: 120, keep: 900, optional: true,
-  unconfirmed: "Nobody has said yet who owns the sensor, whether its values may be shown, and how high it hangs over the bed",
-  about: `Wasserstand: eigene Sensoren an Bächen in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
+  every: 300, keep: 900, optional: true,
+  unconfirmed: "Nobody has said yet whether the values may be shown and how high the one in the cistern hangs",
+  about: `Wasserstand: eigene Sensoren an Bächen und in einer Zisterne in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
   take,
   /** The last day of each gauge by its id: `[time, centimeters]`, the oldest first, with null from when on the sensor could not measure. Nobody else is asked, because the values lie here already. */
   load: async (get, now, notes, stored) => Object.fromEntries(await Promise.all(Object.keys(DEVICES).map(async (id) => [id, (await stored(id)) ?? []]))),

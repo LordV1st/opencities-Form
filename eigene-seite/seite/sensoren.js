@@ -16,6 +16,9 @@ const readings = () => {
   return Object.entries(GAUGES).map(([id, gauge]) => ({ id, ...gauge, example, now, reading: readingOf(example ? exampleAt(now) : fresh ? data[id] : null, now) }));
 };
 
+/** The number of one of them right now, in a few words. */
+export const valueOf = ({ example, reading }) => (!reading || reading.old ? (live().state.loading ? "…" : "kein Wert") : `${example ? "Beispiel: " : ""}${centimeters(reading.level)}`);
+
 export const sensors = {
   readings,
   /** Whether the first answer is still on its way, and whether the last question had none. */
@@ -24,5 +27,5 @@ export const sensors = {
   use(tell) { users.add(tell); live().start(); },
   leave(tell) { users.delete(tell); if (!users.size) live().stop(); },
   /** The signs over the map, for `readings` of the map. */
-  signs: () => readings().map(({ id, name, sign: { at }, example, reading }) => ({ id, at, name, color: BLUE, icon: icon("i-gauge"), text: !reading || reading.old ? (live().state.loading ? "…" : "kein Wert") : `${example ? "Beispiel: " : ""}${centimeters(reading.level)}` })),
+  signs: () => readings().map((one) => ({ id: one.id, at: one.sign.at, name: one.name, color: BLUE, icon: icon("i-gauge"), text: valueOf(one) })),
 };

@@ -489,7 +489,7 @@ const senseMap = (on = !sensing) => {
   sensors.use(showSensors); showSensors();
   setTimeout(async () => {
     if ((await city.past())?.year) return sensing && toast("Auf alten Karten und Luftbildern stehen keine Sensordaten. Sie erscheinen, sobald die Zeitreise aus ist.");
-    if (sensing && !me && !city.readings().length) toast("Der Sensor liegt gerade neben dem Bild. Weiter weg ist er zu sehen, oder über „Themen“, „Wasserstand“.");
+    if (sensing && !me && !city.readings().length) toast("Die Sensoren liegen gerade neben dem Bild. Weiter weg sind sie zu sehen, oder über „Themen“, „Wasserstand“.");
   }, 1500);
 };
 if ($("sensors")) $("sensors").onclick = () => senseMap();
