@@ -211,6 +211,7 @@ export function checkModel(m, file, { center, reach, outlines, low = 0 }) {
   // A road stands over the lowest ground, by 200 m at most.
   const high = (h) => h > low && h <= low + 200;
   if (m.open !== undefined && m.open !== true) bad.push('"open" must be true, or left out');
+  if (m.open && m.gates) bad.push('"open" lets people walk through every wall, so its "gates" do nothing. Leave one of them out');
   if (m.road !== undefined && !(high(m.road?.height) && m.road.width > 0 && m.road.width <= 100 && Array.isArray(m.road.ends) && m.road.ends.length === 2 && m.road.ends.every(spot))) say(`"road" needs a height from ${low} to ${low + 200} m, a width and two ends`);
   if (m.deck !== undefined && !(m.deck?.width > 0 && m.deck.width <= 40 && Array.isArray(m.deck.ends) && m.deck.ends.length === 2 && m.deck.ends.every(spot))) say('"deck" needs a width of at most 40 m and two ends');
   if (m.road?.along !== undefined && !(Array.isArray(m.road.along) && m.road.along.length > 1 && m.road.along.length <= 200 && m.road.along.every((q) => Array.isArray(q) && q.length === 3 && spot(q.slice(0, 2)) && high(q[2])))) say(`"road" needs "along" as a list of [latitude, longitude, height], with heights from ${low} to ${low + 200} m`);

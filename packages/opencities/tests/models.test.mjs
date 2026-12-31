@@ -39,6 +39,9 @@ test("contributed models are checked", () => {
   assert.match(check({ faces: [["#cdc3b1", "marble", 0, 1, 4]] }), /must be plain/);
   assert.match(check({ corners: [0, 9000, 0, 1, 0, 0, 0, 0, 1], faces: [["#cdc3b1", "stone", 0, 1, 2]] }), /taller/);
   assert.match(check({ corners: corners.slice(1) }), /three for each/);
+  const gates = [{ width: 3, height: 2.5, ends: [at(-9, 0), at(9, 0)] }];
+  assert.equal(check({ gates }), "");
+  assert.match(check({ gates, open: true }), /every wall/);
   assert.match(check({ road: { height: 12 } }), /road/);
   const road = { height: 12, width: 16, ends: [at(-50, 0), at(50, 0)] };
   assert.equal(check({ road: { ...road, along: [[...at(-50, 0), 12], [...at(50, 0), 13]] } }), "");

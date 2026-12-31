@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spanIn } from "../src/engine/closer.ts";
-import { clearSight, underLeaves } from "../src/engine/explore/sight.ts";
+import { clearSight, easeTo, underLeaves } from "../src/engine/explore/sight.ts";
 
 const aim = { x: 0, y: 1.5, z: 0 };
 /** Whether the line from the person to the camera stays over what is under it. */
@@ -55,4 +55,13 @@ test("the camera doesn't duck into a hillside, and stops before a thin crown whe
   const thin = { x: 0, y: 1.8, z: 2.75, wide: 0.27, high: 9 }, thick = { x: 0, y: 1.8, z: 5.1, wide: 2, high: 9 };
   assert.ok(underLeaves(aim, 0, 0.12, 4.6, [thin], flat).far > 4.5);
   for (const both of [[thin, thick], [thick, thin]]) assert.ok(underLeaves(aim, 0, 0.12, 4.6, both, flat).far < 2.5);
+});
+
+test("the camera comes in quickly for a wall, gently for leaves, and goes out slowly", () => {
+  const after = (away, room, walls, seconds) => { let most = 0; for (let i = 0; i < seconds * 60; i++) { const next = easeTo(away, room, walls, 1 / 60); most = Math.max(most, Math.abs(next - away)); away = next; } return [away, most]; };
+  assert.ok(after(4.6, 1, 1, 0.1)[0] < 1.3);
+  const [near, most] = after(4.6, 1, 4.6, 0.5);
+  assert.ok(near < 1.6 && most <= 0.151, `${near}, ${most}`);
+  assert.ok(after(4.6, 0.5, 2, 0.1)[0] <= 2.3 && after(4.6, 0.5, 2, 0.6)[0] < 0.7, "a wall counts even when leaves are closer, and then the leaves do");
+  assert.ok(after(1, 4.6, 4.6, 0.2)[0] < 2.8 && after(1, 4.6, 4.6, 2)[0] > 4.5);
 });

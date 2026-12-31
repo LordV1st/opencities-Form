@@ -242,10 +242,10 @@ export function buildDetail({ base, photos, spots, conifers, christmas, first, s
 
   /** The shapes and pictures of real trees. They come after the city, because nobody waits for a tree. */
   let kit: Awaited<ReturnType<typeof treeKit>> | null = null, /** The day of the year that the trees show. */ year: Year | null = null, /** Where the ground is open. */ gap: Gap | null = null;
-  const grove = async (renderer: THREE.WebGLRenderer) => {
+  const grove = async (renderer: THREE.WebGLRenderer, wake: () => void) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
-    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, shadowOf });
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, shadowOf, heights: fine ?? (hilly ? ground : undefined), wake });
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;
@@ -361,7 +361,7 @@ export function buildDetail({ base, photos, spots, conifers, christmas, first, s
       shade();
       const forest = streaming ? null : fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); }).then((b) => new Int16Array(b));
       // Without the pictures, the drawn shapes stand in.
-      const ready = grove(renderer).catch(() => {});
+      const ready = grove(renderer, done).catch(() => {});
       if (streaming) { void ready.then(() => { if (!gone) streaming.start(done); }); return; }
       const grow = async (all: Int16Array) => {
         known = all;
