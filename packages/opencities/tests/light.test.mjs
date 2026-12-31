@@ -221,3 +221,9 @@ test("the real moon lights the night from where it stands, and once it has set t
   last = null;
   for (let up = -1; up < 12; up += .02) { const now = flat(night({ up, toward: 90, lit: 1 })); if (last) assert.ok(Math.max(...now.map((v, i) => Math.abs(v - last[i]))) < .01); last = now; }
 });
+
+test("a single picture after a change already has the right light, as people with reduced motion see it", () => {
+  const { set, settle, uniforms: u } = buildLight(), heard = [];
+  set({ up: -4.5, toward: 250 }); settle(1, 0, () => {}, 0, 0, () => { heard.push(u.uStraight.value); return { sun: 1, dark: 1 }; });
+  assert.deepEqual(heard, [0], "it is asked how strong the sun is made once the light has moved");
+});

@@ -733,10 +733,11 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       const planted = water && detail.trees();
       if (planted) water?.mirror(planted);
       const toward = (u: { value: number }, goal: number) => (u.value += (goal - u.value) * step);
+      // The others below work with this one. With reduced motion there may be only one picture, and it has to be right.
+      toward(storm, weather.storm);
       detail.settle(step, storm.value);
       past?.settle(step);
       toward(helping, help);
-      toward(storm, weather.storm);
       toward(snow, weather.snow);
       toward(rainy, weather.wet);
       toward(sway, weather.sway);
@@ -746,7 +747,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       sight += (weather.clear - sight) * step;
       rain.o.visible = rain.level.value > 0.01;
       flakes.o.visible = flakes.level.value > 0.01;
-      light.settle(step, storm.value, (exact) => detail.shade(undefined, exact), weather.storm * weather.glow, weather.soft, detail.around?.deep());
+      light.settle(step, storm.value, (exact) => detail.shade(undefined, exact), weather.storm * weather.glow, weather.soft, detail.around?.deep);
       reachShadows();
       for (const own of arriving) {
         const a = own.arrival!;

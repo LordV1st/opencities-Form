@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { LEVELS, skylight, WIDER } from "../src/engine/skylight-shader.ts";
-import { squareFor } from "../src/engine/skylight.ts";
+import { gainsAt, squareFor } from "../src/engine/skylight.ts";
+import { hourOf } from "../src/engine/light.ts";
 import { leavesOn } from "../src/engine/seasons.ts";
 import { CONE, OAK, USUAL } from "../src/engine/tree-shapes.mjs";
 import { bareOn, nameOf } from "../src/engine/trees.ts";
@@ -31,6 +32,17 @@ test("a shader can call the same functions with and without the light between th
   const plain = names(off), all = names(on);
   assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "lookAround", "lookAround", "skylit", "skylit"]);
   for (const name of plain) assert.ok(all.includes(name), `${name} is missing with SKYLIGHT`);
+});
+
+test("where no sun makes up for darker corners, the light from the sky does", () => {
+  for (const used of [0, 1]) {
+    const shade = [1, 0.5, 0.14, 0].map((straight) => gainsAt(used, straight).shade);
+    assert.deepEqual(shade, [...shade].sort(), "more clouds never make the shade darker");
+    assert.ok(shade[3] > shade[0]);
+  }
+  const straight = (time) => hourOf(time).straight, moon = { up: 40, toward: 180, lit: 1 };
+  assert.deepEqual(["afternoon", "sunset", "night", { up: 40, toward: 200 }, { up: 3, toward: 250 }, { up: -4.5, toward: 250 }].map(straight), [1, 1, 1, 1, 1, 0]);
+  assert.deepEqual([moon, { ...moon, up: -5 }].map((m) => straight({ up: -30, toward: 0, moon: m })), [1, 0], "a night without a moon has only the light of the sky");
 });
 
 test("a surface that asks for the light around it looks around first", async () => {
