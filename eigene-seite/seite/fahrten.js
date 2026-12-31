@@ -1,6 +1,7 @@
 // What people can ride in: the next trains and buses from the station, and cars on the motorway. Works without the page, so it
 // can be tested. The map knows when what leaves, and this file how people say it.
 
+import { transitNote } from "./fahrplan.js";
 import { timeOf } from "./licht.js";
 
 /** Between the platforms and the bus station. Everything within so many meters leaves "ab Bahnhof". */
@@ -12,8 +13,8 @@ export const A2 = [51.8142, 8.1528];
 const TOWNS = { east: "Hannover", west: "Dortmund" };
 /** `waits` is how many seconds it still stands at the stop when someone gets in, as `EARLY` in the engine's `rails.ts` and `buses.ts` says. */
 const KINDS = {
-  train: { color: "#9b1c31", over: "Der Zug hat den Rand der Karte erreicht.", foot: "Beispielfahrplan, keine Echtzeit", waits: 14 },
-  bus: { over: "Hier endet die Fahrt.", foot: "Beispielfahrplan, keine Echtzeit", waits: 12 },
+  train: { color: "#9b1c31", over: "Der Zug hat den Rand der Karte erreicht.", foot: transitNote, waits: 14 },
+  bus: { over: "Hier endet die Fahrt.", foot: transitNote, waits: 12 },
   car: { color: "#1d4fa0", over: "Das Auto hat den Rand der Karte erreicht." },
 };
 

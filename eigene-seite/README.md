@@ -356,3 +356,13 @@ Für ein Schild, eine Bank, einen Spielplatz oder ein einzelnes Haus gibt es ein
 4. **Das Änderungspaket** liegt als `.cache/eigene-seite/oelde-<name>.zip` bereit, mit seiner Prüfsumme daneben. Es enthält nur die neuen Dateien, dazu die Liste aller Dateien der fertigen Fassung mit SHA-256, die umbenannten und die wegfallenden Dateien und die Summe der Fassung, auf die es aufbaut. `LIESMICH.txt` darin beschreibt, wie man beides zusammensetzt. Ein Skript ist absichtlich nicht dabei.
 
 Auch ein kleines Paket braucht vor dem Veröffentlichen eine eigene Freigabe.
+
+## Fahrplan in der lokalen Vorschau
+
+Unter http://localhost:4100 fragt die Karte alle 90 Sekunden `/live/fahrplan` ab. Der Server in `zeigen.mjs` nutzt den [VRR-Testzugang](https://www.opendata-oepnv.de/ht/de/api). Für eine Veröffentlichung mit aktuellen Fahrten braucht es einen Produktionszugang. Außerhalb der lokalen Vorschau bleibt der Beispielfahrplan aktiv.
+
+- Der Server fragt feste Ankunfts- und Abfahrtstafeln ab. Fehlen Prognosen, gilt die Sollzeit. Bei fehlender Verbindung verfallen Antworten nach vier Minuten. Die Karte kann nur Fahrten zuordnen, deren Linie, Ziel und Haltestelle zu den vorhandenen Wegen passen. Nach einer Änderung der Busdaten die Haltestellen in `seite/fahrplan.js` abgleichen.
+- Bei ICE und IC werden die Fahrzeiten und Prognosen derselben Zugnummer zwischen Hamm und Gütersloh oder Bielefeld nach [Streckenkilometern](https://de.wikipedia.org/wiki/Bahnstrecke_Hamm%E2%80%93Minden) gewichtet. Die Schätzung setzt den üblichen Laufweg voraus. Sie erkennt keine kurzfristigen Umleitungen.
+- Einen Güterzug zeichnet die Karte beispielhaft in der Mitte einer Lücke von 18 bis 40 Minuten zwischen zwei Prognosen derselben Richtung. Die Grenzen sind eine Gestaltungsentscheidung. Weder der Zug noch eine freie Trasse sind damit nachgewiesen.
+
+Tests laufen mit `node --test eigene-seite/fahrplan.test.mjs`. Unter „Busse und Bahn“ zählt die Zugtafel bis zur nächsten Ankunft oder Durchfahrt am Bahnhof Oelde herunter. „Zum Bahnhof“ zeigt die Gleise, „Nur Durchfahrten“ blendet haltende Züge aus. Die Busabfahrten stehen unter der Linienliste.

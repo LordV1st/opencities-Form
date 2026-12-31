@@ -26,7 +26,7 @@ export const PASSWORD = "nur-zum-Ausprobieren";
 export function serve(folder, port) {
   const rules = [], pattern = (path) => new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`);
   // What the operator sets up at Cloudflare.
-  const env = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD };
+  const env = { VRR_TEST: true, BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD };
   for (const line of (existsSync(join(folder, "_headers")) ? readFileSync(join(folder, "_headers"), "utf8") : "").split("\n")) {
     if (/^\S/.test(line)) rules.push([pattern(line.trim()), []]);
     else if (line.trim()) { const [, name, value] = line.match(/^\s+([^:]+):\s*(.*)$/); rules.at(-1)[1].push([name, value]); }

@@ -1,3 +1,4 @@
+import { fahrplan } from "./fahrplan.js";
 // Everything the map shows live, by its address under /live/. Each source is a file of its own, with
 //   every  seconds between two questions to the provider, for all visitors together
 //   keep   seconds after which an answer is too old to show, when no new one comes
@@ -18,4 +19,4 @@ import { wetter } from "./wetter.js";
 
 /** `bauen.mjs --ohne=a2` leaves one out. */
 const without = typeof OHNE === "undefined" ? [] : OHNE;
-export const SOURCES = Object.fromEntries(Object.entries({ laden, a2, flug, iss, warnung, wetter }).filter(([id]) => !without.includes(id)));
+export const SOURCES = Object.fromEntries(Object.entries({ laden, a2, flug, iss, warnung, wetter, fahrplan }).filter(([id]) => !without.includes(id)));

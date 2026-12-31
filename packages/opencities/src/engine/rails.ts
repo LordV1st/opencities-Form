@@ -14,6 +14,8 @@ export type Coach = { long: number; paint: [string, string, string, string]; low
   /** The leaves of its doors, by their shape: how many meters each slides toward the car's front, and how many out to its left, while the train stands at a platform on that side. */
   leaves?: Record<string, [along: number, out: number]> };
 /** The railways of a place, in `rails.json`. Lines are [east, north, up] for each point, in decimeters from the place's center and its zero height, each written as the change from the point before. */
+/** Time of departure at a stop, or of passage at a distance for a non-stopping train. */
+export type ScheduledTrain = { route: number; model: string; name: string; at: number; stop?: number; dwell?: number; pass?: number; speed?: number };
 export type Rails = Things & {
   /** Seconds after which the timetable repeats. */
   period: number;
@@ -223,13 +225,13 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
 
   // Trains. All cars of one kind are drawn together.
   const ways = data.routes.map((r) => { const line = lineOf(r.line), at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z)); return { ...r, line, at, scale: at[at.length - 1] / r.long }; });
-  type Running = { way: (typeof ways)[number]; cars: { kind: string; behind: number; long: number; back: boolean }[]; time: ReturnType<typeof timeline>; start: number; round: number };
+  type Running = { trip?: ScheduledTrain; model: string; label?: string; way: (typeof ways)[number]; cars: { kind: string; behind: number; long: number; back: boolean }[]; time: ReturnType<typeof timeline>; start: number; round: number };
   const running: Running[] = [], many: Record<string, number> = {};
   for (const [route, name, start] of data.trips) {
     let behind = 0;
     const cars = data.trains[name].cars.map((c) => { const back = c.startsWith("-"), kind = back ? c.slice(1) : c, long = data.cars[kind].long, middle = behind + long / 2; behind += long + GAP; return { kind, behind: middle, long, back }; });
     const time = timeline(data.routes[route], behind, data.trains[name].speed), rounds = Math.ceil(time.total / data.period);
-    for (let k = 0; k < rounds; k++) { running.push({ way: ways[route], cars, time, start: start + k * data.period, round: rounds * data.period }); for (const c of cars) many[c.kind] = (many[c.kind] ?? 0) + 1; }
+    for (let k = 0; k < rounds; k++) { running.push({ model: name, way: ways[route], cars, time, start: start + k * data.period, round: rounds * data.period }); for (const c of cars) many[c.kind] = (many[c.kind] ?? 0) + 1; }
   }
   const meshes: Record<string, THREE.InstancedMesh> = {}, LOOKS = { coach: 0, loco: 1, wagon: 2 };
   for (const [kind, n] of Object.entries(many)) {
@@ -257,7 +259,9 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   };
   const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4(), slid = new THREE.Matrix4();
-  const real = () => { const t = secondsIn(data.timeZone!); return data.service ? shownAt(t, data.service) : t; };
+  const templates = running.slice();
+  let rolling = false;
+  const real = () => { const t = secondsIn(data.timeZone!); return !rolling && data.service ? shownAt(t, data.service) : t; };
   let clock = data.timeZone ? real() : 0, looked = clock, set = false;
   /** Where the trains are, by their names, with their middle cars' spots. */
   const seen: { name: string; x: number; y: number; z: number; heading: number }[] = [];
@@ -288,7 +292,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
           next[car.kind] = n + 1;
           meshes[car.kind].setMatrixAt(n, matrix);
         }
-        if (i === r.cars.length >> 1) seen.push({ name: r.way.name, x: fore.x, y: fore.y, z: fore.z, heading: Math.atan2(z.x, -z.z) });
+        if (i === r.cars.length >> 1) seen.push({ name: r.label ?? r.way.name, x: fore.x, y: fore.y, z: fore.z, heading: Math.atan2(z.x, -z.z) });
       });
     }
     for (const [kind, mesh] of Object.entries(meshes)) { mesh.count = next[kind] ?? 0; mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true; }
@@ -296,10 +300,42 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   };
   /** The stop of a way that is closest to a spot, and how far away that is. */
   const stopNear = (way: Running["way"], x: number, z: number) => way.stops.map(([at], stop) => { const p = spot(way, at, fore); return { stop, far: Math.hypot(p.x - x, p.z - z) }; }).reduce((a, b) => (b.far < a.far ? b : a), { stop: -1, far: Infinity });
+  let latest: ScheduledTrain[] = [], watching = false;
+  const applySchedule = (trips: ScheduledTrain[]) => {
+    rolling = true;
+    running.length = 0;
+    const available = { ...many };
+    for (const trip of trips) {
+      const { route, model, name, at, stop, dwell, pass, speed } = trip;
+      const base = templates.find(r => r.way === ways[route] && r.model === model);
+      if (!base || !Number.isFinite(at)) continue;
+      let time = base.time, offset = time.leaves[stop ?? 0];
+      const length = base.cars.reduce((sum, car) => sum + car.long + GAP, 0);
+      if (stop !== undefined && dwell && dwell > 0) {
+        const stops = base.way.stops.slice();
+        stops[stop] = [...stops[stop]];
+        stops[stop][1] = dwell;
+        time = timeline({ ...base.way, stops }, length, data.trains[model].speed);
+        offset = time.leaves[stop];
+      } else if (pass !== undefined && speed && speed > 0) {
+        time = timeline({ long: base.way.long, stops: [] }, length, speed);
+        offset = (pass + length / 2) / speed;
+      }
+      if (!Number.isFinite(offset)) continue;
+      for (const car of base.cars) available[car.kind]--;
+      if (base.cars.some(car => available[car.kind] < 0)) continue;
+      running.push({ ...base, trip, label: name, start: Math.round(at - offset), time });
+    }
+    if (!set) { clock = real(); place(); }
+  };
   place();
   return {
     group,
     trains: seen,
+    schedule(trips: ScheduledTrain[]) {
+      latest = trips;
+      if (!watching) applySchedule(trips);
+    },
     /** Moves every train on. For people who prefer less motion `dt` is 0, and the trains only stand somewhere else when a while has gone by. */
     update(dt: number) {
       if (!dt && (!data.timeZone || set)) return;
@@ -316,24 +352,49 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
       return ways.flatMap((way, route) => {
         const { stop, far } = stopNear(way, x, z);
         if (far > reach) return [];
+        if (rolling) return running.filter(r => r.way === way && r.time.leaves.length && until(r.start + r.time.leaves[stop], now) < 3 * 3600)
+          .map(r => ({ trip: `${route}:${r.start}`, name: r.label!, at: r.start + r.time.leaves[stop] })).sort(soonest).slice(0, 1);
         return data.trips.flatMap(([r, name, start]) => { const its = r === route && running.find((q) => q.way === way && q.start === start); return its ? [{ trip: `${route}:${start}`, name, at: start + its.time.leaves[stop] }] : []; }).sort(soonest).slice(0, 1);
       }).sort(soonest);
     },
     /** Lets someone get into the train of a trip at its stop closest to a spot. For that, all trains go to that moment of the timetable, and `leave` brings them back to the real one. */
-    board(trip: string, x: number, z: number): Boarded | null {
-      const [route, start] = trip.split(":").map(Number), r = running.find((q) => q.way === ways[route] && q.start === start), { stop } = r ? stopNear(r.way, x, z) : { stop: -1 };
-      if (!r || stop < 0) return null;
-      clock = start + r.time.leaves[stop] - EARLY; set = true;
+    board(trip: string | ScheduledTrain, x: number, z: number): Boarded | null {
+      let preview: boolean | undefined;
+      // The board can include a passage beyond the normal rendering window.
+      if (typeof trip !== "string") applySchedule([trip, ...latest.filter(t => t !== trip)]);
+      const r = running.find(q => typeof trip === "string" ? `${ways.indexOf(q.way)}:${q.start}` === trip : q.trip === trip);
+      if (!r) {
+        if (typeof trip !== "string") applySchedule(latest);
+        return null;
+      }
+      const start = r.start;
+      if (typeof trip === "string") {
+        const { stop } = stopNear(r.way, x, z);
+        if (!Number.isFinite(r.time.leaves[stop])) return null;
+        clock = start + r.time.leaves[stop] - EARLY;
+        set = true;
+      } else {
+        watching = true;
+        const elapsed = until(clock, start, r.round);
+        const front = elapsed < r.time.total ? r.time.at(elapsed) : 0;
+        preview = front < r.cars[0].long || front > r.way.long;
+        if (preview) { clock = trip.at - (trip.dwell ?? 0) - 30; set = true; }
+      }
       place();
       const [{ long }] = r.cars, { long: end } = r.way, a = new THREE.Vector3(), b = new THREE.Vector3();
       return {
+        preview,
         seat(ahead = 0) {
           const front = r.time.at(until(clock + ahead, start, r.round));
           if (front < long || front > end) return null;
           spot(r.way, front - long * 0.16, a); spot(r.way, front - long * 0.84, b);
           return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, heading: Math.atan2(a.x - b.x, b.z - a.z), slope: Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), front: long / 2, eyes: 2.75 };
         },
-        leave() { if (data.timeZone) { clock = real(); set = false; } place(); },
+        leave() {
+          if (data.timeZone) { clock = real(); set = false; }
+          if (typeof trip !== "string") { watching = false; applySchedule(latest); }
+          else place();
+        },
       };
     },
     /** Leaves out what is too small to see from far away. */

@@ -5,9 +5,9 @@ import type { vehicleFrame } from "./vehicle.ts";
 /** Where a vehicle is that people ride in. `x`, `y` and `z` are its middle on the street or the rails, for a train that of its first car. `heading` is a compass direction and `slope` how steeply it climbs, both in radians. */
 export type Seat = { x: number; y: number; z: number; heading: number; slope: number; /** How many meters its windshield is in front of its middle, and how high above the street the driver's eyes are. */ front: number; eyes: number };
 /** What a train, a bus or a car gives whoever gets in: `seat` is where it will be in so many seconds, or null once it has left the map, and `leave` lets it go on without them. */
-export type Boarded = { seat(ahead?: number): Seat | null; leave(): void };
+export type Boarded = { preview?: boolean; seat(ahead?: number): Seat | null; leave(): void };
 /** What people can ride in: a train or a bus by its trip, as `rides` lists them, or a car on one of its motorways. */
-export type Wish = { train: string } | { bus: string } | { car: number };
+export type Wish = { train: string | import("./rails.ts").ScheduledTrain; track?: boolean } | { bus: string; departure?: number; track?: boolean } | { car: number };
 
 /** From where people see what they ride in, while they don't look out of its front: how far away, how far down they look, and how far beside its back they are, in radians. A page can come this close to the ground. */
 export const BEHIND = { train: { distance: 62, rise: 0.3, beside: 0.42 }, bus: { distance: 27, rise: 0.46, beside: 0.1 }, car: { distance: 17, rise: 0.3, beside: 0.34 } };

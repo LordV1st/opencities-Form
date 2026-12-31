@@ -1,0 +1,88 @@
+// Fixed EFA boards. The server never forwards a visitor's search or position.
+const boards = {
+  Oelde: "05570:14717", Clarholz: "05754:6101", Hamm: "05915:7756", Bielefeld: "05711:5500", Gütersloh: "05754:5947",
+  Kottenstedte: "05570:14724", Olympiahalle: "05570:14737", Unterstromberg: "05570:15112", Ehrenmal: "05570:14768",
+  Ostenfelde: "05570:15033", Hüfferstraße: "05570:15111", Bücker: "05570:14848", Brocker: "05754:6106",
+  Kohlstette: "05570:15057", Samtholz: "05754:6263", Teckentrup: "05570:14744", Josef: "05570:64897", Raiffeisenstraße: "05570:15092",
+};
+const berlin = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", dateStyle: "short", timeStyle: "short" });
+export function eventOf(x, station, arrival) {
+  const t = x.transportation, p = t?.properties, key = arrival ? "arrivalTime" : "departureTime";
+  const plan = Date.parse(x[key + "Planned"]), forecast = Date.parse(x[key + "Estimated"]);
+  if (!t || !Number.isFinite(plan) || x.realtimeStatus?.some(s => /CANCEL|DELETED|NOT_SERVICED/.test(s))) return null;
+  const type = p?.trainType, express = /^(ICE|IC)$/.test(type) && /^\d+$/.test(p.trainNumber);
+  const line = express ? type + " " + p.trainNumber : t.disassembledName?.replaceAll(" ", "");
+  if (!line || (!express && !/^(RE6|RB69|RB67|[BRT]?\d+)$/.test(line))) return null;
+  return { station, arrival, line, plan, at: Number.isFinite(forecast) ? forecast : plan, predicted: Number.isFinite(forecast),
+    from: t.origin?.name ?? "", to: t.destination?.name ?? "", id: [t.id, p?.tripCode].join("/") };
+}
+
+// Pair the same train on both sides. Use the closest available stop east of Oelde.
+// Approximate distances along the Hamm–Bielefeld main line, in km. No GPS positions.
+export function passages(events) {
+  const result = [];
+  for (const a of events.filter(e => e.station === "Hamm" && /^ICE? /.test(e.line))) {
+    const east = !a.arrival;
+    const matches = events.filter(b => b.line === a.line && b.arrival === east && ["Gütersloh", "Bielefeld"].includes(b.station)
+      && (b.plan - a.plan) * (east ? 1 : -1) > 0 && Math.abs(b.plan - a.plan) <= 48 * 60000);
+    const b = matches.find(e => e.station === "Gütersloh") ?? matches[0];
+    if (!b || events.some(e => e.station === "Oelde" && e.line === a.line)) continue;
+    // Line 1700 km 176.4 / 146.2 / 126.9 / 109.5 (Hamm–Minden).
+    const fraction = 30.2 / (b.station === "Gütersloh" ? 49.5 : 66.9);
+    const plan = Math.round(a.plan + fraction * (b.plan - a.plan));
+    const da = a.at - a.plan, db = b.at - b.plan;
+    const delay = a.predicted && b.predicted ? da + fraction * (db - da) : da || db;
+    const at = plan + Math.round(delay);
+    // Two portions of one ICE may share both timings.
+    const coupled = result.find(r => r.east === east && r.plan === plan);
+    if (coupled) coupled.line += " / " + a.line;
+    else result.push({ line: a.line, east, plan, at, predicted: a.predicted || b.predicted });
+  }
+  return result;
+}
+
+export const fahrplan = {
+  every: 90, keep: 240,
+  about: "Fahrpläne und Zeitprognosen für Busse und Züge über den VRR OpenService. Der Server fragt feste Haltestellen ab, unabhängig vom Standort der Besucher",
+  credit: { name: "VRR OpenService", url: "https://www.opendata-oepnv.de/ht/de/api", license: "VRR", used: "Fahrzeiten und Prognosen, daraus geschätzte Positionen und Durchfahrten" },
+  async load(get, now, notes = {}) {
+    const cache = notes.boards ??= {};
+    const [date, time] = berlin.format(now - 65 * 60000).replace(/[-:]/g, "").split(" ");
+    const jobs = Object.keys(boards).flatMap(station => [false, true].map(arrival => ({ station, arrival })));
+    const events = [], missing = [];
+    async function read() {
+      while (jobs.length) {
+        const { station, arrival } = jobs.shift();
+        const key = station + (arrival ? "Arr" : "Dep");
+        if (cache[key]?.emptyUntil > now) continue;
+        const params = new URLSearchParams({ outputFormat: "rapidJSON", version: "10.4.18.1", language: "de", type_dm: "stop",
+          name_dm: "de:" + boards[station], useRealtime: "1", mode: "direct", limit: "40", itdDate: date, itdTime: time, itdDateTimeDepArr: arrival ? "arr" : "dep" });
+        if (["Hamm", "Gütersloh", "Bielefeld"].includes(station)) {
+          params.set("includedMeans", "checkbox");
+          for (const n of [0, 14, 15, 16]) params.set("inclMOT_" + n, "1");
+        }
+        try {
+          const board = await get("https://openservice.vrr.de/openservice/XML_DM_REQUEST?" + params, { patience: 6500 });
+          if (!board.stopEvents && board.systemMessages?.some(m => [-4050, -4040].includes(m.code))) {
+            cache[key] = { emptyUntil: now + 5 * 60000 };
+            continue;
+          }
+          if (!Array.isArray(board.stopEvents)) throw Error("Keine Tafel");
+          const fresh = [];
+          for (const x of board.stopEvents) {
+            const e = eventOf(x, station, arrival);
+            if (e && Math.abs(e.at - now) < 100 * 60000) fresh.push(e);
+          }
+          cache[key] = { at: now, fresh };
+          events.push(...fresh);
+        } catch {
+          missing.push(station);
+          if (now - cache[key]?.at < 150000) events.push(...cache[key].fresh);
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 6 }, read));
+    if (missing.length === 2 * Object.keys(boards).length && !events.length) throw Error("VRR nicht erreichbar");
+    return { events: events.filter(e => !["Hamm", "Bielefeld", "Gütersloh"].includes(e.station)), passing: passages(events), missing: [...new Set(missing)] };
+  },
+};

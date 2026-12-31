@@ -36,6 +36,7 @@ const asker = (ask, env) => async (url, { as = "json", key: [header, name] = [],
  */
 export async function answer(request, { sources = SOURCES, keep, env = {}, ask = fetch, now = Date.now(), later = () => {} }) {
   const url = new URL(request.url), name = url.pathname.replace(/^\/live\//, ""), source = Object.hasOwn(sources, name) ? sources[name] : null;
+  if (name === "fahrplan" && !env.VRR_TEST) return reply({ error: "VRR test access is local only" }, 503);
   if (!source) return reply({ error: "Unknown" }, 404);
   if (request.method !== "GET") return reply({ error: "Only GET" }, 405);
   // Other sites can ask the providers themselves. Browsers that don't say where a question comes from still get their answer.

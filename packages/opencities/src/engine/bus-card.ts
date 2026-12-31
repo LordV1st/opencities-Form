@@ -66,15 +66,16 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
     const now = buses.clock(), minute = clockOf(now), trip = "bus" in what ? buses.trip(what.bus) : null;
     const left = trip ? file.routes[trip.route].calls.filter(([, , , go]) => trip.start + go + trip.late > now) : [], same = `${JSON.stringify(what)} ${minute} ${only} ${trip?.route} ${left.length}`;
     if (same === written) return;
+    const shownDay = file.rolling ? new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: file.timeZone }).format(new Date()) : day;
     if ("bus" in what) {
       if (!trip) return close();
       const r = file.routes[trip.route], line = file.lines[r.line];
-      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due !== NO_PICKUP ? due : go)))), ...(aboard?.free() ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], day].filter(Boolean).join(" · ")));
+      put(head(r.to, node("span", chipCss(r.line), line.ref)), ...left.slice(0, 5).map(([s, , , go, due]) => row(null, file.stops[s].name, clockOf(trip.start + (due !== NO_PICKUP ? due : go)))), ...(aboard?.free() ? [ride(what.bus)] : []), foot([line.by?.split(";")[0], shownDay].filter(Boolean).join(" · ")));
     } else {
       const here = buses.together(what.stop), s = file.stops[what.stop], next = here.flatMap((i) => departuresAt(file, i, now, 5000).map((d) => ({ ...d, letter: file.stops[i].letter }))).filter((d) => only === null || d.line === only), wait = (t: number) => until(t, Math.floor(now / 60) * 60);
       const chips = node("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px");
       for (const l of linesOf(what.stop)) { const b = node("button", `${chipCss(l, only === null || only === l)};cursor:pointer`, file.lines[l].ref); b.setAttribute("aria-pressed", String(only === l)); b.addEventListener("click", () => { only = only === l ? null : l; written = ""; light(); fill(); wake(); }); chips.append(b); }
-      put(head(s.name, badge()), chips, ...next.sort((a, b) => wait(a.at) - wait(b.at)).slice(0, 6).map((d) => row(d.line, d.letter ? `${d.letter} · ${d.to}` : d.to, clockOf(d.at))), foot(`${minute} · ${day}`));
+      put(head(s.name, badge()), chips, ...next.sort((a, b) => wait(a.at) - wait(b.at)).slice(0, 6).map((d) => row(d.line, d.letter ? `${d.letter} · ${d.to}` : d.to, clockOf(d.at))), foot(`${minute} · ${shownDay}`));
     }
     written = same;
   };

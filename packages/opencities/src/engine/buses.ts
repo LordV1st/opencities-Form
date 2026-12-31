@@ -215,6 +215,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   group.add(onRoad);
   const rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
   const wayTo = (path: number) => ways.get(path) ?? ways.set(path, wayOf(file.paths[path])).get(path)!, rideTo = (r: number) => rides.get(r) ?? rides.set(r, rideOf(routes[r], wayTo(routes[r].path))).get(r)!;
+  let rolling = false, watching = false, pending: number[][] | null = null;
   let clock = shownAt(secondsIn(file.timeZone), service), looked = -Infinity, set = false, speed = 1;
   const road = roadHeight(ground, decks);
   const bodies: Body[] = [], blocks: BusBlock[] = [];
@@ -253,8 +254,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null, eye = look) => {
     time.value += dt; clock += dt * speed;
     // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed. Whoever held the city still sees them catch up as soon as it goes on.
-    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
-    if (clock > service[1]) clock = shownAt(clock, service);
+    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = rolling ? secondsIn(file.timeZone) : shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
+    if (!rolling && clock > service[1]) clock = shownAt(clock, service);
     const live = tripsAt(file, clock), keys = new Set(live.map(keyOf)), all = cars();
     for (const t of live) if (!moving.has(keyOf(t))) setOut(t);
     for (const m of moving.values()) if (!keys.has(m.key) && !(m.late > 0.5 && clock - m.start - m.late < routes[m.route].long && clock >= m.start)) moving.delete(m.key);
@@ -345,6 +346,12 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     /** Every bus that is out now, as bodies that cars brake for, and as blocks that people bump into. */
     bodies, blocks,
     /** The moment of the timetable that is shown, in seconds after midnight. With a number, the clock is set to it, for pictures and tests. */
+    schedule(starts: number[][]) {
+      if (watching) { pending = starts; return; }
+      rolling = true;
+      routes.forEach((route, i) => { route.starts = starts[i] ?? []; });
+      if (!set) looked = -Infinity;
+    },
     clock(to?: number, pace = 1) { if (to !== undefined) { clock = to; set = true; speed = pace; moving.clear(); } return clock; },
     /** The bus or stop at a spot on the screen, in pixels from the top left. `clear` says how far people see there before a building stands in the way. */
     under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean, clear: () => number): What | null {
@@ -373,22 +380,34 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     /** The next bus of each line from the stops around a spot: its trip, its line, where it goes, and the minute that the timetable prints. */
     leaving(x: number, z: number, reach: number) { return leavingAt(file, stopsNear(x, z, reach), secondsIn(file.timeZone)).map(({ trip, line, to, at }) => ({ trip, line: lines[line].ref, color: colorOf(line), to, at })); },
     /** Lets someone get into the bus of a trip at its stop closest to a spot. For that, all buses go to that moment of the timetable, and `leave` brings them back to the real one. A bus that is on its way right now takes them where it is, when there is no spot. */
-    board(trip: string, from?: { x: number; z: number }): Boarded | null {
+    board(trip: string, from?: { x: number; z: number }, departure?: number): Boarded | null {
       const [route, start] = trip.split(":").map(Number), r = routes[route];
       if (!r?.starts.includes(start)) return null;
-      if (from) {
+      const preview = departure !== undefined && !moving.has(trip);
+      if (departure !== undefined) {
+        watching = true;
+        if (preview) { clock = start + Math.max(1, departure - EARLY); set = true; speed = 1; moving.clear(); }
+      } else if (from) {
         const [stop] = r.calls.filter(([, , , , due]) => due !== NO_PICKUP).sort((a, b) => farFrom(a[0], from) - farFrom(b[0], from));
         if (!stop) return null;
         clock = start + Math.max(1, stop[3] - EARLY); set = true; speed = 1; moving.clear();
       }
       return {
+        preview: departure === undefined ? undefined : preview,
         seat(ahead = 0) {
           const m = moving.get(trip) ?? setOut({ route, start }), now = clock + ahead * m.rate - start - m.late;
           if (now < 0 || now > r.long - 1.5) return null;
           const { x, y, z, fx, fz, pitch } = seatOn(m, alongAt(m.ride, now));
           return { x, y, z, heading: Math.atan2(fx, -fz), slope: -pitch, front: m.shape.long / 2, eyes: 2 };
         },
-        leave() { if (from) { set = false; looked = -Infinity; } },
+        leave() {
+          if (departure !== undefined) {
+            watching = false;
+            if (pending) { const latest = pending; routes.forEach((route,i) => { route.starts = latest[i] ?? []; }); pending = null; }
+            if (preview) { moving.clear(); clock = secondsIn(file.timeZone); }
+          }
+          if (from) { set = false; looked = -Infinity; }
+        },
       };
     },
     /** Every line with its color on the map and where its buses go. */
