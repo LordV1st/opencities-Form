@@ -5,6 +5,8 @@ import { FLYING, LONGEST, RINGS, RISE, ROUND } from "../src/engine/fallen-shader
 import { fallenOf, fallingOn, lyingOn } from "../src/engine/fallen.ts";
 import { leavesOn } from "../src/engine/seasons.ts";
 import { KINDS } from "../src/engine/tree-shaders.ts";
+import { branches, twigs } from "../src/engine/bare.ts";
+import { HALF, TWIGS } from "../src/engine/tree-shaders.ts";
 import { LITTER } from "../src/engine/turns.ts";
 
 const NAMES = ["oak", "lime", "maple", "young", "beech", "birch", "alder", "poplar", "larch"], on = (day) => leavesOn({ day });
@@ -92,4 +94,18 @@ test("up close the leaves on the ground follow it, a few trees in each picture",
   fallen.show(on(320)); fallen.lay(near); assert.ok(litter.geometry !== square, "what was worked out stays");
   let freed = 0; litter.geometry.addEventListener("dispose", () => freed++);
   scene.remove(shadow); fallen.show(null); assert.ok(!fallen.lay(near) && freed === 1, "until its trees are gone");
+});
+
+test("bare branches fan out from one spot and end before the next drawing", async () => {
+  const { ACROSS, DOWN, SIDE, WIDE, LEFT, LOW } = TWIGS, picture = await twigs(), { data, width, height } = picture.image;
+  assert.deepEqual([width, height, data.length], [ACROSS * SIDE, DOWN * SIDE, ACROSS * DOWN * SIDE * SIDE]);
+  for (let n = 0; n < ACROSS * DOWN; n++) {
+    let sum = 0;
+    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) sum += data[(Math.floor(n / ACROSS) * SIDE + j) * width + (n % ACROSS) * SIDE + i] / 255;
+    const share = sum / SIDE ** 2;
+    assert.ok(share > 0.05 && share < 0.4, `drawing ${n} is covered to ${share}`);
+  }
+  // Every spot that the shaders ask for is inside its drawing: a card up close from -0.45 to 0.45 and up to 0.9, and the picture of a tree, whose branches begin 0.26 below its middle from the side and in it from above.
+  assert.ok(LEFT > HALF && WIDE - LEFT > HALF && LOW > HALF && WIDE - LOW > Math.max(0.9, HALF + 0.26));
+  assert.ok(branches(0, 1.2, 0.3, 0.005) === 0 && [0.1, 0.4, 0.8].every((y) => { const b = branches(0.1, y, 0.3, 0.005); return b >= 0 && b <= 1; }));
 });

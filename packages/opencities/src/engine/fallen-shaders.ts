@@ -12,9 +12,9 @@ export const ROUND = 0.62;
 export const RINGS = Array.from({ length: 16 }, (_, i) => { const a = ((i % 8) * Math.PI) / 4, r = i < 8 ? 0.45 : 1.06; return [Math.cos(a) * r, Math.sin(a) * r] as const; });
 /** How many of them are 1 m. */
 export const RISE = 10;
-/** How many leaves of one tree are in the air or have just come down, and how tall such a leaf is, in meters. A real one is about 10 cm, which nobody would see from the other side of the street. */
+/** How many leaves of one tree are in the air or have just come down, and how tall such a leaf is, in meters. A real one is about 10 cm, which nobody would see from the other side of the street. Farther than so many meters it stays as large on the screen, up to three times that far, where it is about as large as the leaves of a crown look. */
 export const FLYING = 90;
-const LEAF = 0.14;
+const LEAF = 0.14, SEEN = 18;
 /** How many meters a leaf falls in a second, how many seconds it lies there before it starts again, and so how long all of that takes at most, from the top of a tree of 40 m. */
 const PACE = [0.8, 1.5] as const, REST = 4;
 export const LONGEST = (0.9 * 40) / PACE[0] + REST;
@@ -119,7 +119,7 @@ export const flyingVertex = /* glsl */ `
     // It tumbles in the air and lies flat on the ground.
     float level = smoothstep(0.35, 0.0, falls - down), roll = swing * 1.9 + a, tip = swing * 1.3;
     vec3 along = normalize(vec3(cos(roll), sin(tip) * (1.0 - level), sin(roll))), side = normalize(cross(along, normalize(vec3(sin(tip) * (1.0 - level), 1.0, cos(tip * 0.7) * (1.0 - level)))));
-    float away = distance(cameraPosition, spot), size = ${(LEAF / 2).toFixed(3)} * mix(0.75, 1.2, speck(aNumber + 0.91)) * smoothstep(0.0, 0.5, time) * (1.0 - smoothstep(lies - 1.0, lies, time - falls));
+    float away = distance(cameraPosition, spot), size = ${(LEAF / 2).toFixed(3)} * clamp(away / ${SEEN}.0, 1.0, 3.0) * mix(0.75, 1.2, speck(aNumber + 0.91)) * smoothstep(0.0, 0.5, time) * (1.0 - smoothstep(lies - 1.0, lies, time - falls));
     // On a steep bank nobody knows how high the ground is farther away.
     size *= 1.0 - smoothstep(0.7, 1.7, abs(rise));
     // Smaller than about two pixels it would only flicker.
