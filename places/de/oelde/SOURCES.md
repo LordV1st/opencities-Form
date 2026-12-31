@@ -74,7 +74,7 @@ The `notes` of the models name what is estimated.
 
 ## The schools and kindergartens
 
-The city's seven schools and two kindergartens are drawn by the scripts that `site/scripts/art/oelde-schulen.mjs` lists, their yards by `oelde-schulhoefe.mjs`, and the new kindergarten by `oelde-kita-langstruempfe.mjs`. All pages were checked on December 27, 2026:
+The city's seven schools and two kindergartens are drawn by the scripts that `site/scripts/art/oelde-schulen.mjs` lists, their yards by `oelde-schulhoefe.mjs`, and the new kindergarten by `oelde-kita-langstruempfe.mjs`. The gym at Bultstraße has other sources, under "Five buildings" below. All pages were checked on December 27, 2026:
 
 - **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0, made finer where the state's 3D mesh shows more.
 - **Heights, roofs, walls and windows:** measured in the 3D mesh of Geobasis NRW, flights in May and June 2024.
@@ -196,15 +196,15 @@ Twelve ordinary homes with six garages are drawn by `site/scripts/art/oelde-polt
 
 Estimates are every wall that can't be seen from the street, what cars and hedges hide, and each single shrub. So are the kinds of most hedges: only beech and ivy could be told for sure. The `notes` of each building name its own. These are private homes: they are only called "Haus", and house numbers, cars, decorations and what people left outside are left out.
 
-## Four buildings after the district's oblique photos
+## Five buildings after the district's oblique photos
 
-The Jugendamt beside the town hall, the shops on Ruggestraße, the hall beside the Kreuzkirche in Stromberg and a home on Zur Axt are drawn by `site/scripts/art/oelde-schraegbilder.mjs`. Nobody published a free photo that shows them well. Checked on December 28 and 30, 2026:
+The Jugendamt beside the town hall, the shops on Ruggestraße, the hall beside the Kreuzkirche in Stromberg, a home on Zur Axt and the gym of the Gesamtschule at Bultstraße are drawn by `site/scripts/art/oelde-schraegbilder.mjs`. No free photo shows them well. Checked on December 28, 30 and 31, 2026:
 
 - **Outlines:** [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL 1.0.
-- **Heights, roofs, walls, windows, the canopy and the pergola:** the oblique aerial photos of 2019 on the [map portal](https://geoportal.kreis-warendorf.de/) of the district, "Kreis Warendorf", and the 3D mesh made from them. They were only looked at and measured. None of them is in this repository, and the page never shows them, because they show homes and gardens. The portal's [terms](https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen) name the Datenlizenz Deutschland Namensnennung for the district's own maps. **The district was not asked whether this includes these photos,** and it has not confirmed it. On December 28, 2026, the page's operator decided to show the first three without asking. If the district objects, take out `w257514879`, `w346630577`, `w931362193`, `w931362194` and `w348389901` in `buildings/`.
-- **Colors of the roofs, and whether they still look like that:** the aerial photo of Geobasis NRW, March 2026.
+- **Heights, roofs, walls, windows, the canopy and the pergola:** the oblique aerial photos of 2019 on the [map portal](https://geoportal.kreis-warendorf.de/) of the district, "Kreis Warendorf", and the 3D mesh made from them. They were only looked at and measured. None is in this repository or on the page, because they show homes and gardens. The portal's [terms](https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen) name the Datenlizenz Deutschland Namensnennung for the district's own maps. **The district was not asked whether this includes these photos,** and it has not confirmed it. On December 28, 2026, the page's operator decided to show the first three without asking. If the district objects, take out `w257514879`, `w346630577`, `w931362193`, `w931362194`, `w348389901`, `w348383654` and `w1347049516` in `buildings/`.
+- **Colors of the roofs, the outline of the gym, and whether all still looks like that:** the aerial photo of March 2026 and the 3D model LoD2 of Geobasis NRW.
 
-Estimates are the shop windows under the canopy, how windows are divided, the door of the Jugendamt and its canopy, the posts of the pergola and of the roofed way, and the walls of the small wing between hall and church. The `notes` of each building name its own.
+The `notes` of each building name what is estimated.
 
 ## The listed monuments
 

@@ -1,4 +1,6 @@
-/** Keeping the camera out of hillsides and roofs. */
+/** Keeping the camera out of hillsides, roofs and the crowns of trees. */
+import { backOf, type Crown, spanIn } from "../closer.ts";
+
 type Spot = { x: number; y: number; z: number };
 
 /** The least room under the camera, in meters. */
@@ -27,4 +29,35 @@ export function clearSight(aim: Spot, eye: Spot, floor: (x: number, z: number) =
   let room = eye.y - floor(eye.x, eye.z);
   for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) room = Math.min(room, eye.y - floor(eye.x + x, eye.z + z) + 0.4);
   return Math.max(0.3, Math.min(near, room * 0.7));
+}
+
+/** Meters of leaves that may lie between a person and the camera, how far in front of them it stays, and how low over the ground it may go to look from under a crown. */
+const LEAVES = 0.6, GAP = 0.3, LOW = 0.7;
+/** The steps in which the camera looks for a way under a crown, the most it turns for one, in radians, and how many meters of distance one radian is worth. */
+const STEP = 0.05, MOST = 0.6, WORTH = 5;
+
+/**
+ * Where the camera behind someone sees them and not only leaves. It goes down and looks from under a crown, or comes closer when that isn't enough.
+ * `yaw` and `down` say which way it looks, as the person turned it, and `far` how far away it would be. It gives back how much less it looks down, and how far away it can be.
+ */
+export function underLeaves(aim: Spot, yaw: number, down: number, far: number, crowns: readonly Crown[], floor: (x: number, z: number) => number) {
+  let best = { duck: 0, far }, most = -Infinity, duck = 0, free: number;
+  do {
+    const back = backOf({ angle: yaw, rise: down - duck });
+    free = far;
+    // Again after each crown, because the camera that stays out of one can stand in another that it would have looked past.
+    for (let last = Infinity; free < last; ) {
+      last = free;
+      for (const c of crowns) {
+        const span = spanIn(aim, back, c);
+        // Nothing helps someone whose own head is in the leaves.
+        if (span && span[0] > 0 && span[0] < free && (span[1] > free || span[1] - span[0] > LEAVES)) free = span[0] - GAP;
+      }
+    }
+    free = Math.max(0.15, free);
+    if (duck && aim.y + back.y * free < floor(aim.x + back.x * free, aim.z + back.z * free) + LOW) break;
+    if (free - duck * WORTH > most) { most = free - duck * WORTH; best = { duck, far: free }; }
+    duck += STEP;
+  } while (free < far && duck < MOST);
+  return best;
 }

@@ -171,7 +171,7 @@ def flat(o):
 
 
 def thin(o, faces, middle=None):
-    """Fewer faces, with the seams of the pictures where they were. Around the `middle` of a head they keep more than their share, first in the face, or a mouth breaks open."""
+    """Fewer faces, with the seams of the pictures where they were. Around the `middle` of a head they keep more than their share, most of all in the face and at the lips, or the mouth breaks open."""
     bpy.context.view_layer.objects.active = o
     o.data.calc_loop_triangles()
     have = len(o.data.loop_triangles)
@@ -182,8 +182,9 @@ def thin(o, faces, middle=None):
         if middle is not None:
             x, y, z = (corners(o) - middle).T
             head = (np.abs(x) < .1) & (z > -.21) & (z < .06)
-            m.vertex_group, m.vertex_group_factor, m.invert_vertex_group = o.vertex_groups.new(name="dear").name, .15, True
-            for on, much in ((head, .2), (head & (np.abs(x) < .07) & (y < -.03) & (z > -.125), .5)):
+            face = head & (np.abs(x) < .07) & (y < -.03) & (z > -.125)
+            m.vertex_group, m.vertex_group_factor, m.invert_vertex_group = o.vertex_groups.new(name="dear").name, .2, True
+            for on, much in ((head, .2), (face, .5), (face & (np.abs(x) < .04) & (z > -.105) & (z < -.045), .97)):
                 o.vertex_groups["dear"].add(np.flatnonzero(on).tolist(), much, "REPLACE")
         bpy.context.view_layer.update()
         o.data = applied(o)

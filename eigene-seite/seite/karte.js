@@ -854,7 +854,8 @@ const setOut = async (spot, way = "walk") => {
     const near = (aim ? [aim] : SIGHTS).map(({ at }) => { const [x, z] = flat(at); return [x - me.at.x, z - me.at.z]; }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     // Whoever wants to know where the sun is looks there first, unless they chose something to look at.
     const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !animal, facing = sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null;
-    if (facing !== null) { const off = facing - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, sunward ? -4 * up : 0); }
+    // Nor do they turn to something they didn't ask for when a tree behind them would then hide them.
+    if (facing !== null && (sunward || aim || me.shows(facing))) { const off = facing - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, sunward ? -4 * up : 0); }
     pressWay("walk");
     me.watch((now) => {
       remote = now.remote; rides = now.driving || remote; steers = rides && !now.hovering; afoot = !rides && !now.high;
