@@ -2,7 +2,7 @@
 // asks no other site for anything, not even for live data. The privacy page says so, so keep it true.
 import { mountCity } from "opencities/engine";
 import { $, about, badge, beyondOf, farOf, heldDown, hostOf, icon, inWords, lazy, link as linkTo, loadAgain, make, mouse, number, refill } from "./bau.js";
-import { bars, buttons, details, gauge, items, legend as legendOf, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
+import { bars, beside, buttons, details, gauge, items, legend as legendOf, picker, pictures, pour, rows, sheet, slider, states, swings, table, wide } from "./blatt.js";
 import { LISTS, OFFERED } from "./listen.js";
 import { entriesOf, isSight, placesOf } from "./orte.js";
 import { SIGHTS } from "./ziele.js";
@@ -18,6 +18,7 @@ import { askCompass, canLocate, follow, HELP, inOneGo, NO_SPOT } from "./ortung.
 import { above, around as over, closest, facingOf, nearer, poseOf, viewOf, wayTo, whole } from "./blick.js";
 import { daytime } from "./tageszeit.js";
 import { guide } from "./unterwegs.js";
+import { bringMenu } from "./falten.js";
 import { hinweise as NOTES } from "../korrekturen.json";
 
 const WAYS = [["walk", "Gehen"], ["coupe", "Auto"], ["broom", "Besen"], ["balloons", "Ballons"], ["carpet", "Teppich"], ["duck", "Ente"], ["bird", "Großer Vogel"], ["rc", "RC-Car"]];
@@ -340,7 +341,7 @@ const showChips = () => {
   // Only as many as fit in one row.
   refill($("chips"), () => {
     $("chips").replaceChildren(...chips.slice(0, 3));
-    while ($("chips").lastElementChild?.matches(":not(:first-child,.plays)") && $("chips").scrollWidth > $("over").clientWidth) $("chips").lastElementChild.remove();
+    while ($("chips").lastElementChild?.matches(":not(:first-child,.plays)") && $("chips").scrollWidth > $("chips").clientWidth + 1) $("chips").lastElementChild.remove();
   }, canvas());
 };
 /** Looks what fits once the map has come to rest, not while it moves, rides along or shows no buttons for it. */
@@ -366,7 +367,9 @@ const judge = async () => {
   showChips();
 };
 setInterval(judge, 700);
-addEventListener("resize", showChips);
+let room = 0;
+// The row is wider without the menu beside the map.
+new ResizeObserver(([{ contentRect: { width } }]) => { if (width === room) return; room = width; setTimeout(showChips); }).observe($("over"));
 
 /** Closes what belongs to the spot people were looking at: its card, its name on the map and the word in the search. */
 const clear = () => { quiet(); $("q").value = ""; city.select(null); city.point(null); if (active?.places) aim(-1); };
@@ -491,10 +494,12 @@ MEHR.body = () => {
   made.append(make("a", "OpenCities", { href: "https://opencities.dev", target: "_blank", rel: "noopener" }), ".");
   return [box, made, small(document.body.dataset.version)];
 };
+/** Where the keyboard goes on after something that opened from the menu, even if that is folded away. */
+const toMenu = () => [$("t-mehr"), $("unfold")];
 const TABS = [["t-orte", ORTE], ["t-themen", THEMEN], ["t-mehr", MEHR]];
 sheet.start(ORTE, (root) => { for (const [id, page] of TABS) { const open = root?.tab === page.tab; $(id).setAttribute("aria-expanded", open); } document.body.classList.toggle("reads", Boolean(root) && !wide.matches); changed(); }, () => [$("chips").querySelector(".on button"), canvas()]);
-$("skip").onclick = () => $("t-orte").focus();
-for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !wide.matches) sheet.close(); else sheet.open(page); };
+$("skip").onclick = () => { bringMenu(); $("t-orte").focus(); };
+for (const [id, page] of TABS) $(id).onclick = () => { hint(); if (sheet.page === page && !beside()) sheet.close(); else sheet.open(page); };
 
 const taken = () => { flight++; hint(); };
 
@@ -629,7 +634,7 @@ const snap = async () => {
   // Whoever looks through the phone while they walk keeps that view, and turns it with a finger from now on.
   const through = Boolean(stroll?.on);
   if (through) { me.eyes(true); stroll.stop(); }
-  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && wide.matches) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), $("t-mehr")] });
+  fotos.start({ city, me, reads, alone: reads || through, theme: active, still: calm, get held() { return frozen; }, hold: freeze, hint, toast, done: () => { hint(); if (active && !me && beside()) reopen(active); expected(); }, rest: () => [$("snap"), $("look"), ...toMenu()] });
 };
 $("photos").onclick = $("snap").onclick = snap;
 
@@ -641,7 +646,7 @@ const watch = async (alone = false) => {
   if (me || busy() || $("go").disabled) return;
   stopHere(); clear(); leaveTheme(); mark(-1); flight++;
   if (!wide.matches) sheet.close();
-  tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: (there) => { showChips(); expected(); if (there) glide(there); }, rest: () => [$("t-mehr")] });
+  tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: (there) => { showChips(); expected(); if (there) glide(there); }, rest: toMenu });
 };
 // Letters to whoever runs the page, with photos and a spot on the map. Most people never write one, so the form comes with the first.
 let post = null;
@@ -655,7 +660,7 @@ const write = async (house) => {
   try { ({ post } = await import("./post.js")); } catch (error) { console.error(error); return toast(`Das Formular konnte nicht geladen werden. Bitte noch einmal versuchen${address ? ` oder an ${address} schreiben` : ""}.`); }
   if (!may()) return;
   post.open({
-    get city() { return city; }, get theme() { return active; }, address, toast, land, rest: () => [$("t-mehr")],
+    get city() { return city; }, get theme() { return active; }, address, toast, land, rest: toMenu,
     // Nobody should pass on where they are without knowing it, and in the dark nobody sees which house the pin means.
     free() { stopHere(); clear(); hint(); mark(-1); daytime.brighten(); if (!wide.matches) sheet.close(); },
     fly: (pose) => glide({ ...pose, free: true }), linkOf: seen, done: () => expected(),

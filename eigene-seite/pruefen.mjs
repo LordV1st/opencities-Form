@@ -8,6 +8,8 @@
 //                                           none are named, from so many degrees beside their front and so many meters away. With "seite" instead
 //                                           of the degrees, only the first post of each, from where the page looks at it
 //   node eigene-seite/pruefen.mjs tastatur  a computer that someone uses with the keyboard alone, and GERAET=handy a phone. Nobody may lose their place
+//   node eigene-seite/pruefen.mjs falten    the menu of a computer as a narrow strip and folded away, with what opens meanwhile, on foot, in the photo mode and in
+//                                           windows that are too small for it
 //   node eigene-seite/pruefen.mjs anhalten  a phone in a small window: whether everything stands still when someone asks for it, and whether taps are enough
 //                                           to walk and to look around
 //   node eigene-seite/pruefen.mjs strassen  the names of the streets: switched on with the button, under "Mehr" and in the search, by day and at night, from close by and
@@ -128,7 +130,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { falten: 10500 + (process.pid % 90), ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
 const SCREENS = { ortsteile: PHONE, sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
@@ -138,7 +140,7 @@ const channel = process.env.CHANNEL ?? (what === "eingang" ? "chromium" : null);
 const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "falten", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -879,6 +881,82 @@ if (what === "tastatur") {
   await wait(500);
   expect(await page.evaluate(() => document.querySelector("#page").offsetHeight > innerHeight / 2), "Zoomed in to 400 %, the sheet has no room for its text");
   await shot("gross");
+  await finish();
+}
+
+if (what === "falten") {
+  const seen = (...ids) => page.evaluate((all) => all.filter((id) => { const el = document.querySelector(id), r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden"; }), ids);
+  /** Whether just these of all that belongs to the menu show, and how wide the map leaves it. */
+  const shows = async (text, side, ...should) => {
+    const all = ["#folds", "#unfold", "#menu", "#ways", "#sheet", "#photo"], now = await seen(...all), left = await page.evaluate(() => document.querySelector("#city canvas").getBoundingClientRect().left);
+    expect(String(now) === String(all.filter((id) => should.includes(id))), `${text}: these show: ${now}`);
+    expect(left === side, `${text}: the map begins at ${left} instead of ${side}`);
+  };
+  const on = () => page.evaluate(() => document.activeElement.id), title = () => page.textContent("#title"), name = () => page.getAttribute("#narrow", "aria-label");
+  /** What lies over something else that people read or press, and what reaches out of the window. */
+  const apart = async (text) => {
+    const wrongs = await page.evaluate(() => {
+      const parts = ["#folds", "#unfold", "#menu", "#ways", "#sheet", "#find", "#chips", "#tools", "#weather", "#leave", "#plan", "#moves", "#credit"].map((id) => [id, document.querySelector(id).getBoundingClientRect()]).filter(([id, r]) => r.width > 1 && getComputedStyle(document.querySelector(id)).visibility !== "hidden"), out = [];
+      for (const [i, [a, r]] of parts.entries()) {
+        if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${a} reaches out of the window`);
+        for (const [b, q] of parts.slice(i + 1)) if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 0.5 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 0.5) out.push(`${a} lies over ${b}`);
+      }
+      for (const b of document.querySelectorAll(":is(#folds, #menu, #ways) button, #unfold")) if (b.getClientRects().length && (b.scrollWidth > b.offsetWidth || b.offsetHeight < 44 || b.offsetWidth < 44)) out.push(`${b.textContent.trim() || b.id} is too small`);
+      return out;
+    });
+    expect(!wrongs.length, `${text}: ${wrongs.join(", ")}`);
+  };
+  await page.goto(`${home}/#blick=51.8262,8.1437,60,700,0.9,5`);
+  await page.waitForFunction(() => window.oelde?.buses() && !document.querySelector("#go").disabled, null, { timeout: 240_000 });
+  await shows("At first", 340, "#folds", "#menu", "#sheet"); await apart("At first");
+  // A list that people opened waits while the menu is a strip, and comes back with it.
+  await press("#t-themen");
+  await press("#narrow");
+  await shows("As a strip", 92, "#folds", "#menu"); await apart("As a strip");
+  expect(await name() === "Menü vergrößern" && await on() === "narrow", `As a strip, the button is called "${await name()}", and the keyboard is on "${await on()}"`);
+  await wait(1500); await shot("schmal");
+  // A button of the strip opens its page over the map, and closes it again. So does the way back.
+  await press("#t-mehr"); await shows("With a page over the map", 92, "#folds", "#menu", "#sheet"); await apart("With a page over the map");
+  expect(await title() === "Mehr" && (await seen("#close")).length, "The page of the strip isn't the one of its button, or has no ×");
+  await press("#t-mehr"); await shows("After a second press", 92, "#folds", "#menu");
+  // Browsers skip the entries of a page that nobody has really touched.
+  await page.click("#t-orte"); await wait(300); await page.goBack(); await wait(600); await shows("After the way back", 92, "#folds", "#menu");
+  await theme("Busse und Bahn"); await wait(1500); await apart("With a theme"); await shot("schmal-thema");
+  await press("#narrow"); await shows("Whole again", 340, "#folds", "#menu", "#sheet");
+  expect(await title() === "Busse und Bahn" && await name() === "Menü verkleinern", `Whole again, the menu shows "${await title()}", and its button is called "${await name()}"`);
+  // Folded away, only the button on the map is left. The theme stays on.
+  await press("#fold"); await shows("Folded away", 0, "#unfold"); await apart("Folded away");
+  expect(await on() === "unfold" && (await seen("#chips .on")).length, `Folded away, the keyboard is on "${await on()}", or the theme is gone`);
+  await wait(1500); await shot("zu");
+  // What stands on the map opens its card over it.
+  await page.evaluate(() => document.querySelector("#chips .on button + button").click());
+  await page.fill("#q", "Marienhospital"); await page.waitForSelector("#hits li"); await wait(300); await page.keyboard.press("Enter");
+  await says("Marienhospital", "Folded away"); await shows("With a card", 0, "#unfold", "#sheet"); await apart("With a card"); await wait(1500); await shot("zu-karte");
+  await press("#close"); await shows("After the card", 0, "#unfold");
+  // The photo mode needs the whole menu, and leaves it as it was.
+  await press("#photos"); await page.waitForFunction(() => document.body.classList.contains("shoots"));
+  await shows("In the photo mode", 340, "#sheet", "#photo");
+  expect(!(await seen("#close")).length, "The light of the photo mode can be closed, and nothing brings it back");
+  await press("#ready"); await shows("After the photo mode", 0, "#unfold");
+  // On foot.
+  await press("#unfold"); await shows("Brought back", 340, "#folds", "#menu", "#sheet"); expect(await on() === "fold", `After the menu is back, the keyboard is on "${await on()}"`);
+  await press("#narrow"); await press("#go"); await onFoot(); await wait(1000);
+  await shows("On foot", 92, "#folds", "#ways"); await apart("On foot"); await shot("schmal-gehen");
+  await press("#fold"); await shows("On foot without a menu", 0, "#unfold"); await apart("On foot without a menu");
+  expect(await on() === "walk", `On foot the arrow keys go to "${await on()}"`);
+  await wait(500); await shot("zu-gehen");
+  await press("#unfold"); await shows("On foot with the strip again", 92, "#folds", "#ways");
+  await press("#away"); await wait(500); await shows("Back on the map", 92, "#folds", "#menu");
+  // Smaller windows have no room for a menu that folds, and the page is as ever there. It is a strip again afterwards.
+  await page.setViewportSize({ width: 900, height: 600 }); await wait(500); await apart("In a small window");
+  await press("#t-themen"); await wait(300); await apart("In a small window with the themes"); await shot("klein");
+  await press("#fold"); await press("#chips button"); await wait(800); await apart("In a small window with a theme"); await press("#unfold"); await press("#t-themen");
+  for (const [width, height] of [[390, 844], [844, 390], [932, 430]]) { await page.setViewportSize({ width, height }); await wait(500); expect(!(await seen("#folds", "#unfold")).length && (await seen("#menu")).length, `At ${width} x ${height} the menu still folds, or is gone`); }
+  await page.setViewportSize({ width: 1280, height: 800 }); await wait(500);
+  expect((await page.evaluate(() => document.querySelector("#city canvas").getBoundingClientRect().left)) === 92, "The strip is gone after a small window");
+  // The first stop of the Tab key leads to the menu, even if that is folded away.
+  await press("#fold"); await press("#skip"); expect(await on() === "t-orte", `The way to the menu leads to "${await on()}"`);
+  expect(!(await page.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length)), "The page keeps something on the device");
   await finish();
 }
 
