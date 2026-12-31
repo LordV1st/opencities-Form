@@ -36,7 +36,7 @@ The people in `packages/opencities/src/engine/people/`, and whoever roams Oelde'
 
 **Athletes wear what MakeHuman has for every day,** because we found no free sportswear among its packs: a shirt and jeans that are cut off above the knee, laid in softer folds and painted over as plain cloth with stripes. `short` in `PEOPLE` says where the trousers end, and `plain` paints them, for a tracksuit too. The socks take the color of the shirt. `face` moves a face away from the others with MakeHuman's own numbers, such as a wider chin.
 
-**Clothes of several suits** go together: `takes` in `PEOPLE` says which parts of each suit someone wears, and as what, such as a T-shirt below the jacket of another suit. Give a suit that lies close to the skin a place in `NARROW`, so that its hems don't roll up. Then look at the figure from behind too, because skin comes through narrow clothes first there.
+**Clothes of several suits** go together: `takes` in `PEOPLE` says which parts of each suit someone wears, and as what, such as a T-shirt below the jacket of another suit. Give a suit that lies close to the skin a place in `NARROW`, so that its hems don't roll up. What a coat covers of another suit is cut away, or it would come through in the simpler shapes. Then look at all three shapes, and from behind too, because skin comes through narrow clothes first there.
 
 **Painted heads.** MakeHuman's faces look like dolls: brows and lashes are flaps cut out of a picture, and hair is a helmet or a pile of strips. So everybody has a face and hair that an image model painted (Nano Banana 3 in Google Gemini, December 31, 2026). To paint another one:
 
