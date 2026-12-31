@@ -127,7 +127,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   /** Puts the small car on the ground in front of whoever drives it, the way they look. */
   const setDown = (toy: Rc) => { turn = yaw + Math.PI; toy.place(at, turn); at.copy(toy.at); pitch = 0.26; away = 1; };
   /** Puts it away again, and is back with whoever drove it. */
-  const putAway = () => { if (!rc) return; rc.dispose(); at.copy(rc.stands.at); turn = rc.stands.turn; rc = null; yaw = turn - Math.PI; pitch = 0.12; away = 1; };
+  const putAway = () => { if (!rc) return; rc.dispose(); at.copy(rc.stands.at); turn = rc.stands.turn; rc = null; yaw = turn - Math.PI; pitch = 0.12; away = 1; say(); };
   const go = async (px: number, pz: number, exact = false) => {
     if (closed()) return false;
     finish(false);
