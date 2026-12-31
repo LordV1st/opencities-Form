@@ -74,13 +74,16 @@ const tenth = (n) => Math.round(n * 10) / 10;
  * shows 14 bytes: https://www.baranidesign.com/faq-articles/2026/6/23/meteowind-gen2-gt-allmeteo-via-akenza-integration-guide. Ours sends 12
  * that begin the same way. That is DEDUCED from five messages of 31 December 2026, in which every number made sense. The decoder in The
  * Things Network took them for something else and said 161 km/h.
+ * Between buildings the wind can turn so much that its mean direction says nothing. Each message also says by how many degrees it varied, and
+ * from where the strongest gust came, which stays much the same. So beyond `VARIES` degrees that one counts.
  */
+const VARIES = 60, steady = (from, gust, varied) => (varied > VARIES ? gust : from) % 360;
 export const meteowind = (up) => {
   const bytes = bytesOf(up, 10);
-  if (bytes?.length === 10) { const [mean, more, from] = bitsOf(bytes, [-11, 9, 9, -17, 9]); return [tenth(mean / 10), tenth((mean + more) / 10), from]; }
+  if (bytes?.length === 10) { const [mean, more, ...ways] = bitsOf(bytes, [-11, 9, 9, -17, 9, 9, 7]); return [tenth(mean / 10), tenth((mean + more) / 10), steady(...ways)]; }
   if (bytes?.length !== 12 && bytes?.length !== 14) return undefined;
-  const [mean, more, from] = bitsOf(bytes, [-9, 12, 9, -25, 9]), speed = (turns) => (turns ? tenth(-0.00065 * turns * turns + 0.675 * turns + 0.2) : 0);
-  return [speed(mean * 0.02), speed(mean * 0.02 + more * 0.1), from];
+  const [mean, more, ...ways] = bitsOf(bytes, [-9, 12, 9, -25, 9, 9, 8]), speed = (turns) => (turns ? tenth(-0.00065 * turns * turns + 0.675 * turns + 0.2) : 0);
+  return [speed(mean * 0.02), speed(mean * 0.02 + more * 0.1), steady(...ways)];
 };
 
 /**

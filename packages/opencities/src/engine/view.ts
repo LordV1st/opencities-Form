@@ -535,7 +535,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   edge.userData.house = glow.userData.house = true;
   type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** What a tap on it does, when it is neither of those. */ tap?: () => void; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks, rides or looks through a phone. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
   /** The rank of a sign of `readings`. */
-  const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign says more only from closer than this, in meters. */ TELLS = 3000, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14;
+  const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign says more only from closer than this, in meters, and stops a little farther away, so that it doesn't change with every step there. */ TELLS = 3000, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14;
   /** Behind the names that the page puts on the map. */
   const GOLD = "#f5c044";
   let pointed: Tag | null = null, /** What stands over the marked pillar. */ title: Tag | null = null;
@@ -1114,7 +1114,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       // One with its icon alone keeps the width that it had with its words.
       if (m.wide === undefined) { worded(m, true); m.wide = m.node.offsetWidth; m.long = undefined; if (m.more.firstChild) { worded(m, true, true); m.long = m.node.offsetWidth; } }
       const wide = m.wide, { x, y, z } = v.copy(m.at).applyMatrix4(camera.matrixWorldInverse);
-      if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK, aside: one && !beside[i], long: camera.position.distanceTo(m.at) < TELLS ? m.long : undefined, grown: m.grown }; }
+      if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK, aside: one && !beside[i], long: camera.position.distanceTo(m.at) < TELLS * (m.grown ? 1.08 : 1) ? m.long : undefined, grown: m.grown }; }
       const far = (width + height) / Math.max(1e-6, Math.hypot(x, y)); return { x: width / 2 + x * far, y: height / 2 - y * far, wide, tall: MARK };
     });
     const puts = spread(seen, { left: 8, right: width - 8, top: 8, bottom: height - 8 }, [...coverBoxes(), ...used.map(([x, y, w, h]) => ({ left: x - w / 2, right: x + w / 2, top: y - h, bottom: y }))]);

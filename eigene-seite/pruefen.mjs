@@ -2905,7 +2905,8 @@ if (what === "pegel") {
   await shot(`${device}-fern`);
   if (await page.evaluate(() => document.querySelector("#tools").classList.contains("open"))) await press("#look");
   // A tap on it opens its card, and the card leads there.
-  const tapSign = () => page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, gauge.name);
+  // A page that covers the whole map also hides the signs for a moment, and then a tap would mean the house below.
+  const tapSign = async () => { await signed(true, "Before a tap on it"); await page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, gauge.name); };
   await tapSign();
   await says("Niedrigster", "After a tap on the sign from far away");
   await wait(1500);
@@ -2946,8 +2947,9 @@ if (what === "pegel") {
   await open("weather");
   // Each number of a station can be chosen, and then its last day shows below them.
   for (const said of ["letzte Stunde", "aus ", "Luftfeuchte", "°C in 24 Stunden"]) await says(said, "The card of the weather");
+  const small = device === "handy" && (await page.evaluate(() => document.querySelector("#sheet").classList.contains("low")));
   const look = async (name, said) => { await page.evaluate((name) => [...document.querySelectorAll("#page .values button")].find((b) => b.textContent.startsWith(name)).click(), name); await says(said, `After a tap on ${name}`); expect((await page.evaluate(() => [...document.querySelectorAll("#page .values [aria-pressed=true]")].map((b) => b.querySelector("span").textContent).join())) === name, `${name} isn't the one that is chosen`); };
-  await look("Wind", "stärkste des Tages"); await shot(`${device}-wind`); await look("Luftdruck", "auf dieser Höhe"); await look("Regen", "in 24 Stunden"); await shot(`${device}-regen`); await look("Temperatur", "°C in 24 Stunden");
+  await look("Wind", "stärkste des Tages"); if (small) await page.waitForFunction(() => !document.querySelector("#sheet").classList.contains("low"), null, { timeout: 10_000 }).catch(() => wrong.push("The low sheet hides the line of what people chose")); await shot(`${device}-wind`); await look("Luftdruck", "auf dieser Höhe"); await look("Regen", "in 24 Stunden"); await shot(`${device}-regen`); await look("Temperatur", "°C in 24 Stunden");
   await shot(`${device}-wetter`);
   await press("#back");
   await says(last, "After the way back");

@@ -111,6 +111,8 @@ const inBase64 = (hex) => Buffer.from(hex, "hex").toString("base64");
 test("the real messages of the rain and wind sensors are read from their bytes", async () => {
   for (const [raw, tips] of RAIN) assert.equal(gauge.meteorain({ frm_payload: raw }), tips);
   for (const [hex, wind] of WIND) assert.deepEqual(gauge.meteowind({ frm_payload: inBase64(hex) }), wind, hex);
+  // Where the wind varied by more than 100 degrees, its mean from 253, 131 and 235 degrees says nothing, and the strongest gust came from much the same direction as before.
+  assert.deepEqual(["9dc110882c41fac2fef8", "9ec100a0284106aeff44", "a0c0f0503c41d6d5e410"].map((hex) => gauge.meteowind({ frm_payload: inBase64(hex) }).at(-1)), [194, 174, 213]);
   // The example of 14 bytes in the maker's guide says 0,78 turns a second from 86 degrees.
   assert.deepEqual(gauge.meteowind({ frm_payload: inBase64("0a0138401c000c56410a9594eddf") }).at(-1), 86);
   for (const bad of [undefined, "", "?", "DOY4", inBase64("0983804800")]) { assert.equal(gauge.meteorain({ frm_payload: bad === inBase64("0983804800") ? "DOY4" : bad }), undefined); assert.equal(gauge.meteowind({ frm_payload: bad }), undefined); }

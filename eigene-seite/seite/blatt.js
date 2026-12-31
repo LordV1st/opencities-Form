@@ -341,10 +341,10 @@ export const table = ({ caption, head, lines }) => {
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
-/** What one place measures, as numbers beside each other, each with its `name`, its `value` and a `note`. The one that is `pressed` shows more below them. With `heading`, an arrow points there, on a page whose top is north. */
+/** What one place measures, as numbers beside each other, each with its `name`, its `value` and a `note`. The one that is `pressed` shows more below them, so on a phone the low sheet opens for that. With `heading`, an arrow points there, on a page whose top is north. */
 export const values = (list) => {
   const box = make("ul", "", { className: "values" });
-  for (const { name, value, note, heading, pressed, press } of list) { const li = make("li"), b = make("button", "", { onclick: press }), said = make("span", name); b.setAttribute("aria-pressed", pressed); if (heading !== undefined) { const arrow = icon("i-flow"); arrow.style.transform = `rotate(${heading}deg)`; said.append(arrow); } b.append(said, make("strong", value), ...(note ? [make("small", note)] : [])); li.append(b); box.append(li); }
+  for (const { name, value, note, heading, pressed, press } of list) { const li = make("li"), b = make("button", "", { onclick: () => { press(); pull(true); } }), said = make("span", name); b.setAttribute("aria-pressed", pressed); if (heading !== undefined) { const arrow = icon("i-flow"); arrow.style.transform = `rotate(${heading}deg)`; said.append(arrow); } b.append(said, make("strong", value), ...(note ? [make("small", note)] : [])); li.append(b); box.append(li); }
   return box;
 };
 /** So many milliseconds the number under a finger stays after a tap, long enough to read it. */
