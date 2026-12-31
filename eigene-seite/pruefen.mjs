@@ -3337,14 +3337,15 @@ if (what === "nachthimmel") {
   await saysThere("^ISS über Oelde um 01:00 Uhr \\| Von .* nach .*, bis 48 Grad hoch. Im Erdschatten", "Asking for the next pass");
   await press("#later");
   await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
-  await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
+  // On a slow computer the pass may be over by now. Then it is now again, and the button is gone.
+  await page.waitForFunction((slow) => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden || (slow && document.querySelector("#later").hidden), PATIENCE > 1, { timeout: 30_000 });
   await shot("ueberflug");
   // From there it goes straight on to the moon, and without it back to now.
   await find("Mond");
   await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
   expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
   await find("Mond");
-  // A slow computer may only get here after the pass is over. Then it is now again by itself, and the button is gone.
+  // The same goes for the end of the pass here.
   await page.waitForFunction((slow) => { const later = document.querySelector("#later"); return later.hidden ? slow : later.textContent === "Zurück zu jetzt"; }, PATIENCE > 1, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
   if (await page.isVisible("#later")) await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
