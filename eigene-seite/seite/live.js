@@ -44,6 +44,8 @@ export function follow(name, onChange) {
   document.addEventListener("visibilitychange", () => { if (!document.hidden && state.on && !asking) later(); });
   return {
     state,
+    /** What time it is by the clock of the page's own address, because that of a device can be wrong. Before the first answer it is the time of the device. */
+    now: () => Date.now() + state.at - state.here,
     start() { if (state.on) return; state.on = true; state.loading = Date.now() >= Math.max(due, ends); later(); if (Date.now() < due) tell(); },
     stop() { if (!state.on) return; state.on = state.loading = false; clearTimeout(timer); const old = asking; asking = null; old?.abort(); tell(); },
     /** Asks once more right away, after it failed. */

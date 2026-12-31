@@ -8,6 +8,7 @@
 // takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
 import { $, badge, calm, focusOn, icon, link, make, number, refill } from "./bau.js";
+import { age, clock } from "./laden.js";
 import { EASING, heightFor, REACH, restOf, ROLLS, SLOPS, speedOf, stepAt, timeFor } from "./ziehen.js";
 
 /** The same widths as in karte.css. */
@@ -22,7 +23,7 @@ const LATE = 700;
 /** So many milliseconds a phone has for the click after a tap, until the page presses the button by itself. */
 const OWED = 350;
 /** What scrolls sideways on a page. */
-const ASIDE = "#finds";
+const ASIDE = "#finds, .curve>div";
 
 /** On a phone: the glide of the sheet to the height `to`, the finger that is on it, and whether the click that comes next isn't one, because the finger has moved the sheet. Once the finger has `stops`, the sheet follows it. */
 let glides = null, finger = null, dragged = false, /** Until a tap counts even without its click. */ owed = 0;
@@ -340,6 +341,35 @@ export const table = ({ caption, head, lines }) => {
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
+/** So many milliseconds the number under a finger stays after a tap, long enough to read it. */
+const LINGERS = 4000;
+/** How something went over time, such as the last day, as a line, with the number of right now above it. `shown` is that number and `title` the words beside it, `points` have a time and a value, the oldest first, `unit` is what the values are in, `now` is the time, and the line ends at `to`, which can be a little later, and goes back for `span`. Two points further apart than `gap` aren't joined, because nobody knows what was in between. All of these are milliseconds. A finger or the mouse on the line tells the number of any time. */
+export const curve = ({ title, shown, unit, points, now, to, span, gap, color }) => {
+  const from = to - span, values = points.map(([, n]) => n), low = Math.min(...values), high = Math.max(...values), least = Math.floor(low / 10) * 10, most = Math.max(least + 20, Math.ceil(high / 10) * 10);
+  const x = (t) => ((t - from) / span) * 100, y = (n) => ((most - n) / (most - least)) * 100, box = make("figure", "", { className: "curve" }), head = make("figcaption"), big = make("strong"), small = make("span");
+  const plot = make("div"), line = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path"), dot = make("i"), foot = make("p");
+  path.setAttribute("d", points.map(([t, n], i) => `${i && t - points[i - 1][0] <= gap ? "L" : "M"}${x(t).toFixed(2)} ${y(n).toFixed(2)}`).join(""));
+  line.setAttribute("viewBox", "0 0 100 100"); line.setAttribute("preserveAspectRatio", "none"); line.append(path);
+  box.style.setProperty("--tint", color);
+  const mark = ([t, n]) => { plot.style.setProperty("--at", `${x(t)}%`); dot.style.top = `${y(n)}%`; };
+  plot.setAttribute("role", "img"); plot.setAttribute("aria-label", `Verlauf der letzten ${span / 3_600_000} Stunden, zwischen ${number(low)} und ${number(high)} ${unit}`);
+  for (const n of [most, (most + least) / 2, least]) { const level = make("small", number(n)); level.style.top = `${y(n)}%`; plot.append(level); }
+  plot.append(line, dot);
+  let leaves = 0;
+  const rest = () => { big.textContent = shown; small.textContent = title; box.classList.remove("asked"); mark(points.at(-1)); };
+  const ask = (e) => {
+    clearTimeout(leaves);
+    const { left, width } = line.getBoundingClientRect(), t = from + ((e.clientX - left) / width) * span, near = points.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
+    big.textContent = `${number(near[1])} ${unit}`; small.textContent = age(near[0], now); box.classList.add("asked"); mark(near);
+  };
+  plot.addEventListener("pointerdown", ask); plot.addEventListener("pointermove", ask);
+  for (const kind of ["pointerleave", "pointercancel"]) plot.addEventListener(kind, (e) => { clearTimeout(leaves); leaves = setTimeout(rest, e.pointerType === "mouse" ? 0 : LINGERS); });
+  foot.setAttribute("aria-hidden", "true");
+  foot.append(...[from, from + span / 2].map((t) => make("span", clock(t))), make("span", "jetzt"));
+  head.append(big, small); box.append(head, plot, foot);
+  rest();
+  return box;
+};
 /** Glasses side by side that fill up, such as with rain. `shown` is the large text beside them and `title` the small one, `foot` a third one below them, `columns` have a `name` and a `value`, `unit` is what those are in, `most` is what fits into a glass, `tint` is their color if it isn't water, `line` is a value to compare them with (`at` and `name`), and `button` stands beside the text (`label`, `icon`, `press`). */
 export const gauge = ({ title, shown, foot, columns, unit = "mm", most, tint, line, button }) => {
   const box = make("div", "", { className: "gauge", id: "gauge" }), glasses = make("ul"), said = make("div"), limit = make("p");

@@ -589,6 +589,7 @@ With `skylight: true`, the map works out how much of the sky each spot sees. Yar
 - **Letters stay sharp when their edge is cut, not blurred.** `cut` in `pillar-shaders.ts` turns the soft edge of the enlarged picture into one that is a pixel wide on the screen, so the picture of the words doesn't have to grow with every meter that people come closer.
 - **On foot, people see it through their own eyes.** From behind, their figure hides just the pillar that they stand before. So a theme can say with `reads` that there is something to read, and with `front` where whoever sets out should start.
 - **The camera needs room too.** It stands inside the ring, because trees and houses are close behind it. `inlays` writes words on the ground, such as the decades, so that people find their way.
+- **Numbers that change while people look** come as a new `list` of the same pillars, in the same order, place and size. Then they don't rise again, only their words are drawn anew, and the one whose card is open stays chosen. `eigene-seite/seite/themen/pegel.js` does that with the level of a stream.
 - **Snow and water keep their own scale.** The water stands as deep as the rain, in real meters. The snow doesn't, so the page has to say so.
 
 ## Dustcarts on their tours

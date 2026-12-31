@@ -13,7 +13,7 @@
 import { keyOf, KINDS, MOST, unpack } from "../seite/brief.js";
 import { foreign, parcel, reply } from "./antwort.js";
 import { join, knows, leave, tell } from "./melden.js";
-import { digest, held, hold, sumOf } from "./merken.js";
+import { held, hold, same, sumOf } from "./merken.js";
 
 /** After so many seconds a letter goes away by itself, half a year. The privacy notice and the form say so. */
 export const KEPT = 180 * 86400;
@@ -27,8 +27,6 @@ const LONG = 12;
 export const HOUR = 3600;
 const SOON = 300;
 
-/** Whether two texts are the same, in the same time wherever they differ. */
-const same = async (a, b) => { const [x, y] = await Promise.all([digest(a), digest(b)]); return x.reduce((off, n, i) => off | (n ^ y[i]), 0) === 0; };
 /** Where the program counts what one connection does. It keeps no address, only a sum that nobody can turn back without the password. A home gets many addresses of the new kind, which begin alike. */
 const counter = async (origin, what, request, env) => {
   const ip = request.headers.get("CF-Connecting-IP") ?? "", home = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;

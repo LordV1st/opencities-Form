@@ -2,7 +2,7 @@
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
-//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung" and "flug". Goes together with the others
+//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung", "pegel" and "flug". Goes together with the others
 //   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
@@ -59,6 +59,7 @@ const tiles = json(join(here, "kacheln.json"));
 if (final) for (const kind of ["ground", "past"]) if (place[kind].made !== tiles[kind]) fail(`The tiles in .cache/${kind} are ${place[kind].made}, but kacheln.json names ${tiles[kind]}. If yours are newer, write their name there`);
 // Nothing goes public that its owner may not have licensed.
 if (final) for (const { name, unconfirmed } of place.sources) if (unconfirmed) fail(`"${name}" can't go public yet. ${unconfirmed}. Once it is confirmed, take "unconfirmed" out of that source in place.json. SOURCES.md says what was made from it`);
+if (final) for (const [id, { unconfirmed }] of Object.entries(SOURCES)) if (unconfirmed && !without.includes(id)) fail(`"${id}" can't go public yet. ${unconfirmed}. Build with --ohne=${id}, or take "unconfirmed" out of live/${id}.js once it is settled`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });

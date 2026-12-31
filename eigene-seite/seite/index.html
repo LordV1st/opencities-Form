@@ -34,6 +34,7 @@
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4L2.800 20h18.400zM12 10v4.500M12 17.200v.01"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500l10.500 6.500L8 18.500z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M8 2.500v19M8 4h5M8 7.500h3M8 11h5M8 14.500h3M2.500 18.500c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/></symbol>
   <symbol id="i-flood" viewBox="0 0 24 24"><path d="M12 2.500c2.400 3 3.700 5 3.700 6.800a3.700 3.700 0 0 1-7.400 0C8.300 7.500 9.600 5.500 12 2.500zM2.500 17c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0M2.500 21c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/></symbol>
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M7 14.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 14.500z"/><path d="M8 18.300v.01M12 18.300v.01M16 18.300v.01M10 21.500v.01M14 21.500v.01" stroke-width="2.800"/></symbol>
   <symbol id="i-fog" viewBox="0 0 24 24"><path d="M5 8h14M3.500 12h13M7 16h13.500M5 20h10"/></symbol>
@@ -389,6 +390,10 @@
 <!--nur a2--><template id="about-a2">
   <p>Zu sehen ist, was die Autobahn GmbH des Bundes gerade meldet: Baustellen, Sperrungen und Staus auf der Autobahn bei Oelde, dazu Meldungen im Umkreis von etwa 40 Kilometern. Sie sind meist einige Minuten alt. Kommt länger als eine Viertelstunde keine Antwort, verschwinden sie von der Karte.</p>
   <p>Lage, Länge, freie Fahrstreifen, Tempo und Zeitverlust stehen in den Meldungen. Baken, Schilder und gelbe Linien sind so aufgestellt, wie es an Baustellen üblich ist, und nicht vermessen. Die Autos sind ausgedacht, halten sich aber an die Meldungen: Sie bremsen vor Baustellen und Staus und wechseln von gesperrten Fahrstreifen auf freie. Führt eine Baustelle den Verkehr auf die Gegenfahrbahn, zeigt die Karte das nur als Text. Verkehrsfunk und Navigation ersetzt die Karte nicht.</p>
+</template><!--/nur-->
+<!--nur pegel--><template id="about-pegel">
+  <p>Der Sensor steht im Axtbach und misst selbst, wie hoch das Wasser steht. Er schickt seine Werte über das Funknetz <a href="https://www.thethingsnetwork.org/" target="_blank" rel="noopener">The Things Network</a> an diese Seite. Die Zentimeter zählen ab dem Nullpunkt des Sensors und nicht ab dem Meeresspiegel. Geprüft hat die Werte niemand, und Laub, Eis oder eine leere Batterie können sie verfälschen.</p>
+  <p>Meldet sich der Sensor länger als zwei Stunden nicht, steht statt der Zahl ein Strich. Das Wasser auf der Karte steigt und fällt nicht mit. Das Schild am Bach gibt es nur auf der Karte.</p>
 </template><!--/nur-->
 <!--nur flug--><template id="about-flug">
   <p>Flugzeuge senden ständig, wo sie sind und wie hoch sie fliegen. Freiwillige empfangen das mit eigenen Antennen und teilen es im offenen Netz <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a>. Die Karte fragt dort etwa jede Minute nach. Dazwischen fliegen die Flugzeuge auf der Karte geradeaus weiter, deshalb rücken sie manchmal ein Stück zur Seite. Wer kein Signal sendet oder von keiner Antenne empfangen wird, fehlt.</p>

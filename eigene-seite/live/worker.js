@@ -1,6 +1,7 @@
 // The one part of this page that runs at Cloudflare. It asks the providers of live data, keeps each answer for a while and gives
 // it to every visitor, so that no provider sees who looks at the map. The privacy page says so, so keep it true: nothing about a
-// visitor may ever go into a question. What visitors send themselves comes in under /post/, see post.js. `bauen.mjs` makes it
+// visitor may ever go into a question. What visitors send themselves comes in under /post/, see post.js, and so does what our own
+// sensors send, see `take` in quellen.js. `bauen.mjs` makes it
 // `_worker.js`, and `_routes.json` lets it run for these two alone, because Cloudflare's free plan counts only those requests, up
 // to 100,000 a day. Everything else stays a plain file.
 import { foreign, reply } from "./antwort.js";
@@ -47,9 +48,9 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
   const store = (it) => keep.put(key, new Response(JSON.stringify(it), { headers: { "Cache-Control": `max-age=${Math.max(source.keep, source.every) + 60}` } }));
   // Whoever comes while the provider thinks about it gets the last answer again, so that not everyone asks at once.
   if (last) await store({ ...last, next: now + ASKING });
-  const notes = last?.notes ?? {};
+  const notes = last?.notes ?? {}, stored = (id) => env.BRIEFKASTEN.get(`${name}-${id}`, "json");
   let made;
-  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, notes), notes }; }
+  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, notes, stored), notes }; }
   catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null, notes }; }
   later(store(made));
   return give(made);
@@ -58,7 +59,7 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
 export default {
   async fetch(request, env, context) {
     const { pathname } = new URL(request.url), keep = caches.default, later = (work) => context.waitUntil(work);
-    if (pathname.startsWith("/post/")) return letters(request, { env, keep, later });
+    if (pathname.startsWith("/post/")) { const from = pathname.slice(6), source = Object.hasOwn(SOURCES, from) ? SOURCES[from] : null; return source?.take ? source.take(request, { env }) : letters(request, { env, keep, later }); }
     if (!pathname.startsWith("/live/")) return env.ASSETS.fetch(request);
     return answer(request, { env, keep, later });
   },

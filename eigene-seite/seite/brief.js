@@ -63,8 +63,10 @@ export function unpack(bytes) {
   return { words, photos: words.spot ? pictures.slice(0, -1) : pictures, map: words.spot ? pictures.at(-1) : null };
 }
 
-/** How the inbox says the password to the program at Cloudflare. A header takes no umlauts, so it goes as plain signs. */
-export const keyOf = (password) => `Bearer ${btoa(String.fromCharCode(...new TextEncoder().encode(password)))}`;
+/** A password as plain signs, because a header takes no umlauts. */
+export const plainOf = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+/** How the inbox says the password to the program at Cloudflare. */
+export const keyOf = (password) => `Bearer ${plainOf(password)}`;
 
 /** When a letter came, in words. */
 export const whenOf = (time) => `${new Intl.DateTimeFormat("de-DE", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Berlin" }).format(time)} Uhr`;

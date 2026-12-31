@@ -12,9 +12,7 @@ const box = $("warn"), ABOUT = $("about-warning"), HOME = "https://www.dwd.de/DE
 const RECENT = 30 * 60_000;
 let /** Hears when other gusts are expected. */ tell = () => {}, gusts = 0;
 
-const live = follow("warnung", () => show());
-/** What time it is by the clock of the page's own address, because that of a device can be wrong. */
-const now = () => Date.now() + live.state.at - live.state.here;
+const live = follow("warnung", () => show()), { now } = live;
 const holding = () => (live.state.fresh ? lasting(live.state.data, now()) : []);
 /** Whether an empty list means that there is no warning. */
 const sure = () => live.state.fresh && now() - live.state.at < RECENT;

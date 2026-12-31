@@ -2329,13 +2329,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!gone()) wallsChanged();
     },
     draftStatus: () => drafted?.status() ?? null,
-    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
+    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. A new list of the same ones changes what they say, and the chosen one stays chosen. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
     async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
       if (next.list !== undefined) {
         wanting = next.list;
-        if (pillars?.chosen) { pillars.choose(null); onPillar?.(null); }
+        // The same ones that only say something else stay up.
+        const told = wanting && !next.inlays && pillars?.say(wanting);
+        if (pillars?.chosen && !told) { pillars.choose(null); onPillar?.(null); }
         if (!wanting) pillars?.sink();
-        else {
+        else if (!told) {
           const { pillarsOf } = await import("./pillars.ts");
           if (gone() || wanting !== next.list) return;
           pillars?.dispose();

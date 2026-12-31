@@ -32,6 +32,19 @@ test("they rise one after another and sink all at once", () => {
   assert.equal(scene.children.length, 0);
 });
 
+test("the same pillars say something else without rising again, and the chosen one stays chosen", () => {
+  const { pillars, scene } = made(true);
+  pillars.step(0); pillars.choose("b"); pillars.step(1);
+  const says = () => [...scene.children[0].geometry.getAttribute("aSays").array].filter((_, i) => i % 4 === 0), before = sizes(scene);
+  assert.equal(pillars.say(LIST.map((p) => ({ ...p, number: 7, name: "neu" }))), true);
+  assert.deepEqual(says(), [7, 7, 7]);
+  assert.equal(pillars.chosen, "b"); assert.equal(pillars.title.name, "neu"); assert.deepEqual(sizes(scene), before);
+  for (const other of [LIST.slice(1), [...LIST].reverse(), LIST.map((p) => ({ ...p, tall: 9 }))]) assert.equal(pillars.say(other), false);
+  assert.deepEqual(says(), [7, 7, 7]);
+  pillars.sink(); assert.equal(pillars.say(LIST), false, "those that sink rise anew");
+  pillars.dispose();
+});
+
 test("without movement they stand at once, and are gone at once", () => {
   const { pillars, scene } = made(true);
   pillars.step(0);

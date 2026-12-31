@@ -71,27 +71,36 @@ function inlaid({ inlays = [], ground, spot, uniforms, defines = {} }: Host, uSh
 
 /** Pillars in the city, for a page that compares things by their height and color. They rise out of the ground one after another. */
 export function pillarsOf(host: Host) {
-  const { list, ground, scene, uniforms, defines = {}, spot, still, wake } = host;
-  const many = list.length, words = wordsOf(), layers = layersOf(list, words), number = digits(), color = new THREE.Color();
+  const { ground, scene, uniforms, defines = {}, spot, still, wake } = host;
+  let { list } = host;
+  const many = list.length, number = digits(), color = new THREE.Color();
   const shape = pillarShape(), attribute = (name: string, size: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(many * size), size); shape.setAttribute(name, a); return a; };
   shape.instanceCount = many;
   const seats = attribute("aSeat", 3), turns = attribute("aTurn", 3), sizes = attribute("aSize", 4), colors = attribute("aColor", 3), says = attribute("aSays", 4), more = attribute("aMore", 4);
   // The plinth goes on below the ground, so a slope leaves no gap.
   const feet = list.map(({ at, facing }) => { const [x, z] = spot(at); return { x, z, y: ground(x, z), turn: Math.PI - (facing * Math.PI) / 180 }; });
-  list.forEach((p, i) => {
-    turns.setXY(i, Math.sin(feet[i].turn), Math.cos(feet[i].turn)); color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
-    says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
-  });
-  const { texture, grid, aspect, widest, again } = words.picture();
-  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, uWords: { value: texture }, uGrid: { value: new THREE.Vector3(grid.x, grid.y, aspect) }, uWidest: { value: widest }, uLayers: { value: layers.texture }, uMany: { value: layers.many } } });
+  feet.forEach(({ turn }, i) => turns.setXY(i, Math.sin(turn), Math.cos(turn)));
+  /** Writes down what all of them say, on a new picture, and gives that and their layers. */
+  const written = () => {
+    const words = wordsOf(), layers = layersOf(list, words);
+    list.forEach((p, i) => {
+      color.setStyle(p.color, THREE.LinearSRGBColorSpace).toArray(colors.array, i * 3);
+      says.setXYZW(i, p.number ?? -1, words.cell(p.text), words.cell(p.below), p.dots ?? 0); more.setXYZW(i, p.water ?? 0, p.snow ?? 0, p.brass ? 1 : 0, i);
+    });
+    colors.needsUpdate = says.needsUpdate = more.needsUpdate = true;
+    return { layers, picture: words.picture() };
+  };
+  let { layers, picture } = written();
+  const lettered = () => ({ uWords: { value: picture.texture }, uGrid: { value: new THREE.Vector3(picture.grid.x, picture.grid.y, picture.aspect) }, uWidest: { value: picture.widest }, uLayers: { value: layers.texture }, uMany: { value: layers.many } });
+  const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, ...lettered() } });
   // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
   const dark = new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   // Plain blocks of the same size cast the shadows, and a tap finds them.
   const mesh = new THREE.Mesh(shape, solid), plain = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), blocks = new THREE.InstancedMesh(plain, dark, many), seat = new THREE.Object3D();
   mesh.renderOrder = 11; blocks.renderOrder = 6.1;
   mesh.frustumCulled = blocks.frustumCulled = false;
-  const shown = { value: 0 }, written = host.inlays?.length ? inlaid(host, shown) : null;
-  scene.add(mesh, blocks, ...(written ? [written.mesh] : []));
+  const shown = { value: 0 }, floor = host.inlays?.length ? inlaid(host, shown) : null;
+  scene.add(mesh, blocks, ...(floor ? [floor.mesh] : []));
 
   let marked = -1, /** The one that someone tapped. */ chosen: string | null = null, up = true, /** How far the row has come, from 0 to 1. */ far = 0;
   /** Which way the marked one steps: 1 is where its front looks, and -1 the other way. */
@@ -131,6 +140,16 @@ export function pillarsOf(host: Host) {
     get middle() { const i = list.findIndex((p) => p.id === chosen); return i < 0 ? null : new THREE.Vector3(feet[i].x, feet[i].y + list[i].tall / 2, feet[i].z); },
     /** What stands over the marked one, and where: right above its top, also while it rises. */
     get title() { const p = up ? list[marked] : undefined; return p?.name ? { name: p.name, at: v.set(feet[marked].x, feet[marked].y + p.tall * outOf(marked) + (p.snow ?? 0) + 0.3, feet[marked].z) } : null; },
+    /** Lets the same pillars say something else, such as a new number, without rising again. The one that people chose stays chosen. It gives false, and changes nothing, when the list has others, when one has another place or size, or when they are sinking. */
+    say(next: Pillar[]) {
+      const stands = (all: Pillar[]) => JSON.stringify(all.map(({ id, at, facing, tall, wide }) => [id, at, facing, tall, wide]));
+      if (!up || stands(next) !== stands(list)) return false;
+      list = next;
+      picture.texture.dispose(); layers.texture.dispose();
+      ({ layers, picture } = written());
+      Object.assign(solid.uniforms, lettered()); wake();
+      return true;
+    },
     /** Lets them sink into the ground. */
     sink() { up = false; wake(); },
     /** `eye` is where people look from. It gives false once the last one is gone, and then nothing of this is needed. */
@@ -160,7 +179,7 @@ export function pillarsOf(host: Host) {
     /** For pictures and tests: how far they have risen, and where each stands. */
     status: () => ({ marked: list[marked]?.id ?? null, risen: far, all: list.map(({ id, tall }, i) => ({ id, tall, ...feet[i] })) }),
     /** Draws the words again after the graphics chip lost them, because their canvases are empty by then. */
-    again() { again(); written?.again(); },
-    dispose() { mesh.removeFromParent(); blocks.removeFromParent(); for (const it of [blocks, shape, plain, solid, dark, number, texture, layers.texture, written]) it?.dispose(); },
+    again() { picture.again(); floor?.again(); },
+    dispose() { mesh.removeFromParent(); blocks.removeFromParent(); for (const it of [blocks, shape, plain, solid, dark, number, picture.texture, layers.texture, floor]) it?.dispose(); },
   };
 }
