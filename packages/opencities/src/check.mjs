@@ -294,22 +294,54 @@ export function checkNear(ids, files, read) {
 
 /** `buses.json` holds the stops, the ways and the times of the buses, all from open data. */
 export function checkBuses(b, { reach, sources = [] }) {
-  const bad = [], again = 'Run "npm run buses" again', whole = (n) => Number.isInteger(n), on = (p) => p?.length === 2 && p.every(whole) && Math.abs(p[0]) <= reach * 10 + 200 && Math.abs(p[1]) <= reach * 10 + 200;
-  for (const k of ["lines", "stops", "shelters", "paths", "routes"]) if (!Array.isArray(b[k])) return [`needs a list of "${k}". ${again}`];
-  if (!/^\d{4}-\d\d-\d\d$/.test(b.day ?? "") || !/^\d{4}-\d\d-\d\d$/.test(b.read ?? "")) bad.push(`needs the "day" of the timetable and the day it was "read". ${again}`);
+  const bad = [], again = 'Run "npm run buses" again', whole = Number.isSafeInteger;
+  const on = (p) => Array.isArray(p) && p.length === 2 && p.every(whole) && p.every((v) => Math.abs(v) <= reach * 10 + 200);
+  const text = (value) => typeof value === "string" && value.trim().length > 0;
+  const date = (d) => text(d) && DAY.test(d) && new Date(d).toJSON()?.slice(0, 10) === d;
+  const index = (list, i) => whole(i) && i >= 0 && i < list.length;
+  for (const k of ["lines", "stops", "shelters", "paths", "routes"]) if (!Array.isArray(b?.[k])) return [`needs a list of "${k}". ${again}`];
+  if (!b.routes.length) bad.push(`needs at least one route. ${again}`);
+  if (!date(b.day) || !date(b.read)) bad.push(`needs the "day" of the timetable and the day it was "read". ${again}`);
   try { new Intl.DateTimeFormat("en", { timeZone: b.timeZone ?? "" }); } catch { bad.push("needs a real \"timeZone\", such as Europe/Berlin"); }
   // Timetables are free to use, but nearly always ask for credit.
-  for (const s of b.source ?? []) { const name = s.split(",")[0]; if (!sources.some((x) => x.name?.includes(name))) bad.push(`uses data from ${name}, so credit it in "sources" in place.json`); }
-  b.lines.forEach((l, i) => { if (!l?.ref || !["bus", "small", "van"].includes(l.kind)) bad.push(`line ${i + 1} needs a "ref" and a "kind": bus, small or van`); });
-  b.stops.forEach((s, i) => { if (!s?.name || !on(s.at) || !(s.turn >= 0 && s.turn < 361) || !s.lines?.every((l) => b.lines[l])) bad.push(`stop ${s?.name ?? i + 1} needs a name, a spot on the map, the way buses drive past and its lines. ${again}`); });
-  const long = b.paths.map((p) => { let n = 0; for (let i = 2; i < p.length; i += 2) n += Math.hypot(p[i], p[i + 1]) / 10; return n; });
-  b.paths.forEach((p, i) => { if (p.length < 4 || p.length % 2 || !p.every(whole)) bad.push(`path ${i + 1} must be pairs of whole decimeters. ${again}`); });
+  if (!Array.isArray(b.source) || !b.source.length || !b.source.every((s) => text(s) && text(s.split(",")[0]))) bad.push('needs a nonempty "source" list');
+  else for (const s of b.source) {
+    const name = s.split(",")[0].trim();
+    if (!sources.some((x) => x.name?.includes(name))) bad.push(`uses data from ${name}, so credit it in "sources" in place.json`);
+  }
+  if (!text(b.license)) bad.push('needs a "license" for the timetable');
+  b.lines.forEach((l, i) => { if (!text(l?.ref) || !["bus", "small", "van"].includes(l.kind) || (l.by !== undefined && !text(l.by))) bad.push(`line ${i + 1} needs a "ref" and a "kind": bus, small or van`); });
+  const shape = (points, min) => Array.isArray(points) && points.length >= min &&
+    points.every((p) => Array.isArray(p) && p.length === 2 && p.every(whole)) &&
+    new Set(points.map(([x, y]) => `${x},${y}`)).size >= min;
+  b.shelters.forEach((ring, i) => {
+    if (!shape(ring, 3)) bad.push(`shelter ${i + 1} needs an outline with at least three distinct points. ${again}`);
+  });
+  b.stops.forEach((s, i) => {
+    if (!text(s?.name) || !on(s.at) || !Number.isFinite(s.turn) || s.turn < 0 || s.turn > 360 || !Array.isArray(s.lines) || !s.lines.every((l) => index(b.lines, l)))
+      bad.push(`stop ${s?.name ?? i + 1} needs a name, a spot on the map, the way buses drive past and its lines. ${again}`);
+    if ((s?.platform !== undefined && !shape(s.platform, 3)) || (s?.lane !== undefined && !shape(s.lane, 2)))
+      bad.push(`stop ${i + 1} has an invalid platform or lane. ${again}`);
+  });
+  const long = b.paths.map((p, i) => {
+    if (!Array.isArray(p) || p.length < 4 || p.length % 2 || !p.every(whole)) {
+      bad.push(`path ${i + 1} must be pairs of whole decimeters. ${again}`);
+      return 0;
+    }
+    let n = 0;
+    for (let j = 2; j < p.length; j += 2) n += Math.hypot(p[j], p[j + 1]) / 10;
+    if (!n) bad.push(`path ${i + 1} has no length. ${again}`);
+    return n;
+  });
   b.routes.forEach((r, i) => {
-    const calls = r?.calls ?? [], name = `route ${i + 1} (${b.lines[r?.line]?.ref ?? "?"} to ${r?.to})`;
-    if (!b.lines[r?.line] || !b.paths[r?.path] || !calls.length || !r.starts?.length || !calls.every((c) => c.length === 5 && b.stops[c[0]])) return bad.push(`${name} names a line, path or stop that isn't there. ${again}`);
-    if (calls.some(([, at, come, go], k) => at < 0 || at > long[r.path] + 1 || go < come || (k && (at < calls[k - 1][1] || come < calls[k - 1][3])))) bad.push(`${name} goes back in time or leaves its path. ${again}`);
+    const calls = r?.calls, name = `route ${i + 1} (${b.lines[r?.line]?.ref ?? "?"} to ${r?.to})`;
+    if (!index(b.lines, r?.line) || !index(b.paths, r?.path) || !Array.isArray(calls) || !calls.length || !calls.every((c) => Array.isArray(c) && c.length === 5 && index(b.stops, c[0])))
+      return bad.push(`${name} names a line, path or stop that isn't there. ${again}`);
+    if (!text(r.to) || !whole(r.long) || r.long <= 0 || !Array.isArray(r.ends) || r.ends.length !== 2 || !r.ends.every((v) => v === 0 || v === 1))
+      bad.push(`${name} needs a destination, positive duration and two end flags. ${again}`);
+    if (calls.some(([, at, come, go, due], k) => !Number.isFinite(at) || ![come, go, due].every(whole) || come < 0 || go > r.long || due > go || at < 0 || at > long[r.path] + 1 || go < come || (k && (at < calls[k - 1][1] || come < calls[k - 1][3])))) bad.push(`${name} goes back in time or leaves its path. ${again}`);
     else if (calls.some(([, at, come], k) => k && (at - calls[k - 1][1]) / Math.max(1, come - calls[k - 1][3]) > 36)) bad.push(`${name} drives faster than 130 km/h between two stops. ${again}`);
-    if (r.starts.some((s, k) => !whole(s) || s < 0 || s > 2 * 86400 || (k && s < r.starts[k - 1]))) bad.push(`${name} needs its "starts" in order, in seconds after midnight. ${again}`);
+    if (!Array.isArray(r.starts) || !r.starts.length || r.starts.some((s, k) => !whole(s) || s < 0 || s > 2 * 86400 || (k && s < r.starts[k - 1]))) bad.push(`${name} needs its "starts" in order, in seconds after midnight. ${again}`);
   });
   return bad;
 }

@@ -4,7 +4,7 @@ import { createReadStream, existsSync, readFileSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import timeZoneAt from "@photostructure/tz-lookup";
-import { needed, wayOf } from "../engine/bus-times.ts";
+import { needed, NO_PICKUP, wayOf } from "../engine/bus-times.ts";
 import { readExtract } from "./extract.mjs";
 
 /** How far a bus drives from the middle of its road, in meters, by the road's width on the map. Cars on wide roads keep 3.4. */
@@ -28,13 +28,45 @@ export function cells(line) {
 async function table(file, each) {
   let head = null;
   for await (const raw of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
-    if (!head) { head = cells(raw.replace(/^\uFEFF/, "")); continue; }
+    // Some feeds pad their columns with spaces.
+    if (!head) { head = cells(raw.replace(/^\uFEFF/, "")).map((name) => name.trim()); continue; }
     if (!raw) continue;
     const row = cells(raw);
-    each((name) => row[head.indexOf(name)] ?? "");
+    each((name) => row[head.indexOf(name)]?.trim() ?? "");
   }
 }
-const seconds = (t) => { const [h, m, s] = t.split(":").map(Number); return h * 3600 + m * 60 + (s || 0); };
+/** Some feeds leave out the seconds. */
+export function seconds(t) {
+  if (!t) return null;
+  if (!/^\d{1,2}:[0-5]\d(:[0-5]\d)?$/.test(t)) throw new Error(`Invalid GTFS time: ${t}`);
+  const [h, m, s = 0] = t.split(":").map(Number);
+  return h * 3600 + m * 60 + s;
+}
+
+/** GTFS may omit intermediate times. Interpolate between timed stops, excluding their dwell time. A stop with only one of its two times has no dwell time. */
+export function fillTimes(calls, id) {
+  let prev = -1;
+  for (const [i, c] of calls.entries()) {
+    c.come ??= c.go; c.go ??= c.come;
+    if (c.come === null && i > 0 && i < calls.length - 1) continue;
+    if (!Number.isFinite(c.come) || !Number.isFinite(c.go) || c.go < c.come || (prev >= 0 && c.come < calls[prev].go))
+      throw new Error(`Check stop_times.txt for trip ${id} at stop ${c.stop}: missing or inconsistent times`);
+    if (i > prev + 1) {
+      const a = calls[prev], distance = c.s - a.s;
+      for (let j = prev + 1; j < i; j++) {
+        const part = distance > 0 ? (calls[j].s - a.s) / distance : (j - prev) / (i - prev);
+        calls[j].come = calls[j].go = Math.round(a.go + part * (c.come - a.go));
+      }
+    }
+    prev = i;
+  }
+}
+
+/** A clipped trip can enter the map after its printed departure. Reserve -1 for no boarding. */
+export function entryTime(start, calls) {
+  while (calls.some((c) => c.in && !c.last && c.due - start === NO_PICKUP)) start--;
+  return start;
+}
 
 /** The services that run on a day such as 2027-01-12. */
 export function runsOn(day, weeks, exceptions) {
@@ -87,6 +119,38 @@ export function passing(line, at, [x, y], from = 0, to = Infinity) {
   }
   return best;
 }
+/** Where along a line its stops are, when all of them have to come in order. The best places are chosen for all stops together, because a loop or a road driven twice passes a stop more than once. */
+function inOrder(line, at, spots) {
+  // For every piece of the line: the least it costs to have the last stop so far on it, and where that stop is then.
+  let cost = new Float64Array(line.length), where = new Float64Array(line.length);
+  const back = [];
+  for (const [x, y] of spots) {
+    const costs = new Float64Array(line.length).fill(Infinity), places = new Float64Array(line.length), from = new Int32Array(line.length);
+    for (let i = 1, best = 0; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]], dx = b[0] - a[0], dy = b[1] - a[1], l = at[i] - at[i - 1] || 1, s = at[i - 1] + ((x - a[0]) * dx + (y - a[1]) * dy) / l;
+      // The stop before is on an earlier piece, or on this one and not past this stop.
+      for (const k of [best, i]) {
+        const here = clamp(s, Math.max(at[i - 1], where[k]), at[i]), u = (here - at[i - 1]) / l, c = cost[k] + (x - a[0] - dx * u) ** 2 + (y - a[1] - dy * u) ** 2;
+        if (c < costs[i]) { costs[i] = c; places[i] = here; from[i] = k; }
+      }
+      if (cost[i] < cost[best]) best = i;
+    }
+    back.push({ places, from }); cost = costs; where = places;
+  }
+  const out = [];
+  let i = cost.reduce((best, c, k) => (c < cost[best] ? k : best), 0);
+  for (const { places, from } of back.reverse()) { out.unshift(places[i]); i = from[i]; }
+  return out;
+}
+/** Sets how far along the line each stop is. The feed says it best, but distances are optional there and can have any unit. `long` is how long the feed says the line is. */
+export function locateCalls(calls, line, at, poles, long) {
+  const total = at.at(-1), last = calls.at(-1).s, rising = last > 0 && calls.every((c, i) => Number.isFinite(c.s) && c.s >= (calls[i - 1]?.s ?? 0));
+  // The feed measures along its own line, a little differently from here. A trip can also end before its line does.
+  const whole = Math.abs(total - last) / last < 0.05 ? last : long >= last ? long : 0;
+  const places = rising && whole ? calls.map((c) => (c.s * total) / whole) : inOrder(line, at, calls.map((c) => poles.get(c.stop).at));
+  calls.forEach((c, i) => { c.s = places[i]; });
+}
+
 /** Leaves out the points that a straight line comes within `near` meters of. */
 export function simple(line, near) {
   const keep = new Set([0, line.length - 1]), todo = [[0, line.length - 1]];
@@ -245,9 +309,9 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   const poles = new Map((await rows("stops", ["stop_id", "stop_name", "stop_lat", "stop_lon"])).map((s) => [s.stop_id, { name: s.stop_name.trim(), at: xy(Number(s.stop_lat), Number(s.stop_lon)) }]));
   const trips = new Map((await rows("trips", ["trip_id", "route_id", "service_id", "shape_id"], (t) => runs.has(t.service_id) && routes.has(t.route_id))).map((t) => [t.trip_id, { ...t, calls: [] }])), here = new Set();
   await table(file("stop_times"), (get) => { const id = get("trip_id"); if (trips.has(id) && inside(poles.get(get("stop_id"))?.at ?? [Infinity, 0])) here.add(id); });
-  await table(file("stop_times"), (get) => { const id = get("trip_id"); if (here.has(id)) trips.get(id).calls.push({ stop: get("stop_id"), order: Number(get("stop_sequence")), come: seconds(get("arrival_time")), go: seconds(get("departure_time")), s: Number(get("shape_dist_traveled")) || 0, out: get("drop_off_type") !== "1", in: get("pickup_type") !== "1" }); });
-  const shapes = new Map(), wanted = new Set([...here].map((id) => trips.get(id).shape_id));
-  await table(file("shapes"), (get) => { const id = get("shape_id"); if (!wanted.has(id)) return; const l = shapes.get(id) ?? shapes.set(id, []).get(id); l.push([Number(get("shape_pt_sequence")), Number(get("shape_pt_lat")), Number(get("shape_pt_lon"))]); });
+  await table(file("stop_times"), (get) => { const id = get("trip_id"); if (here.has(id)) trips.get(id).calls.push({ stop: get("stop_id"), order: Number(get("stop_sequence")), come: seconds(get("arrival_time")), go: seconds(get("departure_time")), s: get("shape_dist_traveled") ? Number(get("shape_dist_traveled")) : null, out: get("drop_off_type") !== "1", in: get("pickup_type") !== "1" }); });
+  const shapes = new Map(), longs = new Map(), wanted = new Set([...here].map((id) => trips.get(id).shape_id));
+  await table(file("shapes"), (get) => { const id = get("shape_id"); if (!wanted.has(id)) return; const l = shapes.get(id) ?? shapes.set(id, []).get(id); longs.set(id, Math.max(longs.get(id) ?? 0, Number(get("shape_dist_traveled")))); l.push([Number(get("shape_pt_sequence")), Number(get("shape_pt_lat")), Number(get("shape_pt_lon"))]); });
   for (const [id, l] of shapes) shapes.set(id, l.sort((a, b) => a[0] - b[0]).map(([, lat, lon]) => xy(lat, lon)).filter((p, i, all) => !i || Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 0.05));
 
   // The poles, shelters, platforms and one-way roads on the map.
@@ -308,10 +372,11 @@ export async function addBuses(folder, say, { feed, day, extract }) {
   for (const id of here) {
     const trip = trips.get(id), line = shapes.get(trip.shape_id);
     if (!line || line.length < 2) { cut++; continue; }
-    const calls = trip.calls.sort((a, b) => a.order - b.order), at = along(line), total = at[at.length - 1];
-    // The feed measures along its own line, a little differently from here.
-    const last = calls[calls.length - 1].s || 1, scale = Math.abs(total - last) / last < 0.05 ? total / last : 1;
-    for (const c of calls) c.s = clamp(c.s * scale, 0, total);
+    const calls = trip.calls.sort((a, b) => a.order - b.order), at = along(line);
+    if (calls.length < 2 || calls.some((c) => !poles.has(c.stop)))
+      throw new Error(`Check stop_times.txt for trip ${id}: need at least two known stops`);
+    locateCalls(calls, line, at, poles, longs.get(trip.shape_id));
+    fillTimes(calls, id);
     const even = spread(calls.map((c) => c.come), calls.map((c) => c.s));
     calls.forEach((c, i) => { Object.assign(c, { due: c.go, lay: c.go - c.come, first: i === 0, last: i === calls.length - 1 }); c.go = Math.max(even[i], c.lay ? c.go : 0); c.come = even[i]; });
     for (const c of calls) c.ring = platformFor(poles.get(c.stop));
@@ -376,13 +441,15 @@ export async function addBuses(folder, say, { feed, day, extract }) {
     const edge = (i) => (i === 0 && !starts) || (i === legs.length - 1 && !stopsHere), need = legs.map((g, i) => (i ? needed(track, legs[i - 1].at, g.at, !edge(i - 1), !edge(i)) + (edge(i) ? 0 : 8) : 0));
     const leaves = legs.length > 1 ? evenly(legs.map((g) => g.due), legs.map((g) => g.most), need, legs.map((g) => g.lay)) : legs.map((g) => g.due), own = leaves.slice(starts ? 0 : 1);
     const wait = met.map((c, i) => { const gap = Math.min(i || !starts ? leaves[i + (starts ? 0 : 1)] - (leaves[i + (starts ? 0 : 1) - 1]) : 99, leaves[i + (starts ? 1 : 2)] === undefined ? 99 : leaves[i + (starts ? 1 : 2)] - own[i]); return c.lay || Math.round(clamp(gap * 0.2, 3, 14)); });
-    const times = met.map((c, i) => [c.first ? c.come : c.last ? own[i] : own[i] - wait[i], c.last ? own[i] + (c.go - c.come) : own[i]]);
-    const start = Math.round(starts ? times[0][0] - (met[0].stand ? slow(spots[0]) : 0) : leaves[0]), finish = Math.round(stopsHere ? times.at(-1)[1] + (met.at(-1).stand ? slow(track.long - spots.at(-1)) : 0) : leaves.at(-1));
-    const list = met.map((c, i) => [c.pole, spots[i], Math.round(times[i][0]) - start, Math.round(times[i][1]) - start, c.in && !c.last ? c.due - start : -1]);
+    // Where the line goes on past the edge of the map, even the first or last stop of a trip is one like any other.
+    const times = met.map((c, i) => { const end = c.last && stopsHere; return [c.first && starts ? c.come : end ? own[i] : own[i] - wait[i], end ? own[i] + (c.go - c.come) : own[i]]; });
+    const start = entryTime(Math.round(starts ? times[0][0] - (met[0].stand ? slow(spots[0]) : 0) : leaves[0]), met), finish = Math.round(stopsHere ? times.at(-1)[1] + (met.at(-1).stand ? slow(track.long - spots.at(-1)) : 0) : leaves.at(-1));
+    const list = met.map((c, i) => [c.pole, spots[i], Math.round(times[i][0]) - start, Math.round(times[i][1]) - start, c.in && !c.last ? c.due - start : NO_PICKUP]);
     const pattern = JSON.stringify([l, t.to, path, finish - start, list.map(([p, ...r]) => [p.id, ...r])]), old = timed.get(pattern);
     if (old) old.starts.push(start); else timed.set(pattern, { line: l, to: t.to, path, long: finish - start, ends: [starts, stopsHere], calls: list, starts: [start] });
     made++;
   }
+  if (!made) throw new Error(`No bus trips on this map for ${day}. Check the feed, shapes and service day.`);
   const turned = new Map(lines.map((l, i) => [l, i]).sort(([a], [b]) => a.ref.localeCompare(b.ref, "en", { numeric: true })).map(([, i], n) => [i, n]));
   const kept = stops.filter((s) => s.name).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })), index = new Map(kept.map((s, i) => [s, i])), dm = ([x, y]) => [Math.round(x * 10), Math.round(y * 10)];
   const facing = (s) => {
