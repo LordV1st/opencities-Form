@@ -1,0 +1,13 @@
+{
+  "id": "bewegungspark-oelde-zaeune",
+  "name": "Bewegungspark, fences",
+  "by": "LordV1st",
+  "checked": "2026-12-31",
+  "notes": "Written by site/scripts/art/oelde-bumps.mjs from the fences and hedges that oelde-park.mjs draws around the courts, so change them in oelde-park-data.mjs.",
+  "barriers": [
+    {"line":[[51.8214249,8.1615862],[51.821554,8.1610291],[51.821899,8.1612384],[51.8217391,8.1619157],[51.8213977,8.1617035],[51.8214193,8.1616105]],"tall":3},
+    {"line":[[51.8213317,8.1608831],[51.8213317,8.1611033]],"tall":4.4},
+    {"line":[[51.8214372,8.1608831],[51.8212872,8.1608831]],"tall":4.4},
+    {"line":[[51.8214381,8.161104],[51.8212881,8.161104]],"tall":4.4}
+  ]
+}

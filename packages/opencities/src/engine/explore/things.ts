@@ -1,4 +1,6 @@
+import type { Vector3 } from "three";
 import type { Ground } from "../hills.ts";
+import { type Post as Upright, postUnder } from "../posts.ts";
 import { girthOf, OPEN, shapeIn, PALM, SPREADING, tallOf } from "../tree-shapes.mjs";
 import type { Roads } from "./roads.ts";
 
@@ -20,6 +22,11 @@ export function thingsOf(ground: Ground, roads: Roads) {
   const put = (into: Map<number, Post[]>, p: Post) => { const k = key(p.x, p.z), l = into.get(k); if (l) l.push(p); else into.set(k, [p]); };
   /** A few recorded trees stand in the drawn road, where they would only be in the way. */
   const skip = (p: Post) => { let is = onRoad.get(p); if (is === undefined) onRoad.set(p, (is = roads.edge(p.x, p.z) < 0)); return is; };
+  /** Goes through whatever stands in the squares around a spot. Someone who is moved meanwhile stays in the squares they came from. */
+  const within = ({ x, z }: { x: number; z: number }, reach: number, lists: Map<number, Post[]>[], each: (t: Post, list: Map<number, Post[]>) => void) => {
+    const [west, east, north, south] = [x - reach, x + reach, z - reach, z + reach].map((v) => Math.floor(v / CELL));
+    for (let i = west; i <= east; i++) for (let j = north; j <= south; j++) for (const list of lists) for (const t of list.get(square(i, j)) ?? []) each(t, list);
+  };
   return {
     /** The place's trees, three numbers each: east and north in half meters, and height in tenths of a meter with the shape of the crown. The numbers match how trees are drawn. */
     plant(list: Int16Array | null, streamed = false) {
@@ -42,15 +49,15 @@ export function thingsOf(ground: Ground, roads: Roads) {
     /** Moves a round body out of anything it is in. Returns whether it touched something. */
     push(p: Spot, radius: number, tall: number) {
       let touched = false;
-      for (let i = Math.floor((p.x - around) / CELL); i <= Math.floor((p.x + around) / CELL); i++) for (let j = Math.floor((p.z - around) / CELL); j <= Math.floor((p.z + around) / CELL); j++) for (const from of [trees, posts, fixed]) for (const t of from.get(square(i, j)) ?? []) {
-        const dx = p.x - t.x, dz = p.z - t.z, far = Math.hypot(dx, dz), room = radius + t.r;
-        if (far >= room) continue;
+      within(p, around, [trees, posts, fixed], (t, from) => {
+        const dx = p.x - t.x, dz = p.z - t.z, room = radius + t.r;
+        if (dx * dx + dz * dz >= room * room) return;
         const base = ground(t.x, t.z);
-        if (p.y > base + t.tall || p.y + tall < base || (from === trees && skip(t))) continue;
-        const k = far > 1e-6 ? room / far : 0;
+        if (p.y > base + t.tall || p.y + tall < base || (from === trees && skip(t))) return;
+        const far = Math.hypot(dx, dz), k = far > 1e-6 ? room / far : 0;
         p.x = k ? t.x + dx * k : t.x + room; p.z = k ? t.z + dz * k : t.z;
         touched = true;
-      }
+      });
       for (const c of cars) {
         const wide = c.wide ?? CAR.wide, long = c.long ?? CAR.long;
         if (p.y > c.y + (c.tall ?? CAR.tall) || p.y + tall < c.y) continue;
@@ -65,6 +72,19 @@ export function thingsOf(ground: Ground, roads: Roads) {
         touched = true;
       }
       return touched;
+    },
+    /** How far a view can go back from a spot before it is in a hedge, a fence, a trunk or anything else that is dense. Whatever is thin, such as a lamp, only passes by. */
+    behind(from: Vector3, back: Vector3, far: number) {
+      const dense: Upright[] = [];
+      within(from, far + around, [trees, fixed], (t, list) => {
+        const dx = t.x - from.x, dz = t.z - from.z;
+        // What the view moves away from can't stop it, even if it begins right beside it.
+        if (t.r < 0.15 || dx * back.x + dz * back.z <= 0 || Math.hypot(dx, dz) > far + t.r || (list === trees && skip(t))) return;
+        dense.push({ x: t.x, z: t.z, low: ground(t.x, t.z), tall: t.tall, wide: t.r + 0.1 });
+      });
+      const first = postUnder({ origin: from, direction: back }, dense);
+      // Never none at all, or a view from there would have no direction left.
+      return first ? Math.min(far, Math.max(0.15, first.far)) : far;
     },
   };
 }

@@ -62,8 +62,8 @@ export function rcOf({ renderer, light, skin, world, hard, size, reach }: Settin
     upright() { put(car.at.x, car.at.y, car.at.z, facing); }, home,
     /** Which way it looks over the ground, from 0 for south, growing toward the east. */
     facing: () => facing, pace: car.pace, flown: () => !car.touching,
-    /** Where a view from behind looks, and from how many meters away. */
-    look: (into: THREE.Vector3) => into.set(car.at.x, seen + 0.14, car.at.z), far: () => 1.7 + Math.min(10, Math.abs(car.pace())) * 0.07,
+    /** Where a view from behind looks, from how many meters away, and how close it may come. */
+    look: (into: THREE.Vector3) => into.set(car.at.x, seen + 0.14, car.at.z), far: () => 1.7 + Math.min(10, Math.abs(car.pace())) * 0.07, closest: 1.2,
     /** One picture later. `gas` and `steer` go from -1 to 1. */
     step(dt: number, gas: number, steer: number) {
       const { at, speed, ahead, wheels } = car;

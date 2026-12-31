@@ -889,13 +889,15 @@ const chosen = () => $("ways").querySelector("[aria-pressed=true]")?.dataset.way
 const goBy = async (way) => {
   const who = me, before = chosen(), small = way === "rc", undo = () => { if (me === who && chosen() === way) pressWay(before); };
   pressWay(way);
+  // What the last way needed doesn't help any more.
+  hint();
   if (small) stroll?.stop();
   try { await who?.use(way, "red", "./drive/car.bin"); } catch (error) { console.error(error); undo(); return toast(`„${WAYS.find(([w]) => w === way)[1]}“ konnte nicht geladen werden. Bitte noch einmal versuchen.`); }
   // They may have left or chosen something else while it loaded.
   if (!small || me !== who || chosen() !== way) return;
   if (!remote) return undo();
   // From now on the space bar is for the car, and not for the button that was just pressed.
-  if (mouse) $("walk").focus({ preventScroll: true });
+  $("walk").focus({ preventScroll: true });
   hint(mouse ? "Mit den Pfeiltasten fahren, mit Umschalt Vollgas, Leertaste stellt das Auto auf die Räder. Noch einmal „RC-Car“ holt es zurück" : "Links steuern, ganz oben ist Vollgas. „Auf die Räder“ hilft nach einem Überschlag. Noch einmal „RC-Car“ holt es zurück", 9000);
 };
 WAYS.forEach(([way, name]) => { const b = make("button", name, { onclick: () => goBy(way) }); b.dataset.way = way; $("ways").append(b); });
@@ -984,7 +986,12 @@ const LOOKS = { KeyQ: [-1, 0], KeyE: [1, 0], PageUp: [0, -1], PageDown: [0, 1] }
 addEventListener("keydown", (e) => {
   // The slider for the time needs the arrow keys itself.
   if (!me || document.querySelector("dialog[open]") || e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (KEYS[e.code]) { e.preventDefault(); hint(); me.held.add(KEYS[e.code]); if (KEYS[e.code] === "fast") me.dive(true); }
+  if (KEYS[e.code]) {
+    e.preventDefault(); hint(); me.held.add(KEYS[e.code]);
+    if (KEYS[e.code] === "fast") me.dive(true);
+    // On a touch screen „Zurück zur Karte“ has the focus at first. Whoever walks with keys wants to jump with the space bar, and not to leave. Shift alone also goes back through the buttons, together with Tab.
+    else if (e.target === $("away")) $("walk").focus({ preventScroll: true });
+  }
   else if (LOOKS[e.code]) { e.preventDefault(); hint(); lookOver(...LOOKS[e.code]); }
   else if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) me.jump(); }
   else if (e.code === "Escape") { if (guide.large) guide.shrink(); else if (stroll?.on) stroll.stop(); else leave(); }

@@ -651,6 +651,8 @@ On Oelde's own page, whoever roams can put a small car on the ground and drive i
 - **Ask for each spot of the ground once.** The wheels want to know its height some 4,000 times a second, and looking for roofs and bridges takes long. `groundUnder` keeps the answers.
 - **Its shadow is a sheet that follows every wave.** For each spot the shader looks toward the sun and sees whether one of seven boxes is in the way, so it needs no picture of its own. Its corners lie on the spots of the ground. In depth it counts as 5 cm closer than it is, because what is drawn is rounded.
 - **It waits until someone gives gas,** also on a slope. Otherwise it rolls off while people still read the hint.
+- **Its view has to look out for hedges.** It is so low that one behind it fills the whole picture with leaves. `behind` in `explore/things.ts` finds hedges, fences and trunks, and with no room behind the car the view goes up and looks down at it. It only knows what stops people, so a hedge in a model with `open` needs `barriers`.
+- **Compare one picture with and without the car,** not the car with someone on foot. Their views show different things, and that costs more than the car itself.
 
 ## Aircraft in the sky
 

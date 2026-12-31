@@ -702,6 +702,9 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       let room = far;
       if (wall) { const d = distanceTo(ray, wall); if (d < room + 0.4) room = Math.max(0.15, d - 0.4); }
       room = world.behind(aim, back, room);
+      // The view of someone on foot is high enough to look over most hedges. Behind the small car, one would fill the picture.
+      const least = rc?.closest ?? 0;
+      if (least) room = things.behind(aim, back, room);
       // The camera stops at the inside of a tunnel wall unless the ray goes out a portal.
       const tunnel = tunnels.length ? tunnelAt(tunnels, aim.x, aim.y, aim.z, 0) : null;
       if (tunnel) {
@@ -722,6 +725,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       avatar.group.visible = rc ? Math.hypot(at.x + back.x * away - rc.stands.at.x, at.z + back.z * away - rc.stands.at.z) > 0.7 : (!driving || Boolean(car?.seat)) && away > 1.5;
       if (car) car.group.visible = driving && away > (drive.cycling ? 1.5 : 3);
       eye.copy(aim).addScaledVector(back, away);
+      // Where there is no room to go back, it goes up instead and looks down.
+      if (away < least) eye.y += Math.sqrt(least ** 2 - away ** 2);
       const level = tunnels.length ? tunnelLevel(tunnels, eye.x, at.y, eye.z) : null;
       // Out of tunnels, hills and roofs stay out of the way.
       let near = Math.max(0.3, (away - 5) * 0.5);

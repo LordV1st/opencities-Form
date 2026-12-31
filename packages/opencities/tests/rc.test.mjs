@@ -6,6 +6,7 @@ import { bumpsOf } from "../src/engine/explore/bumps.ts";
 import { groundUnder, spotBefore } from "../src/engine/explore/rc/ground.ts";
 import { BUILD, physicsOf } from "../src/engine/explore/rc/physics.ts";
 import { lookOf } from "../src/engine/explore/rc/shapes.ts";
+import { thingsOf } from "../src/engine/explore/things.ts";
 
 const OELDE = new URL("../../../places/de/oelde/", import.meta.url), read = (name) => JSON.parse(readFileSync(new URL(name, OELDE), "utf8"));
 const on = (floor, hard = () => true) => groundUnder(floor, hard), flat = on(() => 5), FRAME = 1 / 60;
@@ -156,4 +157,21 @@ test("the model has wheels that follow the springs, and is light", () => {
   look.group.traverse((o) => { if (!o.isMesh) return; draws++; triangles += ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1); });
   assert.ok(triangles < 20_000 && draws <= 8, `${triangles} triangles in ${draws} draws`);
   look.dispose();
+});
+
+test("the view from behind it stops at a hedge, and passes what is thin or low", () => {
+  const things = thingsOf(() => 5, { edge: () => 1 }), from = { x: 0, y: 5.2, z: 0 }, back = { x: 0.8, y: 0.6, z: 0 };
+  assert.equal(things.behind(from, back, 2), 2);
+  things.fix([{ x: 1.2, z: 0, r: 0.4, tall: 2 }]);
+  const room = things.behind(from, back, 2);
+  assert.ok(room > 0.7 && room * back.x < 0.8, `it ends ${room * back.x} m away, in front of leaves that begin at 0.8 m`);
+  assert.equal(things.behind(from, { ...back, x: -0.8 }, 2), 2, "a hedge in front of it is no reason to come closer");
+  // Beside a trunk, its middle is closer than the round ends that bump into things.
+  things.fix([{ x: 0, z: 0.284, r: 0.2, tall: 9 }]);
+  assert.equal(things.behind(from, back, 2), 2, "a trunk right beside it is not behind it");
+  assert.equal(things.behind(from, { x: 0, y: 0.6, z: 0.8 }, 2), 0.15, "and one right behind it leaves the view a direction");
+  // It is above a bench there, and a lamp only passes by.
+  things.fix([{ x: 1.2, z: 0, r: 0.4, tall: 0.5 }, { x: -1, z: 0, r: 0.09, tall: 5 }]);
+  assert.equal(things.behind(from, back, 2), 2);
+  assert.equal(things.behind(from, { ...back, x: -0.8 }, 2), 2);
 });
