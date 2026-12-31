@@ -138,7 +138,8 @@ const channel = process.env.CHANNEL ?? (what === "eingang" ? "chromium" : null);
 const browser = await chromium.launch({ ...(channel && { channel }), args: process.env.GRAFIK ? [`--use-angle=${process.env.GRAFIK}`, "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (what === "zoom" ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
-  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  // The map also rests as soon as nothing changes. Someone who holds up the phone would otherwise have it drawn without a pause, and the computers of GitHub then never get to a picture of the night sky.
+  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel", "nachthimmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -169,7 +170,7 @@ const snap = async (options) => { const held = await page.evaluate(() => { const
 const pace = async () => { const began = performance.now(); await drawn(3).catch(() => {}); return `The map takes ${((performance.now() - began) / 3000).toFixed(1)} s for each, light ${JSON.stringify(await page.evaluate(() => window.oelde?.depth()))}`; };
 const shot = async (name) => {
   // Nobody misses one of these pictures on a slow computer, and what the page should do is looked at without them.
-  await snap({ path: join(pictures, `${what}-${name}.png`) }).catch(async (error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}. ${await pace()}`); });
+  await snap({ path: join(pictures, `${what}-${name}.png`), ...(PATIENCE > 1 && { timeout: 60_000 }) }).catch(async (error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}. ${await pace()}`); });
   console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`);
 };
 const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(text); };
@@ -3336,16 +3337,19 @@ if (what === "nachthimmel") {
   await saysThere("^ISS über Oelde um 01:00 Uhr \\| Von .* nach .*, bis 48 Grad hoch. Im Erdschatten", "Asking for the next pass");
   await press("#later");
   await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
-  await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
+  // On a slow computer the pass may be over by now. Then it is now again, and the button is gone.
+  await page.waitForFunction((slow) => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden || (slow && document.querySelector("#later").hidden), PATIENCE > 1, { timeout: 30_000 });
   await shot("ueberflug");
   // From there it goes straight on to the moon, and without it back to now.
   await find("Mond");
   await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
   expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
   await find("Mond");
-  await page.waitForFunction(() => document.querySelector("#later").textContent === "Zurück zu jetzt", null, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
-  await press("#later");
+  // The same goes for the end of the pass here.
+  await page.waitForFunction((slow) => { const later = document.querySelector("#later"); return later.hidden ? slow : later.textContent === "Zurück zu jetzt"; }, PATIENCE > 1, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
+  if (await page.isVisible("#later")) await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
+  expect(!(await page.isVisible("#later")), "After the pass was stopped, the button still leads back to now");
   await press("#land");
   await turnsTo("follows", "After looking at the sky");
   expect((await sky()) === before && !(await outside()) && await page.evaluate(() => ["#sky", "#ring", "#finds", "#later"].every((id) => document.querySelector(id).hidden)), `Something of the look at the sky stays: ${await sky()} instead of ${before}`);
