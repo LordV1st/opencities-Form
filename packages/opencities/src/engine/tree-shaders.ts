@@ -470,7 +470,7 @@ export const cardShadowFragment = /* glsl */ `
   void main() {
     float full = texture2D(uTrees, vAt, -0.5).a < 0.4 ? 0.0 : 1.0;
     #ifdef YEAR
-    full = max(full * vYear.x, 0.85 * texture2D(uBare, vAt, -0.5).r);
+    full = vYear.x < 1.0 ? max(full * vYear.x, 0.85 * (1.0 - vYear.x) * texture2D(uBare, vAt, -0.5).r) : full;
     #endif
     if (full < 0.02) discard;
     gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, full * uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(uFar * 0.4, uFar, vDist)));

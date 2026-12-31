@@ -299,6 +299,8 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     /** Gets the pictures again after the graphics chip lost them. Until then no tree is drawn, because without its picture each one is a black square. */
     async again(renderer: THREE.WebGLRenderer) {
       const time = ++lost;
+      // Branches take their own pictures again once the trees are back, and would hang in the air until then.
+      bare.again();
       for (const p of families.flatMap(({ pictures }) => pictures)) if (p.userData.url) {
         const { image, mipmaps } = await picture(p.userData.url);
         // three.js already tried the empty picture and would write into room that it never got, so it starts over.
@@ -306,7 +308,6 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
         p.image = image; p.mipmaps = mipmaps; p.needsUpdate = true;
         handOver(renderer, p);
       }
-      bare.again();
       back = Math.max(back, time);
       last.set(NaN, NaN, NaN);
     },
