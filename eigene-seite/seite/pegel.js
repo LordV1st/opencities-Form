@@ -12,7 +12,7 @@ const CALM = 2;
 const ROUND = 4096, JUMP = 500;
 
 /**
- * Each place where something is measured, by its id. The page of the theme shows the first one, which holds water, and lists the others. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `up` is how many meters above the ground it stands, on a roof.
+ * Each place where something is measured, by its id. The page of the theme lists all, and shows the last day of the first one, which holds water. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `up` is how many meters above the ground it stands, on a roof.
  *   kind   "tank", "stream" for water that can rise and flood something, "soil" for how much of the ground around the roots of trees is water, or "weather". Then `air`, `rain` and `wind` are the ids of its three sensors, and `tip` is how many millimeters of rain one tip of the bucket stands for
  *   full   only for a tank: how high the water stands in centimeters when it is full, and `liters` how much it holds then. Between that the page counts evenly, as for a tank with upright walls
  *   hangs  only for a sensor over the water that measures down to it: how many centimeters it hangs over the bed. Null while nobody has measured that. Then the page can only say how much the water has risen or fallen

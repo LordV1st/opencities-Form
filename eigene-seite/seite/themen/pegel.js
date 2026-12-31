@@ -55,9 +55,10 @@ export const pegel = {
   near: ({ count, distance }) => (distance < 400 && count(Object.values(GAUGES), 120) ? 0.7 : 0),
   over: ({ near }) => ({ ...near(Object.values(GAUGES).map((g) => g.at), 45, 1, 0.5), lift: 2 }),
   panel(city, { visit }) {
-    const [one, ...others] = readings(), { name, reading, example, now } = one;
-    const rest = { items: [{ head: "Weitere Messstellen" }, ...others.map((o) => ({ color: BLUE, name: o.name, line: o.never ? "Noch kein Messwert" : valueOf(o), press: () => visit(o.id) }))], note: warning(one) };
-    if (!reading) return { text: silent(one), ...rest };
+    const all = readings(), [one] = all, { name, reading, example, now } = one, { loading, failed } = sensors.state;
+    const rest = { items: [{ head: "Alle Messstellen" }, ...all.map((o) => ({ color: BLUE, name: o.name, line: o.never ? "Noch kein Messwert" : valueOf(o), press: () => visit(o.id) }))], note: ["Jeder Wert gilt nur für seine Stelle. Geprüft hat ihn niemand."] };
+    // The list says by itself which place has no number.
+    if (!reading) return { text: loading || failed ? silent(one) : "", ...rest };
     return {
       curve: curve(one),
       text: `${example ? `${EXAMPLE} So könnte ${name} aussehen.` : `${name}. Messung ${age(reading.at, now)}.`} In den letzten 24 Stunden stand das Wasser zwischen ${centimeters(reading.low)} und ${centimeters(reading.high)}.${reading.gaps ? ` ${GAPS}` : ""}`,
