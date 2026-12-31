@@ -170,7 +170,7 @@ const snap = async (options) => { const held = await page.evaluate(() => { const
 const pace = async () => { const began = performance.now(); await drawn(3).catch(() => {}); return `The map takes ${((performance.now() - began) / 3000).toFixed(1)} s for each, light ${JSON.stringify(await page.evaluate(() => window.oelde?.depth()))}`; };
 const shot = async (name) => {
   // Nobody misses one of these pictures on a slow computer, and what the page should do is looked at without them.
-  await snap({ path: join(pictures, `${what}-${name}.png`) }).catch(async (error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}. ${await pace()}`); });
+  await snap({ path: join(pictures, `${what}-${name}.png`), ...(PATIENCE > 1 && { timeout: 60_000 }) }).catch(async (error) => { if (PATIENCE === 1 || error.name !== "TimeoutError") throw error; console.log(`No picture in time: ${name}. ${await pace()}`); });
   console.log(`${((performance.now() - start) / 1000).toFixed(0)} s: ${name}, ${(loaded / 1048576).toFixed(1)} MB so far`);
 };
 const start = performance.now(), expect = (ok, text) => { if (!ok) wrong.push(text); };
@@ -3344,9 +3344,11 @@ if (what === "nachthimmel") {
   await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
   expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
   await find("Mond");
-  await page.waitForFunction(() => document.querySelector("#later").textContent === "Zurück zu jetzt", null, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
-  await press("#later");
+  // A slow computer may only get here after the pass is over. Then it is now again by itself, and the button is gone.
+  await page.waitForFunction((slow) => { const later = document.querySelector("#later"); return later.hidden ? slow : later.textContent === "Zurück zu jetzt"; }, PATIENCE > 1, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
+  if (await page.isVisible("#later")) await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
+  expect(!(await page.isVisible("#later")), "After the pass was stopped, the button still leads back to now");
   await press("#land");
   await turnsTo("follows", "After looking at the sky");
   expect((await sky()) === before && !(await outside()) && await page.evaluate(() => ["#sky", "#ring", "#finds", "#later"].every((id) => document.querySelector(id).hidden)), `Something of the look at the sky stays: ${await sky()} instead of ${before}`);
