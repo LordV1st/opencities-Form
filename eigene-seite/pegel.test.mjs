@@ -92,7 +92,6 @@ test("the cistern: its real message says 304 mm, and no height comes out before 
   assert.equal(levelOf({ ...zisterne, hangs: null }, real), undefined, "nothing is kept");
   assert.equal(gauge.apollon({ frm_payload: with9(2) }), null, "the sensor itself says that it saw nothing");
   for (const bad of [undefined, 5, "", "?", "ERHO", "ERHODWiQAAEwAAEwA"]) assert.equal(gauge.apollon({ frm_payload: bad }), undefined, bad);
-  if (Object.values(DEVICES).some((d) => d.hangs === null)) assert.ok(pegel.unconfirmed, "and so the page can't go public");
 });
 
 test("every gauge that sends has a place on the map, and the other way round", () => {

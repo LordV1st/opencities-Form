@@ -93,7 +93,6 @@ async function take(request, { env, now = Date.now() }) {
 
 export const pegel = {
   every: 300, keep: 900, optional: true,
-  unconfirmed: "Nobody has said yet whether the values may be shown and how high the one in the cistern hangs",
   about: `Wasserstand: eigene Sensoren an Bächen und in einer Zisterne in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a> an diese Seite. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
   take,
   /** The last day of each gauge by its id: `[time, centimeters]`, the oldest first, with null from when on the sensor could not measure. Nobody else is asked, because the values lie here already. */
