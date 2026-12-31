@@ -4,6 +4,7 @@ import { HEDGES, type HedgeKind } from "./hedge-kinds.ts";
 import { chanceOf, matOf, shootsOf } from "./hedge-pictures.ts";
 import { hedgeFragment, hedgeShadowFragment, hedgeShadowVertex, hedgeVertex, shootFragment, shootVertex } from "./hedge-shaders.ts";
 import { type Bush, bushShell, type Hedge, hedgeShell, SHOOT_NUMBERS, type Shell, shootsOn } from "./hedge-shapes.ts";
+import { SOFT_EDGES } from "./soft-edges.ts";
 
 type Host = { hedges: Hedge[]; bushes: Bush[]; ground: Ground; group: THREE.Group; uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>; small: boolean; far: number; /** Whether blades of grass stand around them, which mark their pixels with `GRASS`. */ blades?: boolean; wake: () => void };
 /** The bit in the stencil that says a blade of grass shows there. */
@@ -28,7 +29,7 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
   for (const b of bushes) add(b, b.x, b.z, b.wide);
 
   // Drawn after the shadows on the ground, so those can't cover the foot of a hedge. Edges of leaves are shared out over a pixel's samples, and the picture itself stays opaque.
-  const solid = { defines, transparent: true, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
+  const solid = { defines, transparent: true, ...SOFT_EDGES } as const;
   const shared = { ...uniforms, uReach: { value: best.reach }, uEnd: { value: far } };
   const shadeOn = (more: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: hedgeShadowVertex, fragmentShader: hedgeShadowFragment, uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, ...more });
   // A shadow lies on the ground, so blades of grass stand out of it. A second one darkens just them.

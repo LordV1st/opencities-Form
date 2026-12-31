@@ -80,7 +80,7 @@ test("a house without a roof of its own doesn't get the one next door", () => {
 test("a roof without a color is out of sight, but a tap still finds it", () => {
   const scene = new THREE.Scene(), paint = painted(scene);
   paint.show(ROOFS);
-  paint.step(0, 0, 0);
+  while (paint.step(0, 0, 0));
   const shapes = meshes(scene).map((m) => m.geometry);
   const { data } = meshes(scene)[0].material.uniforms.uColors.value.image;
   assert.deepEqual([...data.slice(0, 3)], [0xfd, 0xe7, 0x25]);

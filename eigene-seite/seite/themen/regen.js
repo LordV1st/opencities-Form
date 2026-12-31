@@ -1,4 +1,4 @@
-// Heavy rain: how deep the water would stand on the ground, from the federal maps, and one evening of real rain, from the radar.
+// Heavy rain: how deep the water would stand on the ground and how fast it would flow, from the federal maps, and one evening of real rain, from the radar.
 import { TAP, number } from "../bau.js";
 import { clock } from "../laden.js";
 import { STEP } from "../licht.js";
@@ -12,6 +12,8 @@ const RAINS = [
 /** The classes of the maps, from the shallowest that they show, in the colors of the maps. */
 const DEEP = [["#ccecff", "ab 10 cm"], ["#99ccff", "ab 30 cm"], ["#6e99ff", "ab 50 cm"], ["#3d66ff", "ab 1 m"], ["#0033cc", "ab 2 m"], ["#08306b", "ab 4 m"]];
 const STANDS = ["unter 10 cm", "10 bis 30 cm", "30 bis 50 cm", "50 cm bis 1 m", "1 bis 2 m", "2 bis 4 m", "über 4 m"];
+/** The classes of the speed, from the slowest on. */
+const FLOWS = ["unter 0,2 m/s", "0,2 bis 0,5 m/s, also 1 bis 2 km/h", "0,5 bis 1 m/s, also 2 bis 4 km/h", "1 bis 2 m/s, also 4 bis 7 km/h", "über 2 m/s, also über 7 km/h"];
 
 /**
  * The evening of 10 August 2015, by the radar of the Deutscher Wetterdienst (RADKLIM 2017.002, YW): how much fell in every five minutes, in
@@ -77,31 +79,31 @@ const evening = (city) => {
 
 export const regen = {
   id: "regen", name: "Starkregen", group: "natur", icon: "i-flood", color: "#2b5fb3",
-  line: "Wo sich das Wasser sammelt", words: ["Überschwemmung", "Überflutung", "Hochwasser", "Unwetter", "Wolkenbruch", "Jahrhundertregen", "Regen", "Wassertiefe", "2015"], layer: "city", taps: "onFlood", stays: true,
+  line: "Wo sich das Wasser sammelt", words: ["Überschwemmung", "Überflutung", "Hochwasser", "Unwetter", "Wolkenbruch", "Jahrhundertregen", "Regen", "Wassertiefe", "Strömung", "Fließgeschwindigkeit", "2015"], layer: "city", taps: "onFlood", stays: true,
   on(city) { asked++; failed = false; level = 1; step = null; return city.flood({ level }); },
   off(city) { asked++; halt(); step = null; void city.flood({ level: 0 }); },
   near: ({ within, distance }) => (distance > 250 && distance < 3500 ? within("Straße") / 45 : 0),
   over: ({ above }) => above(1100),
   /** Whoever gets a photo of the water sees no page beside it, so the photo itself says what the water is, and what it isn't. */
   onPhoto: () => (step !== null ? { theme: `10. August 2015, ${eveningAt(step).clock} Uhr`, credit: "Regen laut Radar: Deutscher Wetterdienst" }
-    : level ? { theme: `Starkregen, ${RAINS[level].name}`, credit: "Berechnetes Wasser: © BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren, vereinfacht. Eine erste Orientierung, keine Auskunft über einzelne Häuser" } : {}),
+    : level ? { theme: `Starkregen, ${RAINS[level].name}`, credit: "Berechnetes Wasser: © BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren, vereinfacht, Fließrichtung geschätzt. Eine erste Orientierung, keine Auskunft über einzelne Häuser" } : {}),
   panel(city, helpers) {
     page = helpers;
     if (step !== null) return evening(city);
     return {
       slider: { label: "Regen", ways: ["Weniger Regen", "Mehr Regen"], steps: RAINS, at: level, change: (to) => { level = to; void soak(city); }, marks: RAINS.map(({ name, short = name }, at) => ({ at, name: short })) },
-      text: failed ? "Das Wasser konnte nicht geladen werden. Bitte noch einmal versuchen." : RAINS[level].text,
+      text: failed ? "Das Wasser konnte nicht geladen werden. Bitte noch einmal versuchen." : `${RAINS[level].text}${level ? " Weiße Streifen treiben mit dem Wasser. Je schneller es fließt, desto mehr sind es." : ""}`,
       // On dry ground there is nothing for the colors to explain.
       swatches: level ? DEEP.map(([color, name]) => ({ color, name })) : undefined,
       buttons: [{ name: "10. August 2015 ablaufen lassen", icon: "i-rain", press: () => play(city, 0) }],
-      note: level ? `Zum Nachsehen die Stelle ${TAP}. Berechnet ist das Wasser ohne Kanalisation. Es ist eine erste Orientierung und sagt nichts über ein einzelnes Haus oder Grundstück.` : "",
+      note: level ? `Für Tiefe und Tempo die Stelle ${TAP}. Berechnet ist das Wasser ohne Kanalisation, und die Fließrichtung ist aus dem Gelände geschätzt. Das ist eine erste Orientierung und sagt nichts über ein einzelnes Haus oder Grundstück.` : "",
     };
   },
-  /** How deep it is comes from one of the pictures, which may still be loading. It holds for the rain of this moment. */
-  find: async ({ depth }) => { const rain = level; return { rain, depth: await depth.catch(() => null) }; },
-  card: ({ rain, depth }) => ({
-    name: depth === null ? "Wassertiefe unbekannt" : `Wasser ${STANDS[depth]} hoch`, note: depth === null ? "Sie konnte nicht geladen werden. Bitte noch einmal versuchen." : depth ? "Höchster berechneter Stand an dieser Stelle." : "Die Karte zeigt Wasser erst ab 10 cm.",
-    rows: [["Regen", RAINS[rain].name]],
+  /** How deep and how fast it is comes from one of the pictures, which may still be loading. It holds for the rain of this moment. */
+  find: async ({ water }) => { const rain = level; return { rain, ...(await water.catch(() => ({ depth: null, speed: null }))) }; },
+  card: ({ rain, depth, speed }) => ({
+    name: depth === null ? "Wassertiefe unbekannt" : `Wasser ${STANDS[depth]} hoch`, note: depth === null ? "Sie konnte nicht geladen werden. Bitte noch einmal versuchen." : depth ? "Höchster berechneter Stand und schnellstes Wasser an dieser Stelle." : "Die Karte zeigt Wasser erst ab 10 cm.",
+    rows: [["Regen", RAINS[rain].name], ...(speed === null ? [] : [["Tempo", FLOWS[speed]]])],
     foot: "Eine erste Orientierung ohne Kanalisation. Für ein einzelnes Haus oder Grundstück reicht sie nicht aus.",
   }),
 };

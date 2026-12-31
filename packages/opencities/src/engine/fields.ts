@@ -6,6 +6,7 @@ import { AMONG, chosenFragment, chosenVertex, COVERS, type Dress, fieldFragment,
 import { thingsOf } from "./field-things.ts";
 import type { Ground, Hills } from "./hills.ts";
 import { cutsOf, PARTS } from "./relief.ts";
+import { BESIDE_HOUSES } from "./turns.ts";
 
 export type { FieldFile } from "./field-shapes.ts";
 export type { Dress, Season } from "./field-shaders.ts";
@@ -39,10 +40,10 @@ export function fieldsOf({ file, ground, hills, scene, small, defines, uniforms,
   let shown: Season | Dress | null = first, aim = looksOf(shown ?? "summer"), gone = false, settled = true;
   const now = looksOf(shown ?? "summer"), stubble = (look: number) => STUBBLED.includes(look) && aim[look].grow.w > 0.5, focus = new THREE.Vector3(0, 0, 1), among = new THREE.Vector3(0, 0, 0), time = { value: 0 }, seen = { value: 0 };
   const own = { ...uniforms, uMain: { value: now.map((l) => l.main) }, uOther: { value: now.map((l) => l.other) }, uLeaf: { value: now.map((l) => l.leaf) }, uTop: { value: now.map((l) => l.top) }, uGrow: { value: now.map((l) => l.grow) }, uRows: { value: KINDS.map((n) => new THREE.Vector3(...ROWS[n])) }, uEdges: edges.picture, uEdgeMap: { value: new THREE.Vector4(...edges.map) }, uFocus: { value: focus }, uStanding: { value: among }, uTime: time };
-  const paint = (close: boolean) => new THREE.ShaderMaterial({ defines: { ...defines, ...(close && { CLOSE: 1 }) }, vertexShader: fieldVertex, fragmentShader: fieldFragment, uniforms: own, side: THREE.DoubleSide, depthWrite: close, /* No tree is mirrored in crops that stand before the water. */ ...(close && { stencilWrite: true, stencilRef: 0, stencilZPass: THREE.ReplaceStencilOp }) });
+  const paint = (close: boolean) => new THREE.ShaderMaterial({ defines: { ...defines, ...(close && { CLOSE: 1 }) }, vertexShader: fieldVertex, fragmentShader: fieldFragment, uniforms: own, side: THREE.DoubleSide, depthWrite: close, /* No tree is mirrored in crops that stand before the water. */ ...(close ? { stencilWrite: true, stencilRef: 0, stencilZPass: THREE.ReplaceStencilOp } : BESIDE_HOUSES) });
   const far = paint(false), near = paint(true), light = new THREE.ShaderMaterial({ vertexShader: chosenVertex, fragmentShader: chosenFragment, uniforms: { uSeen: seen }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const circles = small ? [6, 14, 30] : [9, 22, 46], round = circles[2], leaves = new THREE.ShaderMaterial({ vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, edges, leaves, circles, small ? [1300, 2800, 5400] : [2800, 6200, 12_000], stubble);
-  const bodies = new THREE.ShaderMaterial({ vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: own }), things = thingsOf(fields, ground, edges, bodies, small ? [55, 230] : [90, 420], small ? 2600 : 7000);
+  const circles = small ? [6, 14, 30] : [9, 22, 46], round = circles[2], leaves = new THREE.ShaderMaterial({ defines, vertexShader: plantVertex, fragmentShader: plantFragment, uniforms: own, side: THREE.DoubleSide }), plants = plantsOf(ground, edges, leaves, circles, small ? [1300, 2800, 5400] : [2800, 6200, 12_000], stubble);
+  const bodies = new THREE.ShaderMaterial({ defines, vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: own }), things = thingsOf(fields, ground, edges, bodies, small ? [55, 230] : [90, 420], small ? 2600 : 7000);
   group.add(plants.group, things.group);
   const sheets: THREE.Mesh[] = [], standing = new Map<number, THREE.Mesh>();
   let border: THREE.Mesh | null = null, chosen: Field | null = null;

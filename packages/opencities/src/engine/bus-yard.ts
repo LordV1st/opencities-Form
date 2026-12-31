@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { BusFile } from "./bus-times.ts";
 import type { Ground } from "./hills.ts";
+import { sunlight } from "./shaders.ts";
 
 /** How wide a bus lane is where the map doesn't say, and how many pixels a meter of it gets. */
 const LANE = 6, DENSE = 12, STEP = 2, FADE = 9;
@@ -9,7 +10,9 @@ const vertex = /* glsl */ `
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   void main() { vUv = uv; vPos = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const fragment = /* glsl */ `
-  uniform sampler2D uYard; uniform vec3 uHorizon, uGround; uniform float uNight, uSnow, uWet, uFar;
+  uniform vec3 uHorizon, uGround, uShade, uBeam, uSun; uniform float uNight, uDark, uStorm, uSnow, uWet, uFar;
+  ${sunlight}
+  uniform sampler2D uYard;
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
@@ -21,7 +24,7 @@ const fragment = /* glsl */ `
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.55);
     c *= 1.0 - 0.18 * uWet * (1.0 - uSnow);
     // The lamps of the station after dark.
-    c = c * uGround + c * uNight * vec3(0.24, 0.18, 0.11);
+    c = onGround(c, vPos, unblocked(vPos, vec3(0.0, 1.0, 0.0), vDist), uStorm, uNight * vec3(0.24, 0.18, 0.11));
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), own.a);
   }`;
 
@@ -35,7 +38,7 @@ function clothOf(g: CanvasRenderingContext2D, ground: Ground, x0: number, y0: nu
 }
 
 /** The ground of a bus station: asphalt with a curb around it, the cycle paths across, and the streets and squares around it. It lies on the ground like a cloth. */
-export function yardOf(yard: NonNullable<BusFile["yard"]>, ground: Ground, uniforms: Record<string, THREE.IUniform>, order: number) {
+export function yardOf(yard: NonNullable<BusFile["yard"]>, ground: Ground, uniforms: Record<string, THREE.IUniform>, defines: Record<string, unknown>, order: number) {
   const all = [...yard.lanes, ...yard.fills, ...yard.crossings.map((c) => c.line), ...yard.beside.filter((b) => b.kind !== "green").map((b) => b.line)], xs = all.flatMap((l) => l.map((p) => p[0] / 10)), ys = all.flatMap((l) => l.map((p) => p[1] / 10));
   const x0 = Math.min(...xs) - LANE, x1 = Math.max(...xs) + LANE, y0 = Math.min(...ys) - LANE, y1 = Math.max(...ys) + LANE, dense = Math.min(DENSE, 2048 / Math.max(x1 - x0, y1 - y0));
   const sheet = document.createElement("canvas"), g = sheet.getContext("2d", { willReadFrequently: true })!;
@@ -88,7 +91,7 @@ export function yardOf(yard: NonNullable<BusFile["yard"]>, ground: Ground, unifo
   const texture = new THREE.CanvasTexture(sheet), geometry = clothOf(g, ground, x0, y0, x1, y1, dense);
   texture.anisotropy = 8;
   let walked = false;
-  const material = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uYard: { value: texture } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), mesh = new THREE.Mesh(geometry, material);
+  const material = new THREE.ShaderMaterial({ defines, vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uYard: { value: texture } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), mesh = new THREE.Mesh(geometry, material);
   mesh.renderOrder = order; mesh.frustumCulled = false;
   /** The posts look at whoever comes in from the street. */
   const signs = yard.signs.map(([x, y, turn]) => { const h = (turn * Math.PI) / 180; return { x: x / 10, z: -y / 10, turn: Math.atan2(-Math.sin(h), Math.cos(h)) }; });

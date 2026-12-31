@@ -118,7 +118,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
   const open: (Open | null)[] = near.map(() => null), asked = near.map(() => 0), tries = near.map(() => 0), mine = { value: new THREE.Vector4(0, 0, 0, 1) };
   const seen = new WeakSet<THREE.Material>();
   /** Every surface learns to leave out what another city draws. */
-  const teach = (scene: THREE.Scene, own: typeof mine) => scene.traverse((o) => {
+  const teach = (what: THREE.Object3D, own: typeof mine) => what.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     if (!m || traveling.has(o)) return;
     for (const material of [m].flat()) {
@@ -132,6 +132,8 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
       material.needsUpdate = true;
     }
   });
+  /** The same for all of a city, and from then on for what `early` in aside.ts builds before it is there. */
+  const teachAll = (scene: THREE.Scene, own: typeof mine) => { scene.userData.teach = (o: THREE.Object3D) => teach(o, own); teach(scene, own); };
   let street = false, closed = false, ready = false, help = false, time: Parameters<City["setTime"]>[0] | null = null, weather: Parameters<City["setWeather"]>[0] = null;
   let calm = { key: "", since: 0 }, again: ReturnType<typeof setTimeout> | undefined;
   const over = () => closed || gone();
@@ -186,7 +188,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     shown = true;
     const slot = Array.from({ length: MOST }, (_, s) => s).find((s) => !open.some((o) => o?.slot === s)) ?? 0, own = { value: new THREE.Vector4(Number(slot === 0), Number(slot === 1), Number(slot === 2), 0) };
     Object.assign(city.sky.material.uniforms, sky);
-    teach(city.scene, own);
+    teachAll(city.scene, own);
     // The programs are ready before the first picture that needs them.
     await renderer.compileAsync(city.scene, new THREE.PerspectiveCamera()).catch(() => {});
     if (quit()) { coming.stop(); return city.dispose(); }
@@ -240,7 +242,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     },
     /** Whether every neighbor in view is there. */
     settled: () => ready && !asked.some(Boolean),
-    teach: (scene: THREE.Scene) => teach(scene, mine),
+    teach: (scene: THREE.Scene) => teachAll(scene, mine),
     step(settle: number, dt: number, roaming = false) {
       street = roaming;
       each(({ city }) => { city.close(street); city.settle(settle); city.update(dt); });

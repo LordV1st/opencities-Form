@@ -118,10 +118,10 @@ export function buildingGeometry(data: Pick<SceneData, "buildings" | "stadiums" 
   return all.done();
 }
 
-/** What the paint of a shape has to know: whether it brings its own colors, and whether it is a landmark's own model. */
-export type Defines = { PAINT?: number; MODEL?: number };
+/** What the paint of a shape has to know: whether it brings its own colors, whether it is a landmark's own model, and whether its bricks and tiles come from a picture. */
+export type Defines = { PAINT?: number; MODEL?: number; LAID?: number };
 /** Some of what stands on a square: how to make its shape, and which landmark it is, where it is one. */
-export type House = { make: () => THREE.BufferGeometry; defines: Defines; model?: number };
+export type House = { make: () => THREE.BufferGeometry; defines: Defines; model?: number; /** No water is close to any of them. */ dry?: boolean };
 /** What all houses of a map share. */
 export type Town = { ground: Ground; /** The share of tall buildings with a front of glass. */ glass?: number; joinedFrom?: number; /** Its squares come and go with the view. */ stream?: boolean };
 
@@ -137,16 +137,28 @@ const inTurn = (parts: Part[]) => {
 };
 const knownIn = ({ k = {} }: Plain): Known => (id) => k[id] ?? 0;
 
+/** Puts houses close to water in a list of their own, because they are drawn later than the others: see turns.ts. `from` is where the outline starts in a row, and rows of the same house stay together. */
+const byWater = <T extends (Rows["b"] | Part[])[number]>(rows: T[], from: number, houseOf: (row: T) => number, { wet }: Ground) => {
+  if (!wet) return [{ some: rows, dry: false }];
+  const damp = new Set(rows.filter((r) => {
+    let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+    for (let i = from; i < r.length; i += 2) { const x = r[i] as number, y = r[i + 1] as number; west = Math.min(west, x); east = Math.max(east, x); south = Math.min(south, y); north = Math.max(north, y); }
+    return wet(west / 2, -north / 2, east / 2, -south / 2);
+  }).map(houseOf));
+  return [true, false].map((dry) => ({ some: rows.filter((r) => damp.has(houseOf(r)) !== dry), dry }));
+};
+const groupOf = (part: Part) => part[8];
+
 /** The ordinary houses of a square. The detailed ones stand alone. */
 export type Plain = Pick<Rows, "b" | "p" | "t" | "k">;
 export const plainIn = ({ b, p, t, x = [], k }: Rows): Plain => { const heavy = new Set(x.map(([group]) => group)); return { b, p: p.filter((r) => !heavy.has(r[8])), t, k }; };
 /** The shapes of ordinary houses. `real` gives the walls whose windows are known. */
 export function plainOn(rows: Plain, { ground, glass, joinedFrom, stream }: Town, real = (): Real | undefined => undefined): House[] {
   const { b, p, t } = rows, known = knownIn(rows);
-  const blocks = { stadiums: [], joinedFrom, buildings: b.map(([, ...rest]) => rest as SceneData["buildings"][number]) }, numbers = b.map(([n]) => n);
+  const blocksOf = (some: Rows["b"]) => ({ stadiums: [], joinedFrom, buildings: some.map(([, ...rest]) => rest as SceneData["buildings"][number]) });
   return [
-    ...(b.length ? [{ make: () => buildingGeometry(blocks, ground, known, glass, numbers, stream, real()), defines: {} }] : []),
-    ...inTurn([...p, ...t]).map((some) => ({ make: () => partGeometry(some, known, ground, glass, [], real()), defines: { PAINT: 1 } })),
+    ...byWater(b, 3, ([n]) => n, ground).filter(({ some }) => some.length).map(({ some, dry }) => ({ make: () => buildingGeometry(blocksOf(some), ground, known, glass, some.map(([n]) => n), stream, real()), defines: {}, dry })),
+    ...byWater([...p, ...t], 10, groupOf, ground).flatMap(({ some, dry }) => inTurn(some).map((few) => ({ make: () => partGeometry(few, known, ground, glass, [], real()), defines: { PAINT: 1 }, dry }))),
   ];
 }
 /** Everything on a square but its raised roads, in shapes that take a moment each, the ordinary houses first. The same rows always give the same list, so the page and its helper know which shape is which by its place in there. See helper.ts. */
@@ -162,5 +174,5 @@ export function housesOn(rows: Rows, town: Town): House[] {
 /** The small pieces of a square that come after the first view. `rows` is what stands there already. */
 export function piecesOn(rows: Rows, small: Rows, { ground, glass }: Town): House[] {
   const known = knownIn(rows);
-  return inTurn(small.p).map((some) => { const own = new Set(some.map((p) => p[8])), beside = rows.p.filter((p) => own.has(p[8])); return { make: () => partGeometry(some, known, ground, glass, beside), defines: { PAINT: 1 } }; });
+  return byWater(small.p, 10, groupOf, ground).flatMap(({ some, dry }) => inTurn(some).map((few) => { const own = new Set(few.map(groupOf)), beside = rows.p.filter((p) => own.has(groupOf(p))); return { make: () => partGeometry(few, known, ground, glass, beside), defines: { PAINT: 1 }, dry }; }));
 }

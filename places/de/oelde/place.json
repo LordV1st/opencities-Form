@@ -351,7 +351,7 @@
       "name": "Kreis Warendorf, Schrägluftbilder 2019",
       "license": "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say",
       "url": "https://geoportal.kreis-warendorf.de/",
-      "used": "Heights and roofs of three churches, a chapel, a windmill, a castle wall and Haus Geist, and the shapes of three more buildings, measured in the photos and in the 3D mesh made from them. Also the windows, doors and garage gates of most other houses, whether they are of brick or plaster, and some wall colors in and near the town center"
+      "used": "Heights and roofs of three churches, a chapel, a windmill, a castle wall and Haus Geist, and the shapes of four more buildings, measured in the photos and in the 3D mesh made from them. Also the windows, doors and garage gates of most other houses, whether they are of brick or plaster, and some wall colors in and near the town center"
     },
     {
       "name": "Terrain Tiles (Mapzen, hosted by AWS)",
@@ -387,7 +387,7 @@
       "name": "© BKG (2026) dl-de/by-2-0, Hinweiskarte Starkregengefahren",
       "license": "Datenlizenz Deutschland Namensnennung 2.0",
       "url": "https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_hwk_srg.pdf",
-      "used": "How deep water would stand after heavy rain, simplified and laid on the ground of this map"
+      "used": "How deep water would stand after heavy rain and how fast it would flow, simplified and laid on the ground of this map"
     },
     {
       "name": "© Geowissenschaftliche Daten: Bohrungen NRW @ Geologischer Dienst NRW, 2026",

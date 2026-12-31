@@ -38,11 +38,12 @@ export const panelFragment = /* glsl */ `
     bool back = dot(n, eye) < 0.0, metal = vLook.w > 0.5;
     if (back && vLook.y > 0.5) discard;
     vec3 face = back ? -n : n;
+    lookAround(vPos, face);
     float sun = max(dot(face, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
     if (sun > 0.0 && !back) sun *= reached(vPos, face);
     #endif
-    vec3 light = uShade * mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * face.y) + uBeam * sun * 0.62;
+    vec3 light = skylit(uShade * overcast(mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * face.y), uStorm), face) + uBeam * sun * 0.62;
     // From here on, x runs along the short side of a module and y along its long one. 1 is a whole module.
     float kind = vLook.x; bool upright = vSize.y >= vSize.x, half2 = kind > 1.5;
     vec2 m = upright ? vCell : vCell.yx, meters = upright ? vSize.xy : vSize.yx, px = fwidth(m), here = fract(m);
@@ -154,10 +155,8 @@ export const lawnFragment = /* glsl */ `
     vec3 c = mix(vec3(0.385, 0.440, 0.265), vec3(0.535, 0.510, 0.365), smoothstep(0.35, 0.85, large * 0.6 + mid * 0.4));
     c *= 0.72 + 0.56 * tuft;
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8);
-    #ifdef PHOTO
-    if (vDist < 1600.0) c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - reached(vPos, normalize(vOut))) * (1.0 - smoothstep(1200.0, 1600.0, vDist)));
-    #endif
-    gl_FragColor = vec4(haze(c * uGround, vDist), 1.0);
+    c = onGround(c, vPos, unblocked(vPos, normalize(vOut), vDist), uStorm, vec3(0.0));
+    gl_FragColor = vec4(haze(c, vDist), 1.0);
   }`;
 
 export const postVertex = /* glsl */ `

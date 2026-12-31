@@ -51,3 +51,12 @@ test("without one in the middle, the closest in the sky is the goal", () => {
   assert.equal(closestOf([]), null);
   assert.deepEqual([2940, 9949, 24_600].map(awayOf), ["2,9 km entfernt", "9,9 km entfernt", "25 km entfernt"]);
 });
+
+test("what is as far away as a star has an arrow, and counts from its own angle", () => {
+  const to = (facing, rise) => [Math.sin(rad(facing)) * Math.cos(rad(rise)), Math.cos(rad(facing)) * Math.cos(rad(rise)), Math.sin(rad(rise))], pose = phone(100, 30);
+  const sky = (...list) => sighted(EYE, pose, list.map(([id, off, reach]) => ({ id, to: to(100, 30 + off), reach })));
+  near(sky(["a", 20, 4])[0].off, 20, "off"); near(sky(["a", 20, 4])[0].arrow, 0, "above");
+  assert.equal(aimedAt(sky(["star", 3, 4]), null).id, "star"); assert.equal(aimedAt(sky(["star", 5, 4]), null), null, "a star counts only close to the middle");
+  assert.equal(aimedAt(sky(["star", 1, 4], ["figure", 4, 12]), null).id, "star"); assert.equal(aimedAt(sky(["star", 3, 4], ["figure", 4, 12]), null).id, "figure");
+  assert.equal(aimedAt(sky(["star", 5, 4]), "star").id, "star", "it stays a little"); assert.equal(aimedAt(sky(["star", 5.5, 4]), "star"), null);
+});

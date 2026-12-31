@@ -5,7 +5,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import * as THREE from "three";
 import { packNear } from "../src/builder/detail.mjs";
 import { checkNear } from "../src/check.mjs";
-import { nearby, readNear } from "../src/engine/near.ts";
+import { bySkin, nearby, readNear } from "../src/engine/near.ts";
 
 const file = (f) => readFileSync(new URL(`../../../places/gb/london/near/${f}`, import.meta.url));
 const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -16,6 +16,14 @@ test("a detailed landmark unpacks to its real size", () => {
   assert.ok(Math.abs(box.max.y - 96) < 2, `${box.max.y} m tall`);
   assert.ok(n.index.every((v) => v < n.head.corners));
   assert.equal(String.fromCharCode(...n.image.slice(8, 12)), "WEBP");
+});
+test("the parts of a landmark hold each triangle once, and those with holes come last", () => {
+  const { index, place } = readNear(buffer(gunzipSync(file("elizabeth-tower.bin")))), parts = bySkin(index, place), kindAt = (i) => place[parts.index[i + 2] * 4 + 3] & 15;
+  const triangles = (list) => Array.from({ length: list.length / 3 }, (_, i) => list.subarray(i * 3, i * 3 + 3).join()).sort();
+  assert.deepEqual(triangles(parts.index), triangles(index));
+  assert.equal(parts.groups.reduce((end, { start, count }) => { assert.equal(start, end); assert.ok(count > 0); return end + count; }, 0), index.length, "nothing between them, and no empty one");
+  for (const { start, count, skin } of parts.groups) for (let i = start; i < start + count; i += 3) assert.equal(kindAt(i) === 10 || kindAt(i) === 11, skin === "CUTOUTS");
+  assert.ok(parts.groups.slice(0, -1).every(({ skin }) => skin !== "CUTOUTS"));
 });
 test("a file that is cut short is refused", () => {
   const b = gunzipSync(file("elizabeth-tower-small.bin")).subarray(0, 90_000);

@@ -3,12 +3,13 @@ import * as THREE from "three";
 import { type Count, streetFinder, type TrafficFile } from "./flows.ts";
 import type { Ground } from "./hills.ts";
 import { walked } from "./road-events.ts";
+import { BESIDE_HOUSES } from "./turns.ts";
 
 export type StreetFacts = Omit<Count, "flow" | "guess"> & { name?: string; url: string };
 const WIDE = 5, STEP = 8, ABOVE = 0.35;
 /** Finds counted streets, and marks the whole stretch that a count holds for. */
 export function countedOf({ file, find = streetFinder(file), ground, scene }: { file: TrafficFile; find?: ReturnType<typeof streetFinder>; ground: Ground; scene: THREE.Scene }) {
-  const paint = new THREE.MeshBasicMaterial({ color: "#ffd257", /* Mixed with the road among the solid things, so that vehicles come after it and keep their own color. The picture itself stays solid, or the page shines through. */ transparent: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  const paint = new THREE.MeshBasicMaterial({ color: "#ffd257", /* Mixed with the road among the solid things, so that vehicles come after it and keep their own color. The picture itself stays solid, or the page shines through. */ transparent: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, ...BESIDE_HOUSES });
   let mark: THREE.Mesh | null = null, chosen: number | null = null;
   /** A ribbon along all streets of a count, laid on the ground. */
   const ribbon = (count: number) => {

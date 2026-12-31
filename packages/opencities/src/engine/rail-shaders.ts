@@ -1,3 +1,4 @@
+import { lamplight } from "./lamplight.ts";
 import { fog, sunlight } from "./shaders.ts";
 
 /** Tracks, their beds and slopes, platforms, bridges and posts. aAbout: meters across, meters along, and what it is, as in rails.ts. */
@@ -18,6 +19,7 @@ export const railVertex = /* glsl */ `
 `;
 export const railFragment = /* glsl */ `
   ${fog}
+  ${lamplight}
   ${sunlight}
   uniform float uStorm;
   varying vec3 vPos; varying vec3 vN; varying vec3 vAbout; varying float vDist;
@@ -52,11 +54,12 @@ export const railFragment = /* glsl */ `
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.75 * max(n.y, 0.0));
     float sun = 1.0;
     #ifdef PHOTO
-    sun = reached(vPos + vec3(0.0, 0.6, 0.0), n);
+    sun = unblocked(vPos + vec3(0.0, 0.6, 0.0), n);
     #endif
     // Lit like the ground around it.
     c *= mix(1.0, clamp(dot(n, uSun) / uSun.y, 0.35, 1.4), 0.7 * (1.0 - uStorm * 0.6));
-    c = mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - uStorm * 0.8) * (1.0 - sun)) * uGround;
+    lookAround(vPos, vec3(0.0));
+    c = lying(c, sun, uStorm, lamplight(vPos));
     #ifndef OVER
     if (vAbout.z > 3.5 && vAbout.z < 4.5) c += uNight * vec3(0.34, 0.27, 0.17);
     #endif
@@ -120,12 +123,13 @@ export const trainFragment = /* glsl */ `
     } else { c = uPaints[0] * (0.9 + 0.2 * part(vAt.z / 1.8, 0.88)); if (own.y > 0.7) c = vec3(0.13, 0.12, 0.12); }
     if (y < 0.5) c = vec3(0.13, 0.13, 0.14);
     vec3 dark = mix(vec3(0.09, 0.11, 0.14), uSky, 0.18 + 0.4 * pow(1.0 - max(dot(n, eye), 0.0), 3.0));
+    lookAround(vPos, n);
     float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vPos, n);
     #endif
     c = mix(c, vec3(1.0), uSnow * 0.7 * smoothstep(0.5, 0.9, n.y));
-    vec3 lit = mix(c * (uShade * mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * n.y) + uBeam * sun * 0.66), dark * (0.35 + 0.65 * uShade), glass);
+    vec3 lit = mix(c * (skylit(uShade * overcast(mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * n.y), uStorm), n) + uBeam * sun * 0.66), dark * (0.35 + 0.65 * uShade), glass);
     lit += uGlare * pow(max(dot(reflect(-eye, n), normalize(uDisc)), 0.0), 40.0) * 0.35 * (1.0 - uStorm) * step(0.5, y);
     if (uCar.z < 0.5) lit = mix(lit, vec3(1.0, 0.84, 0.58), glass * uNight * 0.9 * step(nose, 0.05));
     lit = mix(lit, vec3(1.0, 0.96, 0.84), lamp * (0.45 + 0.55 * uNight));
@@ -187,13 +191,14 @@ export const partFragment = /* glsl */ `
     else if (look < 13.5) glow = 1.0;
     #endif
     if (look < 13.5 || look > 14.5) c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.75 * max(n.y, 0.0));
+    lookAround(vPos, n);
     float sun = 1.0;
     #ifdef PHOTO
     sun = reached(vPos + n * 0.2, n);
     #endif
     // Lit like the ground and the houses around it. What looks down gets only the light from below.
     float facing = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75) * sun, up = 0.5 + 0.5 * n.y;
-    vec3 lit = c * (uShade * mix(vec3(0.46, 0.48, 0.52), vec3(0.72, 0.75, 0.80), up) + uBeam * facing * 0.66);
+    vec3 lit = c * (skylit(uShade * overcast(mix(vec3(0.46, 0.48, 0.52), vec3(0.72, 0.75, 0.80), up), uStorm), n) + uBeam * facing * 0.66);
     #ifdef PANE
     float glance = pow(1.0 - abs(dot(n, eye)), 3.0);
     lit = mix(lit, uSky * (0.45 + 0.55 * uShade), 0.45 + 0.4 * glance) + uNight * vec3(0.24, 0.20, 0.13);

@@ -56,12 +56,13 @@ export const personFragment = /* glsl */ `
     if (vCut > 0.5 && seen.a < 0.38) discard;
     vec3 n = normalize(vOut), eye = normalize(cameraPosition - vWorld), c = seen.rgb * vTint;
     if (dot(n, eye) < 0.0 && !gl_FrontFacing) n = -n;
+    lookAround(vWorld, n);
     // Light creeps a little around skin and cloth.
     float sun = max((dot(n, uSun) + 0.12) / 1.12, 0.0) * (1.0 - uStorm * 0.8);
     #ifdef PHOTO
     if (sun > 0.0) sun *= reached(vWorld, n);
     #endif
-    vec3 light = uShade * mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
+    vec3 light = skylit(uShade * overcast(mix(vec3(0.44, 0.45, 0.47), vec3(0.70, 0.73, 0.78), 0.5 + 0.5 * n.y), uStorm), n) + uBeam * sun * 0.62 + uNight * vec3(0.17, 0.13, 0.08) * (0.6 + 0.4 * n.y);
     float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
     c = c * light * mix(0.74, 1.0, smoothstep(0.0, 0.5, vUp)) + uShade * edge * 0.05;
     #ifdef BANDS
@@ -107,7 +108,7 @@ export const shadowFragment = /* glsl */ `
     float near = ${FEET.reduce((least, i) => `min(${least}, under(${spot(i)}, slant))`, "9.0")};
     float sun = dark * uDark * 1.25 * (1.0 - uStorm * 0.85);
     #ifdef PHOTO
-    if (sun > 0.0) sun *= reached(vWorld, vec3(0.0, 1.0, 0.0));
+    if (sun > 0.0) sun *= unblocked(vWorld, vec3(0.0, 1.0, 0.0));
     #endif
     float a = 1.0 - (1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.26, near))) * (1.0 - min(0.6, sun));
     gl_FragColor = vec4(vec3(0.03, 0.035, 0.05), a * ${SHOW} * (1.0 - 0.35 * uNight) * (1.0 - smoothstep(uFar * 0.25, uFar * 0.8, vDist)));
