@@ -153,6 +153,8 @@ page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.tes
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 // Playwright gives up after 30 seconds. The computers of GitHub have no graphics card and can be busy for longer while the map opens.
 page.setDefaultTimeout(120_000);
+// On a phone the map rests after five minutes without a touch, and a slow computer needs longer than that for some steps. So someone seems to touch the page now and then. Only "schonen" looks at the rest itself.
+if (what !== "schonen") await page.addInitScript(() => { setInterval(() => dispatchEvent(new PointerEvent("pointercancel", { pointerId: -1 })), 30_000); });
 // Waiting longer costs nothing when all is well, and some computers of GitHub are half as fast as the others. So here the patience counts twice.
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
@@ -862,8 +864,10 @@ if (what === "tastatur") {
   await is("map", "Closing the card of a stop");
   // Two villages have a stop of this name, and each opens its own card.
   await find("Haltestelle Schule", "Haltestelle, Samtholzstraße");
-  await page.waitForFunction(() => /276/.test(document.querySelector("#city [role=dialog]")?.textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The search opens the stop of this name in another village"));
+  // The keyboard comes to the card with the next picture of the map, and only then does Escape close it.
+  await page.waitForFunction(() => document.activeElement.getAttribute("role") === "dialog" && /276/.test(document.activeElement.textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The search opens the stop of this name in another village"));
   await key("Escape");
+  await is("map", "Closing the card of a stop found by its street");
   // Enter opens what stands in the ring in the middle of the map.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }));
   await wait(2500);
