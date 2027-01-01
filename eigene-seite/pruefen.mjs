@@ -1175,8 +1175,10 @@ if (what === "schonen") {
     await shot("tablet");
     await page.setViewportSize(PHONE.viewport);
     // What follows needs a map that draws. The sheet is still open there, so a finger would choose something.
-    await page.keyboard.press("Shift"); await wait(600);
-    expect(await page.isHidden("#rest") && await goesOn(), "A key doesn't wake the map");
+    await page.keyboard.press("Shift");
+    // The words go a moment later, and a slow machine may be busy with its first picture just then.
+    const gone = await page.waitForFunction(() => document.querySelector("#rest").hidden, null, { timeout: 10_000 }).then(() => true, () => false);
+    expect(gone && await goesOn(), "A key doesn't wake the map");
   }
   if (parts.includes("neustart")) {
     // The browser takes the map away and brings it back by itself.
