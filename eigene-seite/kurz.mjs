@@ -22,7 +22,7 @@ if (!from.length) fail("Say which version to compare with: node eigene-seite/kur
 if (!/^[a-z0-9-]+$/.test(name)) fail("--name can have small letters, digits and dashes.");
 for (const f of from) if (!existsSync(f)) fail(`${f} doesn't exist.`);
 // Whatever this command writes over can't be what it compares with.
-const parcel = join(made, `paket-${name}`), zip = join(made, `oelde-${name}.zip`);
+const marked = `${name}${flag("vorschau") ? "-vorschau" : ""}`, parcel = join(made, `paket-${marked}`), zip = join(made, `oelde-${marked}.zip`);
 if (from.includes(join(made, "oelde"))) fail(`${join(made, "oelde")} is the folder that is built again now. Copy it first, and compare with the copy.`);
 if ([parcel, zip].some((f) => from.includes(f))) fail(`The new package would take the place of ${name}, which it is compared with. Give it another name, such as --name=${name}-2`);
 // When something goes wrong below, no package of an earlier try may be left that looks like the new one.

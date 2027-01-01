@@ -35,6 +35,9 @@ test("a sign and a tree are one spot, and the program counts as the same under a
 test("a preview is the same program as the public page, which also names its address", () => {
   const text = page()["index.html"], named = (home) => `<meta property="og:url" content="${home}/">\n<meta property="og:image" content="${home}/teilen.jpg">\n<meta name="twitter:card" content="summary_large_image">\n<link rel="canonical" href="${home}/">\n${text}`;
   for (const other of [text, named("https://oelde-in-3d.pages.dev")]) assert.deepEqual(differencesOf(folder(page({ "index.html": named("https://oelde-in-3d.de") })), folder(page({ "index.html": other }))).full, []);
+  // Still it says so, because a preview must not become the public page.
+  const notes = (a, b) => differencesOf(folder(page({ "index.html": a })), folder(page({ "index.html": b }))).notes.join(), home = named("https://oelde-in-3d.de");
+  assert.match(notes(home, text), /keine Adresse mehr/); assert.match(notes(home, named("https://oelde-in-3d.pages.dev")), /jetzt https:\/\/oelde-in-3d\.pages\.dev/); assert.equal(notes(home, home), "");
 });
 test("what changes everywhere needs the full check", () => {
   for (const [more, words] of [

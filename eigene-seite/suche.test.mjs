@@ -127,10 +127,10 @@ test("places of the same name can be told apart", () => {
 });
 
 test("bus stops of the same name in different villages are all found, with the street that tells them apart", () => {
-  const buses = JSON.parse(readFileSync(new URL("../places/de/oelde/buses.json", import.meta.url), "utf8")), { center: [LAT, LON] } = JSON.parse(readFileSync(new URL("../places/de/oelde/place.json", import.meta.url), "utf8")), halts = all.filter((p) => p.kind === "Haltestelle");
-  for (const { name, at: [x, y] } of buses.stops) {
-    const far = halts.filter((p) => p.name === name).map((p) => Math.hypot((p.lat - LAT) * 111320 - y / 10, (p.lon - LON) * 111320 * Math.cos((LAT * Math.PI) / 180) - x / 10));
-    assert.ok(Math.min(...far) < 1000, `${name} is found ${Math.round(Math.min(...far))} m from where its bus stops`);
+  const { stops } = json("buses.json"), flat = metersFrom(json("place.json").center), halts = all.filter((p) => p.kind === "Haltestelle");
+  for (const { name, at: [x, y] } of stops) {
+    const far = Math.min(...halts.filter((p) => p.name === name).map((p) => { const [u, v] = flat([p.lat, p.lon]); return Math.hypot(u - x / 10, v - y / 10); }));
+    assert.ok(far < 1000, `${name} is found ${Math.round(far)} m from where its bus stops`);
   }
   assert.deepEqual(search(all, "Schule Samtholzstraße").map((p) => [p.name, p.label])[0], ["Schule", "Haltestelle, Samtholzstraße"]);
   assert.equal(search(all, "Haltestelle Schule").filter((p) => p.name === "Schule").length, 2);

@@ -167,6 +167,8 @@ export function differencesOf(before, after) {
   for (const s of areas) if (s.far > 300) full.push(`Die Änderung um ${s.at.map((v) => v.toFixed(5))} reicht ${Math.round(s.far)} m weit.`);
   for (const [k, [f, sum]] of next) if (kindOf(f) === "words" && past.get(k)?.[1] !== sum && (!past.has(k) || plain(readFileSync(join(before, past.get(k)[0]), "utf8")) !== plain(readFileSync(join(after, f), "utf8")))) notes.push(`Der Text von ${f} ist anders.`);
   if ([...new Set([...past.keys(), ...next.keys()])].some((k) => LISTS.test(k) && past.get(k)?.[1] !== next.get(k)?.[1])) notes.push("Die Suche oder die Namen der Häuser sind anders.");
+  const [was, now] = [before, after].map((folder) => readFileSync(join(folder, "index.html"), "utf8").match(/<link rel="canonical" href="([^"]*)"/)?.[1]);
+  if (was !== now) notes.push(now ? `Die Seite nennt jetzt ${now} als ihre Adresse${was ? ` und nicht mehr ${was}` : ""}.` : "Die Seite nennt keine Adresse mehr. So gehört sie nur in eine Vorschau und nicht auf die öffentliche Seite.");
   return { files, steps, areas, full, notes };
 }
 /** Writes a package of changes: new files, what stays under another name, what goes, and the list of all files that the finished version has. */
