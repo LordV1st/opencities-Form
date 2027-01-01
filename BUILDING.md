@@ -1044,7 +1044,7 @@ Every place has a sky full of made-up stars. A page that knows better gives its 
 
 A computer with a sharp screen draws four times as many pixels as the page has. Oelde's town center then took 33 ms for a picture on a MacBook Air (M4), and 16 ms with half as many each way, which is fast enough for 60 pictures a second. In motion the difference is hard to see, so a page can give `fewerPixels: true`. `engine/fewer-pixels.ts` decides, and `view.ts` only asks it.
 
-- **Only where it helps.** It first watches 15 pictures of a moving view. If more than two came late, it tries fewer pixels, and keeps them only if pictures then come at least a tenth faster. It judges again after a minute, because another view may be easier to draw.
+- **Only where it helps.** It first watches 15 pictures of a moving view. If more than two came late, it tries fewer pixels, and keeps them only if pictures then come at least a tenth faster. It judges again after a minute, then after two and so on, because another view may be easier to draw.
 - **Never on a phone.** Every change takes new memory from the graphics chip, often before the old is free, and another project saw Safari close its page because of that. In the size of a phone, the same MacBook drew 60 pictures a second with all pixels anyway.
 - **Count speed, not steps.** How far the view moves in one picture depends on how many pictures a second the screen shows.
 - **A change empties the canvas.** Draw in the same moment, or the map flashes. The first picture after the view stands still takes about 20 to 30 ms longer, so it waits 300 ms before it gives all pixels back.

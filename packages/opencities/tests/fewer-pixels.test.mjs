@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PerspectiveCamera } from "three";
-import { fewerPixels } from "../src/engine/fewer-pixels.ts";
+import { pixelsOf } from "../src/engine/fewer-pixels.ts";
 
 /** A device that needs so many milliseconds for a picture with all pixels, and for one with fewer. `turn` is how fast the view turns, in degrees a second. */
 const device = (all, fewer, full = 2) => {
-  const ask = fewerPixels(), camera = new PerspectiveCamera();
+  const ask = pixelsOf(), camera = new PerspectiveCamera();
   let now = 0, ratio = full;
   const draw = (turn = 0) => { const took = ratio === full ? all : fewer; now += took; camera.rotateY((turn * Math.PI * took) / 180_000); return (ratio = ask(camera, 100, now, full)); };
   return { camera, draw, run: (many, turn) => Array.from({ length: many }, () => draw(turn)), wait: (ms) => { const end = now + ms; while (now < end) draw(); } };

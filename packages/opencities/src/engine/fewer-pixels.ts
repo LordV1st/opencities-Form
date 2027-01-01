@@ -10,35 +10,40 @@ const LATE = 20, STUCK = 200;
 const MANY = 15, FEW = 2, FRESH = 2;
 /** Fewer pixels have to make pictures come this much faster, or they aren't worth it. Otherwise the page or the screen sets the pace. */
 const WORTH = 0.9;
-/** After how many milliseconds it judges again, because another view may be easier to draw. */
+/** After how many milliseconds it judges again, because another view may be easier to draw. Every time that fewer pixels help again, it waits twice as long, because judging takes half a second of slow pictures. */
 const AGAIN = 60_000;
 
 /**
  * Says how many pixels to draw for one of the page's. While the view stands still, it is always all of them. While it moves, it is half as many each way, but only on a device that is too slow for all of them, and only if that helps.
  * It hears about every picture: the camera, how far away the things are that people look at, the time in milliseconds and how many pixels there are at most.
  */
-export function fewerPixels() {
+export function pixelsOf() {
   const position = new Vector3(), rotation = new Quaternion();
-  let last = -Infinity, quick = 0, until = -Infinity;
+  let last = -Infinity, quick = false, until = -Infinity;
   /** `all` until pictures come too late, then `trying` fewer pixels, and `fewer` once that has helped. */
-  let state: "all" | "trying" | "fewer" = "all", next = -Infinity;
+  let state: "all" | "trying" | "fewer" = "all", next = -Infinity, pause = AGAIN;
+  /** Pictures since a change that didn't count and that did, how many of those were late, how long they took, and how long as many took with all pixels. */
   let fresh = 0, seen = 0, late = 0, sum = 0, slow = 0;
   const change = (to: typeof state) => { state = to; fresh = seen = late = sum = 0; };
   const judge = (gap: number, now: number) => {
     if (gap > STUCK || fresh++ < FRESH) return;
     seen++; sum += gap; if (gap > LATE) late++;
     if (seen < MANY) return;
-    const took = sum / seen;
-    if (state === "all" && late > FEW && now >= next) { slow = took; change("trying"); }
-    else if (state === "trying") { next = now + AGAIN; change(took < slow * WORTH ? "fewer" : "all"); }
+    if (state === "all" && late > FEW && now >= next) { slow = sum; change("trying"); }
+    else if (state === "trying") {
+      const helps = sum < slow * WORTH;
+      next = now + pause; pause = helps ? pause * 2 : AGAIN;
+      change(helps ? "fewer" : "all");
+    }
     else seen = late = sum = 0;
   };
   return (camera: Camera, away: number, now: number, full: number) => {
     const gap = now - last, moved = position.distanceTo(camera.position) / away + rotation.angleTo(camera.quaternion), was = now < until;
     last = now; position.copy(camera.position); rotation.copy(camera.quaternion);
     // A jump to another spot moves only one picture.
-    quick = moved * 1000 > (was ? GOES_ON : STARTS) * gap ? quick + 1 : 0;
-    if (quick > (was ? 0 : 1)) until = now + SETTLED;
+    const fast = moved * 1000 > (was ? GOES_ON : STARTS) * gap;
+    if (fast && (was || quick)) until = now + SETTLED;
+    quick = fast;
     const moves = now < until;
     if (moves) judge(gap, now);
     else { fresh = 0; if (state === "fewer" && now >= next) change("all"); }
