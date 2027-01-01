@@ -51,8 +51,10 @@ test("two hedges that meet fit together", () => {
 test("a bush is round and closed, and one on a stem starts above the ground", () => {
   for (const [name, kind] of kinds) for (const [wide, tall, foot] of [[1, 1, 0], [0.8, 2.6, 0], [2.4, 0.6, 0], [1.2, 1.1, 1.6]]) {
     const shell = bushShell({ kind: 0, x: 5, z: -3, wide, tall, foot }, kind, slope), ups = shell.spots.filter((_, i) => i % 3 === 1).map((y) => y - slope(5, -3));
+    // Kinds that nobody clips go in and out more.
+    const free = Math.max(0.15, kind.rough * 1.4);
     cornersIn(shell, name); assert.ok(holds(shell) > 0.4 * wide * wide * tall, `${name} ${wide} ${tall} holds ${holds(shell)}`);
-    assert.ok(Math.abs(Math.max(...ups) - foot - tall) < 0.15 && (foot ? Math.min(...ups) > foot - 0.15 : Math.min(...ups) < 0.02), `${name} from ${Math.min(...ups)} to ${Math.max(...ups)}`);
+    assert.ok(Math.abs(Math.max(...ups) - foot - tall) < free && (foot ? Math.min(...ups) > foot - free : Math.min(...ups) < 0.02), `${name} from ${Math.min(...ups)} to ${Math.max(...ups)}`);
   }
 });
 test("shoots stand on the skin, and the same ones every time", () => {
@@ -73,12 +75,14 @@ test("every kind of lamp has a shape, and one without a kind looks as before", (
   assert.deepEqual([4, 5.4, 5.5, 9].map((tall) => Object.values(LAMPS)[lampBy(tall)].shape), ["postLamp", "postLamp", "armLamp", "armLamp"]);
 });
 
+/** How far a spot is from the middle of a round post, or of a low wall. */
+const apart = ({ x: ax, z: az, to = { x: ax, z: az } }, x, z) => { const dx = to.x - ax, dz = to.z - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * k - x, az + dz * k - z); };
 test("people walk past the low ends of shrubs that nobody clips, and not through their middle", () => {
-  const rounds = inShrubs({ kind: 8, tall: 0.8, wide: 3, loose: true, line: [[0, 0], [6, 0], [6, 0], [6, 6]] }), in_ = (x, z, room = 0.25) => rounds.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + room);
-  assert.ok(rounds.length < 80, `${rounds.length} rounds`);
+  const rounds = inShrubs({ kind: 8, tall: 0.8, wide: 3, loose: true, line: [[0, 0], [6, 0], [6, 0], [6, 6]] }), in_ = (x, z, room = 0.25) => rounds.some((r) => apart(r, x, z) < r.r + room);
+  assert.ok(rounds.length < 40, `${rounds.length} rounds and walls`);
   for (const [x, z] of [[3, 0], [3, 1], [3, -1], [6, 3], [4.7, 1.3]]) assert.ok(in_(x, z), `${x}, ${z}`);
   for (const [x, z] of [[-0.3, 0], [0.1, 1.4], [3, 1.8], [3, -1.8], [6, 6.3]]) assert.ok(!in_(x, z), `${x}, ${z}`);
   assert.ok(rounds.every((r) => r.r <= 0.5 && r.tall > 0 && r.tall <= 0.8));
-  assert.ok(rounds.find((r) => Math.abs(r.x - 3) < 0.5 && Math.abs(r.z) < 0.1).tall > 0.7);
+  assert.ok(rounds.find((r) => r.to && apart(r, 3, 0) < 0.1).tall > 0.7);
   assert.deepEqual(inShrubs({ kind: 8, tall: 0.8, wide: 0, loose: true, line: [[1, 1], [1, 1]] }), []);
 });

@@ -5,28 +5,31 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
-import { boxOf, homesIn, inside, METERS, metersFrom, simplify } from "./geo.mjs";
+import { away, boxOf, homesIn, inside, METERS, metersFrom, simplify } from "./geo.mjs";
+import { halfOf } from "../engine/fences.ts";
+import { undo } from "../engine/water-shapes.ts";
+import { WALLS } from "./extras.mjs";
 import { cornersOf } from "./models.mjs";
 import { KINDS, together } from "./paving.mjs";
 import { gridOf, onLine } from "./street-things.mjs";
 
-/** How each kind of `lines.json` is drawn: the list it goes to, and what an entry of extras/ in that list says. The sizes are usual ones, for lines whose size isn't on the map. `half` is how much room it needs to each side, in meters. */
+/** How each kind of `lines.json` is drawn: the list it goes to, and what an entry of extras/ in that list says. The sizes are usual ones, for lines whose size isn't on the map. */
 export const LOOKS = {
-  pasture: { list: "fences", kind: "strands", tall: 1.2, half: 0.1 },
-  fence: { list: "fences", kind: "wires", tall: 1.6, half: 0.1 },
-  paddock: { list: "fences", kind: "rails", tall: 1.3, half: 0.1 },
-  railing: { list: "fences", kind: "bars", tall: 1.1, half: 0.1 },
-  guard: { list: "fences", kind: "guard", tall: 0.75, half: 0.15 },
-  noise: { list: "fences", kind: "noise", tall: 3, half: 0.2 },
-  concrete: { list: "fences", kind: "concrete", tall: 1.2, half: 0.15 },
-  plaster: { list: "fences", kind: "plaster", tall: 1.4, half: 0.15 },
-  stone: { list: "fences", kind: "stone", tall: 1.2, half: 0.2 },
-  brick: { list: "fences", kind: "brick", tall: 1.4, half: 0.15 },
-  hornbeam: { list: "hedges", kind: "hornbeam", tall: 1.7, wide: 0.8, half: 0.45 },
-  beech: { list: "hedges", kind: "beech", tall: 1.7, wide: 0.8, half: 0.45 },
+  pasture: { list: "fences", kind: "strands", tall: 1.2 },
+  fence: { list: "fences", kind: "wires", tall: 1.6 },
+  paddock: { list: "fences", kind: "rails", tall: 1.3 },
+  railing: { list: "fences", kind: "bars", tall: 1.1 },
+  guard: { list: "fences", kind: "guard", tall: 0.75 },
+  noise: { list: "fences", kind: "noise", tall: 3 },
+  concrete: { list: "fences", kind: "concrete", tall: 1.2 },
+  plaster: { list: "fences", kind: "plaster", tall: 1.4 },
+  stone: { list: "fences", kind: "stone", tall: 1.2 },
+  brick: { list: "fences", kind: "brick", tall: 1.4 },
+  hornbeam: { list: "hedges", kind: "hornbeam", tall: 1.7, wide: 0.8 },
+  beech: { list: "hedges", kind: "beech", tall: 1.7, wide: 0.8 },
   /** A hedge in the fields that nobody clips, as the Münsterland has many. */
-  thicket: { list: "shrubs", kind: "wild", tall: 2.6, wide: 2.4, half: 1.2 },
-  steps: { list: "steps", wide: 2, half: 0 },
+  thicket: { list: "shrubs", kind: "wild", tall: 2.6, wide: 2.4 },
+  steps: { list: "steps", wide: 2 },
 };
 /** A hedge or a fence this far from every house stands in the fields. */
 const FIELDS = 35;
@@ -59,19 +62,18 @@ const tallOf = (t) => { const h = Number.parseFloat(t.height); return t.barrier 
 
 /** A line in millionths of a degree, each spot as the change from the one before it, and back. */
 export const packed = (line) => { let [a, b] = [0, 0]; return line.flatMap((p) => { const [u, v] = p.map((x) => Math.round(x * 1e6)), d = [u - a, v - b]; [a, b] = [u, v]; return d; }); };
-export const unpacked = (list) => { let [a, b] = [0, 0]; return Array.from({ length: list.length / 2 }, (_, i) => [(a += list[i * 2]) / 1e6, (b += list[i * 2 + 1]) / 1e6]); };
+export const unpacked = (list) => undo(list, [1e6, 1e6]);
 
 /** Whether a spot is free of what the map draws already: houses, models, streets and paths, and the lines that someone added by hand. */
 export function roomIn({ scene, paving, extras, center }) {
   const to = metersFrom(center), homes = gridOf(homesIn(scene), boxOf), grow = ([w, s, e, n], by) => [w - by, s - by, e + by, n + by];
   const faces = gridOf((scene.models ?? []).flatMap((m) => { const spots = cornersOf(m).map(([x, , y]) => [x / 10, y / 10]); return m.faces.flatMap(([, , ...at]) => Array.from({ length: at.length / 3 }, (_, i) => [0, 1, 2].map((k) => spots[at[i * 3 + k]]))); }), (f) => grow(boxOf(f), 1));
-  const undo = (d) => { let [x, y] = [0, 0]; return Array.from({ length: d.length / 2 }, (_, i) => [(x += d[i * 2]) / 10, (y += d[i * 2 + 1]) / 10]); };
-  const ways = gridOf((paving?.lines ?? []).flatMap(([kind, wide, ...d]) => { const line = undo(d); return line.slice(1).map((p, i) => ({ motorway: KINDS[kind] === "motorway", half: wide / 20, line: [line[i], p] })); }), (w) => grow(boxOf(w.line), w.half));
-  const own = gridOf(extras.flatMap((x) => ["fences", "hedges", "shrubs", "barriers"].flatMap((k) => x[k] ?? [])).map((t) => t.line.map(to)), (l) => grow(boxOf(l), SAME));
+  const ways = gridOf((paving?.lines ?? []).flatMap(([kind, wide, ...d]) => { const line = undo(d, [10, 10]); return line.slice(1).map((p, i) => ({ motorway: KINDS[kind] === "motorway", half: wide / 20, line: [line[i], p] })); }), (w) => grow(boxOf(w.line), w.half));
+  const own = gridOf(extras.flatMap((x) => WALLS.flatMap((k) => x[k] ?? [])).map((t) => t.line.map(to)), (l) => grow(boxOf(l), SAME));
   const near = (p, line) => onLine(p, line)?.off ?? Infinity;
   return (p, kind) => {
-    const { half, list } = LOOKS[kind];
-    if ([...homes(p, half)].some((r) => inside(p, r)) || [...faces(p, half)].some((f) => inside(p, f) || near(p, [...f, f[0]]) < half + 0.3)) return false;
+    const { list, kind: made, wide } = LOOKS[kind], half = list === "fences" ? halfOf(made) : list === "steps" ? 0 : wide / 2;
+    if ([...homes(p, half)].some((r) => inside(p, r)) || [...faces(p, half)].some((f) => away(p, f) < half + 0.3)) return false;
     // Steps are a path themselves.
     if (list === "steps") return true;
     return ![...ways(p, half)].some((w) => near(p, w.line) < (kind === "guard" && w.motorway ? w.half - SHOULDER : w.half + half)) && ![...own(p, SAME)].some((l) => near(p, l) < SAME);
@@ -109,7 +111,7 @@ export function mappedOn(file, { center, ...around }) {
   const to = metersFrom(center), kx = METERS * Math.cos((center[0] * Math.PI) / 180), back = ([x, y]) => [center[0] + y / METERS, center[1] + x / kx], room = roomIn({ center, ...around }), out = { fences: [], hedges: [], shrubs: [], steps: [] };
   for (const [id, kind, tall, ...list] of file.lines) {
     if (file.skip?.[id]) continue;
-    const { list: into, half: _, ...look } = LOOKS[kind], line = unpacked(list).map(to);
+    const { list: into, ...look } = LOOKS[kind], line = unpacked(list).map(to);
     // Half a flight of steps leads nowhere.
     const runs = into === "steps" ? (line.every((p) => room(p, kind)) ? [line] : []) : [...freeOf(line, (p) => room(p, kind))];
     for (const run of runs) for (const piece of into === "hedges" ? cutOf(run) : into === "shrubs" ? cutOf(run, PIECE, look.wide / 2) : [run]) out[into].push({ ...look, ...(tall && { tall: tall / 10 }), line: piece.map(back) });

@@ -38,6 +38,8 @@ const LONG = {
 /** How many numbers each of them has before its line. */
 export const HEADS = Object.fromEntries(Object.entries(LONG).map(([k, row]) => [k, row({}).length]));
 export const LINES = Object.keys(LONG);
+/** The ones that stop people and animals. */
+export const WALLS = LINES.filter((k) => k !== "steps");
 /** The lists that `street-things.json` has besides, and an empty file for a place without one. */
 const OTHERS = ["usual", "guides", "signals"];
 export const NOTHING = Object.fromEntries([...THINGS, ...OTHERS].map((k) => [k, []]));

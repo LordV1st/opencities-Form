@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FENCES } from "./fences.ts";
 import { benchShape, join } from "./bus-shapes.ts";
 
 /** What each piece is made of. The shader draws the rest. */
@@ -89,7 +90,7 @@ const guard = () => join([[box(1, 0.13, 0.05, 0, 0.91, 0.07), "#a3a9aa"], [box(1
 /** Long boards that lie on each other between two girders, every other one a little deeper. They reach into the ground, because it is never quite even. */
 const noise = () => join(Array.from({ length: 7 }, (_, i): Piece => [box(1, i ? 1 / 6 : 0.2, i % 2 ? 0.09 : 0.12, 0, i ? (i - 0.5) / 6 : -0.1, 0), i ? (i % 2 ? "#7d7a6c" : "#8a8778") : "#8f8d86"]));
 /** A wall under a cap that reaches out a little. */
-const wall = (thick: number, paint: string, cap: string) => join([[box(1, 1.3, thick, 0, 0.32, 0), paint], [box(1, 0.04, thick + 0.06, 0, 0.98, 0), cap]]);
+const wall = (kind: string, paint: string, cap: string, thick = FENCES[kind].thick!) => join([[box(1, 1.3, thick, 0, 0.32, 0), paint], [box(1, 0.04, thick + 0.06, 0, 0.98, 0), cap]]);
 /** The stake of a fence around a pasture, with four sides, because there are thousands of them. */
 const stake = () => lifted(join([[pipe(0.05, 0.045, -0.25, 1.06, 4), "#7b6a51"]]), 0.9);
 const girder = () => lifted(join([[box(0.1, 1.27, 0.07, 0, 0.375, 0), "#8b9192"]]), 0.9);
@@ -97,5 +98,5 @@ const girder = () => lifted(join([[box(0.1, 1.27, 0.07, 0, 0.375, 0), "#8b9192"]
 const step = () => join([[box(1, 1, 1, 0, 0.5, 0), "#b4b1a8"]]);
 
 export const SHAPES = { postLamp, armLamp, dishLamp, bowLamp, stem, bench: () => still(benchShape()), plainBench: () => still(plainBench()), picnic: () => still(picnic()), bin: () => still(bin()), letters: () => still(letters()), bollard: () => still(bollard()), post: () => post(), darkPost: () => post("#363c40", "#2b3033"), squarePost, woodPost, whitePost, face, wires: () => still(mesh("#5d6a63")), boards: () => still(boards()), rails: () => still(rails()), mats: () => still(mesh("#3a4146")), darkWires: () => still(mesh("#3d4347")), pole: () => still(pole()), whiteRails: () => still(whiteRails()), spears: () => still(spears()),
-  strands: () => still(mesh("#6f7472")), bars: () => still(bars()), guard: () => still(guard()), noise: () => still(noise()), concrete: () => still(wall(0.2, "#a9a69e", "#b8b5ad")), plaster: () => still(wall(0.22, "#d3cbba", "#a9a294")), stone: () => still(wall(0.4, "#9b9486", "#aba598")), brick: () => still(wall(0.24, "#96604b", "#b0a797")), stake, girder, step: () => still(step()) } as const;
+  strands: () => still(mesh("#6f7472")), bars: () => still(bars()), guard: () => still(guard()), noise: () => still(noise()), concrete: () => still(wall("concrete", "#a9a69e", "#b8b5ad")), plaster: () => still(wall("plaster", "#d3cbba", "#a9a294")), stone: () => still(wall("stone", "#9b9486", "#aba598")), brick: () => still(wall("brick", "#96604b", "#b0a797")), stake, girder, step: () => still(step()) } as const;
 export type ShapeName = keyof typeof SHAPES;

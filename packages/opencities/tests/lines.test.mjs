@@ -53,7 +53,7 @@ test("pieces of a long line reach into each other, and none gets lost at a corne
   assert.deepEqual([...freeOf([[0, 0], [30, 0]], () => true)], [[[0, 0], [30, 0]]]);
 });
 test("a file with a slip in it is refused", () => {
-  const about = { center: CENTER, reach: 500 }, good = line("w1", "fence", 12, [0, 0], [10, 0]);
+  const about = { center: CENTER, reach: 500, sources: [{ name: "OpenStreetMap contributors", license: "ODbL-1.0" }] }, good = line("w1", "fence", 12, [0, 0], [10, 0]);
   assert.deepEqual(checkLines(file(good), about), []);
   for (const bad of [[...good.slice(0, 1), "moat", ...good.slice(2)], line("w1", "fence", 12, [0, 0], [9000, 0]), ["a", ...good.slice(1)], good.slice(0, 5), null]) assert.equal(checkLines(file(bad), about).length, 1, JSON.stringify(bad));
   assert.equal(checkLines({ ...file(good), skip: { w1: "" } }, about).length, 1);

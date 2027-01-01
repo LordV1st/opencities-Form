@@ -20,12 +20,12 @@ export const CAR = { wide: 0.95, long: 2.2, tall: 1.4 };
 export function thingsOf(ground: Ground, roads: Roads, /** Whether a tree of this height and shape has no leaves now. */ bare: (size: number) => boolean = () => false) {
   const trees = new Map<number, Post[]>(), posts = new Map<number, Post[]>(), fixed = new Map<number, Post[]>(), onRoad = new Map<Post, boolean>();
   let crownOf: (i: number) => Crown, leafless: (i: number) => boolean, cars: Block[] = [], /** How far around someone to look, so that the widest bush in the next square counts too. */ around = 2;
+  /** The spot a share of the way along a wall, and a post's own. */
+  const along = (t: Post, k: number) => (t.to ? { x: t.x + (t.to.x - t.x) * k, z: t.z + (t.to.z - t.z) * k } : t), longOf = ({ x, z, to }: Post) => (to ? Math.hypot(to.x - x, to.z - z) : 0);
+  const closest = (t: Post, x: number, z: number) => { if (!t.to) return t; const dx = t.to.x - t.x, dz = t.to.z - t.z; return along(t, Math.max(0, Math.min(1, ((x - t.x) * dx + (z - t.z) * dz) / (dx * dx + dz * dz || 1)))); };
   /** One number for each square. Text took twice as long, and Warsaw has 178,000 trees to sort when someone starts to walk. */
-  const middleOf = ({ x, z, to }: Post) => (to ? { x: (x + to.x) / 2, z: (z + to.z) / 2 } : { x, z }), longOf = ({ x, z, to }: Post) => (to ? Math.hypot(to.x - x, to.z - z) : 0);
-  /** The spot of a wall that is closest to another one, and a post's own. */
-  const closest = (t: Post, x: number, z: number) => { if (!t.to) return t; const dx = t.to.x - t.x, dz = t.to.z - t.z, k = Math.max(0, Math.min(1, ((x - t.x) * dx + (z - t.z) * dz) / (dx * dx + dz * dz || 1))); return { x: t.x + dx * k, z: t.z + dz * k }; };
   const square = (i: number, j: number) => i * 65536 + j, key = (x: number, z: number) => square(Math.floor(x / CELL), Math.floor(z / CELL));
-  const put = (into: Map<number, Post[]>, p: Post) => { const m = middleOf(p), k = key(m.x, m.z), l = into.get(k); if (l) l.push(p); else into.set(k, [p]); };
+  const put = (into: Map<number, Post[]>, p: Post) => { const m = along(p, 0.5), k = key(m.x, m.z), l = into.get(k); if (l) l.push(p); else into.set(k, [p]); };
   /** A few recorded trees stand in the drawn road, where they would only be in the way. */
   const skip = (p: Post) => { let is = onRoad.get(p); if (is === undefined) onRoad.set(p, (is = roads.edge(p.x, p.z) < 0)); return is; };
   /** Goes through whatever stands in the squares around a spot. Someone who is moved meanwhile stays in the squares they came from. */
@@ -101,7 +101,7 @@ export function thingsOf(ground: Ground, roads: Roads, /** Whether a tree of thi
       within(from, far + around, [trees, fixed], (t, list) => {
         if (t.r < 0.15 || (list === trees && skip(t))) return;
         // A wall counts as posts that stand close to each other.
-        for (let k = 0, n = Math.ceil(longOf(t) / 0.3); k <= n; k++) { const s = n && k / n; dot(t.x + (t.to ? (t.to.x - t.x) * s : 0), t.z + (t.to ? (t.to.z - t.z) * s : 0), t); }
+        for (let k = 0, n = Math.ceil(longOf(t) / 0.3); k <= n; k++) { const { x, z } = along(t, n && k / n); dot(x, z, t); }
       });
       const first = postUnder({ origin: from, direction: back }, dense);
       // Never none at all, or a view from there would have no direction left.
