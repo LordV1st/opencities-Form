@@ -23,7 +23,7 @@ const clock = (at) => `${timeOf(Math.floor(at / 60) % 1440)} Uhr`;
 /** Where a line goes. One of them only drives a round through the town and comes back. */
 const nameOf = (line, to) => (to === "Oelde, Bahnhof" ? `${line}, eine Runde durch Oelde` : `${line} nach ${tidy(to)}`);
 /** "Hamm(Westf)Hbf" and "HC-Clarholz, Bahnhof" are written for a computer. */
-const tidy = (to) => to.replace(/^HC-/, "").replace(/\s*\(/g, " (").replace(/\)(?=\w)/g, ") ").trim();
+export const tidy = (to) => to.replace(/^HC-/, "").replace(/\s*\(/g, " (").replace(/\)(?=\w)/g, ") ").trim();
 
 /** One thing to ride in. `what` is how the map calls it. */
 const ride = (kind, own, more) => ({ kind, what: { [kind]: own }, ...KINDS[kind], ...more });

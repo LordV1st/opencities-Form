@@ -103,3 +103,21 @@ test("previewing one bus keeps the real clock and other live trips updating", (t
   step(0);
   assert.equal(buses.buses().length,0);
 });
+
+test("a bus whose forecast changes is still the same bus", (t) => {
+  const now = Date.UTC(2027,0,12,10)/1000;
+  t.mock.timers.enable({ apis:["Date"], now:now*1000 });
+  const { buses, step } = city({file:{...file(),rolling:true}});
+  const first = `0:${now-20}`, later = `0:${now-10}`;
+  buses.schedule([[now-20],[]], new Map([[first,"a"]]));
+  step(0);
+  const id = buses.idOf(first);
+  buses.schedule([[now-10],[]], new Map([[later,"a"]]));
+  step(0);
+  assert.equal(buses.keyOfId(id), later);
+  assert.ok(buses.trip(later));
+  buses.schedule([[],[]], new Map());
+  assert.equal(buses.keyOfId(id), undefined);
+  step(0);
+  assert.equal(buses.trip(later), null);
+});

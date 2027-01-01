@@ -12,7 +12,7 @@ const goes = (to) => { const towns = [...new Set(to.map(town))].filter((t) => t 
 
 export const bus = {
   id: "bus", name: "Busse und Bahn", short: "Busse", group: "alltag", icon: "i-bus", color: "#6a3d9a",
-  line: "Linien, Haltestellen und Fahrplan", words: ["Buslinien", "Linien", "Zug", "Züge", "Fahrplan", "Abfahrt", "ÖPNV", "ICE", "IC", "Durchfahrten", "Ankunft", "Zugtafel", "Wartezeit", "Verspätungen", "Güterzüge", "Nahverkehr", "RVM"], layer: "buses",
+  line: "Linien, Haltestellen und Fahrplan", words: ["Buslinien", "Linien", "Zug", "Züge", "Fahrplan", "Abfahrt", "ÖPNV", "Nahverkehr", "RVM", ...(localTransit ? ["ICE", "IC", "Durchfahrten", "Ankunft", "Zugtafel", "Wartezeit", "Verspätungen", "Güterzüge"] : [])], layer: "buses",
   on: (city) => city.busLines(shown === true ? true : [shown]),
   off: (city) => { shown = true; city.busLines(false); },
   near: ({ within }) => within("Haltestelle") / 2,

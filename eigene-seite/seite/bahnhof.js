@@ -1,25 +1,27 @@
 // The station card shares the map's data. No separate requests or polling.
 import { make } from "./bau.js";
 import { stationTrains, stationBuses, localTransit, info } from "./fahrplan.js";
+import { BAHNHOF, tidy } from "./fahrten.js";
 import { waiting } from "./zugtafel.js";
 import { secondsIn, until } from "../../packages/opencities/src/engine/bus-times.ts";
 
 const zone = "Europe/Berlin";
 const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: zone });
-const faces = ["Züge", "Durchfahrten", "Busse"];
+/** The tabs by what they show. The example timetable has no trains that pass through. */
+const TRAINS = 0, THROUGH = 1, BUSES = 2, faces = ["Züge", "Durchfahrten", "Busse"];
 
 export function stationRows(trains, buses, mode, now) {
-  const events = mode === 2 ? buses : mode === 1 ? trains.filter(e => e.through || e.simulated) : trains;
+  const events = mode === BUSES ? buses : mode === THROUGH ? trains.filter(e => e.through || e.simulated) : trains;
   return events.filter(e => waiting(e, now) !== null).sort((a,b) => a.at - b.at).slice(0, 10);
 }
 
 // Without the local feed, show only the next departures the map actually offers.
 function examples(city) {
-  const now = Date.now(), { trains, buses } = city.rides([51.82905, 8.1433], 150);
+  const now = Date.now(), { trains, buses } = city.rides(BAHNHOF, 150);
   const clock = secondsIn(zone, new Date(now));
   const event = e => {
     const parts = e.name?.match(/^(\S+ \d+) (.+)$/);
-    return { id: (e.line ? "bus/" : "train/") + e.trip, line: e.line ?? parts?.[1], to: e.to ?? parts?.[2],
+    return { id: (e.line ? "bus/" : "train/") + e.trip, line: e.line ?? parts?.[1], to: e.to === "Oelde, Bahnhof" ? "Runde durch Oelde" : tidy(e.to ?? parts?.[2] ?? ""),
       vehicle: e.line ? { bus: e.trip } : { train: e.trip }, name: e.name ?? e.line + " " + e.to,
       at: Math.round(now + until(e.at, clock) * 1000), example: true };
   };
@@ -47,7 +49,7 @@ function keyOf(e) {
 function entry(follow) {
   const row = make("li"), when = make("div"), words = make("div"), count = make("b"), service = make("strong");
   const action = make("button", "", { type: "button", title: "Fahrzeug folgen" });
-  action.append(when, service, words, count);
+  action.append(when, service, words, ...(localTransit ? [count] : []));
   row.append(action);
   const cell = { row, count, action, update };
   action.onclick = () => follow(followRide(cell.event));
@@ -68,29 +70,30 @@ function entry(follow) {
   return cell;
 }
 
-export function stationCard(city, follow) {
+/** The board of the station. `ways` are the buttons below it. Each closes the board first, because nothing else can be seen or used while it is open. */
+export function stationCard(city, follow, ways) {
   if (document.querySelector(".station-board[open]")) return;
-  const box = make("dialog", "", { className: "station-board" });
+  const box = make("dialog", "", { className: localTransit ? "station-board" : "station-board sample" });
   box.setAttribute("aria-label", "Bahnhof Oelde");
+  // The browser says later that a dialog has closed. What comes next, such as the card of another place, must not be closed by that.
+  const shut = () => { if (!box.isConnected) return; clearInterval(timer); box.remove(); city.select(null); };
   const header = make("header"), clock = make("time");
   const close = make("button", "×", { onclick: () => box.close() });
   close.setAttribute("aria-label", "Tafel schließen");
-  header.append(make("h2", "Bahnhof Oelde"), clock, close);
-  const controls = make("nav"), list = make("ol"), note = make("footer"), labels = make("div");
-  labels.append(...["Zeit", "Linie", "Ziel / Richtung", "Wartezeit"].map(text => make("span", text)));
-  let mode = 0, visible = [], trains, buses, source;
+  header.append(make("h2", "Bahnhof Oelde"), ...(localTransit ? [clock] : []), close);
+  const controls = make("nav"), list = make("ol"), note = make("footer"), labels = make("div", "", { className: "labels" });
+  labels.append(...["Zeit", "Linie", "Ziel / Richtung", ...(localTransit ? ["Wartezeit"] : [])].map(text => make("span", text)));
+  let mode = TRAINS, visible = [], trains, buses, source;
   const tabs = faces.map((name, i) => make("button", name, { onclick: () => {
     mode = i;
     list.scrollTop = 0;
     tick(true);
   } }));
-  controls.append(...tabs);
+  controls.append(...tabs.filter((_, i) => localTransit || i !== THROUGH));
   const fullTime = new Intl.DateTimeFormat("de-DE", { timeStyle: "medium", timeZone: zone });
   function tick(force = false) {
     const now = Date.now();
-    clock.textContent = fullTime.format(now);
-    if (localTransit) [trains, buses] = [stationTrains, stationBuses];
-    else [trains, buses] = examples(city);
+    [trains, buses] = localTransit ? [stationTrains, stationBuses] : examples(city);
     const shown = stationRows(trains, buses, mode, now);
     if (force || source !== info || visible.length !== shown.length || shown.some((e,i) => localTransit ? visible[i].event !== e : keyOf(visible[i].event) !== keyOf(e))) {
       source = info;
@@ -99,11 +102,11 @@ export function stationCard(city, follow) {
       const old = new Map(visible.map(cell => [keyOf(cell.event), cell]));
       const active = visible[focused];
       visible = shown.map(event => {
-        const cell = old.get(keyOf(event)) ?? entry(ride => { box.close(); follow(ride); });
+        const cell = old.get(keyOf(event)) ?? entry(ride => { shut(); follow(ride); });
         cell.update(event);
         return cell;
       });
-      const empty = info.startsWith("Fahrplan ") ? info : "Keine weiteren Fahrten in diesem Zeitraum.";
+      const loading = !localTransit && !(mode === BUSES ? city.buses() : city.trains()), empty = loading ? "Der Fahrplan lädt noch …" : info.startsWith("Fahrplan ") ? info : "Keine weiteren Fahrten in diesem Zeitraum.";
       if (!shown.length) list.replaceChildren(make("li", empty));
       else {
         for (const [i, cell] of visible.entries()) {
@@ -115,15 +118,20 @@ export function stationCard(city, follow) {
         const next = visible.includes(active) ? active : visible[Math.min(focused, visible.length - 1)];
         (next?.action ?? tabs[mode]).focus();
       }
-      note.textContent = localTransit ? info.split(". ")[0] + (mode === 2 ? " · Abfahrten am Busbahnhof" : " · Durchfahrten geschätzt · Güterzüge simuliert") : info;
+      if (localTransit) note.textContent = info.split(". ")[0] + (mode === BUSES ? " · Abfahrten am Busbahnhof" : " · Durchfahrten geschätzt · Güterzüge simuliert");
     }
+    // A countdown would make the example look like the real thing.
+    if (!localTransit) return;
+    clock.textContent = fullTime.format(now);
     for (const { event, count } of visible) count.textContent = waiting(event,now).replace(/ Min\.$/, "");
   }
-  box.append(header, controls, labels, list, make("p", "Fahrt auswählen, um dem Fahrzeug zu folgen"), note);
+  const sample = make("p", `Beispielfahrplan vom ${document.body.dataset.fahrplan}, keine Echtzeit. So fahren Züge und Busse auf der Karte jeden Tag.`, { className: "example" });
+  box.append(header, ...(localTransit ? [] : [sample]), controls, labels, list, make("p", "Fahrt auswählen, um dem Fahrzeug zu folgen"), ways, ...(localTransit ? [note] : []));
+  ways.addEventListener("click", e => { if (e.target.closest("button")) shut(); }, true);
   box.onclick = e => { if (e.target === box) box.close(); };
   document.body.append(box);
   tick(true);
   box.showModal();
-  const timer = setInterval(() => { if (!document.hidden) tick(); }, 1000);
-  box.onclose = () => { clearInterval(timer); box.remove(); city.select(null); };
+  const timer = setInterval(() => { if (!document.hidden) tick(); }, localTransit ? 1000 : 3000);
+  box.onclose = shut;
 }

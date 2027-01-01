@@ -216,6 +216,8 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   const rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
   const wayTo = (path: number) => ways.get(path) ?? ways.set(path, wayOf(file.paths[path])).get(path)!, rideTo = (r: number) => rides.get(r) ?? rides.set(r, rideOf(routes[r], wayTo(routes[r].path))).get(r)!;
   let rolling = false, revision = 0, ids = new Map<string, string>();
+  /** A bus that runs later than expected has a new key with the next forecast. Its id stays. */
+  const keyOfId = (id: string) => [...ids].find(([, value]) => value === id)?.[0];
   // Only a preview runs ahead of the live clock. Keep it across timetable updates.
   let previewBus: (Trip & { key: string; shift: number; id?: string }) | undefined;
   const timeFor = (key: string) => clock + (previewBus?.key === key ? previewBus.shift : 0);
@@ -390,6 +392,9 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       const [x, z] = street ? at(stops[what.stop].at) : marks.find((k) => k.stop === groups[what.stop][0])!.at;
       return new THREE.Vector3(x, ground(x, z) + (street ? 3.4 : 8), z);
     },
+    /** What stays the same about a bus while its forecasts change, and the key that it has by the newest one. */
+    idOf: (key: string) => ids.get(key),
+    keyOfId,
     /** Which trip a bus is on, and how late it runs. */
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
     /** The next bus of each line from the stops around a spot: its trip, its line, where it goes, and the minute that the timetable prints. */
@@ -412,9 +417,9 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
         preview: departure === undefined ? undefined : preview,
         seat(ahead = 0) {
           if (id && !preview && version !== revision) {
-            const updated = [...ids].find(([, value]) => value === id)?.[0];
-            if (!updated) return null;
-            trip = updated;
+            const key = keyOfId(id);
+            if (!key) return null;
+            trip = key;
             [current, when] = trip.split(":").map(Number);
             version = revision;
           }

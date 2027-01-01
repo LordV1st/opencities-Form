@@ -23,6 +23,9 @@ export function prepareRail(file) {
   for (const route of [0, 2]) for (const model of ["ICE", "IC", "freight"]) {
     for (let i = 0; i < 4; i++) file.trips.push([route, model, 0]);
   }
+  // The map only has as many trains of a model as the file has trips. Some destinations are there once a day, and the feed may have several of them at the same time.
+  for (const [route, model] of new Map(file.trips.map((t) => [t[0] + t[1], t])).values())
+    for (let n = file.trips.filter((t) => t[0] === route && t[1] === model).length; n < 4; n++) file.trips.push([route, model, 0]);
 }
 
 const points = {
@@ -61,6 +64,8 @@ export function busStarts(file, events) {
   return { starts: starts.map(a => a.sort((a,b) => a-b)), mapped };
 }
 
+/** "RE 6 Köln/Bonn Flughafen" and "RE 6 Flughafen Köln/Bonn Bf" are the same: the longest word of the destination decides. */
+const sameTown = (model, name) => { const words = model.replace(/\(.*?\)|Hbf/g, " ").split(/[\s/]+/).slice(2); return name.includes(words.sort((a, b) => b.length - a.length)[0]); };
 export function railTrips(file, { events, passing }, now) {
   const trips = [], board = [], busy = [[], []];
   for (const e of events) {
@@ -68,9 +73,10 @@ export function railTrips(file, { events, passing }, now) {
     const east = /Minden|Bielefeld|Herford|Rheda|Gütersloh/.test(e.to);
     if (!east && !/Münster|Hamm|Düsseldorf|Köln|Dortmund|Essen|Duisburg/.test(e.to)) continue;
     const route = e.line === "RB67" ? east ? 4 : 5 : (east ? 0 : 2) + Number(e.line === "RB69");
-    const model = file.trips.find(t => t[0] === route)?.[1];
-    if (!model) continue;
     const name = e.line.replace(/\d/, " $&") + " " + e.to;
+    // Each model has its destination on its front. Without one for this destination, any of the route will do.
+    const models = file.trips.filter(t => t[0] === route).map(t => t[1]), model = models.find(m => sameTown(m, name)) ?? models[0];
+    if (!model) continue;
     const stop = route >= 4 ? Number(!east) : Number(east);
     const arrival = events.find(a => a.arrival && a.station === e.station && a.line === e.line && a.id === e.id &&
       a.plan <= e.plan && e.plan - a.plan < 15 * 60000);
@@ -146,8 +152,14 @@ export function departures(now = Date.now(), buses = stationBuses) {
       line: stamp.format(e.at) + " · " + status };
   })] : [];
 }
+/** What „Daten und Genauigkeit“ says in the local preview. The page itself has the words for the public, where no real times are to be seen. */
+const ABOUT = {
+  bus: "Die lokale Vorschau nutzt den VRR-Fahrplan und verfügbare Prognosen für passende Buslinien und die Züge RE 6, RB 67 und RB 69. Die Karte schätzt Positionen zwischen Halten. Sie berechnet ICE- und IC-Durchfahrten aus den Zeiten derselben Zugnummer in Hamm und Gütersloh oder Bielefeld. Umleitungen können abweichen. Güterzüge sind simuliert.",
+  mit: "Wer einsteigt, springt zur gewählten Abfahrt. Züge und Busse fahren in der lokalen Vorschau nach dem VRR-Fahrplan mit verfügbaren Prognosen. Wie schnell sie beschleunigen und bremsen, ist geschätzt.",
+};
 export function startTransit(city, redraw) {
   if (!localTransit) return;
+  for (const [id, words] of Object.entries(ABOUT)) document.getElementById(`about-${id}`).content.querySelector("p").textContent = words;
   refresh = redraw;
   feed = follow("fahrplan", () => updateTransit(city));
   feed.start();

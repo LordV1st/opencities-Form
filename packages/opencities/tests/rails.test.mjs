@@ -182,3 +182,27 @@ test("a train preview survives refresh while other trains are cancelled", async 
   ride.leave();
   assert.equal(rails.trains.length,0);
 });
+
+const TRAIN = { route:0, model:"short", stop:0, dwell:30, at:36010, name:"Now", id:"one" };
+
+test("a new forecast doesn't take a train away from whoever got in", async t => {
+  t.mock.timers.enable({ apis:["Date"], now:Date.UTC(2027,0,12,10) });
+  const rails = await build({ ...small(), period:86400, timeZone:"UTC", trips:[[0,"short",0],[0,"short",1000]] });
+  rails.schedule([TRAIN]);
+  const [{ trip }] = rails.leaving(300,0,400), ride = rails.board(trip,300,0), before = ride.seat();
+  rails.schedule([{ ...TRAIN, at:36070 }]);
+  rails.update(0.001);
+  assert.ok(Math.hypot(ride.seat().x - before.x, ride.seat().z - before.z) < 1);
+  assert.ok(Math.abs(rails.trains[0].x - before.x) < 25, "the train that is drawn is the one with the seat");
+  ride.leave();
+  assert.equal(Math.round(rails.leaving(300,0,400)[0].at), 36070);
+});
+
+test("a train that doesn't fit any more leaves its cars to the next one", async t => {
+  t.mock.timers.enable({ apis:["Date"], now:Date.UTC(2027,0,12,10) });
+  const d = small(), [kind] = d.trains.short.cars;
+  const rails = await build({ ...d, trains:{ ...d.trains, trio:{ ...d.trains.short, cars:[kind,kind,kind] } }, period:86400, timeZone:"UTC", trips:[[0,"short",0],[0,"trio",1000]] });
+  // Five cars in all: three go to the first train, so the second doesn't fit, and the last one needs the two that are left.
+  rails.schedule([{ ...TRAIN, model:"trio" }, { ...TRAIN, model:"trio", at:36100, id:"two" }, { ...TRAIN, name:"Last", at:36040, id:"three" }]);
+  assert.ok(rails.trains.some(x => x.name === "Last"));
+});

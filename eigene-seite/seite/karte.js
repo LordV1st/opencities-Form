@@ -61,15 +61,27 @@ const canDraw = () => { try { const gl = document.createElement("canvas").getCon
 
 // What stands there. Every card has the same shape: a name, a notice if something changed, rows of a label and a value, a note and a link.
 /** `theme` puts its sign on the card, `states` says what several things do right now, `lines` are more sentences, `bars` compares numbers by their length, `swings` shows how far some lie from what is usual, `table` crosses them, `low` lets the card open with its first lines on a phone when the map has more to show, `linked` is what the link says, `items` lists other things to open, `foot` is small print, `spot` is a place that people can share or walk to, and a phone shows the way there, `website` is its own page, `hours` when it is open and `from` who says so, `beside` the buttons to the ones before and after it, which stand around those of the spot, or without one around `more`, and `more` a row of buttons below, such as for the next one of its kind. A function in place of the words is asked again each time, for what changes while people read. */
-const openStation = () => stationCard(city, ride => {
-  if (calm) return toast("Bei reduzierter Bewegung ist die Mitfahrt ausgeschaltet.");
-  if (me) leave();
-  void visitIn(mit, ride);
-});
+/** The way to a spot, for a phone that people carry with them. */
+const routes = (at, name) => { const way = carried && routeTo({ at, name }, navigator.userAgent); return way ? [{ name: "Route", icon: "i-route", href: way, lead: true }] : []; };
+/** What people can do with every spot. */
+const offers = (spot) => [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }];
+/** The buttons to the sights before and after this one. */
+const beside = (i) => { const n = SIGHTS.length; return [["i-back", "Zurück", (i + n - 1) % n], ["i-next", "Weiter", (i + 1) % n]].map(([sign, way, k]) => ({ icon: sign, label: `${way}: ${SIGHTS[k].name}`, press: () => visit(k) })); };
+const STATION = SIGHTS.findIndex((s) => s.slug === "bahnhof-oelde");
+/** The station has a board instead of a card. */
+const openStation = () => {
+  const { at, name } = SIGHTS[STATION], [before, after] = beside(STATION);
+  stationCard(city, (ride) => {
+    if (calm) return toast("Bei reduzierter Bewegung ist die Mitfahrt ausgeschaltet.");
+    if (me) leave();
+    void visitIn(mit, ride);
+    // Whoever walks here already would have to leave the street for any of these.
+  }, buttons(me ? [] : [before, ...routes(at, name), ...offers({ at, i: STATION }), after]));
+};
 const inform = (words) => {
   const say = typeof words === "function" ? words : () => words, { name, theme, low, station } = say();
   if (station) return openStation();
-  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, website, hours, from, beside: [before, after] = [], more = [] } = say(), open = opening({ hours, from }), way = spot && carried && routeTo({ at: spot.at, name }, navigator.userAgent), ways = [...(way ? [{ name: "Route", icon: "i-route", href: way, lead: true }] : []), ...(/^https?:/.test(website ?? "") ? [{ name: "Website", icon: "i-globe", href: website }] : [])], between = spot ? [{ name: "Teilen", icon: "i-share", press: () => share(spot) }, { name: "Loslaufen", icon: "i-walk", press: () => setOut(spot) }] : before || after ? more : [], own = [before, ...between, after].filter(Boolean), below = between === more ? [] : more; return [
+  sheet.push({ id: "card", card: true, low, gone: () => city?.select(null), title: name, theme, tab: theme ? "themen" : "orte", body: () => { const { notice, what = "", lines = [], states: now = [], rows: list = [], bars: many = [], swings: far, table: crossed, link, linked, items: told = [], foot, spot, website, hours, from, beside: [before, after] = [], more = [] } = say(), open = opening({ hours, from }), ways = [...(spot ? routes(spot.at, name) : []), ...(/^https?:/.test(website ?? "") ? [{ name: "Website", icon: "i-globe", href: website }] : [])], between = spot ? offers(spot) : before || after ? more : [], own = [before, ...between, after].filter(Boolean), below = between === more ? [] : more; return [
     ...(notice || what ? [make("p", "", { className: "what" })].map((p) => { p.append(...(notice ? [make("strong", notice)] : []), what); return p; }) : []),
     ...[...(open ? [open.line] : []), ...lines].map((line) => make("p", line)), ...(now.length ? [states(now)] : []), ...(list.length ? [rows(list)] : []), ...(many.length ? [bars(many)] : []), ...(far ? [swings(far)] : []), ...(crossed ? [table(crossed)] : []),
     ...(/^https?:/.test(link ?? "") ? [make("p", "", { className: "link" })].map((p) => { p.append(make("a", linked ?? `Mehr auf ${hostOf(link)}`, { href: link, target: "_blank", rel: "noopener" })); return p; }) : []),
@@ -94,7 +106,7 @@ const picked = (it) => {
   const built = made ?? it.edit?.made, at = it.at ?? it.business?.at;
   // Most houses have no name, and who lives there is nobody's business. How high they are answers the tap all the same.
   inform({
-    station: it.id === "r1583589",
+    station: i === STATION,
     name: known ?? name ?? (it.edit ? "Haus" : "Gebäude"), what: sight?.text ?? sight?.line ?? text, link: sight?.link, website: sight?.link ? null : page, hours, lines, foot: foot ?? print,
     rows: [...(address ? [["Adresse", address]] : []), ...(height ? [["Höhe", `${number(height, 1)} m`]] : it.tall > 1.5 ? [["Höhe", `etwa ${number(it.tall)} m`]] : []), ["Form", built ?? "vereinfacht"], ...rows, ...numbers],
     ...(known && { spot: { at, i } }),
@@ -416,10 +428,10 @@ let sight = -1;
 const mark = (i) => { if (sight === i) return; sight = i; sheet.fresh("orte"); };
 /** Marks a sight in the list and says what it is. From its card people go on to the ones beside it. */
 const introduce = (i) => {
-  const { name, line, text = line, link } = SIGHTS[i], n = SIGHTS.length;
+  const { name, line, text = line, link } = SIGHTS[i];
   mark(i); sheet.base(ORTE);
-  if (SIGHTS[i].slug === "bahnhof-oelde") return openStation();
-  inform({ name, what: text, link, spot: { at: SIGHTS[i].at, i }, beside: [["i-back", "Zurück", (i + n - 1) % n], ["i-next", "Weiter", (i + 1) % n]].map(([sign, way, k]) => ({ icon: sign, label: `${way}: ${SIGHTS[k].name}`, press: () => visit(k) })) });
+  if (i === STATION) return openStation();
+  inform({ name, what: text, link, spot: { at: SIGHTS[i].at, i }, beside: beside(i) });
 };
 /** A phone held upright shows less from side to side, so some sights have a view of their own for it. */
 const cameraOf = ({ camera, tall = camera }) => raised(poseOf(wide.matches ? camera : tall));
@@ -735,7 +747,7 @@ const choose = (h) => {
   if (bare && !note) { if (!wide.matches) sheet.close(); toMap(); } else {
     // What people searched for belongs to the places, even if a theme was open before.
     sheet.base(ORTE);
-    if (note) warn(note); else inform({ station: h.name === "Bahnhof Oelde", name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot, more: driven(h.drive) });
+    if (note) warn(note); else inform({ station: h.name === SIGHTS[STATION].name, name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot, more: driven(h.drive) });
   }
   // By now the card says how much room is left above it.
   glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });

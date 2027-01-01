@@ -842,9 +842,9 @@ if (what === "tastatur") {
   await find("Lange Straße", "Straße");
   await is("map", "Choosing a street from the search");
   // A stop: its card, one of its lines and back to the map.
-  await find("Bahnhof", "Haltestelle");
+  await find("Olympiahalle", "Haltestelle");
   await page.waitForFunction(() => document.activeElement.getAttribute("role") === "dialog", null, { timeout: 30_000 }).catch(() => wrong.push("The keyboard doesn't come to the card of a stop"));
-  expect(await page.evaluate(() => document.activeElement.getAttribute("aria-label")) === "Bahnhof", "The card of a stop doesn't say its name");
+  expect(await page.evaluate(() => document.activeElement.getAttribute("aria-label")) === "Olympiahalle", "The card of a stop doesn't say its name");
   await shot("haltestelle");
   const line = await page.textContent("#city [role=dialog] button[aria-pressed]");
   await enter("#city [role=dialog] button[aria-pressed]");
@@ -1930,7 +1930,14 @@ if (what === "orte") {
       await shot(`${device}-${slug}`);
       await dialog.getByRole("button", { name: "Busse" }).click();
       await dialog.getByRole("button", { name: /folgen/ }).first().waitFor();
-      await dialog.getByRole("button", { name: "Tafel schließen" }).click();
+      // The published page only knows the example timetable. It must not look like live data, and people can do here what they can do at every other place.
+      const board = await dialog.innerText();
+      expect(/Beispielfahrplan vom .*keine Echtzeit/.test(board) && !/Wartezeit|Durchfahrten|VRR/.test(board), `The board looks like live data: ${board}`);
+      for (const way of [/^Zurück: /, "Teilen", "Loslaufen", /^Weiter: /]) expect(await dialog.getByRole("button", { name: way }).count() === 1, `The board has no button ${way}`);
+      await dialog.getByRole("button", { name: /^Weiter: / }).click();
+      const next = SIGHTS[(SIGHTS.findIndex((s) => s.slug === slug) + 1) % SIGHTS.length].name;
+      await page.waitForFunction((n) => document.querySelector("#title").textContent === n, next, { timeout: 30_000 }).catch(() => wrong.push(`The board leads to no card of ${next}`));
+      await press("#close");
       if (!(await page.locator("#page .list.two").first().isVisible())) await press("#t-orte");
       continue;
     }
@@ -3080,10 +3087,10 @@ if (what === "mitfahren") {
   await into("^\\S+ nach|eine Runde");
   await page.evaluate(() => { const { oelde } = window; oelde.buses(oelde.buses().clock + 3 * 3600); });
   await until(() => document.querySelector("#ride").hidden && /endet die Fahrt|Rand der Karte/.test(document.querySelector("#toast").textContent), "Nobody hears that the ride is over");
-  // A bus that is on its way has a button on its card. Whoever held the map still wants to see things move then.
+  // A bus that is on its way has a button on its card. It has only just set out: the first one on the map could be at its last stop before a slow computer shows the card. Whoever held the map still wants to see things move then.
   await press("#t-mehr");
   await press("#hold");
-  await page.evaluate(async () => { const { oelde } = window; for (let t = 7 * 3600; !oelde.buses().buses.length && t < 20 * 3600; t += 300) { oelde.buses(t); await new Promise((done) => setTimeout(done, 150)); } oelde.buses().open({ bus: oelde.buses().buses[0].key }); });
+  await page.evaluate(async () => { const { oelde } = window, bus = oelde.rides([51.82905, 8.1433], 150).buses[0].trip; oelde.buses(Number(bus.split(":")[1]) + 30); while (!oelde.buses().buses.some((b) => b.key === bus)) await new Promise((done) => setTimeout(done, 150)); oelde.buses().open({ bus }); });
   // The card is there even if its bus is out of view. Waiting until it is to be seen took so long that a bus could be at its last stop by then.
   await page.waitForSelector("#city [role=dialog] button", { state: "attached", timeout: 30_000 }).catch(() => {});
   await wait(1500);
@@ -3730,7 +3737,7 @@ const [near, still] = await page.evaluate(() => { const far = () => Math.round(w
 expect(near === still, `Turning the map at the Alte Post moves the view from ${near} to ${still} meters away`);
 if (what !== "quer") {
   await page.waitForFunction(() => window.oelde.buses(), null, { timeout: 120_000 });
-  await page.fill("#q", "Bahnhof");
+  await page.fill("#q", "Olympiahalle");
   await page.waitForSelector("#hits li");
   // With the arrow keys, as people without a mouse do it.
   const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li span")].findIndex((kind) => /^Haltestelle/.test(kind.textContent)));

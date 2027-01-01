@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { eventOf, passages, fahrplan } from "./live/fahrplan.js";
+import { asksFrom, eventOf, passages, fahrplan } from "./live/fahrplan.js";
 import { busStarts, prepareRail, railTrips, departures } from "./seite/fahrplan.js";
 const file = name => JSON.parse(readFileSync(new URL("../places/de/oelde/" + name + ".json", import.meta.url)));
 const now = Date.parse("2026-12-31T15:00:00Z");
@@ -151,4 +151,45 @@ test("VRR prioritizes Oelde and bounds all requests by a shared deadline", async
   assert.match(requests[0].url,/14717/);
   assert.deepEqual(requests.map(r=>r.patience),[6500,6500,2000]);
   assert.ok(data.missing.length);
+});
+test("In the first hour of a day, the boards of both days are asked for, and no train comes twice", async () => {
+  const at = time => Date.parse(`2027-01-01T${time}:00+01:00`);
+  assert.deepEqual(asksFrom(at("00:30")), [["20270101", "0000"], ["20261231", "2325"]]);
+  assert.deepEqual(asksFrom(at("01:04")), [["20270101", "0000"], ["20261231", "2359"]]);
+  assert.deepEqual(asksFrom(at("01:05")), [["20270101", "0000"]]);
+  assert.deepEqual(asksFrom(at("12:00")), [["20270101", "1055"]]);
+  const notes = { boards: { OeldeDep20261230: { at: 0, fresh: [] } } };
+  // Each board ends with its day, except for one late train that both of them name.
+  const board = { 20261231: ["2026-12-31T22:36:00Z", "2026-12-31T23:05:00Z"], 20270101: ["2026-12-31T23:05:00Z", "2026-12-31T23:26:00Z"] };
+  const get = async url => { const q = new URL(url).searchParams; return { stopEvents: /14717/.test(q.get("name_dm")) && q.get("itdDateTimeDepArr") === "dep" ? board[q.get("itdDate")].map(departureTimePlanned => ({ transportation: { disassembledName: "RB69" }, departureTimePlanned })) : [] }; };
+  const { events } = await fahrplan.load(get, at("00:10"), notes);
+  assert.deepEqual(events.map(e => new Date(e.plan).toISOString().slice(11, 16)).sort(), ["22:36", "23:05", "23:26"]);
+  assert.ok(!("OeldeDep20261230" in notes.boards));
+});
+test("A station without any departure is not a failure", async () => {
+  const { missing, events } = await fahrplan.load(async () => ({ systemMessages: [{ code: -4030 }] }), now, {});
+  assert.deepEqual([missing, events], [[], []]);
+});
+test("The front of a train names where it goes", () => {
+  const d = file("rails");
+  prepareRail(d);
+  const modelTo = (line, to) => railTrips(d, { events: [{ ...event("Oelde", 3, 2), line, to, id: to }], passing: [] }, now).trips[0]?.model;
+  assert.equal(modelTo("RE6", "Düsseldorf Hbf"), "RE 6 Düsseldorf Hbf");
+  assert.equal(modelTo("RE6", "Flughafen Köln/Bonn Bf"), "RE 6 Köln/Bonn Flughafen");
+  assert.equal(modelTo("RE6", "Bielefeld Hbf"), "RE 6 Bielefeld Hbf");
+  assert.equal(modelTo("RE6", "Minden (Westf)"), "RE 6 Minden(Westf)");
+  assert.equal(modelTo("RB69", "Hamm (Westf.) Hbf"), "RB 69 Hamm(Westf)Hbf");
+  assert.ok(modelTo("RE6", "Köln Hbf"), "a train without a model of its own is still drawn");
+});
+
+test("the map has a train for every one of a rare destination", () => {
+  const d = file("rails");
+  prepareRail(d);
+  for (const [line, to] of [["RE6", "Bielefeld Hbf"], ["RE6", "Düsseldorf Hbf"], ["RB69", "Herford"]]) {
+    const events = [-50, 10, 70].map(minutes => ({ ...event("Oelde", minutes, 2), line, to, id: String(minutes) }));
+    const { trips } = railTrips(d, { events, passing: [] }, now), model = trips[0].model;
+    assert.ok(model.endsWith(to), model);
+    assert.equal(trips.length, 3);
+    assert.ok(d.trips.filter(t => t[1] === model).length >= 3, model);
+  }
 });

@@ -361,7 +361,10 @@ Auch ein kleines Paket braucht vor dem Veröffentlichen eine eigene Freigabe.
 
 Unter http://localhost:4100 fragt die Karte alle 90 Sekunden `/live/fahrplan` ab. Der Server in `zeigen.mjs` nutzt den [VRR-Testzugang](https://www.opendata-oepnv.de/ht/de/api). Für eine Veröffentlichung mit aktuellen Fahrten braucht es einen Produktionszugang. Außerhalb der lokalen Vorschau bleibt der Beispielfahrplan aktiv.
 
+Außerhalb davon sagt die Tafel oben, dass sie den Beispielfahrplan zeigt. Sie zählt dort nicht herunter und hat keine Durchfahrten, damit niemand sie für Echtzeit hält. Impressum, Datenschutz und Quellen nennen den VRR nicht, weil `local` in `live/fahrplan.js` ihn aus allem heraushält, was `bauen.mjs` über die Abrufe schreibt. Auch der Server antwortet wegen `local` nur in der Vorschau. Mit einem Produktionszugang kommt `local` dort heraus, `localTransit` in `seite/fahrplan.js` schaltet die Tafel um, und die Texte und `LICENSES` in `bauen.mjs` brauchen dann die Lizenz des VRR.
+
 - Der Server fragt feste Ankunfts- und Abfahrtstafeln ab. Fehlen Prognosen, gilt die Sollzeit. Bei fehlender Verbindung verfallen Antworten nach vier Minuten. Die Karte kann nur Fahrten zuordnen, deren Linie, Ziel und Haltestelle zu den vorhandenen Wegen passen. Nach einer Änderung der Busdaten die Haltestellen in `seite/fahrplan.js` abgleichen.
+- In der ersten Stunde nach Mitternacht fragt der Server zweimal, weil der VRR die Tafel eines vergangenen Tages um Mitternacht enden lässt.
 - Bei ICE und IC werden die Fahrzeiten und Prognosen derselben Zugnummer zwischen Hamm und Gütersloh oder Bielefeld nach [Streckenkilometern](https://de.wikipedia.org/wiki/Bahnstrecke_Hamm%E2%80%93Minden) gewichtet. Die Schätzung setzt den üblichen Laufweg voraus. Sie erkennt keine kurzfristigen Umleitungen.
 - Einen Güterzug zeichnet die Karte beispielhaft in der Mitte einer Lücke von 18 bis 40 Minuten zwischen zwei Prognosen derselben Richtung. Die Grenzen sind eine Gestaltungsentscheidung. Weder der Zug noch eine freie Trasse sind damit nachgewiesen.
 
