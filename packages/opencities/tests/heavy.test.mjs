@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { applyEdits } from "../src/engine/data.ts";
 import { checkBuilding } from "../src/check.mjs";
@@ -8,51 +8,55 @@ import { chosen, looks, ROOM } from "../src/engine/near.ts";
 import { partGeometry } from "../src/engine/parts.ts";
 import { cut } from "../src/engine/squares.ts";
 
-const places = new URL("../../../places/", import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, places), "utf8"));
-const partsOf = (place, id) => applyEdits({ buildings: [], parts: [] }, { buildings: { [id]: json(`${place}/buildings/${id}.json`) }, businesses: [] }, json(`${place}/place.json`).center).parts;
+const read = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), "utf8")), oelde = (f) => read(`../../../places/de/oelde/${f}`), { center } = oelde("place.json");
+const shaped = (b, center) => applyEdits({ buildings: [], parts: [] }, { buildings: { [b.id]: b }, businesses: [] }, center).parts;
+/** The sections of a building in Oelde. */
+const partsOf = (id) => shaped(oelde(`buildings/${id}.json`), center);
+/** The same for a hard shape from elsewhere, which Oelde has none of. */
+const shapeOf = (id) => { const b = read(`./shapes/${id}.json`); return shaped(b, b.sections[0].outline[0]); };
 const drawn = (parts) => partGeometry(parts, () => 0, () => 0), sum = (parts) => parts.reduce((n, p) => n + trianglesOf(p), 0);
 const boxOf = (parts) => { const b = drawn(parts); b.computeBoundingBox(); return b.boundingBox; };
-const heaviest = readdirSync(new URL("au/sydney/buildings/", places)).map((f) => f.slice(0, -5)).find((id) => json(`au/sydney/buildings/${id}.json`).name === "Queen Victoria Building");
-const HEAVIES = [["au/sydney", "r9596872"], ["us/philadelphia", "r4720912"], ["us/seattle", "w12903132"], ["mx/mexico-city", "w862852010"]];
+// The town church, St. Joseph, Haus Vornholz and an old house with a timber frame.
+const HEAVIES = ["w85446206", "w115432776", "w38000528", "w348380720"];
 
 test("a simple version keeps the height and the outline, and is much lighter", () => {
-  for (const [place, id] of HEAVIES) {
-    const parts = partsOf(place, id), few = simpler(parts, 1500), a = boxOf(parts), b = boxOf(few);
+  for (const id of HEAVIES) {
+    const parts = partsOf(id), few = simpler(parts, 1500), a = boxOf(parts), b = boxOf(few);
     assert.ok(sum(few) <= 1500, `${id} has ${sum(few)}`);
     assert.equal(b.max.y, a.max.y, id);
     for (const k of ["x", "z"]) assert.ok(Math.abs(a.min[k] - b.min[k]) < 6 && Math.abs(a.max[k] - b.max[k]) < 6, `${id} ${k}`);
   }
 });
 test("the estimate of triangles is close to what is drawn", () => {
-  for (const [place, id] of HEAVIES) { const parts = partsOf(place, id), real = drawn(parts).index.count / 3; assert.ok(Math.abs(sum(parts) - real) < real * 0.35, `${id}: ${sum(parts)} and ${real}`); }
+  for (const id of HEAVIES) { const parts = partsOf(id), real = drawn(parts).index.count / 3; assert.ok(Math.abs(sum(parts) - real) < real * 0.35, `${id}: ${sum(parts)} and ${real}`); }
 });
 test("a board is as thick at its upper end as at its lower one, and stays a board in the simple version", () => {
   const board = (base) => ({ outline: [[0, 0], [0, 0.0001], [0.000003, 0.0001], [0.000003, 0]], base, top: 8, roof: "board", roofHeight: 4, slopeToward: 270, wall: "#ffffff", windows: "none" }), file = (base) => ({ id: "w1", name: "A", by: "someone", shapeSources: ["https://example.org/a"], sections: [board(base)] });
   const { parts } = applyEdits({ buildings: [], parts: [] }, { buildings: { w1: file(3.8) }, businesses: [] }, [0, 0]), at = drawn(parts).attributes.position, up = (x) => { const y = []; for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i) - x) < 0.1) y.push(at.getY(i)); return [Math.min(...y), Math.max(...y)].map((v) => Math.round(v * 10) / 10); };
   assert.deepEqual([up(0), up(11.13)], [[3.8, 4], [7.8, 8]]);
-  assert.deepEqual(simpler([...parts, ...partsOf("us/seattle", "w12903132")], 1500).filter((p) => p[2] === 7), parts);
+  assert.deepEqual(simpler([...parts, ...partsOf("w115432776")], 1500).filter((p) => p[2] === 7), parts);
   const says = (base) => checkBuilding(file(base), "w1.json", { center: [0, 0], outlines: new Map() }).filter((m) => /board/.test(m)).length;
   assert.deepEqual([says(3.8), says(4), says(undefined)], [0, 1, 0]);
 });
 test("an open frame such as a Ferris wheel keeps its shape, and isn't filled in", () => {
-  const parts = partsOf("ae/dubai", "w1047288986"), { parts: few } = lighten(parts), a = boxOf(parts), b = boxOf(few);
+  const parts = shapeOf("w1047288986"), { parts: few } = lighten(parts), a = boxOf(parts), b = boxOf(few);
   const holds = (list) => list.reduce((n, p) => { const at = []; for (let i = 10; i < p.length; i += 2) at.push([p[i] / 2, p[i + 1] / 2]); return n + Math.abs(at.reduce((s, [x, y], i) => { const [u, v] = at[(i + 1) % at.length]; return s + x * v - u * y; }, 0) / 2) * (p[0] - p[1] - p[3] / 2); }, 0);
   assert.ok(sum(parts) > HEAVY && sum(few) <= HEAVY, `it has ${sum(few)}`);
   assert.ok(Math.abs(holds(few) / holds(parts) - 1) < 0.05, `it holds ${holds(few) / holds(parts)} times as much`);
   for (const k of ["x", "y", "z"]) assert.ok(Math.abs(a.min[k] - b.min[k]) < 2 && Math.abs(a.max[k] - b.max[k]) < 2, k);
 });
-test("a simple version stays close to the real shape, also for towers, colonnades and slanted glass", () => {
-  // The most that may change from solid to air or back, as a share of the building: Wat Ratchaburana, the Palace on the Isle, Dom Bez Kantów and Seattle's Central Library. The grid alone gives 0.17, 0.16, 0.17 and 0.15.
-  for (const [place, id, most] of [["th/ayutthaya", "w242169849", 0.1], ["pl/warsaw", "w1325609735", 0.08], ["pl/warsaw", "w628930715", 0.06], ["us/seattle", "w37056442", 0.04]]) {
-    const parts = partsOf(place, id), few = simpler(parts), off = wrong(parts, few);
+test("a simple version stays close to the real shape, also for churches, a manor and a timber frame", () => {
+  // The most that may change from solid to air or back, as a share of the building.
+  for (const [id, most] of [["w85446206", 0.06], ["w115432776", 0.03], ["w38000528", 0.03], ["w348380720", 0.05]]) {
+    const parts = partsOf(id), few = simpler(parts), off = wrong(parts, few);
     assert.ok(sum(few) <= SIMPLE, `${id} has ${sum(few)}`);
     assert.ok(off < most, `${id} is ${off} off`);
     assert.ok(few.every((p) => p.every((v) => typeof v !== "number" || Number.isFinite(v))), id);
   }
-  assert.equal(wrong(partsOf("us/seattle", "w37056442"), partsOf("us/seattle", "w37056442")), 0);
+  assert.equal(wrong(partsOf("w85446206"), partsOf("w85446206")), 0);
 });
 test("walls that glow after dark are allowed, and drawn as such", () => {
-  const { center } = json("ae/dubai/place.json"), at = (n, e) => [center[0] + n / 111320, center[1] + e / 100000], lit = (windows) => ({ id: "w1", name: "Lit", by: "someone", shapeSources: ["https://example.org/plan"], notes: "Estimated.", sections: [{ outline: [at(0, 0), at(0, 20), at(20, 20), at(20, 0)], top: 30, wall: "#eeeeee", windows }] });
+  const at = (n, e) => [center[0] + n / 111320, center[1] + e / 100000], lit = (windows) => ({ id: "w1", name: "Lit", by: "someone", shapeSources: ["https://example.org/plan"], notes: "Estimated.", sections: [{ outline: [at(0, 0), at(0, 20), at(20, 20), at(20, 0)], top: 30, wall: "#eeeeee", windows }] });
   const drawnWith = (windows) => drawn(applyEdits({ buildings: [], parts: [] }, { buildings: { w1: lit(windows) }, businesses: [] }, center).parts), looks = (g) => Object.values(g.attributes).map((a) => [...a.array].join()).join();
   assert.deepEqual(checkBuilding(lit("lit"), "w1.json", { center, outlines: new Map() }).filter((m) => m.includes("windows")), []);
   assert.equal(checkBuilding(lit("neon"), "w1.json", { center, outlines: new Map() }).filter((m) => m.includes("windows")).length, 1);
@@ -67,8 +71,8 @@ test("a small house gets a lighter simple version than a large building of the s
 });
 test("a small building that would lose its shape gets as much room as a large one", () => {
   // A windmill, whose sails would be filled in, and a water tower.
-  for (const [place, id] of [["dk/copenhagen", "w27128534"], ["pl/warsaw", "w25748427"]]) {
-    const parts = partsOf(place, id), few = lighten(parts).parts;
+  for (const id of ["w27128534", "w25748427"]) {
+    const parts = shapeOf(id), few = lighten(parts).parts;
     assert.ok(sum(few) <= HEAVY && wrong(parts, few) < 0.1, `${id} has ${sum(few)} and is ${wrong(parts, few)} off`);
   }
 });
@@ -78,8 +82,8 @@ test("light buildings, and those from the open map, stay whole", () => {
   assert.deepEqual(lighten([...light, ...many]).parts, [...light, ...many]);
 });
 test("a square holds the simple version, and the details hold every section", () => {
-  const place = json("au/sydney/place.json"), id = heaviest, scene = json("au/sydney/scene.json"), data = applyEdits(scene, { buildings: { [id]: json(`au/sydney/buildings/${id}.json`) }, businesses: [] }, place.center);
-  const { rows, details } = cut(data, place.center), square = [...rows.values()].find((r) => r.x), full = data.parts.filter((p) => p[9] === id);
+  const id = HEAVIES[1], data = applyEdits(oelde("scene.json"), { buildings: { [id]: oelde(`buildings/${id}.json`) }, businesses: [] }, center);
+  const { rows, details } = cut(data, center), square = [...rows.values()].find((r) => r.x), full = data.parts.filter((p) => p[9] === id);
   assert.deepEqual(details.get(id), full);
   assert.deepEqual(square.x[0].slice(0, 2), [full[0][8], id]);
   const here = square.p.filter((p) => p[9] === id);

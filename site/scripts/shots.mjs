@@ -1,7 +1,7 @@
 // Takes pictures of the running site.
 //   node site/scripts/shots.mjs OUT_FOLDER                         every city and page
-//   node site/scripts/shots.mjs OUT_FOLDER us/chicago/w380868216   one building, from four sides
-//   node site/scripts/shots.mjs OUT_FOLDER us/chicago/w380868216 night   the same four sides after dark
+//   node site/scripts/shots.mjs OUT_FOLDER de/oelde/w37421696   one building, from four sides
+//   node site/scripts/shots.mjs OUT_FOLDER de/oelde/w37421696 night   the same four sides after dark
 //   node site/scripts/shots.mjs docs home                           the README's picture, docs/home.jpg
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -41,7 +41,7 @@ if (process.argv[3] === "home") {
     await page.waitForTimeout(1800);
   }
 } else await Promise.all([
-  ...["us/chicago", "us/washington", "us/san-francisco", "us/scottsdale", "us/hanover"].map(async (id) => { const p = await open(big, `/${id.split("/").at(-1)}`); await loaded(p); await p.screenshot({ path: `${out}/${id.slice(3)}.png` }); }),
+  (async () => { const p = await open(big, "/oelde"); await loaded(p); await p.screenshot({ path: `${out}/oelde.png` }); })(),
   (async () => {
     const p = await open(big, "/");
     await loaded(p);
@@ -51,7 +51,7 @@ if (process.argv[3] === "home") {
     await p.mouse.click(900, 480); await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/picked.png` });
   })(),
   (async () => { const p = await open(phone, "/", { deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: "dark" }); await loaded(p); await p.screenshot({ path: `${out}/phone.png` }); await p.getByRole("button", { name: "Contribute to the map" }).click(); await p.screenshot({ path: `${out}/phone-contribute.png` }); console.log("phone overflow", await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)); })(),
-  (async () => { const p = await open(big, "/"); await loaded(p); await p.getByRole("button", { name: /Explore \d+ destinations/ }).click(); await p.waitForTimeout(3000); await p.screenshot({ path: `${out}/explore.png` }); })(),
+  (async () => { const p = await open(big, "/"); await loaded(p); await p.getByRole("button", { name: /Explore \d+ destinations?/ }).click(); await p.waitForTimeout(3000); await p.screenshot({ path: `${out}/explore.png` }); })(),
   (async () => { const p = await open(big, "/about"); await p.screenshot({ path: `${out}/about.png` }); })(),
 ]);
 console.log(problems.length ? problems.join("\n") : "no errors in the console");

@@ -9,7 +9,6 @@ import { zeroOf } from "../src/engine/sea.mjs";
 import { cut } from "../src/engine/squares.ts";
 
 const root = new URL("../../../places/", import.meta.url).pathname;
-const read = (id, file) => JSON.parse(readFileSync(`${root}${id}/${file}`, "utf8"));
 /** A small building on a map, given by its spot on Earth. */
 const house = (center, [lat, lon], id) => { const [x, y] = project(center).to({ lat, lon }); return [id, 20, x - 10, y - 10, x + 10, y - 10, x + 10, y + 10, x - 10, y + 10]; };
 const sceneOf = (buildings) => ({ reach: 5000, buildings, stadiums: [], roads: [], green: [], water: [], land: [], piers: [], islands: [] });
@@ -28,23 +27,11 @@ test("tiles are the standard web map tiles", () => {
   }
 });
 
-test("Philadelphia and Camden give a shared spot the same tile", () => {
-  const [a, b] = ["us/philadelphia", "us/camden"].map((id) => read(id, "place.json").center);
+test("two maps side by side give a shared spot the same tile", () => {
+  // Philadelphia and Camden.
+  const a = [39.9524, -75.1636], b = [39.9445, -75.1195];
   // On both sides of the river, away from the edge of a tile.
   for (const spot of [[39.9465, -75.1405], [39.9525, -75.139], [39.9445, -75.1295], [39.9535, -75.1345]]) assert.deepEqual(keysOf(a, [spot]), keysOf(b, [spot]));
-});
-
-test("a building that Philadelphia and Camden both hold is in the same tile, or one tile holds the other", () => {
-  const where = (id) => {
-    const { center, style } = read(id, "place.json"), out = new Map();
-    for (const [key, { b }] of cut(read(id, "scene.json"), center).rows) for (const [, name, , ...ring] of b) if (name) out.set(name, { key, ring: ring.length });
-    return { out, style };
-  };
-  const a = where("us/philadelphia").out, b = where("us/camden").out, both = [...a.keys()].filter((id) => b.has(id));
-  assert.ok(both.length > 50, `only ${both.length} buildings are on both maps`);
-  // Each map rounds corners to half a meter from its own center, so a building right on a line may fall either way.
-  const apart = both.filter((id) => !nested(a.get(id).key, b.get(id).key));
-  assert.ok(apart.length <= both.length * 0.02, `${apart.length} of ${both.length} buildings are in different places on the grid`);
 });
 
 for (const [name, center] of [["south of the equator", [-33.861, 151.2153]], ["across the date line", [-16.8, 179.995]], ["in the far north", [78.2232, 15.6267]]]) test(`squares work ${name}`, () => {

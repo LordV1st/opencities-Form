@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
+import { stepsOf } from "../src/builder/ground.mjs";
 import { buildCity } from "../src/engine/build.ts";
 import { between } from "../src/engine/heights.ts";
 import { buildHills, groundOf } from "../src/engine/hills.ts";
 import { STYLES } from "../src/engine/styles.ts";
 
-const data = JSON.parse(readFileSync(new URL("../../../places/us/philadelphia/scene.json", import.meta.url), "utf8"));
-const hills = data.hills;
+/** Rolling ground of 6.3 km across, in meters. */
+const heights = Array.from({ length: 198 * 198 }, (_, k) => 20 + 9 * Math.sin((k % 198) / 11) + 6 * Math.cos(Math.floor(k / 198) / 8));
+const hills = { half: 3152, across: 198, low: 0, steps: stepsOf(heights, 0) };
 const at = (x, z) => new THREE.Vector3(x, 60, z);
 const within = (mesh, x, z) => {
   const { min, max } = mesh.geometry.boundingBox;
@@ -50,7 +51,7 @@ function boundary(mesh, axis, value) {
   return { edges: [...edges].sort(), vertices: [...vertices.entries()].sort((a, b) => a[0] - b[0]) };
 }
 
-test("starts Philadelphia with a smaller coarse mesh across the complete 198-wide grid", t => {
+test("starts a streamed map with a smaller coarse mesh across the complete 198-wide grid", t => {
   const terrain = land(t), { mesh } = terrain;
   const legacy = buildHills(hills, [], {});
   t.after(() => {
@@ -138,7 +139,7 @@ test("releases fine geometry on movement and zoom out and disposes all remaining
 test("buildCity follows the target for streamed terrain and leaves other places on the existing mesh", async t => {
   globalThis.matchMedia = () => ({ matches: false });
   globalThis.innerWidth = 1200;
-  const base = { reach: data.reach, hills, buildings: [], stadiums: [], roads: [], green: [], water: [], land: [], piers: [], islands: [] };
+  const base = { reach: 3000, hills, buildings: [], stadiums: [], roads: [], green: [], water: [], land: [], piers: [], islands: [] };
   const extras = { base: "", photos: null };
   const streamed = await buildCity(base, STYLES.washington, { ...extras, stream: true }, async () => {});
   const other = await buildCity(base, STYLES.washington, extras, async () => {});

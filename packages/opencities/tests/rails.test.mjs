@@ -42,16 +42,17 @@ test("trains move with the clock, and nothing shows inside a tunnel", async () =
   rails.clock(0); rails.update(5); near(rails.clock(), 5);
   rails.dispose();
 });
-test("Warsaw's railways pass the check, and mistakes are named", () => {
-  const warsaw = JSON.parse(readFileSync(new URL("../../../places/pl/warsaw/rails.json", import.meta.url), "utf8"));
-  assert.deepEqual(checkRails(warsaw), []); assert.deepEqual(checkRails(small()), []);
+test("a small railway passes the check, and mistakes are named", () => {
+  assert.deepEqual(checkRails(small()), []);
   assert.match(checkRails({ tracks: [[7, 1, 2, 3]] })[0], /tracks must be/);
   assert.match(checkRails({ ...small(), trips: [[4, "short", 0]] })[0], /a trip needs/);
   assert.match(checkRails({ ...small(), trains: { short: { cars: ["none"], speed: 20 } } })[0], /train short/);
 });
-test("no two trains in Warsaw are ever in the same place", async () => {
-  const rails = await build(JSON.parse(readFileSync(new URL("../../../places/pl/warsaw/rails.json", import.meta.url), "utf8")));
-  for (let t = 0; t < 420; t += 3) { rails.clock(t); const all = rails.trains; for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const [a, b] = [all[i], all[j]], d = Math.hypot(a.x - b.x, a.z - b.z); assert.ok(d > 2.5 || Math.abs(a.y - b.y) > 3, `${a.name} and ${b.name} meet at ${t} s, ${a.x}, ${a.z}`); } }
+test("no two trains in Oelde are ever in the same place", async () => {
+  const data = JSON.parse(readFileSync(new URL("../../../places/de/oelde/rails.json", import.meta.url), "utf8")), rails = await build(data);
+  let most = 0;
+  for (let t = 0; t < data.period; t += 3) { rails.clock(t); const all = rails.trains; most = Math.max(most, all.length); for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const [a, b] = [all[i], all[j]], d = Math.hypot(a.x - b.x, a.z - b.z); assert.ok(d > 2.5 || Math.abs(a.y - b.y) > 3, `${a.name} and ${b.name} meet at ${t} s, ${a.x}, ${a.z}`); } }
+  assert.ok(most > 1, "trains do pass each other");
   rails.dispose();
 });
 /** The same line with a bridge that a shape draws, a mast, a platform to stand on, and trains that keep to a clock. */

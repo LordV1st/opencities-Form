@@ -9,12 +9,6 @@ import { zeroOf } from "../../packages/opencities/src/engine/sea.mjs";
 const METERS = 111320, SPOTS = 40, CLEAR = 3;
 /** How far apart two maps may be, in meters, and how much of the wide roads must be on both. */
 export const LIMITS = { ground: 3, bridges: 2, roads: 0.8 };
-/** Pairs whose bridges are off for a known reason, and how far at most. They are shown, and fail only if they get worse. */
-const KNOWN = {
-  "connector/bay-bridge + us/san-francisco": { bridges: 3, why: "San Francisco draws the Bay Bridge up to 8 m from its surveyed height" },
-  "connector/bay-bridge + us/oakland": { bridges: 4, why: "Oakland's raised roads come from a laser scan, and the bridge map estimates them" },
-};
-
 const middle = (list) => (list.length ? list.sort((a, b) => a - b)[list.length >> 1] : null);
 const wide = (lat) => METERS * Math.cos((lat * Math.PI) / 180);
 
@@ -87,7 +81,7 @@ export function crowd({ center: [lat, lon], reach }, others) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), only = process.argv[2]?.replace(/^places\/|\/$/g, ""), json = (f) => JSON.parse(readFileSync(f, "utf8"));
   const dirs = (p) => readdirSync(p, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  const maps = [...dirs(join(root, "places")).flatMap((c) => dirs(join(root, "places", c)).map((n) => [`${c}/${n}`, join(root, "places", c, n)])), ...Object.entries(json(join(root, "examples/links.json"))).map(([id, f]) => [id, join(root, f)])]
+  const maps = dirs(join(root, "places")).flatMap((c) => dirs(join(root, "places", c)).map((n) => [`${c}/${n}`, join(root, "places", c, n)]))
     .filter(([, folder]) => existsSync(join(folder, "place.json"))).map(([id, folder]) => ({ id, folder, place: json(join(folder, "place.json")) }));
   const touch = ({ place: a }, { place: b }) => { const both = a.reach + b.reach; return Math.abs(a.center[0] - b.center[0]) * METERS < both && Math.abs(a.center[1] - b.center[1]) * wide(a.center[0]) < both; };
   const read = (m) => (m.survey ??= surveyOf(m.place, json(join(m.folder, "scene.json"))));
@@ -100,9 +94,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (ground > LIMITS.ground) bad.push("the ground is at different heights");
     if (bridges > LIMITS.bridges) bad.push("bridges are at different heights");
     if (roads !== null && roads < LIMITS.roads) bad.push("wide roads don't line up");
-    const known = bad.length === 1 && bridges > LIMITS.bridges && bridges <= KNOWN[name]?.bridges ? KNOWN[name].why : null;
-    console.log(`${bad.length ? (known ? "!" : "✗") : "✓"} ${name}: ground ${ground?.toFixed(1) ?? "-"} m apart, bridges ${bridges?.toFixed(1) ?? "none shared"}${bridges === null ? "" : " m apart"}, wide roads ${roads === null ? "none shared" : `${Math.round(roads * 100)}% on both`}${bad.length ? `. ${known ? `Known: ${known}` : bad.join(", ")}` : ""}`);
-    if (bad.length && !known) process.exitCode = 1;
+    console.log(`${bad.length ? "✗" : "✓"} ${name}: ground ${ground?.toFixed(1) ?? "-"} m apart, bridges ${bridges?.toFixed(1) ?? "none shared"}${bridges === null ? "" : " m apart"}, wide roads ${roads === null ? "none shared" : `${Math.round(roads * 100)}% on both`}${bad.length ? `. ${bad.join(", ")}` : ""}`);
+    if (bad.length) process.exitCode = 1;
   }
   for (const m of maps) {
     if (only && m.id !== only) continue;

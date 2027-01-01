@@ -4,6 +4,8 @@
 
 **Build our cities in 3D, together.**
 
+> This fork holds only Oelde and its website, [`eigene-seite/`](eigene-seite/README.md). The other places are in [the original](https://github.com/william-wei-zhu/opencities).
+
 OpenCities is a **100% open-source** 3D map of real cities and national parks. All of the code and city data is here. You can add to it with the AI you already use, and use any city in your own project for free.
 
 **See it live: [opencities.dev](https://opencities.dev)**. Pick an avatar and roam around any city, on foot, in a car that can jump, or on a magic carpet. Meet other people who are roaming the same city, and greet them with an emoji. Fly to a city's top five landmarks to earn its badge and a stamp in your passport. The site speaks 19 languages.
