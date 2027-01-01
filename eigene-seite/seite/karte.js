@@ -768,7 +768,7 @@ const choose = (h) => {
     if (note) warn(note); else inform({ station: h.name === SIGHTS[STATION].name, name: h.name, spot, notice: h.until && `Nur noch bis ${inWords(h.until)}`, what: [h.what ?? h.kind, h.info].filter(Boolean).join(". "), website: h.website, hours: h.hours, from: h.from, lines: h.lines, rows: h.rows, foot: h.foot, more: driven(h.drive) });
   }
   // By now the card says how much room is left above it.
-  glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), found = all?.stops.find((s) => s.name === h.name); if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
+  glide(bare ? pose : raised({ down: frame().down, ...pose }), () => { if (!halt) return; const all = city.buses(), far = (s) => apart(s.at, [h.lat, h.lon]), found = all?.stops.filter((s) => s.name === h.name).sort((a, b) => far(a) - far(b))[0]; if (!found) return; all.open({ stop: found.stop }); if ([document.body, canvas()].includes(document.activeElement)) all.enter(); });
 };
 $("q").addEventListener("focus", () => { hint(); delve(); wanted().catch(() => {}); $("q").select(); void look(); });
 $("q").addEventListener("input", look);

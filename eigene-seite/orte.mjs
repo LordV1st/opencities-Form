@@ -185,20 +185,24 @@ for (const same of alike(nameless)) {
   const [first, last] = k === 2 ? ["Nord", "Süd"] : ["Ost", "West"], end = same.length - 1;
   same.sort((a, b) => b[k] - a[k]).forEach((f, i) => { f[0] += ` (${i === 0 ? first : i === end ? last : end === 2 ? "Mitte" : end === 3 ? `Mitte ${i === 1 ? first : last}` : `Mitte ${i}`})`; });
 }
-// Shops and halls that share a name say on which street they are, and those on one street say the next one beside them.
-for (const same of alike(found.filter((f) => !Object.values(PLACES).includes(f[1])))) {
-  const used = new Set();
-  for (const f of same) {
-    const at = [f[2], f[3]], known = shops.find((s) => s.name === f[0] && apart(s.at, at) < 5)?.address?.replace(/^\d+ ?[a-z]?(\s*[-–\/,;+]\s*\d+ ?[a-z]?)*\s+/i, ""), street = spots({ tags: { "addr:street": known } }, at).find((s) => !used.has(s));
-    if (street) { f[5] = { ...f[5], street }; used.add(street); }
+/** Says on which street each of those that share a name is, and for those on one street the next one beside them. */
+const tellApart = (list) => {
+  for (const same of alike(list)) {
+    const used = new Set();
+    for (const f of same) {
+      const at = [f[2], f[3]], known = shops.find((s) => s.name === f[0] && apart(s.at, at) < 5)?.address?.replace(/^\d+ ?[a-z]?(\s*[-–\/,;+]\s*\d+ ?[a-z]?)*\s+/i, ""), street = spots({ tags: { "addr:street": known } }, at).find((s) => !used.has(s));
+      if (street) { f[5] = { ...f[5], street }; used.add(street); }
+    }
   }
+};
+tellApart(found.filter((f) => !Object.values(PLACES).includes(f[1])));
+// A stop has a pole on each side of the street, or several around a crossing. Two stops of one name in different villages are farther apart than that.
+const halts = [], STOP = 1000;
+for (const s of json("buses.json").stops) {
+  const at = round([LAT + s.at[1] / 10 / METERS, LON + s.at[0] / 10 / wide]);
+  if (!halts.some((h) => h[0] === s.name && apart([h[2], h[3]], at) < STOP)) halts.push([s.name, "Haltestelle", ...at, 170]);
 }
-const { stops } = json("buses.json"), seen = new Set();
-const halts = stops.flatMap((s) => {
-  if (seen.has(s.name)) return [];
-  seen.add(s.name);
-  return [[s.name, "Haltestelle", ...round([LAT + s.at[1] / 10 / METERS, LON + s.at[0] / 10 / wide]), 170]];
-});
+tellApart(halts);
 const by = (a, b) => a[0].localeCompare(b[0], "de"), all = [...found, ...streets.sort(by), ...halts.sort(by)];
 writeFileSync(join(here, "orte.json"), `{"source":"OpenStreetMap contributors; DELFI e.V.","license":"ODbL","orte":[\n${all.map((o) => JSON.stringify(o)).join(",\n")}\n]}\n`);
 console.log(`${streets.length} streets, ${found.length} places, ${halts.length} bus stops`);
