@@ -20,6 +20,7 @@ const spotsOf = (t) => t.line.map((p) => metersFrom(CENTER)(p).map(Math.round));
 test("every kind of line can be drawn", () => {
   for (const [name, { list, kind }] of Object.entries(LOOKS)) assert.ok(list === "steps" || Object.hasOwn(list === "fences" ? FENCES : HEDGES, kind), name);
   assert.deepEqual([{ highway: "steps" }, { highway: "steps", tunnel: "yes" }, { barrier: "guard_rail" }, { barrier: "fence", sport: "equestrian" }].map((tags) => kindOf({ id: 1, tags }, false)), ["steps", null, "guard", "paddock"]);
+  assert.deepEqual([{ layer: "1" }, { bridge: "yes" }, { layer: "-1" }, { bridge: "no" }].map((more) => kindOf({ id: 1, tags: { barrier: "wall", wall: "noise_barrier", ...more } }, false)), [null, null, "noise", "noise"], "a wall on a bridge would climb down to the ground below");
   const fence = (more, open = false) => kindOf({ id: 1, tags: { barrier: "fence", ...more } }, open);
   assert.deepEqual([fence({ fence_type: "chain_link", material: "metal" }), fence({ fence_type: "barbed_wire", material: "metal" }), fence({ fence_type: "wood" }), fence({ material: "wood" }, true), fence({ fence_type: "railing" }), fence({ landuse: "meadow" }), fence({})], ["fence", "pasture", "boards", "paddock", "railing", "pasture", "fence"]);
 });

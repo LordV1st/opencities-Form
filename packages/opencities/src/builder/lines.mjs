@@ -10,7 +10,7 @@ import { halfOf } from "../engine/fences.ts";
 import { undo } from "../engine/water-shapes.ts";
 import { WALLS } from "./extras.mjs";
 import { cornersOf } from "./models.mjs";
-import { KINDS, together } from "./paving.mjs";
+import { isBridge, KINDS, together } from "./paving.mjs";
 import { gridOf, onLine } from "./street-things.mjs";
 
 /** How each kind of `lines.json` is drawn: the list it goes to, and what an entry of extras/ in that list says. The sizes are usual ones, for lines whose size isn't on the map. */
@@ -51,6 +51,8 @@ export function kindOf({ id, tags: t }, open) {
   const made = `${t.material ?? ""} ${t.wall ?? ""} ${t.fence_type ?? ""}`;
   // The outline of a wall needs more than a line, and the map has only those of a few ruins.
   if (t.area === "yes") return null;
+  // A line follows the ground, so on a bridge, even if only in part, it would climb down and up again.
+  if (t.layer > 0 || isBridge(t)) return null;
   if (t.barrier === "hedge") return open || t.hedge === "hedge_bank" ? "thicket" : id % 3 ? "hornbeam" : "beech";
   if (t.barrier === "guard_rail") return "guard";
   if (t.barrier === "wall" || t.barrier === "retaining_wall") return /noise/.test(made) ? "noise" : /brick/.test(made) ? "brick" : /stone/.test(made) ? "stone" : /concrete|flood/.test(made) || t.barrier === "retaining_wall" ? "concrete" : "plaster";
