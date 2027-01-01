@@ -47,7 +47,8 @@ function entry(follow) {
     const label = make("small", status);
     if (delta > 0 && e.predicted) label.className = "delay";
     when.replaceChildren(make("b", time.format(e.at)), label);
-    const line = e.simulated ? "Güterzug" : e.line?.replace(/^(RE|RB)(\d)/, "$1 $2") ?? "";
+    // On a phone the column is too narrow for „Güterzug“, which stands below the direction.
+    const line = e.simulated ? "Güter" : e.line?.replace(/^(RE|RB)(\d)/, "$1 $2") ?? "";
     const title = e.simulated ? e.name.replace(/^Güterzug /, "") : e.through ? e.name.split(" · ").at(-1) : whither(e.to || e.name);
     words.replaceChildren(make("b", title), make("small", kind + (e.leaves ? " · Ab " + time.format(e.leaves) : "")));
     action.setAttribute("aria-label", e.name + " um " + time.format(e.at) + " folgen" + (e.simulated ? " (Simulation)" : ""));
