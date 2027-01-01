@@ -232,6 +232,8 @@ addEventListener("keydown", (e) => { if (!placing || e.key !== "Escape" || !$("h
 export const post = {
   /** Whether someone points at a spot right now. */
   get on() { return placing; },
+  /** Whether something is written or chosen that would be gone if the page loaded again. */
+  get begun() { return Boolean(sending || photos.length || waiting.length || spot || $("post-text").value.trim()); },
   /** Goes back to the form from the map. */
   back: () => leave(true),
   /** Ends the pointing, because the map is needed for something else. */

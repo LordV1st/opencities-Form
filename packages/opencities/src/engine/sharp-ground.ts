@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { floorsOf } from "./floors.ts";
-import { puddles } from "./puddles.ts";
 import { clearedOf, type ParkedCarsFile } from "./parked-cars.ts";
 import { type Parking, type ParkingFile, parkingOf } from "./parking.ts";
 import { pavingOf, type Paving, type PavingFile } from "./paving.ts";
+import { puddlesOf } from "./puddles.ts";
 import { bitmapOf } from "./pictures.ts";
 import { GREEN, SHARP_TILE, tilesAround, unpackTiles, wrap, type SharpLevel } from "./sharp-format.mjs";
 
@@ -51,7 +51,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     return { ...l, wide, texture, box: new THREE.Vector4(1e9, 1e9, -1e9, -1e9), slots: Array(wide * wide).fill(null), ready: new Set(), bare: new Set(), here: null };
   });
   // Up close, the same streets are drawn once more from scans of real ground.
-  const floors = floorsOf(small);
+  const floors = floorsOf(small), puddles = puddlesOf();
   const on = { value: 0 }, uniforms = {
     ...floors.uniforms, ...puddles.uniforms,
     uSharpOn: on, uSharpWide: { value: levels.map((l) => l.wide * SHARP_TILE * l.size) }, uSharpBox: { value: levels.map((l) => l.box) },
@@ -299,7 +299,8 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
     retry() { late.clear(); void work(); floors.retry(); if (missing) askAgain(); },
     /** Whether the ground shows its own streets to someone who walks there. */
     paved: floors.ready,
+    puddles,
     status: () => ({ ready: levels.map((l) => l.ready.size), waiting: wanted().length, ...(paved && { floor: floors.status() }) }),
-    dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); clearTimeout(streetsDue); for (const l of levels) l.texture.dispose(); blank?.dispose(); free(layer); floors.dispose(); },
+    dispose() { gone = true; stop.abort(); clearTimeout(landing); clearTimeout(asking); clearTimeout(streetsDue); for (const l of levels) l.texture.dispose(); blank?.dispose(); free(layer); floors.dispose(); puddles.dispose(); },
   };
 }

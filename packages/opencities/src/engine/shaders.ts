@@ -2,6 +2,7 @@ import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
 import { clouds, floorShader } from "./floor-shader.ts";
 import { puddleShader } from "./puddles.ts";
 import { stoneOf, stones } from "./laid-shader.ts";
+import { heaven } from "./heaven-shader.ts";
 import { lamplight } from "./lamplight.ts";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
@@ -624,13 +625,14 @@ export const terrainFragment = /* glsl */ `
   ${water}
   ${photo}
   ${sunlight}
+  ${heaven}
   ${floorShader}
   ${puddleShader}
   ${opened}
   #ifdef TUNNELS
   uniform vec4 uEntry[TUNNELS], uExit[TUNNELS];
   #endif
-  uniform sampler2D uPaint; uniform vec3 uWaterColor; uniform vec3 uRoadColor; uniform float uHalf; uniform float uStorm;
+  uniform sampler2D uPaint; uniform vec3 uWaterColor; uniform vec3 uRoadColor; uniform float uHalf;
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   #ifdef ROCK
   uniform vec3 uRock;
@@ -787,7 +789,8 @@ export const terrainFragment = /* glsl */ `
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
     c = onGround(c, vPos, unblocked(vPos, n), uStorm, lamplight(vPos) * dry);
     #ifdef SHARP_GROUND
-    c = rained(c, vPos, n, floorWet * dry, vDist);
+    // Farther off only the map's own streets are known to be paved. They shine less and less, so that no edge shows where the wet ground ends.
+    c = rained(c, vPos, n, mix((1.0 - smoothstep(0.015, 0.05, distance(plain.rgb, uRoadColor))) * (1.0 - smoothstep(120.0, 400.0, vDist)), floorWet, floorHere.x) * dry, floorHere.x, vDist);
     #endif
     c = mix(mirrored(c, vPos, vDist), c, dry);
     #if !defined(COUNTRY) && !defined(LAMPS)

@@ -456,6 +456,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       lamps.geometry.attributes.aSize.setX(i, wide >= 11 ? 17 : 13);
     });
     scene.add(lamps);
+    detail.puddles?.lamps(spots);
     shining?.shine(spots.map(([x, y, z]) => [x, y, z, Math.max(1, y - ground(x, z))]));
   };
   hang();
@@ -642,6 +643,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     cancelTreesPrep: detail.cancelTreesPrep,
     sceneryStatus: detail.sceneryStatus,
     groundStatus: detail.groundStatus,
+    /** What puddles mirror, where the ground is sharp enough to show some. */
+    puddles: detail.puddles,
     paved: detail.paved,
     retryScenery: detail.retryScenery,
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
