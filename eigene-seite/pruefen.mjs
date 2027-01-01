@@ -1122,14 +1122,17 @@ if (what === "schonen") {
   };
   /** Opens an address on a new page. Without the empty one between, another view would load nothing. */
   const anew = async (hash) => { await page.goto("about:blank"); await page.goto(`${home}/${hash}`); await opens(); };
-  const later = async (seconds) => { await page.evaluate((s) => { window.ahead += s * 1000; }, seconds); await page.waitForTimeout(1500); return page.evaluate(() => window.paces.map(String).join()); };
-  const counts = async (ms) => { const was = await page.evaluate(() => window.pictures); await page.waitForTimeout(ms); return (await page.evaluate(() => window.pictures)) - was; };
+  /** Sets the clock ahead, and says what the page asked of the map until then. It waits inside the page: whatever a slow machine is still drawing holds up the page's own look at the clock, once a second, just as long. */
+  const later = (seconds) => page.evaluate(async (s) => { window.ahead += s * 1000; await new Promise((done) => setTimeout(done, 1500)); return window.paces.map(String).join(); }, seconds);
+  const counts = (ms) => page.evaluate(async (ms) => { const was = window.pictures; await new Promise((done) => setTimeout(done, ms)); return window.pictures - was; }, ms);
   /** Whether the same page draws again soon. Slow machines need some time for the first picture. */
   const goesOn = async () => { const was = await page.evaluate(() => { window.stays = true; return window.pictures; }); return page.waitForFunction((n) => window.stays && window.pictures > n, was, { timeout: 10_000 }).then(() => true, () => false); };
   /** How many pixels a map has for each of the page's, which is less on a screen that is no sharper. */
   const SHARP = Number(process.env.SCHARF ?? 2), sharp = (most) => Math.min(SHARP, most);
   const view = () => page.evaluate(() => { const { goal } = window.oelde.gaze(); return [...goal.at, goal.distance, goal.rise]; }), same = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < (i < 2 ? 1e-4 : b[i] * 0.02));
-  const wide = () => page.evaluate(() => document.querySelector("#city canvas").width / innerWidth), lose = (back) => page.evaluate((back) => { const gl = document.querySelector("#city canvas").getContext("webgl2").getExtension("WEBGL_lose_context"); gl.loseContext(); if (back) setTimeout(() => gl.restoreContext(), 300); }, back);
+  const wide = () => page.evaluate(() => document.querySelector("#city canvas").width / innerWidth);
+  /** Takes the memory of the map away, and says what the page tells people then. With `back`, the browser returns it a moment later. */
+  const lose = (back) => page.evaluate(async (back) => { const gl = document.querySelector("#city canvas").getContext("webgl2").getExtension("WEBGL_lose_context"); gl.loseContext(); if (back) setTimeout(() => gl.restoreContext(), 300); await new Promise((done) => setTimeout(done, 150)); const box = document.querySelector("#msg"); return box.hidden ? "" : box.innerText; }, back);
   const message = () => page.evaluate(() => (document.querySelector("#msg").hidden ? "" : document.querySelector("#msg").innerText)), started = async () => { await page.waitForFunction(() => !window.old, null, { timeout: 30_000 }); await opens(); }, mark = () => page.evaluate(() => { window.old = true; });
 
   const parts = process.argv[3]?.split(",") ?? ["pause", "neustart", "fuss", "tafel"];
@@ -1143,8 +1146,11 @@ if (what === "schonen") {
     expect(await page.isVisible("#looks") && await page.isVisible("#hits"), "The search or the button for the view opens nothing");
     const slow = await later(61);
     expect(slow === "30", `After a minute the page asks for ${slow} pictures a second`);
-    expect(await later(200) === "30" && await page.isHidden("#rest"), "The map stops before five minutes are over");
-    expect(await later(40) === "30,0" && await page.isVisible("#rest"), "After five minutes the map goes on");
+    // The real time counts too, and a slow machine has needed a while to get here.
+    const early = await later(100);
+    expect(early === "30" && await page.isHidden("#rest"), `The map stops before five minutes are over: ${early}`);
+    const stops = await later(140);
+    expect(stops === "30,0" && await page.isVisible("#rest"), `After five minutes the map goes on: ${stops}`);
     // The last squares may still arrive, because only the clock of the page is five minutes ahead. Each of them draws its shadow once.
     let more = 1; for (let i = 0; i < 10 && more; i++) more = await counts(2000);
     expect(!more, `A map that has stopped still draws ${more} pictures in two seconds`);
@@ -1173,8 +1179,8 @@ if (what === "schonen") {
     // The browser takes the map away and brings it back by itself.
     await page.evaluate(() => { document.querySelector("#sheet").hidden = true; }); await wait(1500);
     await shot("vorher");
-    await lose(true); await page.waitForTimeout(150);
-    expect(/startet gleich neu/.test(await message()), `Without its memory the page says "${await message()}"`);
+    const told = await lose(true);
+    expect(/startet gleich neu/.test(told), `Without its memory the page says "${told}"`);
     await shot("ausfall");
     await page.waitForTimeout(3000);
     expect(await goesOn() && !(await message()), "The map doesn't go on after the browser brought it back");
@@ -1214,8 +1220,8 @@ if (what === "schonen") {
     // The board of the station covers everything, so it makes room for the message, and doesn't come back by itself.
     await anew("#bahnhof-oelde"); await page.waitForSelector(".station-board[open]");
     const there = await view();
-    await mark(); await lose(); await page.waitForTimeout(150);
-    expect(/startet gleich neu/.test(await message()) && !(await page.$("dialog[open]")), "The board of the station hides why the page starts again");
+    await mark(); const told = await lose();
+    expect(/startet gleich neu/.test(told) && !(await page.$("dialog[open]")), "The board of the station hides why the page starts again");
     await page.waitForFunction(() => !window.old && /neu gestartet/.test(document.querySelector("#toast")?.textContent), null, { timeout: 60_000 }).catch(() => wrong.push("After a restart at the station, nothing says why"));
     await started(); await wait(1500);
     expect(!(await page.$("dialog[open]")) && same(await view(), there), `After a restart at the station, its board hides the map, or it is somewhere else: ${await view()} instead of ${there}`);
