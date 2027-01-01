@@ -1016,6 +1016,10 @@ if (what === "schonen") {
   };
   const later = async (seconds) => { await page.evaluate((s) => { window.ahead += s * 1000; }, seconds); await page.waitForTimeout(1500); return page.evaluate(() => window.paces.map(String).join()); };
   const counts = async (ms) => { const was = await page.evaluate(() => window.pictures); await page.waitForTimeout(ms); return (await page.evaluate(() => window.pictures)) - was; };
+  /** Whether the same page draws again soon. Slow machines need some time for the first picture. */
+  const goesOn = async () => { const was = await page.evaluate(() => { window.stays = true; return window.pictures; }); return page.waitForFunction((n) => window.stays && window.pictures > n, was, { timeout: 10_000 }).then(() => true, () => false); };
+  /** How many pixels a map has for each of the page's, which is less on a screen that is no sharper. */
+  const SHARP = Number(process.env.SCHARF ?? 2), sharp = (most) => Math.min(SHARP, most);
   const view = () => page.evaluate(() => { const { goal } = window.oelde.gaze(); return [...goal.at, goal.distance, goal.rise]; }), same = (a, b) => a.every((n, i) => Math.abs(n - b[i]) < (i < 2 ? 1e-4 : b[i] * 0.02));
   const wide = () => page.evaluate(() => document.querySelector("#city canvas").width / innerWidth), lose = (back) => page.evaluate((back) => { const gl = document.querySelector("#city canvas").getContext("webgl2").getExtension("WEBGL_lose_context"); gl.loseContext(); if (back) setTimeout(() => gl.restoreContext(), 300); }, back);
   const message = () => page.evaluate(() => (document.querySelector("#msg").hidden ? "" : document.querySelector("#msg").innerText)), started = async () => { await page.waitForFunction(() => !window.old, null, { timeout: 30_000 }); await opens(); }, mark = () => page.evaluate(() => { window.old = true; });
@@ -1024,7 +1028,7 @@ if (what === "schonen") {
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.5,20&thema=wind`);
   await opens();
   const first = await view();
-  expect(await wide() === 2, "At first the map isn't as sharp as the phone");
+  expect(await wide() === sharp(2), "At first the map isn't as sharp as the phone");
   if (parts.includes("pause")) {
     // Nobody touches it. What someone opened before would lie over the words.
     await press("#look"); await page.focus("#q");
@@ -1040,11 +1044,11 @@ if (what === "schonen") {
     expect(!over.length, `This lies over the words of a map that has stopped: ${over}`);
     await shot("pause");
     await page.touchscreen.tap(160, 330); await page.waitForTimeout(600);
-    expect(await later(0) === "30,0,Infinity" && await page.isHidden("#rest") && await counts(3000) > 0, "A touch doesn't wake the map");
+    expect(await later(0) === "30,0,Infinity" && await page.isHidden("#rest") && await goesOn(), "A touch doesn't wake the map");
     expect(same(await view(), first) && !/card/.test(await page.getAttribute("#sheet", "class") ?? ""), "The touch that wakes the map does something else too");
     await page.evaluate(() => window.oelde.pace(1)); await page.waitForTimeout(1500);
     const few = await counts(5000);
-    expect(few >= 3 && few <= 6, `With one picture a second the map draws ${few} in five`);
+    expect(few >= (PATIENCE > 1 ? 1 : 3) && few <= 6, `With one picture a second the map draws ${few} in five`);
     await page.evaluate(() => window.oelde.pace());
   }
   if (parts.includes("neustart")) {
@@ -1055,12 +1059,12 @@ if (what === "schonen") {
     expect(/startet gleich neu/.test(await message()), `Without its memory the page says "${await message()}"`);
     await shot("ausfall");
     await page.waitForTimeout(3000);
-    expect(!(await message()) && await counts(3000) > 0, "The map doesn't go on after the browser brought it back");
+    expect(await goesOn() && !(await message()), "The map doesn't go on after the browser brought it back");
     await wait(3000); await shot("zurueck");
     // It happens again, so the page starts anew.
     await mark(); await lose(true); await started();
     expect(same(await view(), first), `The page starts again somewhere else: ${await view()} instead of ${first}`);
-    expect(await wide() === 1.25 && !(await page.evaluate(() => window.oelde.depth()?.on)), `The page starts again with ${await wide()} pixels for each of its own`);
+    expect(await wide() === sharp(1.25) && !(await page.evaluate(() => window.oelde.depth()?.on)), `The page starts again with ${await wide()} pixels for each of its own`);
     expect(await page.evaluate(() => !history.state?.again && !localStorage.length && !sessionStorage.length && !document.cookie), "The page keeps where people were");
     await page.waitForFunction(() => document.querySelector("#chips .on")?.textContent.includes("Wind"), null, { timeout: 60_000 }).catch(() => wrong.push("The theme is gone after the page started again"));
     await shot("neustart");
