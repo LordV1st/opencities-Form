@@ -100,6 +100,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #weather:not([hidden])+#hint{bottom:66px}
 #hint,#plan .tip{position:absolute;left:0;right:0;bottom:12px;margin:0 auto;width:fit-content;max-width:calc(100% - 20px);z-index:3;padding:9px 14px;border-radius:22px;background:#2a1310d9;font-size:15px;text-align:center;pointer-events:none}
 #hint:empty{padding:0}
+/* Lies over the map while it rests, so that the touch that wakes it moves nothing. Everything else on the page still works right away. */
+#rest{position:absolute;inset:0;z-index:1;display:grid;justify-items:center;align-items:start;padding:max(24dvh,120px) 20px 0;border-radius:0;background:#1c0c0959;font-weight:400}
+#rest[hidden]{display:none}
+#rest span{max-width:300px;padding:12px 18px;border-radius:14px;background:#2a1310e6;color:#fff6e6;font-size:15px;line-height:1.35;text-align:center}
+#rest b{display:block;font-size:17px}
 /* Both stand in the lower middle, so the hint waits until the notice is gone. */
 body:has(#toast:not(:empty)) #hint{opacity:0}
 /* An official weather warning: a strip below the map, so that it never covers anything. Its sign stands on the color of the warning, and the words on cream, where they are easy to read in any color. */

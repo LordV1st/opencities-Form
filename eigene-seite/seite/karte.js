@@ -13,6 +13,8 @@ import { busNow } from "./fahrten.js";
 import { warning } from "./warnstreifen.js";
 import { weather } from "./wetterknopf.js";
 import { opening, routeTo } from "./zeiten.js";
+import { left, recover, SPARING } from "./neustart.js";
+import { saving } from "./ruhe.js";
 import { wayBack } from "./zurueck.js";
 import { askCompass, canLocate, follow, HELP, inOneGo, NO_SPOT } from "./ortung.js";
 import { above, around as over, closest, facingOf, nearer, poseOf, viewOf, wayTo, whole } from "./blick.js";
@@ -27,20 +29,22 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Only something that people carry around needs to show where they are. */
 const fingers = matchMedia("(pointer: coarse)").matches, carried = fingers && canLocate();
 let city = null, me = null, flight = 0, /** The flight that is on its way. */ flies = null, bound = null, names = {}, /** Tells the way back of the browser that something opened or closed, see zurueck.js. */ changed = () => {};
+/** Where people were before the page had to start again by itself, see neustart.js. */
+const was = left();
 
 // Messages.
-let slow = 0;
-const say = (text, { wait = false, retry = false } = {}) => {
-  clearTimeout(slow);
+let slow = 0, trying = 0;
+/** With `retry` it has a button that loads the page again, and `first` runs right before that. */
+const say = (text, { wait = false, retry = false, first } = {}) => {
+  clearTimeout(slow); clearInterval(trying); trying = 0;
   $("msg").hidden = !text;
   $("msg").replaceChildren(...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
-  if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => location.reload() }));
+  if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => { first?.(); location.reload(); } }));
   // On a screen in a hall nobody presses it.
-  if (retry && location.hash === "#tv") keepTrying();
+  if (retry && location.hash === "#tv") keepTrying(first);
 };
-let trying = 0;
 /** Loads the page again as soon as that works, for a screen that nobody looks after. */
-const keepTrying = () => { trying ||= setInterval(loadAgain, 60_000); };
+const keepTrying = (first) => { trying ||= setInterval(() => loadAgain(first), 60_000); };
 /** The page comes with the first message, and says what it is, because on a phone nothing else does. */
 const loading = () => { slow = setTimeout(() => { $("msg").lastElementChild.textContent = "Oelde wird geladen … Mit langsamem Internet dauert es etwas länger."; }, 9000); };
 let toasted = 0;
@@ -48,6 +52,9 @@ let toasted = 0;
 const toast = (text) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, Math.max(3500, text.length * 80)); };
 let hinted = 0;
 const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; if (long) hinted = setTimeout(hint, long); };
+/** Says that the map has stopped to save the battery. The cover goes a moment after the touch, so that this only wakes the map. */
+const halted = (on) => { clearTimeout(uncovers); if (on) { hint(); $("rest").hidden = false; } else uncovers = setTimeout(() => { if (document.activeElement === $("rest")) toMap(); $("rest").hidden = true; }, 300); };
+let uncovers = 0;
 /** The map itself, for the keyboard. */
 const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.focus({ preventScroll: true });
 // A browser takes the Enter of a phone's own keyboard for steering with the keys. After a search the map then had its two rings, and no touch
@@ -745,8 +752,7 @@ document.addEventListener("pointerdown", (e) => { if (!$("find").contains(e.targ
 const NEAR = 2;
 // Links to a place or to a view, such as #burg-stromberg #blick=51.82550,8.14350,62,270,0.20,40
 // and #thema=wind. A view and a theme go together with "&". #tv starts the TV mode, for a screen that nobody touches.
-const linked = () => {
-  let hash = location.hash.slice(1);
+const linked = (hash = location.hash.slice(1)) => {
   // A link that was cut off in the middle of a sign, such as "%2", still opens the page.
   try { hash = decodeURIComponent(hash); } catch { return null; }
   if (hash === "tv") return { i: -1, tv: true };
@@ -766,10 +772,14 @@ const openTheme = (theme, still) => { if (ready.has(theme.id)) showTheme(theme, 
 const visitLink = () => { const to = linked(); if (!city || !to) return; fotos?.stop(); tv?.stop(); post?.stop(); if (skies?.on) { skies.stop(); flight++; } if (me) leave(); if (to.tv) return watch(true); if (to.i >= 0) visit(to.i); else { clear(); mark(-1); if (to.pose) glide(to.pose); if (to.theme) openTheme(to.theme, Boolean(to.pose)); } };
 /** A view as a link says it. Up close every hand's width counts. */
 const seen = ({ at, facing, distance, rise, lift }) => { const fine = distance < 100 ? 1 : 0; return `blick=${at.map((n) => n.toFixed(5 + fine)).join()},${Math.round(((facing % 360) + 360) % 360)},${distance.toFixed(fine)},${rise.toFixed(2 + fine)},${lift.toFixed(fine)}`; };
+/** What a link says about the theme that is on. */
+const themeOf = () => (active && !active.list ? `thema=${active.id}` : "");
+/** A view together with that theme. */
+const withTheme = (view) => [seen(view), themeOf()].filter(Boolean).join("&");
 /** What a link to this view, or to a place from its card, says behind the "#". */
 const hashOf = (spot) => {
-  const { goal, lift } = city.gaze(), still = bound?.turn === flight, theme = active?.list ? null : active, i = spot ? spot.i : still && !theme ? sight : -1;
-  return i >= 0 ? SIGHTS[i].slug : `${seen(spot && farFrom(spot.at) > goal.distance * 0.4 ? viewOf(spot) : { ...goal, facing: facingOf(goal), lift })}${theme ? `&thema=${theme.id}` : ""}`;
+  const { goal, lift } = city.gaze(), still = bound?.turn === flight, i = spot ? spot.i : still && !themeOf() ? sight : -1;
+  return i >= 0 ? SIGHTS[i].slug : withTheme(spot && farFrom(spot.at) > goal.distance * 0.4 ? viewOf(spot) : { ...goal, facing: facingOf(goal), lift });
 };
 /** Shares what the map shows, or a place from its card, even if the map has moved on since. */
 const share = async (spot) => {
@@ -794,7 +804,7 @@ changed = wayBack({ layers, visit: visitLink, address: () => {
   shy ||= Boolean(mine);
   // Until someone has done something, the address stays the one they came with.
   if (!city || me || busy() || navigator.userActivation?.hasBeenActive === false) return null;
-  return shy ? (active && !active.list ? `thema=${active.id}` : "") : hashOf();
+  return shy ? themeOf() : hashOf();
 } });
 $("shut").onclick = () => $("help").close();
 $("help").onclick = (e) => { if (e.target === $("help")) $("help").close(); };
@@ -829,7 +839,7 @@ const read = () => {
   document.body.classList.toggle("before", now);
   me.eyes(now); me.look(0, now ? -40 : 40);
 };
-/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. With `walk` it says itself where they stand, and `way` is how they get around from there. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
+/** Puts someone on the street in the middle of the map, or beside a place from its card. Then they look at that place. With `walk` it says itself where they stand, `turn` is how they look from there instead, and `way` is how they get around from there. Whoever sets out near the `front` of a theme starts right there, and whoever looks at an animal starts beside it. */
 const setOut = async (spot, way = "walk") => {
   if ($("go").disabled) return;
   stopHere();
@@ -853,7 +863,7 @@ const setOut = async (spot, way = "walk") => {
     if (to) await me.go(...to, true);
     const near = (aim ? [aim] : SIGHTS).map(({ at }) => { const [x, z] = flat(at); return [x - me.at.x, z - me.at.z]; }).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     // Whoever wants to know where the sun is looks there first, unless they chose something to look at.
-    const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !animal, facing = sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null;
+    const { up, toward } = daytime.sun, sunward = sun?.on && up > 0 && !spot && !animal, facing = spot?.turn ?? (sunward ? (-toward * Math.PI) / 180 : Math.hypot(...near) < 400 ? Math.atan2(-near[0], -near[1]) + (animal ? 0.15 : 0) : null);
     // Nor do they turn to something they didn't ask for when a tree behind them would then hide them.
     if (facing !== null && (sunward || aim || me.shows(facing))) { const off = facing - me.facing(); me.look(-Math.atan2(Math.sin(off), Math.cos(off)) * TURN, sunward ? -4 * up : 0); }
     pressWay("walk");
@@ -1005,8 +1015,37 @@ const failed = (error) => {
   console.error(error);
   say(navigator.onLine === false ? "Keine Verbindung zum Internet. Sobald sie wieder da ist, bitte neu laden." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
 };
-// Phones take the memory of a page back when it runs short.
-$("city").addEventListener("webglcontextlost", () => say("Dem Gerät ist der Speicher ausgegangen. Nach dem Neuladen geht es weiter.", { retry: true }), true);
+// Phones take the memory of a page back when it runs short. Then it starts again by itself, at the same spot and with fewer pixels.
+recover({
+  box: $("city"), before: was, load: loadAgain,
+  // Nobody should lose a letter that they have begun, or a photo that they haven't saved yet.
+  may: () => !post?.begun && !fotos?.on,
+  /** What people see and do right now. Once the map has shown where someone is, it names no spot, as in `address`. */
+  note() {
+    if (!city) return was ?? { hash: location.hash.slice(1) };
+    if (tv?.on) return { hash: "tv" };
+    const nowhere = shy || Boolean(mine), at = me && !nowhere ? standsAt() : null, walk = at && { at, walk: at, turn: me.facing(), way: chosen() };
+    return {
+      hash: nowhere ? themeOf() : walk ? withTheme({ at, facing: facingOf({ angle: walk.turn }), distance: 150, rise: 0.5, lift: 0 }) : hashOf(),
+      walk, minutes: daytime.live || daytime.lent ? null : daytime.minutes, frozen: frozen && !busy(),
+    };
+  },
+  tell(what, leave) {
+    if (what === "soon") say("Dem Gerät ist der Grafikspeicher ausgegangen. Die Karte startet gleich neu …", { wait: true });
+    else if (what) {
+      // On a phone the sheet could lie over the button.
+      if (!wide.matches) sheet.close();
+      say(`Dem Gerät ist der Grafikspeicher ausgegangen. Nach dem Neuladen geht es an derselben Stelle weiter.${post?.begun ? " Die angefangene Nachricht geht dabei verloren." : ""}`, { retry: true, first: leave });
+    } else say();
+  },
+});
+// A phone that lies there with the map open should last. Whoever asked for less motion has a map that only draws when something happens.
+if (fingers) saving({
+  busy: () => !city || busy() || stroll?.on || $("go").disabled || !$("msg").hidden || (calm && !me),
+  // They watch or listen, or carry the phone along.
+  goes: () => city.gaze().follows || active?.sound?.(city)?.on,
+  pace(fps) { city?.pace(fps); halted(!fps); },
+});
 /** Part of the map has loaded, so its theme can be chosen. */
 const arrived = (layer) => { for (const t of THEMES) if (t.layer === layer) { ready.add(t.id); t.start?.(city, () => { sheet.fresh(t.id); sheet.fresh("card"); listens(); if (t.sound) showChips(); }, () => relook(t)); } if (layer === "buses") sheet.fresh(mit.id); sheet.fresh("themen"); expected(); };
 /** Shows the theme of the link, once it is there and nobody frames a photo or watches the TV mode. The view stays where it is if people have gone elsewhere meanwhile. */
@@ -1016,27 +1055,29 @@ const TEILE = [{ name: "Oelde", at: [51.82607, 8.1455], main: true }, { name: "S
 if (!canDraw()) say("Dieser Browser kann die 3D-Karte nicht zeigen. Meist hilft ein aktueller Browser. Am Computer muss darin die Hardwarebeschleunigung eingeschaltet sein.");
 else {
   loading();
-  const first = linked();
+  const first = linked(was?.hash);
   mountCity("#city", {
-    place: PLACE, base: "places", closest: NEAR, gentle: true, skylight: true, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
+    place: PLACE, base: "places", closest: NEAR, gentle: true, skylight: !was, sharpest: was ? SPARING : undefined, label: "3D-Karte von Oelde. Pfeiltasten verschieben, mit Umschalt drehen und neigen, Plus und Minus zoomen. Die Eingabetaste öffnet, was in der Mitte liegt.",
     preloaded: true, ownCredit: true, busNote: "Beispielfahrplan, keine Echtzeit", busClose: "Schließen", busRide: calm ? undefined : { name: "Mitfahren", press: (trip) => { const bus = busNow(city, trip); if (bus) void visitIn(mit, bus); } }, camera: first?.pose, onPick: picked, onStreet, onStop, onTap, stopsWithLines: true, time: daytime.sun, ...hears, onShaft: (ride) => active?.moved?.(ride), onFind: (find) => { touch.held = true; active?.grab?.(find); }, onError: failed,
     onBuses: () => arrived("buses"), onLayer: arrived,
     onReady: (view) => {
       city = window.oelde = view;
-      city.pause(frozen);
+      if (was?.frozen) freeze(true); else city.pause(frozen);
       for (const part of [$("city"), ...COVERS]) covering.observe(part);
       say();
       arrived("city");
       city.names(TEILE);
       daytime.mount(city, shine);
       weather.mount(city, sunlight);
+      if (Number.isFinite(was?.minutes)) daytime.choose(was.minutes);
       // A theme from a link brings the day along.
-      if (daytime.word === "Nacht" && !first?.theme && !first?.tv) toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
+      if (was && !first?.tv) toast("Die Karte hat neu gestartet, weil der Grafikspeicher voll war. Sie zeichnet jetzt etwas weniger fein."); else if (daytime.word === "Nacht" && !first?.theme && !first?.tv) toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
       if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); introduce(first.i); }
       else if (first?.tv) void watch(true);
       else { if (!first) mark(0); if (first?.theme) openTheme(first.theme, Boolean(first.pose)); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Ein Finger verschiebt, zwei drehen und zoomen, Doppeltipp holt näher heran"); }
+      if (was?.walk) void setOut(was.walk, was.walk.way);
       import("oelde:namen").then(({ default: all }) => { names = all; }, () => {});
     },
   });

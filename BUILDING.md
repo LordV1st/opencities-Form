@@ -1110,6 +1110,12 @@ Older lessons that still hold:
 - **Simplify what stands in for many.** Tokyo first took 359 MB of graphics memory against 220 MB for London. Its joined blocks had about eight corners each and rooftop machinery that small houses don't have, and raised roads kept every corner loose. Outlines may now stray 4 m from the houses, `joinedFrom` in `scene.json` tells the viewer to leave those roofs bare, and raised roads and flat roofs share their corners too. That took it to 274 MB, and it opens and runs as fast as London.
 - **A very long landmark is simplified until it fits.** `npm run landmark` removes more small detail from the light shape of a palace such as the Louvre, and keeps the detail up close.
 
+### A phone that nobody touches, or that runs out of memory
+
+- **Ask for fewer pictures with `city.pace(30)`, and for none with `city.pace(0)`.** `city.pace()` goes back to as many as the screen shows. Unlike `rest()`, which a page uses while something covers the map, it knows nothing of what else holds the map, so both can be on at once. Everything that moves takes the time since the last picture, so nothing gets slower at 30 pictures a second. Oelde does this on phones a minute and five minutes after the last touch, in `eigene-seite/seite/ruhe.js`.
+- **Draw fewer pixels from the start with `sharpest: 1.25`.** A phone draws 2 for each of the page's otherwise, and 1.25 takes 40% of the memory for them. It can't change later: another Dutch map, NL4D, changed it while people moved, and Safari freed the old pictures so late that it closed the page.
+- **When the memory is gone, start the page again.** The browser says so with `webglcontextlost`. Sometimes it brings the map back by itself. The viewer then draws everything anew, with the trees last. Otherwise the page has to load again, and Oelde does that once in ten minutes at most, at the same spot and with `sharpest`, in `eigene-seite/seite/neustart.js`. To try it, run `document.querySelector("#city canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()` in the console.
+
 ### Pictures that stay packed
 
 A phone unpacks a WebP before it draws it. A picture of 1024 x 1024 pixels then takes 5.6 MB of graphics memory with its smaller copies, however small its file is. In Oelde, the pictures of trees and landmarks took more of a phone's memory than anything else. Chips in phones can also read pictures that stay packed, in a form called ASTC, and we put those in KTX2 files. The same picture then takes 0.6 MB.
