@@ -83,6 +83,8 @@ addEventListener("keydown", (e) => { if (page && e.key === "Escape") { e.stopPro
 
 export const heaven = {
   get on() { return Boolean(page); },
+  /** Whether someone sits in an aircraft, where they only watch, as on a bus. */
+  get seated() { return Boolean(page?.back); },
   /** A passenger can follow the town, or turn the view by dragging or using the arrow keys. */
   board(given) {
     page = { ...given, back: given.id };

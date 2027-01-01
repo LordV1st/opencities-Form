@@ -12,7 +12,7 @@
 //                                           windows that are too small for it
 //   node eigene-seite/pruefen.mjs anhalten  a phone in a small window: whether everything stands still when someone asks for it, and whether taps are enough
 //                                           to walk and to look around
-//   node eigene-seite/pruefen.mjs schonen [pause,neustart,fuss]   a phone that nobody touches, until the map stops, and one that takes the memory for the graphics back: whether the page
+//   node eigene-seite/pruefen.mjs schonen [pause,neustart,fuss,tafel]   a phone that nobody touches, until the map stops, and one that takes the memory for the graphics back: whether the page
 //                                           starts again at the same spot, with its theme, and on foot
 //   node eigene-seite/pruefen.mjs strassen  the names of the streets: switched on with the button, under "Mehr" and in the search, by day and at night, from close by and
 //                                           far away, and what the page says when they can't be loaded. GERAET=computer does it on a computer
@@ -1120,6 +1120,8 @@ if (what === "schonen") {
     await page.waitForFunction(() => window.oelde && window.oelde.turbines() && !document.querySelector("#go").disabled, null, { timeout: 240_000 });
     await page.evaluate(() => { const { oelde, paces } = window, { pace } = oelde; oelde.pace = (fps) => { paces.push(fps ?? null); pace(fps); }; });
   };
+  /** Opens an address on a new page. Without the empty one between, another view would load nothing. */
+  const anew = async (hash) => { await page.goto("about:blank"); await page.goto(`${home}/${hash}`); await opens(); };
   const later = async (seconds) => { await page.evaluate((s) => { window.ahead += s * 1000; }, seconds); await page.waitForTimeout(1500); return page.evaluate(() => window.paces.map(String).join()); };
   const counts = async (ms) => { const was = await page.evaluate(() => window.pictures); await page.waitForTimeout(ms); return (await page.evaluate(() => window.pictures)) - was; };
   /** Whether the same page draws again soon. Slow machines need some time for the first picture. */
@@ -1130,7 +1132,7 @@ if (what === "schonen") {
   const wide = () => page.evaluate(() => document.querySelector("#city canvas").width / innerWidth), lose = (back) => page.evaluate((back) => { const gl = document.querySelector("#city canvas").getContext("webgl2").getExtension("WEBGL_lose_context"); gl.loseContext(); if (back) setTimeout(() => gl.restoreContext(), 300); }, back);
   const message = () => page.evaluate(() => (document.querySelector("#msg").hidden ? "" : document.querySelector("#msg").innerText)), started = async () => { await page.waitForFunction(() => !window.old, null, { timeout: 30_000 }); await opens(); }, mark = () => page.evaluate(() => { window.old = true; });
 
-  const parts = process.argv[3]?.split(",") ?? ["pause", "neustart", "fuss"];
+  const parts = process.argv[3]?.split(",") ?? ["pause", "neustart", "fuss", "tafel"];
   await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.5,20&thema=wind`);
   await opens();
   const first = await view();
@@ -1146,7 +1148,9 @@ if (what === "schonen") {
     // The last squares may still arrive, because only the clock of the page is five minutes ahead. Each of them draws its shadow once.
     let more = 1; for (let i = 0; i < 10 && more; i++) more = await counts(2000);
     expect(!more, `A map that has stopped still draws ${more} pictures in two seconds`);
-    const over = await page.evaluate(() => { const words = document.querySelector("#rest span"), { left, top, width, height } = words.getBoundingClientRect(); return [0.05, 0.35, 0.65, 0.95].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(left + x * width, top + y * height))).filter((el) => !words.contains(el) && el !== words.parentElement).map((el) => el?.id || el?.tagName); });
+    /** What lies over the words of a map that has stopped. */
+    const covers = () => page.evaluate(() => { const words = document.querySelector("#rest span"), { left, top, width, height } = words.getBoundingClientRect(); return [0.05, 0.35, 0.65, 0.95].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(left + x * width, top + y * height))).filter((el) => !words.contains(el) && el !== words.parentElement).map((el) => el?.id || el?.tagName || "nothing"); });
+    const over = await covers();
     expect(!over.length, `This lies over the words of a map that has stopped: ${over}`);
     await shot("pause");
     await page.touchscreen.tap(160, 330); await page.waitForTimeout(600);
@@ -1156,6 +1160,14 @@ if (what === "schonen") {
     const few = await counts(5000);
     expect(few >= (PATIENCE > 1 ? 1 : 3) && few <= 6, `With one picture a second the map draws ${few} in five`);
     await page.evaluate(() => window.oelde.pace());
+    // On a tablet with a folded menu, the sheet lies over the map.
+    await page.setViewportSize({ width: 1024, height: 700 }); await press("#narrow"); await press("#t-themen"); await wait(1000);
+    await later(301);
+    expect(await page.isVisible("#rest") && await page.isVisible("#sheet"), "On a tablet with a folded menu, the map doesn't stop or the sheet is gone");
+    const beside = await covers();
+    expect(!beside.length, `On a tablet with a folded menu, this lies over the words of a map that has stopped: ${beside}`);
+    await shot("tablet");
+    await page.setViewportSize(PHONE.viewport);
   }
   if (parts.includes("neustart")) {
     // The browser takes the map away and brings it back by itself.
@@ -1188,7 +1200,7 @@ if (what === "schonen") {
     await shot("frage-standort");
   }
   if (parts.includes("fuss")) {
-    if (parts.includes("neustart")) { await page.goto("about:blank"); await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.5,20`); await opens(); }
+    if (parts.includes("neustart")) { await anew("#blick=51.8262,8.1437,60,300,0.5,20"); }
     await press("#go"); await onFoot(); await wait(2500);
     await page.evaluate(() => window.oelde.walker().look(-300, 0)); await wait(2500);
     const stood = await walker();
@@ -1197,6 +1209,23 @@ if (what === "schonen") {
     const stands = await walker(), far = Math.hypot(stands.x - stood.x, stands.z - stood.z), turned = apart(stands.facing, stood.facing);
     expect(far < 2 && Math.abs(turned) < 5, `On foot people start again ${far.toFixed(1)} m and ${turned.toFixed(0)} degrees from where they were`);
     await shot("zufuss");
+  }
+  if (parts.includes("tafel")) {
+    // The board of the station covers everything, so it makes room for the message, and doesn't come back by itself.
+    await anew("#bahnhof-oelde"); await page.waitForSelector(".station-board[open]");
+    const there = await view();
+    await mark(); await lose(); await page.waitForTimeout(150);
+    expect(/startet gleich neu/.test(await message()) && !(await page.$("dialog[open]")), "The board of the station hides why the page starts again");
+    await page.waitForFunction(() => !window.old && /neu gestartet/.test(document.querySelector("#toast")?.textContent), null, { timeout: 60_000 }).catch(() => wrong.push("After a restart at the station, nothing says why"));
+    await started(); await wait(1500);
+    expect(!(await page.$("dialog[open]")) && same(await view(), there), `After a restart at the station, its board hides the map, or it is somewhere else: ${await view()} instead of ${there}`);
+    await shot("tafel");
+    // The TV mode goes on, and the address says so, for a screen that nobody looks after.
+    await anew("");
+    await press("#t-mehr"); await begins("TV-Modus");
+    await page.waitForFunction(() => document.body.classList.contains("watches"), null, { timeout: 30_000 });
+    await mark(); await lose(); await started();
+    await page.waitForFunction(() => document.body.classList.contains("watches") && location.hash === "#tv", null, { timeout: 30_000 }).catch(async () => wrong.push(`After a restart, the TV mode is off or the address says ${await page.evaluate(() => location.hash)}`));
   }
   // To lose the map is what this is about.
   await finish((w) => !/CONTEXT_LOST|Context Lost|context lost/i.test(w));
@@ -2349,6 +2378,7 @@ if (what === "flug") {
   expect(/Von\s+Hannover \(HAJ\)\s+Nach\s+Frankfurt \(FRA\), noch etwa \d+ km\s+Höhe\s+etwa 5\.600 m, steigt\s+Tempo\s+760 km\/h\s+Richtung\s+Süd\s+Gerade\s+\d+ km [a-zäöü]+lich von Oelde\s+Flugzeug\s+Airbus A319[^]*Rufzeichen[^]*adsb\.lol/.test(await words()), `The card of a flight says ${JSON.stringify(await words())}`);
   expect((await status()).chosen === "lh", "The map doesn't mark the flight whose card is open");
   expect(await inSight("DLH2V nach Frankfurt"), "The flight that someone chose isn't in sight beside its card");
+  expect(await page.evaluate(() => window.oelde.gaze().follows), "The map doesn't say that it goes along with an aircraft");
   await shot(`${device}-flug`);
   // The passenger sees from the aircraft's full height and can turn back to the town.
   const boardFlight = async () => {
@@ -2410,6 +2440,7 @@ if (what === "flug") {
   await says("Rathaus", "After a link from the seat of an aircraft");
   await wait(1500);
   expect(/Rathaus/.test(await words()) && !/Eurowings EWG7LD/.test(await words()), `A link from the seat of an aircraft leads to ${JSON.stringify(await words())}`);
+  expect(!(await page.evaluate(() => window.oelde.gaze().follows)), "The map still says that it goes along with an aircraft that nobody looks at");
   // Below them, where they are as high as they really are.
   await press("#go");
   if (device === "computer") {

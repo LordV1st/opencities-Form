@@ -605,6 +605,8 @@ dd{margin:0}
     #over{flex-wrap:nowrap}
     #find{flex-shrink:0}
     #sheet{grid-area:view;align-self:start;justify-self:start;width:360px;max-height:calc(100% - 134px);margin:68px 0 0 10px;border-radius:16px;box-shadow:0 3px 18px #0006}
+    /* The words of a map that has stopped stand beside the sheet, which lies over the map now. */
+    &:has(#sheet:not([hidden])) #rest{padding-left:390px}
     &[data-menu=shut]{
       --side:0px;--unfold:112px;
       :is(#folds,#menu,#ways){display:none}

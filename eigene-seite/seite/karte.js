@@ -34,6 +34,9 @@ const fingers = matchMedia("(pointer: coarse)").matches, carried = fingers && ca
 let city = null, me = null, flight = 0, /** The flight that is on its way. */ flies = null, bound = null, names = {}, /** Tells the way back of the browser that something opened or closed, see zurueck.js. */ changed = () => {};
 /** Where people were before the page had to start again by itself, see neustart.js. */
 const was = left();
+/** The TV mode often runs where nobody is. Once the address says it, as a link does, it finds its way back by itself. */
+const nameTv = () => history.replaceState(history.state, "", "#tv");
+if (was?.hash === "tv") nameTv();
 
 // Messages.
 let slow = 0, trying = 0;
@@ -44,7 +47,7 @@ const say = (text, { wait = false, retry = false, first } = {}) => {
   $("msg").replaceChildren(...(wait ? [make("span", "", { className: "wheel" })] : []), make("p", text ?? ""));
   if (retry) $("msg").append(make("button", "Neu laden", { className: "main", onclick: () => { first?.(); location.reload(); } }));
   // On a screen in a hall nobody presses it.
-  if (retry && location.hash === "#tv") keepTrying(first);
+  if (retry && (tv?.on || location.hash === "#tv")) keepTrying(first);
 };
 /** Loads the page again as soon as that works, for a screen that nobody looks after. */
 const keepTrying = (first) => { trying ||= setInterval(() => loadAgain(first), 60_000); };
@@ -689,6 +692,8 @@ const watch = async (alone = false) => {
   if (me || busy() || $("go").disabled) return;
   stopHere(); clear(); leaveTheme(); mark(-1); flight++;
   sheet.clear();
+  // A touch while it loaded may have changed the address.
+  if (alone) nameTv();
   tv.start({ city, themes: THEMES, fits: ({ theme, ride }) => (!theme || ready.has(theme)) && !(ride && calm), wear, sky, alone, still: calm, get held() { return frozen; }, hold: freeze, done: (there) => { showChips(); expected(); if (there) glide(there); }, rest: toMenu });
 };
 // Letters to whoever runs the page, with photos and a spot on the map. Most people never write one, so the form comes with the first.
@@ -1065,14 +1070,17 @@ const doing = () => {
   const nowhere = shy || Boolean(mine), at = me && !nowhere ? standsAt() : null, walk = at && { at, walk: at, turn: me.facing(), way: chosen() };
   return {
     hash: nowhere ? themeOf() : walk ? withTheme({ at, facing: facingOf({ angle: walk.turn }), distance: 150, rise: 0.5, lift: 0 }) : hashOf(),
-    walk, minutes: daytime.live || daytime.lent ? null : daytime.minutes, frozen: frozen && !busy(),
+    walk, minutes: daytime.live || daytime.lent ? null : daytime.minutes, frozen: frozen && !fotos?.on,
   };
 };
+/** The windows with something that would be lost: a letter that someone has begun, and a photo that they haven't saved yet. */
+const unfinished = () => [post?.begun && $("post"), fotos?.on && $("shot")].filter(Boolean);
 recover({
   box: $("city"), before: was, load: loadAgain, note: doing,
-  // Nobody should lose a letter that they have begun, or a photo that they haven't saved yet.
-  may: () => !post?.begun && !fotos?.on,
+  may: () => !unfinished().length,
   tell(what, leave) {
+    // Nothing else can be seen or used beside an open window, such as the board of the station.
+    if (what) for (const dialog of document.querySelectorAll("dialog[open]")) if (!unfinished().includes(dialog)) dialog.close();
     if (what === "soon") say("Dem Gerät ist der Grafikspeicher ausgegangen. Die Karte startet gleich neu …", { wait: true });
     else if (what) {
       // The sheet could lie over the button.
@@ -1085,7 +1093,7 @@ recover({
 });
 // A phone that lies there with the map open should last. Whoever asked for less motion has a map that only draws when something happens.
 if (fingers) saving({
-  busy: () => !city || busy() || stroll?.on || $("go").disabled || !$("msg").hidden || (calm && !me),
+  busy: () => !city || (busy() && !skies?.seated) || stroll?.on || $("go").disabled || !$("msg").hidden || (calm && !me),
   // They watch or listen, or carry the phone along.
   goes: () => city.gaze().follows || active?.sound?.(city)?.on,
   pace(fps) { city?.pace(fps); halted(!fps); },
@@ -1120,7 +1128,8 @@ else {
       if (was && !first?.tv) toast("Die Karte hat neu gestartet, weil der Grafikspeicher voll war. Sie zeichnet jetzt etwas weniger fein."); else if (daytime.word === "Nacht" && !first?.theme && !first?.tv) toast(`In Oelde ist es gerade dunkel. „${$("look").getClientRects().length ? "Ansicht" : "Nacht"}“ schaltet das Licht um.`);
       $("poster").classList.add("gone");
       for (const b of [$("go"), $("q")]) b.disabled = false;
-      if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); introduce(first.i); }
+      // The board of the station would hide the map, and why it started again.
+      if (first?.i >= 0) { const pose = city.settled(first.pose); bound = { turn: flight, pose }; city.setCamera(pose); if (was && first.i === STATION) mark(first.i); else introduce(first.i); }
       else if (first?.tv) void watch(true);
       else { if (!first) mark(0); if (first?.theme) openTheme(first.theme, Boolean(first.pose)); hint(mouse ? "Ziehen verschiebt die Karte, das Mausrad zoomt" : "Ein Finger verschiebt, zwei drehen und zoomen, Doppeltipp holt näher heran"); }
       if (was?.walk) void setOut(was.walk, was.walk.way);
