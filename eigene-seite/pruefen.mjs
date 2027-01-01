@@ -2098,6 +2098,10 @@ if (what === "flug") {
   }, name);
   /** Looks at one from the side and taps it. */
   const tapPlane = async (id) => {
+    // A previous glide can still overwrite setCamera until its final animation frame.
+    await drawn(4);
+    // The previous card can cover the spot of the next tap on a phone.
+    if (device === "handy") await press("#close");
     const p = (await status()).all.find((p) => p.id === id), { at } = sky.find((one) => one.id === id);
     await page.evaluate(([at, lift]) => window.oelde.setCamera({ at, facing: 0, distance: 700, rise: 0.12, lift }), [at, p.y]);
     await wait(2500);
@@ -2117,17 +2121,40 @@ if (what === "flug") {
   expect((await Promise.all(["DLH2V nach Frankfurt", "THY3PJ nach Istanbul", "LGL35EK"].map(inSight))).some(Boolean), "The first view doesn't look to where most aircraft are");
   expect(/Fluggesellschaften[^]*Lufthansa nach Frankfurt[^]*Kleine und private Flugzeuge[^]*Hubschrauber[^]*adsb\.lol[^]*ODbL/.test(await words()), `The list says ${JSON.stringify(await words())}`);
   // From the list.
-  await page.evaluate(() => [...document.querySelectorAll("#page .items button")].find((b) => /Lufthansa/.test(b.textContent)).click());
+  await begins("Lufthansa");
   await says("Lufthansa DLH2V", "After a tap in the list");
   await wait(4000);
+  // The target keeps moving, so wait for rendered frames instead of a stationary camera.
+  await drawn(5);
   expect(/Von\s+Hannover \(HAJ\)\s+Nach\s+Frankfurt \(FRA\), noch etwa \d+ km\s+Höhe\s+etwa 5\.600 m, steigt\s+Tempo\s+760 km\/h\s+Richtung\s+Süd\s+Gerade\s+\d+ km [a-zäöü]+lich von Oelde\s+Flugzeug\s+Airbus A319[^]*Rufzeichen[^]*adsb\.lol/.test(await words()), `The card of a flight says ${JSON.stringify(await words())}`);
   expect((await status()).chosen === "lh", "The map doesn't mark the flight whose card is open");
   expect(await inSight("DLH2V nach Frankfurt"), "The flight that someone chose isn't in sight beside its card");
   await shot(`${device}-flug`);
+  // The passenger sees from the aircraft's full height and can turn back to the town.
+  const boardFlight = async () => {
+    await named("Einsteigen");
+    await page.waitForSelector("#center-flight:visible");
+    // Nothing glides here. Without a graphics card, each picture from up there takes seconds, so this waits for a few only.
+    await wait(300);
+  };
+  await boardFlight();
+  expect((await status()).all.find((p) => p.id === "lh").y > 5000, "The passenger is still at map height");
+  // The horizon stays level to the side too.
+  await page.evaluate(() => { for (let i = 0; i < 5; i++) document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); });
+  await wait(300);
+  await shot(`${device}-seitenblick`);
+  await press("#center-flight");
+  await wait(300);
+  await shot(`${device}-fensterblick`);
+  expect(await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true }))), "The window of an aircraft takes the browser's keys for the way back");
+  await press("#land");
+  await says("Lufthansa DLH2V", "After leaving the aircraft");
+  await wait(4000);
+  expect((await status()).all.find((p) => p.id === "lh").y < 2000, "Map height was not restored");
   // While the card is open, news keeps coming, it stays the same card, and the view turns with the aircraft.
   const before = asked;
   await wait(12_000);
-  expect(asked > before && /Lufthansa DLH2V/.test(await words()), "News closes the card, or none comes");
+  expect(asked > before && /Lufthansa DLH2V/.test(await words()), `After ${asked - before} more answers, the open card says ${JSON.stringify(await words())}`);
   expect(await inSight("DLH2V nach Frankfurt"), "The flight whose card is open flies out of the picture");
   await named("Nächstes Flugzeug");
   await wait(4000);
@@ -2141,12 +2168,35 @@ if (what === "flug") {
   await says("Turkish Airlines THY3PJ", "After a tap on an airliner");
   await shot(`${device}-airliner`);
   // One that nobody hears any more.
+  await boardFlight();
   gone = "tk";
   await page.waitForFunction(() => window.oelde.planeStatus()?.all.length === 8, null, { timeout: 60_000 }).catch(() => wrong.push("An aircraft that flew out of reach stays on the map"));
   await wait(1000);
+  await page.waitForSelector("#center-flight", { state: "hidden" });
   expect((await status()).chosen === null && !/Turkish/.test(await words()), `The card of an aircraft that is gone stays open: ${JSON.stringify(await words())}`);
+  // One that lands: its last message is a minute old and would lead it below the ground.
+  sky.push(one("ld", [-4, 4], 70, 170, -4, "jet", { ago: 60, line: "Eurowings", call: "EWG7LD", type: "Airbus A320" }));
+  await says("Eurowings", "Once another aircraft is heard");
+  await begins("Eurowings");
+  await says("Eurowings EWG7LD", "After a tap in the list");
+  await boardFlight();
+  // The zero of the map is its lowest ground.
+  const eye = await page.evaluate(() => window.oelde.outlook({ id: "ld", yaw: 0, pitch: 0 }).y);
+  expect(eye > 0, `Someone in an aircraft that lands is ${(-eye).toFixed(0)} m below the lowest ground`);
+  await shot(`${device}-landung`);
+  // A link that someone opens there leads to its place, and not back to the flight.
+  await page.evaluate(() => { location.hash = "#rathaus"; });
+  await page.waitForSelector("#center-flight", { state: "hidden" });
+  await says("Rathaus", "After a link from the seat of an aircraft");
+  await wait(1500);
+  expect(/Rathaus/.test(await words()) && !/Eurowings EWG7LD/.test(await words()), `A link from the seat of an aircraft leads to ${JSON.stringify(await words())}`);
   // Below them, where they are as high as they really are.
   await press("#go");
+  if (device === "computer") {
+    // Nobody can board while the street loads, and nothing may claim that the flight is gone.
+    await theme("Flugzeuge"); await begins("Eurowings"); await named("Einsteigen"); await wait(500);
+    expect(await page.evaluate(() => document.querySelector("#center-flight").hidden && !/Positionsdaten/.test(document.querySelector("#toast").textContent)), "Someone who is about to walk can still board an aircraft, or reads that it is gone");
+  }
   await onFoot();
   await page.waitForFunction(() => window.oelde.planeStatus()?.all.find((p) => p.id === "lh")?.y > 5000, null, { timeout: 60_000 }).catch(() => wrong.push("Over someone who walks, the aircraft aren't at their real height"));
   await shot(`${device}-fuss`);
@@ -3335,21 +3385,22 @@ if (what === "nachthimmel") {
   await page.clock.setFixedTime(new Date(LATER));
   await find("ISS");
   await saysThere("^ISS über Oelde um 01:00 Uhr \\| Von .* nach .*, bis 48 Grad hoch. Im Erdschatten", "Asking for the next pass");
+  // The pass goes by the page's own clock. A slow computer draws so few pictures meanwhile that it would be over before anyone looks, so there this clock runs slowly until the pass is stopped.
+  if (PATIENCE > 1) await page.evaluate(() => { const own = performance.now, real = own.bind(performance), began = real(); performance.now = () => began + (real() - began) / 30; window.hurry = () => { performance.now = own; }; });
   await press("#later");
   await saysThere("\\| Dort: Internationale Raumstation \\| Der Himmel um \\d\\d:\\d\\d Uhr, 10-mal so schnell", "While the station flies over");
-  // On a slow computer the pass may be over by now. Then it is now again, and the button is gone.
-  await page.waitForFunction((slow) => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden || (slow && document.querySelector("#later").hidden), PATIENCE > 1, { timeout: 30_000 });
+  await page.waitForFunction(() => /^Internat/.test(document.querySelector("#seen").textContent) || !document.querySelector("#ring").hidden, null, { timeout: 30_000 });
   await shot("ueberflug");
   // From there it goes straight on to the moon, and without it back to now.
   await find("Mond");
   await saysThere("^Der Mond zeigt sich ab", "Asking for the moon while the station flies over");
   expect(/^\d\d:\d\d Uhr zeigen$/.test(await page.textContent("#later")), `While the station flies over, the button for the moon says ${await page.textContent("#later")}`);
   await find("Mond");
-  // The same goes for the end of the pass here.
-  await page.waitForFunction((slow) => { const later = document.querySelector("#later"); return later.hidden ? slow : later.textContent === "Zurück zu jetzt"; }, PATIENCE > 1, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
-  if (await page.isVisible("#later")) await press("#later");
+  await page.waitForFunction(() => document.querySelector("#later").textContent === "Zurück zu jetzt", null, { timeout: 30_000 }).catch(() => wrong.push("Without the moon the button doesn't lead back to now"));
+  await press("#later");
   await saysThere("^(?!.*Dort: )", "After the pass was stopped");
-  expect(!(await page.isVisible("#later")), "After the pass was stopped, the button still leads back to now");
+  await page.evaluate(() => window.hurry?.());
+  await page.waitForSelector("#later", { state: "hidden", timeout: 30_000 }).catch(() => wrong.push("After the pass was stopped, the button still leads back to now"));
   await press("#land");
   await turnsTo("follows", "After looking at the sky");
   expect((await sky()) === before && !(await outside()) && await page.evaluate(() => ["#sky", "#ring", "#finds", "#later"].every((id) => document.querySelector(id).hidden)), `Something of the look at the sky stays: ${await sky()} instead of ${before}`);
