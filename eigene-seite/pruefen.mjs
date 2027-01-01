@@ -860,6 +860,10 @@ if (what === "tastatur") {
   await is(line, "Choosing a line at a stop");
   await key("Escape");
   await is("map", "Closing the card of a stop");
+  // Two villages have a stop of this name, and each opens its own card.
+  await find("Haltestelle Schule", "Haltestelle, Samtholzstraße");
+  await page.waitForFunction(() => /276/.test(document.querySelector("#city [role=dialog]")?.textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The search opens the stop of this name in another village"));
+  await key("Escape");
   // Enter opens what stands in the ring in the middle of the map.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }));
   await wait(2500);

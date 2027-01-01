@@ -1,6 +1,7 @@
 // Builds Oelde's own page as a folder of plain files, and as a zip for Cloudflare Pages. See README.md.
 //   node eigene-seite/bauen.mjs            a draft, with gaps marked where the operator's details are missing
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
+//   node eigene-seite/bauen.mjs --vorschau for a preview, which names no address. Goes together with the others
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
 //   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung" and "flug". Goes together with the others
 //   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
@@ -163,7 +164,7 @@ const sky = read(join(root, "DATA-LICENSE.md")).split(/^## The sky$/m)[1]?.split
 writeFileSync(join(out, "lizenzen.txt"), [["OpenCities, https://opencities.dev", read(join(root, "LICENSE")).trim()], ["OpenCities, the sky", sky], ...packages.map((n) => [n, licenseOf(n)])].map(([n, text]) => `${n}\n${"=".repeat(n.length)}\n\n${text}\n`).join("\n\n"));
 
 // The operator's details. They are kept out of git, and come from whoever runs the page, never from a guess.
-const file = join(here, "betreiber.json"), who = { ...json(join(here, "betreiber.beispiel.json")), ...(existsSync(file) && json(file)) }, missing = [];
+const file = join(here, "betreiber.json"), example = json(join(here, "betreiber.beispiel.json")), who = { ...example, ...(existsSync(file) && json(file)) }, missing = [];
 const need = (key, label) => { if (who[key]) return safe(who[key]); if (!missing.includes(label)) missing.push(label); return `<mark>[${label}]</mark>`; };
 const mail = () => (who.email ? `<a href="mailto:${safe(who.email)}">${safe(who.email)}</a>` : need("email", "E-Mail-Adresse"));
 const KINDS = { privat: "Diese Seite ist ein privates Projekt und kein Angebot der Stadt Oelde.", verein: "Diese Seite ist ein Angebot des genannten Vereins und kein Angebot der Stadt Oelde.", stadt: "Diese Seite ist ein Angebot der Stadt Oelde." };
@@ -288,7 +289,8 @@ const fill = {
   MELDEN: who.email ? ` Es geht auch per E-Mail: ${mail()}` : "",
   VERSION: safe(built), KARTE_JS: short(entry), KARTE_CSS: styled("karte"), TEXT_CSS: styled("text"), EINGANG_JS: short(Object.keys(inbox)[0]), EINGANG_CSS: styled("eingang"),
 };
-const url = who.adresse?.replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
+// A preview must not say that it is the public page.
+const preview = ["--vorschau", "--ausblick"].some((a) => process.argv.includes(a)), url = preview ? "" : (who.adresse || example.adresse).replace(/\/+$/, ""), picture = join(here, "bilder/vorschau.jpg");
 fill.TEILEN = [
   `<meta property="og:title" content="Oelde erkunden">`, `<meta property="og:description" content="Oelde als 3D-Karte, von oben und zu Fuß.">`, `<meta property="og:type" content="website">`, `<meta property="og:locale" content="de_DE">`,
   ...(url ? [`<meta property="og:url" content="${safe(url)}/">`, `<meta property="og:image" content="${safe(url)}/teilen.jpg">`, `<meta name="twitter:card" content="summary_large_image">`, `<link rel="canonical" href="${safe(url)}/">`] : []),
@@ -342,8 +344,9 @@ if (all.length > 1000) console.log(`${all.length} files are too many to drop as 
 if (size > 25 * 1048576) fail(`${largest} has ${mb(size)} MiB. Cloudflare Pages takes 25.`);
 console.log(`${all.length} files, ${mb(all.reduce((n, [, s]) => n + s, 0))} MiB. The largest is ${largest} with ${mb(size)} MiB.`);
 if (draft) { console.log(`Still missing in betreiber.json: ${missing.join("; ")}`); if (final) fail("The public page needs these details."); }
+console.log(preview ? "A preview: it names no address, and shared links show no picture." : `For the public page at ${url}. A preview needs --vorschau.`);
 if (process.argv.includes("--ordner")) process.exit();
-const zip = join(made, draft ? "oelde-seite-entwurf.zip" : "oelde-seite.zip");
+const zip = join(made, `oelde-seite${draft ? "-entwurf" : preview ? "-vorschau" : ""}.zip`);
 rmSync(zip, { force: true });
 execFileSync("zip", ["-q", "-r", "-X", zip, "."], { cwd: out });
 console.log(`${built}\n${out}\n${zip} (${mb(statSync(zip).size)} MiB)`);
