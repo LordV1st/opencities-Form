@@ -1,7 +1,7 @@
 import { aheadOf, type View } from "./ahead.ts";
+import { fewerPixels as pixelsOf } from "./fewer-pixels.ts";
 import { effectsOf, type Weather } from "./air.ts";
 import { meaning, tapsOf } from "./gesture.ts";
-import { motionResolution } from "./motion-resolution.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
 import * as THREE from "three";
 import { buildCity, type SceneData } from "./build.ts";
@@ -74,6 +74,8 @@ export type Options = {
   gentle?: boolean;
   /** Works out how much of the sky each spot between houses and trees sees, and lets sunny ground and walls throw light back. Only for places with ground heights and without neighboring maps, which wouldn't have it. See "Light between the houses" in BUILDING.md. */
   skylight?: boolean;
+  /** Draws fewer pixels while the view moves, on a computer that is too slow for all of them, and every pixel again once it stands still. Phones and people who prefer less motion always get all of them. See "Fewer pixels while the view moves" in BUILDING.md. */
+  fewerPixels?: boolean;
   /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
   preloaded?: boolean;
   /** What screen readers call the map. */
@@ -254,7 +256,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, fewerPixels, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -987,23 +989,25 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** How many pixels are drawn for one of the page's. */
   const dense = () => sharp || renderer.getPixelRatio();
   const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
-  /** PROBE: "off" draws every pixel, "pr7" draws fewer while the camera moves, and a number always draws that many for one of the page's. */
-  let motion: "off" | "pr7" | number = "off", moving = motionResolution();
-  const pixels = (now: number) => {
-    if (worn || sharp) return;
-    const full = Math.min(devicePixelRatio, 2), ratio = motion === "off" ? full : motion === "pr7" ? moving(camera, now, full) : Math.min(full, motion);
-    if (ratio !== renderer.getPixelRatio()) { renderer.setDrawingBufferSize(width, height, ratio); measure(); }
-  };
   const lens = () => {
     camera.fov = inside() && !(outlook && "id" in outlook) ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (inside()) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
+  };
+  /** Says how many pixels to draw while the view moves, or null to draw them all. */
+  let easing = fewerPixels && !still && !onPhone() ? pixelsOf() : null;
+  const allPixels = () => Math.min(devicePixelRatio, 2);
+  /** Another number of pixels empties the canvas, so a picture has to follow right away. */
+  const drawWith = (ratio: number) => {
+    if (ratio === renderer.getPixelRatio()) return false;
+    renderer.setDrawingBufferSize(width, height, ratio);
+    measure();
+    return true;
   };
   const resize = () => {
     if (worn) return;
     width = Math.max(1, box.clientWidth);
     height = Math.max(1, box.clientHeight);
-    const ratio = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(ratio);
+    renderer.setPixelRatio(allPixels());
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     if (place.bounds) widest = longest * Math.min(1.8, Math.max(1.4, 0.95 / camera.aspect));
@@ -1259,10 +1263,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     else if (outlook) peer(outlook, still ? 1 : steady(dt));
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air) * city.sight(); city.follow(camera.position, look, cam.distance); }
     if (shaft && !shaft.step(elapsed, dt, flow, camera.position, width, height)) { shaft.dispose(); shaft = digging = null; }
+    // A photo brings its own number of pixels, and the room below the ground eases itself.
+    if (easing && !sharp && !worn) drawWith(shaft?.within ? allPixels() : easing(camera, inside() ? 10 : cam.distance, now, allPixels()));
     // The room below the ground is drawn instead of the city, which waits meanwhile.
     if (shaft?.within) { picture(); hideTags(); return again(); }
     shaft?.camera(camera, look, width, height);
-    pixels(now);
     updateDemand();
     checkLanding();
     if (changedSquares) {
@@ -2219,6 +2224,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
     /** Turns the light between the houses on or off, to compare. With `now` the next picture has all of it. */
     deepen(on: boolean, now?: boolean) { city.deepen(on, now); wake(); },
+    /** Turns fewer pixels while the view moves on or off, to compare both. */
+    fewerPixels(on: boolean) { easing = on ? pixelsOf() : null; if (!worn && !resting && opened && drawWith(allPixels())) present(); wake(); },
     /** How far that light is, or null in a city without it. */
     depth: () => city.depth(),
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
@@ -2809,7 +2816,6 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }, next.map(({ id, name, center }) => { const [x, y] = flat(center); return { id, name, x: x / 2, y: -y / 2 }; }));
     },
     /** Pause hidden maps. Keep the other side of this crossing for a return trip. */
-    motion(mode: "off" | "pr7" | number) { motion = mode; moving = motionResolution(); wake(); },
     rest(on: boolean, keep?: string) {
       if (resting === on) return;
       resting = on;
@@ -2817,6 +2823,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         next?.park(keep);
         cancelAnimationFrame(frame); frame = 0;
         shaft?.rest();
+        // The last picture stays for a while, so it gets all its pixels.
+        if (easing && opened && !worn && !gone() && drawWith(allPixels())) present();
       } else if (person && !gone()) {
         // Paint the transferred camera before the layer is revealed. No time
         // elapsed in this map while it was parked at its starting position.
