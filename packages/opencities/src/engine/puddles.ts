@@ -3,8 +3,8 @@ import type { Solid } from "./pick.ts";
 
 // Puddles and damp streets in the rain, after explore/puddles.ts of the original, pull request 396.
 
-/** How far the picture of rooftops reaches from its middle, in meters, and how many cells it has across. */
-const REACH = 192, ACROSS = 128, CELL = (2 * REACH) / ACROSS, NOTHING = -500, LAMPS = 10;
+/** How far the picture of rooftops reaches from its middle, in meters, and how many cells it has across. Then how many lamps shine in puddles, and from how far. */
+const REACH = 192, ACROSS = 128, CELL = (2 * REACH) / ACROSS, NOTHING = -500, LAMPS = 10, SHINES = 90;
 
 /** Where a lamp hangs in the scene, in meters, and whatever else is known about it. */
 type Lamp = readonly [x: number, y: number, z: number, ...rest: number[]];
@@ -43,7 +43,7 @@ export function puddlesOf() {
       where.set(x, z);
       rooftops(solids(), x, z).forEach((h, i) => { data[i] = THREE.DataUtils.toHalfFloat(h); });
       roofs.needsUpdate = true;
-      const away = (l: Lamp) => Math.hypot(l[0] - x, l[2] - z), close = all.filter((l) => away(l) < 90).sort((a, b) => away(a) - away(b)).slice(0, LAMPS);
+      const away = (l: Lamp) => Math.hypot(l[0] - x, l[2] - z), close = all.filter((l) => away(l) < SHINES).sort((a, b) => away(a) - away(b)).slice(0, LAMPS);
       count.value = close.length;
       close.forEach(([lx, ly, lz], i) => near[i].set(lx, ly, lz));
     },
@@ -121,7 +121,8 @@ export const puddleShader = /* glsl */ `
     vec3 seen = heaven(r);
     if (stands > 0.01) seen = mix(seen, housesIn(at, seen, way, climb), stands);
     c = mix(c, seen, shine);
-    if (uNight > 0.05) c += uNight * lampsIn(at, way, climb, stands) * mix(0.45 * damp, 1.0, stands) * (0.12 + 0.88 * much);
+    // Farther away than the lamps it knows, none can lie behind a spot.
+    if (uNight > 0.05 && d < ${SHINES.toFixed(1)}) c += uNight * lampsIn(at, way, climb, stands) * mix(0.45 * damp, 1.0, stands) * (0.12 + 0.88 * much);
     return c;
   }
   #endif

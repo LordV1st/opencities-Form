@@ -789,8 +789,9 @@ export const terrainFragment = /* glsl */ `
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
     c = onGround(c, vPos, unblocked(vPos, n), uStorm, lamplight(vPos) * dry);
     #ifdef SHARP_GROUND
-    // Farther off only the map's own streets are known to be paved. They shine less and less, so that no edge shows where the wet ground ends.
-    c = rained(c, vPos, n, mix((1.0 - smoothstep(0.015, 0.05, distance(plain.rgb, uRoadColor))) * (1.0 - smoothstep(120.0, 400.0, vDist)), floorWet, floorHere.x) * dry, floorHere.x, vDist);
+    // Farther off nobody knows what is paved, so whatever is gray in the photo gets wet there. It fades out, so that no edge shows.
+    float gray = 1.0 - smoothstep(0.08, 0.2, 1.0 - min(real.r, min(real.g, real.b)) / max(max(real.r, max(real.g, real.b)), 0.01));
+    c = rained(c, vPos, n, mix(gray * (1.0 - smoothstep(120.0, 400.0, vDist)), floorWet, floorHere.x) * dry, floorHere.x, vDist);
     #endif
     c = mix(mirrored(c, vPos, vDist), c, dry);
     #if !defined(COUNTRY) && !defined(LAMPS)
