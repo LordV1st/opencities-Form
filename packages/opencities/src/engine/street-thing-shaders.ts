@@ -35,7 +35,15 @@ const mat = /* glsl */ `
   float bars(float at, float apart, float wide) { float soft = max(fwidth(at), 0.0004), off = abs(fract(at / apart) - 0.5) * apart; return min(1.0, wide / soft) * (1.0 - smoothstep(max(wide, soft) * 0.5, max(wide, soft) * 0.5 + soft, off)); }
   // A pattern of 16 steps without clumps, so the veil doesn't look like dust.
   float evenly(vec2 at) { vec2 a = mod(floor(at), 2.0), b = mod(floor(at / 2.0), 2.0); return (4.0 * (2.0 * abs(a.x - a.y) + a.y) + 2.0 * abs(b.x - b.y) + b.y + 0.5) / 16.0; }
-  float matAt(vec2 uv, vec4 own) { vec2 at = uv * own.yz; float up = bars(at.x, 0.05, 0.006), level = bars(at.y, 0.2, 0.012); return max(max(up, level), 0.17 * smoothstep(0.008, 0.03, fwidth(at.x))) * (1.0 - smoothstep(0.03, 0.09, fwidth(at.x))); }`;
+  float matAt(vec2 uv, vec4 own) {
+    vec2 at = uv * own.yz;
+    #ifdef STRANDS
+      // Four level wires, the highest one just under the tip of the stakes.
+      return bars(at.y - 0.1, own.z * 0.25, 0.007) * (1.0 - smoothstep(0.03, 0.12, fwidth(at.y)));
+    #else
+      float up = bars(at.x, 0.05, 0.006), level = bars(at.y, 0.2, 0.012); return max(max(up, level), 0.17 * smoothstep(0.008, 0.03, fwidth(at.x))) * (1.0 - smoothstep(0.03, 0.09, fwidth(at.x)));
+    #endif
+  }`;
 export const thingFragment = /* glsl */ `
   uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar, uEnd;
   varying vec3 vColor, vOut, vAt, vWorld; varying vec2 vUv; varying float vPart, vDist; varying vec4 vOwn;
@@ -51,6 +59,15 @@ export const thingFragment = /* glsl */ `
     bool front = dot(n, toEye) > 0.0;
     if (!front) n = -n;
     vec3 light = uShade * 0.8 + uBeam * 0.4 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
+    #ifdef STONES
+      // Rough stones in level courses, each with a tone of its own. From farther away they blend into one color.
+      if (abs(n.y) < 0.5) {
+        vec2 at = vec2(dot(vWorld.xz, normalize(vec2(-n.z, n.x))), vWorld.y); at += sin(at.yx * vec2(5.3, 3.1)) * vec2(0.03, 0.02); float high = 0.115, row = mod(floor(at.y / high), 289.0), own = fract(sin(row * 12.9898) * 43758.5453), wide = 0.2 + 0.34 * own;
+        vec2 cell = vec2(at.x / wide + own * 7.0, at.y / high), off = (0.5 - abs(fract(cell) - 0.5)) * vec2(wide, high);
+        float soft = fwidth(at.x) + fwidth(at.y), tone = fract(sin(dot(vec2(mod(floor(cell.x), 289.0), row), vec2(12.9898, 78.233))) * 43758.5453), joint = 1.0 - smoothstep(0.004, 0.014 + soft, min(off.x, off.y));
+        c *= mix(vec3(1.0), mix(vec3(0.80, 0.82, 0.86), vec3(1.16, 1.15, 1.12), tone) * (1.0 - 0.24 * joint), 1.0 - smoothstep(0.04, 0.14, soft));
+      }
+    #endif
     #ifdef SIGN
       vec4 t = faceAt(vOwn.x, vUv);
       if (!front && vOwn.y > -0.5) t = faceAt(vOwn.y, vec2(1.0 - vUv.x, vUv.y));
@@ -72,18 +89,17 @@ export const thingFragment = /* glsl */ `
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;
 
-/** Lays a spot of a thing on the ground along the sunlight. The ground is level around such a small one, `low` above the map's zero. */
+/** Lays a spot of a thing on the ground along the sunlight. The ground is level around such a small one, `low` above the map's zero. `show` draws a spot that is on the ground already. */
 export const laid = /* glsl */ `
   uniform vec3 uSun; varying float vDist;
-  void lay(vec3 p, float low) {
-    p -= uSun * (max(0.0, p.y - low) / max(0.12, uSun.y));
-    p.y = low + 0.04;
+  void show(vec3 p) {
     vec4 mv = viewMatrix * vec4(p, 1.0);
     vDist = length(mv.xyz); gl_Position = projectionMatrix * mv;
     // Drawn as if a little nearer, so that bumps in the ground don't cover it.
     vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.12, 0.7 / max(1.0, vDist))), 1.0);
     if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
-  }`;
+  }
+  void lay(vec3 p, float low) { p -= uSun * (max(0.0, p.y - low) / max(0.12, uSun.y)); show(vec3(p.x, low + 0.04, p.z)); }`;
 /** The color of such a shadow, the same for everything beside a street, because they share one stencil. */
 export const shaded = /* glsl */ `
   uniform float uStorm, uDark, uEnd; uniform vec3 uGround; varying float vDist;
@@ -91,15 +107,17 @@ export const shaded = /* glsl */ `
 export const thingShadowVertex = /* glsl */ `
   ${spot} ${laid}
   varying vec2 vUv; varying vec4 vOwn;
-  #ifdef SIGN
-    attribute float aFoot;
-  #endif
+  attribute vec4 aFoot; // how high the ground is there, and for a panel how much it climbs in each meter: along it, and aside of it on both of its sides
   void main() {
     vec3 foot, p = placed(foot); vUv = uv; vOwn = aOwn;
-    #ifdef SIGN
-      foot.y = aFoot;
+    #ifdef PANEL
+      // A wall on a bank throws its shadow down the bank. On level ground it would hang in the air there.
+      vec2 way = normalize(instanceMatrix[0].xz), aside = vec2(-way.y, way.x), climb = way * aFoot.y + aside * (dot(uSun.xz, aside) < 0.0 ? aFoot.z : aFoot.w);
+      p -= uSun * (max(0.0, p.y - aFoot.x - dot(climb, p.xz - foot.xz)) / max(0.12, uSun.y - dot(climb, uSun.xz)));
+      show(vec3(p.x, aFoot.x + dot(climb, p.xz - foot.xz) + 0.04, p.z));
+    #else
+      lay(p, aFoot.x);
     #endif
-    lay(p, foot.y);
   }`;
 export const thingShadowFragment = /* glsl */ `
   ${shaded}

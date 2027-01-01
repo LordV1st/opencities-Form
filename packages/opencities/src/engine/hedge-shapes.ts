@@ -13,14 +13,17 @@ type Row = [aside: number, high: number, out: number, up: number];
 const { PI, abs, ceil, cos, floor, hypot, max, min, sin, sqrt } = Math;
 const length = (x: number, y: number, z: number) => sqrt(x * x + y * y + z * z);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => t * t * (3 - 2 * t);
-const speck = (x: number, y: number, z: number) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - floor(s); };
+/** A number between 0 and 1 for three whole ones, the same every time. A sine would take twice as long, and every corner of a hedge asks 16 times. */
+const speck = (x: number, y: number, z: number) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 /** Soft bumps between -1 and 1 that depend only on the spot, so that two hedges that meet fit together. */
 export function bumps(x: number, y: number, z: number) {
   const [i, j, k] = [x, y, z].map(floor), [u, v, w] = [smooth(x - i), smooth(y - j), smooth(z - k)], at = (a: number, b: number, c: number) => speck(i + a, j + b, k + c);
   return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), u), mix(at(0, 1, 0), at(1, 1, 0), u), v), mix(mix(at(0, 0, 1), at(1, 0, 1), u), mix(at(0, 1, 1), at(1, 1, 1), u), v), w) * 2 - 1;
 }
-/** How far the leaves at a spot lie outside the plain shape. `along` is how far along the hedge it is. */
-const swell = (kind: HedgeKind, [x, y, z]: Vec, along: number) => kind.rough * (0.65 * bumps(x * 1.7, y * 1.7, z * 1.7) + 0.35 * bumps(x * 4.1 + 9, y * 4.1, z * 4.1)) - kind.fold * (1 - abs(sin((PI * along) / kind.plant + 0.8 * bumps(along * 0.4, 3, 7)))) ** 2;
+/** How deep the fold between two plants is there. `along` is how far along the hedge it is. */
+const foldAt = (kind: HedgeKind, along: number) => kind.fold * (1 - abs(sin((PI * along) / kind.plant + 0.8 * bumps(along * 0.4, 3, 7)))) ** 2;
+/** How far the leaves at a spot lie outside the plain shape. */
+const swell = (kind: HedgeKind, [x, y, z]: Vec, fold: number) => kind.rough * (0.65 * bumps(x * 1.7, y * 1.7, z * 1.7) + 0.35 * bumps(x * 4.1 + 9, y * 4.1, z * 4.1)) - fold;
 
 /** Half of a hedge's cross section, from its foot up to the middle of its top, as [how far out, how high, out, up]. It gets a little narrower toward its top, and its shoulder is round. */
 function sectionOf(wide: number, tall: number) {
@@ -31,9 +34,11 @@ function sectionOf(wide: number, tall: number) {
   if (top - r > 0.12) rows.push([0, tall, 0, 1]);
   return rows;
 }
+/** How long one piece of the skin of loose shrubs is in meters. Tall thickets beside fields run on for kilometers, and nobody misses the small bumps on them. */
+const fineOf = (tall: number) => max(0.42, tall * 0.22);
 /** The same for loose shrubs, whose top is as round as a mound. */
 function moundOf(wide: number, tall: number) {
-  const half = wide / 2, n = max(3, ceil((half + tall) / 0.42)), rows: Row[] = [[half, -0.25, 1, 0]];
+  const half = wide / 2, n = max(3, ceil((half + tall) / fineOf(tall))), rows: Row[] = [[half, -0.25, 1, 0]];
   for (let i = 0; i < n; i++) { const a = (PI / 2) * (i / n); rows.push([half * cos(a) ** 0.8, tall * sin(a) ** 0.8, cos(a), sin(a)]); }
   return [...rows, [0, tall, 0, 1] as Row];
 }
@@ -43,27 +48,28 @@ export function hedgeShell({ line: given, wide, tall, loose = false }: Hedge, ki
   // A spot that comes twice in a row has no way from one to the other.
   const line = given.filter(([x, z], i) => !i || x !== given[i - 1][0] || z !== given[i - 1][1]);
   if (line.length < 2) return into;
-  const half = (loose ? moundOf : sectionOf)(wide, tall), flat = half.at(-1)![0] === 0, rows = [...half, ...half.slice(0, flat ? -1 : undefined).reverse().map(([o, h, n, u]): Row => [-o, h, -n, u])], step = kind.fold > 0.03 ? kind.plant / 3 : 0.42;
+  const half = (loose ? moundOf : sectionOf)(wide, tall), flat = half.at(-1)![0] === 0, rows = [...half, ...half.slice(0, flat ? -1 : undefined).reverse().map(([o, h, n, u]): Row => [-o, h, -n, u])], step = kind.fold > 0.03 ? kind.plant / 3 : loose ? fineOf(tall) : 0.42;
   // Where the hedge is cut across, with the way to its right side there. On a corner the cut is slanted, and longer. Where the line turns right back, it is cut straight.
-  const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b); return { x: (x - a) / l, z: (z - b) / l, l }; });
+  const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number; fold: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b); return { x: (x - a) / l, z: (z - b) / l, l }; });
   let along = 0;
   ways.forEach((w, i) => {
     const n = max(1, ceil(w.l / step)), [a, b] = line[i], after = ways[i + 1];
     for (let k = i ? 1 : 0; k <= n; k++) {
       const t = (w.l * k) / n, turn = k === n && after && w.x * after.x + w.z * after.z > -0.999 ? after : w, sx = w.x + turn.x, sz = w.z + turn.z, l = hypot(sx, sz) || 1, wider = min(2, 1 / max(0.35, (w.x * sx + w.z * sz) / l));
-      cuts.push({ x: a + w.x * t, z: b + w.z * t, rx: (-sz / l) * wider, rz: (sx / l) * wider, along: along + t, slim: 1 });
+      cuts.push({ x: a + w.x * t, z: b + w.z * t, rx: (-sz / l) * wider, rz: (sx / l) * wider, along: along + t, slim: 1, fold: 0 });
     }
     along += w.l;
   });
   // Both ends are a little round too.
   const round = min(0.12, wide * 0.3, along / 4), [first, last] = [cuts[0], cuts.at(-1)!], [w0, w1] = [ways[0], ways.at(-1)!], slim = 1 - round / wide;
   cuts.splice(1, 0, { ...first, x: first.x + w0.x * round, z: first.z + w0.z * round, along: round }); cuts.splice(-1, 0, { ...last, x: last.x - w1.x * round, z: last.z - w1.z * round, along: along - round }); first.slim = last.slim = slim;
+  for (const c of cuts) c.fold = foldAt(kind, c.along);
   // Loose shrubs get lower and narrower over the last of them.
-  if (loose) for (const c of cuts) { const t = min(1, min(c.along, along - c.along) / (wide / 2)); c.slim = max(0.12, sqrt(t * (2 - t))); }
+  if (loose) for (const c of cuts) { const t = max(0, min(1, min(c.along, along - c.along) / (wide / 2))); c.slim = max(0.12, sqrt(t * (2 - t))); }
   const put = (spot: Vec, out: Vec, u: number, v: number, foot: number) => { into.spots.push(...spot); into.outs.push(...out); into.uvs.push(u, v); into.feet.push(foot); return into.feet.length - 1; };
   const spotOf = (c: (typeof cuts)[number], [o, h, n, u]: Row, low: number): [Vec, Vec] => {
     // Loose shrubs are wider and taller here and there, and end almost on the ground.
-    const at = o * c.slim * (loose ? 1 + 0.3 * bumps(c.along * 0.6, 4, n * 2) : 1), high = h <= 0 ? h : h * (1 - (1 - c.slim) * (loose ? 0.95 : 0.35)) * (loose ? 1 + 0.45 * bumps(c.x * 0.7 + o * 0.5, 8, c.z * 0.7 - o * 0.5) : 1), l = hypot(c.rx, c.rz), out: Vec = [(c.rx / l) * n, u, (c.rz / l) * n], p: Vec = [c.x + c.rx * at, low + high, c.z + c.rz * at], far = h < 0 ? 0 : swell(kind, p, c.along);
+    const at = o * c.slim * (loose ? 1 + 0.3 * bumps(c.along * 0.6, 4, n * 2) : 1), high = h <= 0 ? h : h * (1 - (1 - c.slim) * (loose ? 0.95 : 0.35)) * (loose ? 1 + 0.45 * bumps(c.x * 0.7 + o * 0.5, 8, c.z * 0.7 - o * 0.5) : 1), l = hypot(c.rx, c.rz), out: Vec = [(c.rx / l) * n, u, (c.rz / l) * n], p: Vec = [c.x + c.rx * at, low + high, c.z + c.rz * at], far = h < 0 ? 0 : swell(kind, p, c.fold);
     return [[p[0] + out[0] * far, p[1] + out[1] * far, p[2] + out[2] * far], out];
   };
   // A clipped hedge is level across. Wide shrubs on a bank follow it to both sides.
