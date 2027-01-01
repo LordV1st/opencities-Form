@@ -16,6 +16,9 @@ export function flightOf(line: [x: number, z: number][], wide: number, ground: G
   const long = at[at.length - 1], n = Math.max(1, Math.ceil(long / EVERY)), spot = (s: number): [x: number, z: number] => { let i = 1; while (i < line.length - 1 && at[i] < s) i++; const t = Math.min(1, (s - at[i - 1]) / (at[i] - at[i - 1] || 1)); return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t]; };
   // Beside a slope, one end of a step lies deeper in the ground than the other, so the higher one counts.
   const heights = Array.from({ length: n + 1 }, (_, i) => { const s = (long * i) / n, [x, z] = spot(s), [ax, az] = spot(Math.max(0, s - 0.1)), [bx, bz] = spot(Math.min(long, s + 0.1)), l = Math.hypot(bx - ax, bz - az) || 1, [rx, rz] = [((bz - az) / l) * wide * 0.5, ((ax - bx) / l) * wide * 0.5]; return Math.max(ground(x - rx, z - rz), ground(x, z), ground(x + rx, z + rz)); });
+  // Over a bank or through a hollow, each side is a flight of its own, or one of them would hang in the air.
+  const [low, high] = [Math.min(heights[0], heights[n]), Math.max(heights[0], heights[n])], turn = heights.findIndex((h) => (h === Math.max(...heights) && h - high >= CLIMB) || (h === Math.min(...heights) && low - h >= CLIMB));
+  if (turn > 0) { const s = (long * turn) / n, k = at.findIndex((a) => a >= s), mid = spot(s); return [...flightOf([...line.slice(0, k), mid], wide, ground), ...flightOf([mid, ...line.slice(at[k] > s ? k : k + 1)], wide, ground)]; }
   if (heights[0] - heights[n] >= CLIMB) return flightOf([...line].reverse(), wide, ground);
   // Steps never go down again on their way up, so a dip in the ground is filled.
   for (let i = 1; i <= n; i++) heights[i] = Math.max(heights[i], heights[i - 1]);

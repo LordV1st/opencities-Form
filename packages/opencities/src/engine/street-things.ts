@@ -173,9 +173,9 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
     if (aside > far) return;
     const wide = long / panels, half = Math.sqrt(far * far - aside * aside), from = Math.max(0, Math.floor((along - half) / wide)), to = Math.min(panels, Math.ceil((along + half) / wide));
     if (from >= to) return;
-    const turn = -Math.atan2(dz, dx), lows = (f.lows ??= new Float32Array(panels * 2 + 1).fill(NaN)), panel = meshOf.get(f.shape)!, post = f.post && meshOf.get(f.post)!, size = [wide, tall] as const, mine = [1, wide, tall, 0], posts = [tall, 0, 0, 0];
+    const turn = -Math.atan2(dz, dx), lows = (f.lows ??= new Float32Array(panels * 2 + 1).fill(NaN)), panel = meshOf.get(f.shape)!, post = f.post && meshOf.get(f.post)!, size = [wide, tall] as const, mine = [1, wide, tall, 0], posts = [tall, 0, 0, 0], short = [1, Math.min(1, tall)] as const;
     const on = (k: number) => [ax + (dx * k) / panels / 2, az + (dz * k) / panels / 2] as const, lowAt = (k: number) => { if (Number.isNaN(lows[k])) lows[k] = ground(...on(k)); return lows[k]; };
-    const upright = (k: number) => { if (!post) return; const [px, pz] = on(k), low = lowAt(k); put(post, px, low, pz, low, turn, posts); };
+    const upright = (k: number) => { if (!post) return; const [px, pz] = on(k), low = lowAt(k); put(post, px, low, pz, low, turn, posts, short); };
     if (f.first && !from) upright(0);
     for (let k = from * 2; k < to * 2; k += 2) { const [px, pz] = on(k + 1), a = lowAt(k), b = lowAt(k + 2); put(panel, px, (a + b) / 2, pz, lowAt(k + 1), turn, mine, size, b - a); upright(k + 2); }
   };

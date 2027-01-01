@@ -20,6 +20,8 @@ const spotsOf = (t) => t.line.map((p) => metersFrom(CENTER)(p).map(Math.round));
 test("every kind of line can be drawn", () => {
   for (const [name, { list, kind }] of Object.entries(LOOKS)) assert.ok(list === "steps" || Object.hasOwn(list === "fences" ? FENCES : HEDGES, kind), name);
   assert.deepEqual([{ highway: "steps" }, { highway: "steps", tunnel: "yes" }, { barrier: "guard_rail" }, { barrier: "fence", sport: "equestrian" }].map((tags) => kindOf({ id: 1, tags }, false)), ["steps", null, "guard", "paddock"]);
+  const fence = (more, open = false) => kindOf({ id: 1, tags: { barrier: "fence", ...more } }, open);
+  assert.deepEqual([fence({ fence_type: "chain_link", material: "metal" }), fence({ fence_type: "barbed_wire", material: "metal" }), fence({ fence_type: "wood" }), fence({ material: "wood" }, true), fence({ fence_type: "railing" }), fence({ landuse: "meadow" }), fence({})], ["fence", "pasture", "boards", "paddock", "railing", "pasture", "fence"]);
 });
 test("lines keep their spots when they are packed", () => {
   const spots = [[51.825601, 8.1443], [51.8257, 8.144123], [51.82, 8.15]];
@@ -39,6 +41,12 @@ test("a flight of steps is drawn whole or not at all", () => {
   const house = { ...bare.scene, buildings: [["w9", 20, -20, -20, 20, -20, 20, 20, -20, 20]] }, steps = line("w2", "steps", 0, [-20, 0], [-5, 0]);
   assert.equal(mappedOn(file(steps), { ...bare, scene: house }).steps.length, 0);
   assert.equal(mappedOn(file(steps), bare).steps.length, 1);
+  assert.equal(mappedOn(file(line("w2", "steps", 0, [-30, 0], [30, 0])), { ...bare, scene: house }).steps.length, 0, "both ends are free, and a house is in between");
+  assert.equal(mappedOn(file(steps), { ...bare, extras: [{ steps: [{ line: [earth(-20, 1), earth(-5, 1)], wide: 4 }] }] }).steps.length, 0, "somebody measured it");
+});
+test("an outline that clears old things takes the lines in it away too", () => {
+  const made = mappedOn(file(line("w1", "fence", 0, [-40, 0], [40, 0])), { ...bare, extras: [{ clear: { things: [[earth(-10, -5), earth(10, -5), earth(10, 5), earth(-10, 5)]] } }] }).fences.map(spotsOf);
+  assert.deepEqual(made.map((l) => l.map(([x]) => x)), [[-40, -10], [10, 40]]);
 });
 test("mapped lines join those that were added by hand", () => {
   const made = thingsWith({ signs: [] }, [mappedOn(file(line("w1", "pasture", 0, [0, 0], [10, 0]), line("w2", "steps", 0, [0, 5], [9, 5]), line("w3", "thicket", 0, [0, 20], [90, 20])), bare)], CENTER);
@@ -66,6 +74,10 @@ test("steps climb with the ground, end on top of it, and no ground shows through
   assert.ok(up.every((t, i) => !i || (t.top > up[i - 1].top && t.x > up[i - 1].x)));
   for (const t of up) for (const a of [-0.45, 0, 0.45]) for (const b of [-0.5, 0.5]) assert.ok(t.top > ground(t.x + t.deep * a, t.z + t.wide * b) - 0.03, JSON.stringify(t));
   assert.deepEqual(down.map((t) => t.top.toFixed(3)).sort(), up.map((t) => t.top.toFixed(3)).sort(), "the same from its other end");
+  const over = (x) => (x < 6 ? x / 2 : 3 - (x - 6) * 0.43), both = flightOf([[0, 0], [12, 0]], 2, over);
+  for (const t of both) assert.ok(t.top - over(t.x) < 0.5, `over a bank: ${JSON.stringify(t)}`);
+  assert.ok(both.length > 30);
+  assert.ok(flightOf([[0, 0], [4, 0], [12, 0]], 2, (x) => -over(x)).every((t) => t.top + over(t.x) < 0.5), "through a hollow");
   assert.deepEqual(flightOf([[0, 0], [10, 0]], 2, () => 4), [], "flat ground has no steps");
 });
 test("people can't walk through a fence, also far from its ends, and get over a low one with a jump", () => {

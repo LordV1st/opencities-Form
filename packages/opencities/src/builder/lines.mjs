@@ -18,6 +18,7 @@ export const LOOKS = {
   pasture: { list: "fences", kind: "strands", tall: 1.2 },
   fence: { list: "fences", kind: "wires", tall: 1.6 },
   paddock: { list: "fences", kind: "rails", tall: 1.3 },
+  boards: { list: "fences", kind: "boards", tall: 1.6 },
   railing: { list: "fences", kind: "bars", tall: 1.1 },
   guard: { list: "fences", kind: "guard", tall: 0.75 },
   noise: { list: "fences", kind: "noise", tall: 3 },
@@ -55,7 +56,8 @@ export function kindOf({ id, tags: t }, open) {
   if (t.barrier === "wall" || t.barrier === "retaining_wall") return /noise/.test(made) ? "noise" : /brick/.test(made) ? "brick" : /stone/.test(made) ? "stone" : /concrete|flood/.test(made) || t.barrier === "retaining_wall" ? "concrete" : "plaster";
   if (t.barrier !== "fence") return null;
   if (t.sport === "equestrian") return "paddock";
-  return /railing|metal|bars/.test(made) ? "railing" : /chain|mesh/.test(made) ? "fence" : /wire|electric/.test(made) || /^(meadow|farmland|animal_keeping|orchard)$/.test(t.landuse ?? "") || (open && !t.landuse && !t.power && !t.man_made) ? "pasture" : "fence";
+  // The type says more than the material: wire is made of metal too.
+  return /chain|mesh/.test(made) ? "fence" : /wood|rail\b/.test(made) && open ? "paddock" : /wood/.test(made) ? "boards" : /wire|electric/.test(made) ? "pasture" : /railing|metal|bars/.test(made) ? "railing" : /^(meadow|farmland|animal_keeping|orchard)$/.test(t.landuse ?? "") || (open && !t.landuse && !t.power && !t.man_made) ? "pasture" : "fence";
 }
 /** How tall the map says it is, or nothing. A retaining wall counts from the foot of its slope. */
 const tallOf = (t) => { const h = Number.parseFloat(t.height); return t.barrier === "retaining_wall" ? RETAINS : h >= 0.3 && h <= 6 ? h : 0; };
@@ -69,13 +71,15 @@ export function roomIn({ scene, paving, extras, center }) {
   const to = metersFrom(center), homes = gridOf(homesIn(scene), boxOf), grow = ([w, s, e, n], by) => [w - by, s - by, e + by, n + by];
   const faces = gridOf((scene.models ?? []).flatMap((m) => { const spots = cornersOf(m).map(([x, , y]) => [x / 10, y / 10]); return m.faces.flatMap(([, , ...at]) => Array.from({ length: at.length / 3 }, (_, i) => [0, 1, 2].map((k) => spots[at[i * 3 + k]]))); }), (f) => grow(boxOf(f), 1));
   const ways = gridOf((paving?.lines ?? []).flatMap(([kind, wide, ...d]) => { const line = undo(d, [10, 10]); return line.slice(1).map((p, i) => ({ motorway: KINDS[kind] === "motorway", half: wide / 20, line: [line[i], p] })); }), (w) => grow(boxOf(w.line), w.half));
-  const own = gridOf(extras.flatMap((x) => WALLS.flatMap((k) => x[k] ?? [])).map((t) => t.line.map(to)), (l) => grow(boxOf(l), SAME));
+  const linesOf = (names) => gridOf(extras.flatMap((x) => names.flatMap((k) => x[k] ?? [])).map((t) => t.line.map(to)), (l) => grow(boxOf(l), SAME)), own = linesOf(WALLS), flights = linesOf(["steps"]);
+  const cleared = extras.flatMap((x) => x.clear?.things ?? []).map((ring) => ring.map(to));
   const near = (p, line) => onLine(p, line)?.off ?? Infinity;
   return (p, kind) => {
     const { list, kind: made, wide } = LOOKS[kind], half = list === "fences" ? halfOf(made) : list === "steps" ? 0 : wide / 2;
     if ([...homes(p, half)].some((r) => inside(p, r)) || [...faces(p, half)].some((f) => away(p, f) < half + 0.3)) return false;
+    if (cleared.some((r) => inside(p, r))) return false;
     // Steps are a path themselves.
-    if (list === "steps") return true;
+    if (list === "steps") return ![...flights(p, SAME)].some((l) => near(p, l) < SAME);
     return ![...ways(p, half)].some((w) => near(p, w.line) < (kind === "guard" && w.motorway ? w.half - SHOULDER : w.half + half)) && ![...own(p, SAME)].some((l) => near(p, l) < SAME);
   };
 }
@@ -95,6 +99,8 @@ export function* freeOf(line, free) {
   }
   if (long() >= LEAST) yield run;
 }
+/** The stretches of a line that are drawn. Half a flight of steps leads nowhere, so it needs all of its line. */
+const drawnOf = (line, kind, free) => (LOOKS[kind].list !== "steps" ? [...freeOf(line, free)] : line.every((p, i) => { const [a, b] = [line[Math.max(0, i - 1)], p], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / LOOK); return Array.from({ length: n + 1 }, (_, k) => (n ? k / n : 1)).every((t) => free([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])); }) ? [line] : []);
 /** Cuts a line into pieces of at most `most` meters, which reach `into` each other on both sides. */
 export function cutOf(line, most = PIECE, into = INTO) {
   const out = [], on = ([a, b], [c, d], t) => [a + (c - a) * t, b + (d - b) * t];
@@ -112,9 +118,7 @@ export function mappedOn(file, { center, ...around }) {
   for (const [id, kind, tall, ...list] of file.lines) {
     if (file.skip?.[id]) continue;
     const { list: into, ...look } = LOOKS[kind], line = unpacked(list).map(to);
-    // Half a flight of steps leads nowhere.
-    const runs = into === "steps" ? (line.every((p) => room(p, kind)) ? [line] : []) : [...freeOf(line, (p) => room(p, kind))];
-    for (const run of runs) for (const piece of into === "hedges" ? cutOf(run) : into === "shrubs" ? cutOf(run, PIECE, look.wide / 2) : [run]) out[into].push({ ...look, ...(tall && { tall: tall / 10 }), line: piece.map(back) });
+    for (const run of drawnOf(line, kind, (p) => room(p, kind))) for (const piece of into === "hedges" ? cutOf(run) : into === "shrubs" ? cutOf(run, PIECE, look.wide / 2) : [run]) out[into].push({ ...look, ...(tall && { tall: tall / 10 }), line: piece.map(back) });
   }
   return out;
 }
@@ -132,7 +136,7 @@ export function addLines(folder, say, { extract }) {
     const spots = (w.geometry ?? []).filter(Boolean).map(xy);
     if (spots.length < 2 || w.tags.building) return [];
     const kind = kindOf(w, open(spots)), rounded = simplify(spots.map((p) => p.map((v) => v * 2)), 0.2).map((p) => p.map((v) => v / 2));
-    return kind && rounded.every(on) ? [[`w${w.id}`, kind, Math.round(tallOf(w.tags) * 10), ...packed(rounded.map(([x, y]) => [lat0 + y / METERS, lon0 + x / kx]))]] : [];
+    return kind ? drawnOf(rounded, kind, on).map((run) => [`w${w.id}`, kind, Math.round(tallOf(w.tags) * 10), ...packed(run.map(([x, y]) => [lat0 + y / METERS, lon0 + x / kx]))]) : [];
   }).sort((a, b) => Number(a[0].slice(1)) - Number(b[0].slice(1)));
   writeFileSync(file, `{\n "source": ${JSON.stringify(SOURCE)}, "license": "ODbL-1.0", "read": "${new Date().toISOString().slice(0, 10)}",\n "skip": ${JSON.stringify(skip)},\n "lines": [${lines.map((l) => JSON.stringify(l)).join(",\n  ")}]\n}\n`);
   say(`${place.name}: ${Object.keys(LOOKS).map((k) => [k, lines.filter((l) => l[1] === k).length]).filter(([, n]) => n).map(([k, n]) => `${n} of ${k}`).join(", ")}.`);

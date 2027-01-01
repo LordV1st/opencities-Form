@@ -29,7 +29,7 @@ export async function loadRide(name: RideName, paint: PaintName, url: string, re
 
 /** Each ride comes in its own file, so nobody downloads the ones they didn't choose. `url` is the coupe's model. */
 async function makeRide(name: RideName, paint: PaintName, url: string, renderer: THREE.WebGLRenderer, light: Light): Promise<Ride> {
-  if (name === "coupe") return (await import("../car.ts")).loadCar(url, renderer, light, PAINTS[paint]);
+  if (name === "coupe") return (await import("../car.ts")).loadCar(url, renderer, light, PAINTS[paint], false);
   const { rideOf } = await import("./base.ts");
   const design = name === "bike" ? (await import("./bike.ts")).bike() : name === "carpet" ? (await import("./carpet.ts")).carpet() : name === "duck" ? (await import("./duck.ts")).duck() : (await import("./tub.ts")).tub();
   return rideOf(renderer, light, design);
