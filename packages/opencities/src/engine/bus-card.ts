@@ -21,7 +21,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   /** Where the keyboard was before it came into the card. */
   let came: HTMLElement | null = null;
   card.addEventListener("focusin", (e) => { const from = e.relatedTarget; if (from instanceof HTMLElement && !card.contains(from)) came = from; });
-  let what: What | null = null, only: number | null = null, written = "", pressed = false, entering = false;
+  let what: What | null = null, /** The trip of the bus, whose key changes with every new forecast. */ id: string | undefined, only: number | null = null, written = "", pressed = false, entering = false;
   // On a phone the tap that opens the card also ends as a click, on whatever part of the card is under the finger by then.
   card.addEventListener("pointerdown", () => { pressed = true; });
   card.addEventListener("click", (e) => { if (e.detail && !pressed) { e.stopPropagation(); e.preventDefault(); } pressed = false; }, true);
@@ -64,6 +64,11 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   const display = (at: number) => clockOf(file.rolling ? secondsIn(file.timeZone, new Date(at * 1000)) : at);
   const fill = () => {
     if (!what) return;
+    if ("bus" in what) {
+      const bus = (id !== undefined && buses.keyOfId(id)) || what.bus;
+      // It is drawn again with the next step of the map.
+      if (bus !== what.bus) { what = { bus }; if (!buses.trip(bus)) return; light(); }
+    }
     const now = buses.clock(), minute = display(now), trip = "bus" in what ? buses.trip(what.bus) : null;
     const left = trip ? file.routes[trip.route].calls.filter(([, , , go]) => trip.start + go + trip.late > now) : [], same = `${buses.revision} ${JSON.stringify(what)} ${minute} ${only} ${trip?.route} ${left.length}`;
     if (same === written) return;
@@ -82,7 +87,7 @@ export function busCard(box: HTMLElement, buses: Buses, wake: () => void, gone: 
   };
   return {
     get what() { return what; },
-    open(next: What) { pressed = entering = false; what = next; only = null; written = ""; light(); fill(); wake(); },
+    open(next: What) { pressed = entering = false; what = next; id = "bus" in next ? buses.idOf(next.bus) : undefined; only = null; written = ""; light(); fill(); wake(); },
     close,
     /** Takes the keyboard into the card as soon as it is to be seen, for whoever opened it without a mouse. It says whether there is one. */
     enter() { entering = what !== null; wake(); return entering; },

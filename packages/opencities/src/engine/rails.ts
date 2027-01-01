@@ -305,7 +305,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   const applySchedule = (trips: ScheduledTrain[]) => {
     rolling = true;
     running.length = 0;
-    const available = { ...many };
+    let available = { ...many };
     if (previewTrain) {
       const selected = previewTrain.trip;
       trips = [selected, ...trips.filter(t => t !== selected && (!selected.id || t.id !== selected.id))];
@@ -327,8 +327,11 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         offset = (pass + length / 2) / speed;
       }
       if (!Number.isFinite(offset)) continue;
-      for (const car of base.cars) available[car.kind]--;
-      if (base.cars.some(car => available[car.kind] < 0)) continue;
+      // A train that doesn't fit any more leaves its cars to the next one.
+      const left = { ...available };
+      for (const car of base.cars) left[car.kind]--;
+      if (base.cars.some(car => left[car.kind] < 0)) continue;
+      available = left;
       running.push({ ...base, trip, label: name, start: previewTrain?.trip === trip ? previewTrain.start : Math.round(at - offset), time });
     }
     if (!set) { clock = real(); place(); }
@@ -372,12 +375,14 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         if (typeof trip !== "string") applySchedule(latest);
         return null;
       }
-      const start = r.start;
+      const start = r.start, own = r.trip;
       if (typeof trip === "string") {
         const { stop } = stopNear(r.way, x, z);
         if (!Number.isFinite(r.time.leaves[stop])) return null;
         clock = start + r.time.leaves[stop] - EARLY;
         set = true;
+        // A new forecast must not move the train away from whoever sits in it.
+        if (own) previewTrain = { trip: own, start };
       } else {
         const elapsed = until(clock, start, r.round);
         const front = elapsed < r.time.total ? r.time.at(elapsed) : 0;
@@ -394,7 +399,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
       return {
         preview,
         seat(ahead = 0) {
-          const current = typeof trip === "string" ? r : running.find(q => q.trip === trip || (trip.id && q.trip?.id === trip.id));
+          const current = own ? running.find(q => q.trip === own || (own.id && q.trip?.id === own.id)) : r;
           if (!current || current.way !== r.way) return null;
           const front = current.time.at(until(clock + ahead, current.start, current.round));
           if (front < long || front > end) return null;
@@ -403,7 +408,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         },
         leave() {
           if (data.timeZone) { clock = real(); set = false; }
-          if (typeof trip !== "string") { previewTrain = undefined; applySchedule(latest); }
+          if (own) { previewTrain = undefined; applySchedule(latest); }
           else place();
         },
       };

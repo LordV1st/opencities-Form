@@ -689,9 +689,10 @@ dialog.station-board{width:min(820px,calc(100vw - 20px));max-width:none;max-heig
 .station-board nav button{border-bottom:4px solid transparent;padding:4px 6px 6px}
 .station-board nav button[aria-pressed=true]{border-color:#ffdc48;color:#ffdc48}
 .station-board button:is(:hover,:focus-visible){background:#2356ae;outline-offset:-3px}
-.station-board>div,.station-board li button{display:grid;grid-template-columns:16% 19% 1fr 22%;width:100%;text-align:left;align-items:center;padding:10px var(--pad)}
-.station-board>div{color:#d2e3ff;font-size:14px;background:#041539;border-bottom:1px solid #6085c0}
-.station-board span:last-child,.station-board li button>b{text-align:right}
+.station-board{--cols:16% 19% 1fr 22%}
+.station-board .labels,.station-board li button{display:grid;grid-template-columns:var(--cols);width:100%;text-align:left;align-items:center;padding:10px var(--pad)}
+.station-board .labels{color:#d2e3ff;font-size:14px;background:#041539;border-bottom:1px solid #6085c0}
+.station-board .labels span:nth-child(4),.station-board li button>b{text-align:right}
 .station-board ol{padding:0;margin:0;list-style:none;overflow:auto;overscroll-behavior:contain}
 .station-board li{border-bottom:1px solid #5573a8;background:#082565}
 .station-board li:nth-child(even){background:#071f55}
@@ -703,15 +704,20 @@ dialog.station-board{width:min(820px,calc(100vw - 20px));max-width:none;max-heig
 .station-board .delay{color:#ffba99;font-weight:bold}
 .station-board p,.station-board footer{margin:0;padding:10px var(--pad);font-size:14px}
 .station-board footer{background:#041539;color:#c5d8ff;font-size:12px}
+.station-board .pair{padding:0 var(--pad) 12px}
+.station-board .pair>*{background:#2356ae;color:white;border-radius:10px}
+.station-board .pair>.slim{padding:0}
+.station-board .pair:has(.lead)>:not(.slim)>svg{display:none}
+.station-board .pair>:not(.slim){flex:1 1 auto;padding-inline:6px}
+.station-board .pair>:is(:hover,:focus-visible){background:#3a6cc4}
 @media(max-width:600px){
- dialog.station-board{--pad:10px;border-width:3px}
+ dialog.station-board{--pad:10px;--cols:18% 20% 1fr 22%;border-width:3px}
  .station-board h2{font-size:21px}
- .station-board header,.station-board nav{gap:5px}
+ .station-board nav{gap:5px}
  .station-board time{font-size:15px}
  .station-board nav button,.station-board p{font-size:14px}
- .station-board>div,.station-board li button{grid-template-columns:18% 20% 1fr 22%}
  .station-board li button{font-size:15px}
  .station-board li button>b{font-size:13px}
  .station-board li strong{padding-right:4px}
- .station-board small,.station-board>div{font-size:11px}
+ .station-board small,.station-board .labels{font-size:12px}
 }

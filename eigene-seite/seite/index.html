@@ -6,10 +6,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Oelde als 3D-Karte: Straßen suchen, Sehenswürdigkeiten anfliegen, durch die Stadt laufen und Busse und Züge nach Fahrplan fahren sehen. Kostenlos, ohne Anmeldung und ohne Cookies.">
 <meta name="theme-color" content="#8f2f23">
+<link rel="stylesheet" href="./{{KARTE_CSS}}">
+<script type="module" src="./{{KARTE_JS}}"></script>
 {{TEILEN}}
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./symbol.png">
-<link rel="stylesheet" href="./{{KARTE_CSS}}">
 </head>
 <body data-version="{{VERSION}}">
 <svg width="0" height="0" aria-hidden="true" class="vh"><defs>
@@ -314,10 +315,12 @@
   <p>Häuser, Farben, Gärten, Hecken und Garagen sind ausgedacht. Sie zeigen nur, wie die Regeln gebaut aussehen können. Mit den Häusern, die dort wirklich entstehen, haben sie nichts zu tun. Nur ein Architekt oder die Stadt kann sagen, ob ein bestimmtes Haus erlaubt ist.</p>
 </template>
 <template id="about-bus">
-    <p>Die lokale Vorschau nutzt den VRR-Fahrplan und verfügbare Prognosen für passende Buslinien und die Züge RE 6, RB 67 und RB 69. Die Karte schätzt Positionen zwischen Halten. Sie berechnet ICE- und IC-Durchfahrten aus den Zeiten derselben Zugnummer in Hamm und Gütersloh oder Bielefeld. Umleitungen können abweichen. Güterzüge sind simuliert. Ohne freigeschaltete Schnittstelle gilt der gekennzeichnete Beispielfahrplan vom {{FAHRPLANTAG}}. Für echte Fahrten bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a> nutzen.</p>
+    <p>Die Busse und die Züge der Linien RE 6, RB 67 und RB 69 fahren nach dem Fahrplan von heute. Wo es Echtzeitdaten gibt, kommen Verspätungen und Ausfälle dazu. Beides stammt von <a href="https://gtfs.de/de/realtime/" target="_blank" rel="noopener">gtfs.de</a> und ist etwa eine Minute alt. Steht „Fahrplan“ an einer Zeit, ist über diese Fahrt nichts Aktuelles bekannt.</p>
+    <p>Wo ein Zug oder ein Bus zwischen zwei Halten gerade ist, rechnet die Karte aus den Zeiten aus. ICE und IC halten hier nicht. Wann sie durchfahren, ist aus ihren Zeiten in Hamm und in Gütersloh oder Bielefeld geschätzt, und Umleitungen kennt die Karte nicht. Güterzüge sind erfunden. Einige Busse fehlen, weil die Karte ihren Weg nicht kennt.</p>
+    <p>Wer wirklich fahren will, nutzt bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a>.</p>
 </template>
 <template id="about-mit">
-  <p>Wer einsteigt, springt zur gewählten Abfahrt. Die Karte schätzt, wie schnell die Fahrzeuge beschleunigen und bremsen. Unter „Busse und Bahn“ steht, welcher Fahrplan gilt.</p>
+  <p>Züge und Busse fahren hier nach dem Fahrplan von heute, mit Verspätungen, wo es Echtzeitdaten gibt. Wer einsteigt, springt zur gewählten Abfahrt. Wie schnell sie unterwegs beschleunigen und bremsen, ist geschätzt.</p>
   <p>Die Autos auf der A2 gibt es nicht wirklich. Wie viele dort fahren, folgt den öffentlichen Verkehrszählungen, alles andere ist simuliert.</p>
 </template>
 <template id="about-dach">
@@ -420,6 +423,5 @@
     <p>Leistung, Zahl der Module und Beginn stehen im Marktstammdatenregister, hier mit Stand vom {{SOLARSTAND}}. Seinen Ort nennt das Register nur bei Anlagen ab 30 Kilowatt, die übrigen fehlen deshalb. Gezeigt sind Anlagen aus dem Oelder Stadtgebiet, die auf dieser Karte liegen. Wo die Module liegen, ist von Hand aus dem Luftbild vom {{LUFTBILDTAG}} abgelesen und nicht vermessen. Ist eine Anlage neuer als das Luftbild, ist ihre Lage auf dem Dach geschätzt. Farbe, Neigung, Zellen und Gestelle sind typisch für das Baujahr. Unter den Solarparks ist statt des Luftbilds Gras gezeichnet.</p>
 </template>
 <div id="toast" role="status"></div>
-<script type="module" src="./{{KARTE_JS}}"></script>
 </body>
 </html>

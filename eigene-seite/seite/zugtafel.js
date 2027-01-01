@@ -5,6 +5,9 @@ export function waiting(train, now) {
   if (now >= (train.leaves ?? train.at + 6000)) return null;
   if (now >= train.at) return train.leaves ? "Am Gleis" : "Jetzt";
   const seconds = Math.ceil((train.at - now) / 1000);
+  // Nobody counts the seconds of hours.
+  if (seconds >= 7200) return "in " + Math.round(seconds / 3600) + " Std.";
+  if (seconds >= 3600) return "in " + Math.round(seconds / 60) + " Min.";
   return "in " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") + " Min.";
 }
 
@@ -53,7 +56,7 @@ export function trainPanel(trains, info, showStation, nextBus, refresh) {
     tick();
   }
   filter.onclick = () => { throughOnly = !throughOnly; draw(); };
-  box.append(next, title, list, make("small", info.split(". ")[0] + " · Geschätzte Wartezeit bis zur Bahnsteigmitte in Oelde."));
+  box.append(next, title, list, make("small", info.source + " · Geschätzte Wartezeit bis zur Bahnsteigmitte in Oelde."));
   draw();
   // Only update the mounted panel, independently of the network and map render loop.
   const interval = setInterval(() => {

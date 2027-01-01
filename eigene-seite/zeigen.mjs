@@ -25,8 +25,9 @@ export const PASSWORD = "nur-zum-Ausprobieren";
 /** Shows a folder at a port. */
 export function serve(folder, port) {
   const rules = [], pattern = (path) => new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`);
-  // What the operator sets up at Cloudflare.
-  const env = { VRR_TEST: true, BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD };
+  // What the operator sets up at Cloudflare, and the files of the page, which the program can read too.
+  const ASSETS = { fetch: async (request) => { const f = join(folder, normalize(new URL(request.url).pathname)); return existsSync(f) ? new Response(readFileSync(f)) : new Response(null, { status: 404 }); } };
+  const env = { ASSETS, VRR_TEST: true, BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD };
   for (const line of (existsSync(join(folder, "_headers")) ? readFileSync(join(folder, "_headers"), "utf8") : "").split("\n")) {
     if (/^\S/.test(line)) rules.push([pattern(line.trim()), []]);
     else if (line.trim()) { const [, name, value] = line.match(/^\s+([^:]+):\s*(.*)$/); rules.at(-1)[1].push([name, value]); }

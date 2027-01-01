@@ -25,6 +25,9 @@ const nameOf = (line, to) => (to === "Oelde, Bahnhof" ? `${line}, eine Runde dur
 /** "Hamm(Westf)Hbf" and "HC-Clarholz, Bahnhof" are written for a computer. */
 const tidy = (to) => to.replace(/^HC-/, "").replace(/\s*\(/g, " (").replace(/\)(?=\w)/g, ") ").trim();
 
+/** Where something goes, for a list with the line beside it. */
+export const whither = (to) => (to === "Oelde, Bahnhof" ? "Runde durch Oelde" : tidy(to));
+
 /** One thing to ride in. `what` is how the map calls it. */
 const ride = (kind, own, more) => ({ kind, what: { [kind]: own }, ...KINDS[kind], ...more });
 /** All that people can get into, with what leaves first at the top of its kind. */

@@ -1,9 +1,9 @@
 import { follow } from "./live.js";
 import { secondsIn } from "../../packages/opencities/src/engine/bus-times.ts";
 
-// The public build keeps the example timetable until a production feed is available.
-export const localTransit = ["localhost:4100", "127.0.0.1:4100", "[::1]:4100"].includes(globalThis.location?.host);
-export const transitNote = localTransit ? "VRR · Fahrplan mit verfügbaren Prognosen, Position geschätzt" : "Beispielfahrplan, keine Echtzeit";
+/** The preview on one's own computer can ask the VRR instead, with `?vrr` in the address, to compare the two. `live/worker.js` allows that only there. */
+const SOURCE = new URLSearchParams(globalThis.location?.search).has("vrr") ? "vrr" : "fahrplan";
+export const transitNote = "Fahrplan mit verfügbaren Prognosen, Position geschätzt";
 const zone = "Europe/Berlin";
 const stamp = new Intl.DateTimeFormat("de-DE", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
 const white = ["#f1f1ec", "#c81026", "#57565a", "#b2b4b2"];
@@ -23,9 +23,12 @@ export function prepareRail(file) {
   for (const route of [0, 2]) for (const model of ["ICE", "IC", "freight"]) {
     for (let i = 0; i < 4; i++) file.trips.push([route, model, 0]);
   }
+  // The map only has as many trains of a model as the file has trips. Some destinations are there once a day, and the feed may have several of them at the same time.
+  for (const [route, model] of new Map(file.trips.map((t) => [t[0] + t[1], t])).values())
+    for (let n = file.trips.filter((t) => t[0] === route && t[1] === model).length; n < 4; n++) file.trips.push([route, model, 0]);
 }
 
-const points = {
+export const points = {
   Oelde: [256, 257], Kottenstedte: [46, 47], Olympiahalle: [3], Unterstromberg: [67], Ehrenmal: [115, 116],
   Ostenfelde: [198], Hüfferstraße: [82], Bücker: [114], Brocker: [14], Kohlstette: [32], Samtholz: [236],
   Teckentrup: [36], Josef: [11], Raiffeisenstraße: [29],
@@ -38,7 +41,7 @@ export function busStarts(file, events) {
   const order = Object.keys(points);
   for (const e of events.slice().sort((a,b) => order.indexOf(a.station) - order.indexOf(b.station) || Number(a.arrival) - Number(b.arrival))) {
     if (!points[e.station] || used.has(e.id)) continue;
-    const choices = [];
+    const choices = [], planned = secondsIn(zone, new Date(e.plan));
     file.routes.forEach((r, i) => {
       if (file.lines[r.line].ref !== e.line || plain(r.to) !== plain(e.to)) return;
       r.calls.forEach(([stop,,come,go,due], j) => {
@@ -47,7 +50,7 @@ export function busStarts(file, events) {
         if (j > 0 && !e.arrival && r.calls[0][0] === stop && events.some(other =>
           other.id === e.id && other.station === e.station && !other.arrival && other.plan > e.plan)) return;
         const offset = e.arrival ? come : go;
-        const diff = Math.min(...r.starts.map(t => Math.abs(t + (e.arrival ? come : due) - secondsIn(zone, new Date(e.plan)))));
+        const diff = Math.min(...r.starts.map(t => Math.abs(t + (e.arrival ? come : due) - planned)));
         choices.push({ i, offset, diff });
       });
     });
@@ -61,16 +64,19 @@ export function busStarts(file, events) {
   return { starts: starts.map(a => a.sort((a,b) => a-b)), mapped };
 }
 
+/** "RE 6 Köln/Bonn Flughafen" and "RE 6 Flughafen Köln/Bonn Bf" are the same: the longest word of the destination decides. */
+const sameTown = (model, name) => { const words = model.replace(/\(.*?\)|Hbf/g, " ").split(/[\s/]+/).slice(2); return name.includes(words.sort((a, b) => b.length - a.length)[0]); };
 export function railTrips(file, { events, passing }, now) {
   const trips = [], board = [], busy = [[], []];
   for (const e of events) {
     if (e.arrival || !(e.station === "Oelde" && ["RE6","RB69"].includes(e.line) || e.station === "Clarholz" && e.line === "RB67")) continue;
-    const east = /Minden|Bielefeld|Herford|Rheda|Gütersloh/.test(e.to);
-    if (!east && !/Münster|Hamm|Düsseldorf|Köln|Dortmund|Essen|Duisburg/.test(e.to)) continue;
+    const east = e.east ?? /Minden|Bielefeld|Herford|Rheda|Gütersloh/.test(e.to);
+    if (e.east === undefined && !east && !/Münster|Hamm|Düsseldorf|Köln|Dortmund|Essen|Duisburg/.test(e.to)) continue;
     const route = e.line === "RB67" ? east ? 4 : 5 : (east ? 0 : 2) + Number(e.line === "RB69");
-    const model = file.trips.find(t => t[0] === route)?.[1];
-    if (!model) continue;
     const name = e.line.replace(/\d/, " $&") + " " + e.to;
+    // Each model has its destination on its front. Without one for this destination, any of the route will do.
+    const models = file.trips.filter(t => t[0] === route).map(t => t[1]), model = models.find(m => sameTown(m, name)) ?? models[0];
+    if (!model) continue;
     const stop = route >= 4 ? Number(!east) : Number(east);
     const arrival = events.find(a => a.arrival && a.station === e.station && a.line === e.line && a.id === e.id &&
       a.plan <= e.plan && e.plan - a.plan < 15 * 60000);
@@ -98,7 +104,9 @@ export function railTrips(file, { events, passing }, now) {
   };
   for (const e of passing) {
     busy[Number(e.east)].push(e);
-    const vehicle = pass(e.east, e.at, e.line.split(" ")[0], e.line, e.line.startsWith("ICE") ? 55 : 50, e.line + "/" + e.plan);
+    // A train of a line that usually stops here looks like itself, and the night trains and those of other companies like an IC.
+    const model = e.line.startsWith("ICE") ? "ICE" : /^R[EB]/.test(e.line) ? file.trips.find(t => t[0] === (e.east ? 0 : 2))[1] : "IC";
+    const vehicle = pass(e.east, e.at, model, e.line, e.line.startsWith("ICE") ? 55 : 50, e.line + "/" + e.plan);
     board.push({ ...e, vehicle, name: e.line + " · Richtung " + (e.east ? "Bielefeld" : "Hamm"), through: true });
   }
   // Illustrative freight only in a gap bounded by two passenger services with forecasts.
@@ -120,9 +128,11 @@ export const prepareTransit = {
   bus(file) { file.rolling = true; buses = { ...file, routes: file.routes.map(r => ({ ...r })) }; },
   rail(file) { prepareRail(file); rails = file; },
 };
-export let info = localTransit ? "Fahrplan wird geladen …" : transitNote, stationTrains = [], stationBuses = [];
+/** What the page knows about its timetable: `missing` is why there is none, `source` where it comes from and from when, and `text` all of it. */
+const nothing = (words) => ({ missing: words, source: words, text: words });
+export let info = nothing("Fahrplan wird geladen …"), stationTrains = [], stationBuses = [];
 export function updateTransit(city) {
-  if (!city || !localTransit) return;
+  if (!city) return;
   const state = feed?.state, now = Date.now();
   clearTimeout(expiry);
   const fresh = state?.fresh && now < state.expires;
@@ -131,8 +141,11 @@ export function updateTransit(city) {
   const { starts, mapped } = buses ? busStarts(buses, data.events) : { starts: [], mapped: [] };
   const { trips, board } = rails ? railTrips(rails, data, now) : { trips: [], board: [] };
   city.timetable(starts, trips, new Map(mapped.map(e => [e.vehicle.bus, e.id])));
-  info = !fresh ? state?.failed || state?.data ? "Fahrplan derzeit nicht verfügbar." : "Fahrplan wird geladen …" :
-    "VRR · Stand " + stamp.format(state.at) + (data.missing.length || state.failed ? " · Daten unvollständig" : "") + ". Positionen geschätzt. Güterzüge sind in Lücken zwischen Zugprognosen simuliert. Für sie liegen keine eigenen Positionsdaten vor.";
+  if (!fresh) info = nothing(state?.failed || state?.data ? "Fahrplan derzeit nicht verfügbar" : "Fahrplan wird geladen …");
+  else {
+    const source = [data.by, "Stand " + stamp.format(state.at), data.missing.length && "ohne " + data.missing.join(", "), state.failed && "Daten unvollständig"].filter(Boolean).join(" · ");
+    info = { missing: null, source, text: source + ". Positionen geschätzt. Güterzüge sind in Lücken zwischen Zugprognosen simuliert. Für sie liegen keine eigenen Positionsdaten vor." };
+  }
   stationTrains = board.sort((a,b) => a.at - b.at);
   stationBuses = mapped.filter(e => e.station === "Oelde" && !e.arrival).map(e => ({ ...e, name: e.line + " nach " + e.to }));
   refresh?.();
@@ -147,8 +160,7 @@ export function departures(now = Date.now(), buses = stationBuses) {
   })] : [];
 }
 export function startTransit(city, redraw) {
-  if (!localTransit) return;
   refresh = redraw;
-  feed = follow("fahrplan", () => updateTransit(city));
+  feed = follow(SOURCE, () => updateTransit(city));
   feed.start();
 }
