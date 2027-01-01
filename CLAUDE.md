@@ -22,13 +22,13 @@ npm start -w site                # show the last build again, without preparing 
 ## How a place gets onto the screen
 
 1. **Build.** `packages/opencities/src/builder` runs in Node, reads open data and writes `places/<country>/<place>/`, which is in git. Downloads stay in `.cache/`.
-2. **Prepare.** `site/scripts/prepare.mjs` turns every place into `site/public/places/`: it puts contributed buildings in, cuts the map into squares and writes the lists of places. It also bundles the viewer as `site/public/opencities.js` and `site/public/viewer/`. `npm run dev` and `npm run build` do this first, or run `npm run prepare-data -w site`. Git ignores the result, so never edit it.
+2. **Prepare.** `site/scripts/prepare.mjs` turns every place into `site/public/places/`: it puts contributed buildings in, cuts the map into squares and writes the lists of places. It also bundles the viewer as `site/public/opencities.js` and `site/public/viewer/`. `npm run dev` and `npm run build` do this first, or run `npm run prepare-data -w site`. `node site/scripts/prepare.mjs de/oelde` prepares one place alone, but opencities.dev only runs once all of them were prepared. Git ignores the result, so never edit it.
 3. **Show.** `mountCity` in `engine/view.ts` loads the squares, and `build.ts` and `shaders.ts` draw them. "Speed" in `BUILDING.md` explains the order.
 
 Keep in mind:
 
 - **The viewer's own code cuts the map.** `prepare.mjs` bundles a few engine files, such as `squares.ts` and `data.ts`, and runs them in Node. After changing one, prepare again. Any engine file that the builder, the checks, the tests or `prepare.mjs` import must load without a browser.
-- **Some contributed files need a command.** Step 2 adds `buildings/` and `businesses/` by itself. `bridges/` and `models/` are part of `scene.json`: `npm run landmark` puts a model there, and `npm run new` reads both folders again after an edit by hand. It refuses places without `built` in `place.json`, such as Chicago, so run `npm run landmark` again there.
+- **Some contributed files need a command.** Step 2 adds `buildings/` and `businesses/` by itself. `bridges/` and `models/` are part of `scene.json`: `npm run landmark` puts a model there, and `npm run new` reads both folders again after an edit by hand. It refuses places without `built` in `place.json`, such as Chicago, so run `npm run landmark` again there. Places with `apart` in `place.json`, such as Oelde, are the exception: their models aren't in `scene.json`, and step 2 adds them and `extras/`. See "Add a sign, a bench or a fence" in `AGENTS.md`.
 - **The viewer has two users.** The site imports its TypeScript through `exports` in `packages/opencities/package.json`. Other people's sites load `opencities.js`, so what `engine/index.ts` exports is a public interface.
 - **What the first view doesn't need comes in through `import()`,** such as `near.ts`, `buses.ts` and `explore/index.ts`. A plain import would add it to everyone's first visit.
 - **`world.ts` isn't the city viewer.** It draws only the test page at `/shared-map`. On the site, `beside.ts` draws the neighboring maps, and `regions.ts` opens the next one when someone roams into it.
@@ -47,11 +47,28 @@ Units differ, and mixing them up puts things in the wrong spot:
 ## This fork
 
 - It is a fork of `william-wei-zhu/opencities`, and its `main` differs from the original's. Start a contribution to the original from the original's `main`, and leave this file out of it.
-- Oelde's own website, in German and for Cloudflare Pages, is the folder `eigene-seite/`. If it is missing, you are on `main` or an older branch. Ask which branch is current before you change anything about Oelde, and follow `eigene-seite/README.md` there. `npm test` leaves its tests out, and `node eigene-seite/schnell.mjs` runs them with everything else that is quick. GitHub does that too after a push, and then uses the page in a browser: see „Automatisch prüfen“ there.
-- Merge another branch of Oelde with `node eigene-seite/mischen.mjs origin/<branch>`. It leaves fewer conflicts than `git merge`.
 - Whoever changes the shape of a building, an animal or another model compares it with the version before, with `npm run compare`. It also says when a piece hangs in the air, and `npm run floating -- places/de/oelde` looks through the whole place. `site/scripts/compare/README.md` explains both.
-- The newest of those branches keep Oelde in parts, with `apart` in its `place.json`. Its models aren't in `scene.json` there, and step 2 adds them. "Add a sign, a bench or a fence" in that branch's `AGENTS.md` explains it.
+
+### Oelde's own website
+
+`eigene-seite/` is a second site, in German and for Cloudflare Pages, and most work in this fork is about it. Read the parts of its `README.md` that fit your task before you change anything there. „Was wo steht“ lists the files, and „Ein neues Thema“ and „Kleine Änderungen“ are the ways for the most common changes.
+
+- `seite/` is the page, in plain JavaScript. `karte.js` starts the viewer with `mountCity`, and each theme is a file in `seite/themen/`. It uses the engine and the prepared map, but none of the pages and components in `site/`.
+- `live/` is the small server for live data and letters. The browser never asks another site for anything, because the privacy page promises that. A new source goes there.
+
+```sh
+node eigene-seite/schnell.mjs                     # every quick check, before a push. npm test leaves out the tests in this folder
+node --test eigene-seite/suche.test.mjs           # one file of them
+node eigene-seite/kacheln.mjs                     # once: fetch the ground photos and old maps, which are too large for git
+node site/scripts/prepare.mjs de/oelde            # once, and after a change to the map or the engine files that cut it. No other place is needed
+node eigene-seite/bauen.mjs --ordner --ohne=a2    # build a draft, without the live data of the motorway A2. It needs no betreiber.json
+node eigene-seite/zeigen.mjs                      # show it at http://localhost:4100 until you stop it
+node eigene-seite/pruefen.mjs strom               # one check of the built page in a browser. It starts its own server. The top of the file lists all
+```
+
+- GitHub runs `schnell.mjs` after a push to `claude/**` that changes code or Oelde's map. The long checks in a browser follow only after a merge, or with `[browser]` in the last commit's message. They leave out `gehen` and `foto`, so run those yourself after a change to walking or the photo mode. See „Automatisch prüfen“ in the README. Nothing on GitHub publishes the page.
+- Merge another branch of Oelde with `node eigene-seite/mischen.mjs origin/<branch>`. It leaves fewer conflicts than `git merge`, and runs `schnell.mjs` itself if none are left.
 
 ## In a cloud container
 
-The scripts that take pictures or measure speed may ask for a browser version that isn't installed. Don't download it. Make a folder of links to the ones in `/opt/pw-browsers`, named as the error message asks, and set `PLAYWRIGHT_BROWSERS_PATH` to that folder. Without a graphics card, pictures are slow and the numbers from `npm run speed` say nothing about real devices.
+Chromium is installed already, in `/opt/pw-browsers`. If a script still asks for another version, don't download it. Make a folder of links to the ones there, named as the error message asks, and set `PLAYWRIGHT_BROWSERS_PATH` to that folder. Without a graphics card, pictures are slow and the numbers from `npm run speed` say nothing about real devices.
