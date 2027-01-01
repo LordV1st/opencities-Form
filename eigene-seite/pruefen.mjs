@@ -341,9 +341,9 @@ const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 
 let air = ["baeume", "zoom", "messen", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
 // A weather retry every two to five seconds would restart the three seconds of network quiet that messen waits for.
 await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: what === "messen" ? 600 : 1, keep: 2700, failed: true, data: AIR } })));
-/** Trains and buses of a busy hour, whenever a check runs. */
-const trips = busyHour(Date.now());
-await page.route("**/live/fahrplan", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 240, failed: false, data: trips } }));
+/** Trains and buses of a busy hour, whenever a check runs. After two hours hardly a bus would be left, and "computer" takes longer than that on GitHub, so the hour begins again in time. */
+let trips, began = -Infinity;
+await page.route("**/live/fahrplan", (r) => { const now = Date.now(); if (now - began > 45 * 60_000) trips = busyHour(began = now); return r.fulfill({ json: { at: now, now, next: 60, keep: 240, failed: false, data: trips } }); });
 /** The warnings of the weather service. No other run has any, and none asks for real ones. */
 let warns = { data: [] };
 await page.route("**/live/warnung", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "warnung" ? 1 : 300, keep: 7200, failed: false, ...warns } }));
