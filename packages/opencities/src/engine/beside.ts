@@ -247,7 +247,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
       each(({ city }) => { city.close(street); city.settle(settle); city.update(dt); });
     },
     /** Draws this city and the ones next to it. */
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, look: THREE.Vector3, distance: number, far: number, scale: number) {
+    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, look: THREE.Vector3, distance: number, far: number, scale: number, fine: number) {
       teach(scene, mine);
       if (!ready || !open.some(Boolean)) return renderer.render(scene, camera);
       turned.extractRotation(camera.matrixWorld);
@@ -263,7 +263,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
       open.forEach((o, i) => {
         if (!o) return;
         teach(o.city.scene, o.own);
-        o.city.far.value = far; o.city.scale.value = scale;
+        o.city.far.value = far; o.city.scale.value = scale; o.city.fine.value = fine;
         shifted.copy(camera, false);
         const x = neighborX(look.x, o.x, place.center[0], near[i].center[0]);
         shifted.position.set(camera.position.x - look.x + x, camera.position.y - o.y, camera.position.z - o.z);

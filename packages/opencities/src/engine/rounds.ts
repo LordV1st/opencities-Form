@@ -17,7 +17,7 @@ export type RoundTap = { street: string; district: number } | { cart: number };
 export type RoundsShown = ReturnType<typeof roundsOf>;
 type Host = {
   file: RoundFile; renderer: THREE.WebGLRenderer; scene: THREE.Scene; ground: Ground; /** Roads on bridges, in half meters. */ decks: number[][]; /** The city's light, haze, weather and shadows. */ uniforms: Record<string, THREE.IUniform>; defines: Record<string, unknown>;
-  small: boolean; scale: THREE.IUniform<number>; dense: () => number; /** Every cart that is out now, for cars that brake for it. */ bodies: Body[]; /** Gives the page a moment between two pieces of work. */ rest: () => Promise<void>; still: boolean; wake: () => void;
+  small: boolean; scale: THREE.IUniform<number>; /** The same with all pixels, see build.ts. */ sees: { readonly value: number }; dense: () => number; /** Every cart that is out now, for cars that brake for it. */ bodies: Body[]; /** Gives the page a moment between two pieces of work. */ rest: () => Promise<void>; still: boolean; wake: () => void;
 };
 
 const KINDS = Object.keys(ROUND) as (keyof typeof ROUND)[], kindOf = Object.fromEntries(KINDS.map((k, i) => [k, i])) as Record<keyof typeof ROUND, number>;
@@ -71,7 +71,7 @@ export function liftAt(u: number) {
 }
 
 /** The tours of the dustcarts through their districts. A street turns into the color of the bins once they have been emptied there. */
-export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defines, small, scale, dense, bodies, rest, still, wake }: Host) {
+export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defines, small, scale, sees, dense, bodies, rest, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
   scene.add(group);
   const road = roadHeight(ground, decks), onRoad = new THREE.Group(), fleet = keep(fleetOf(Object.values(ROUND), { group: onRoad, uniforms, defines, counts: KINDS.map((k) => ({ cart: 12, bin: 1200, comb: 24 })[k]), small }));
@@ -114,7 +114,7 @@ export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defin
     fleet.put(kind, poseAt(at.x + sin(at.turn) * ahead, lift, at.y + cos(at.turn) * ahead, at.turn, { pitch, ...more }), false, 0, shade);
   };
   /** The crew. They come when someone gets near a cart for the first time, and without them the carts go on alone. */
-  const crew = crowdLater("crew", { renderer, group: onRoad, uniforms, defines, small, scale, most: 24, wake });
+  const crew = crowdLater("crew", { renderer, group: onRoad, uniforms, defines, small, scale: sees, most: 24, wake });
   /** One of the crew. They breathe by the clock of the tours, so that they hold still together with the carts. */
   const person = (at: Place, up: number, who: number, act: Partial<Act>, show = 1, shade = true) => crew.here?.put({ who, x: at.x, y: up, z: -at.y, turn: PI - at.turn, size: 1, show, shade, gone: 0, walk: 0, time: clock, seed: 0.2 + who * 0.4, ...act });
   /** A hand at a spot that is counted like the place of someone who stands `up` high, `high` over the same zero as `up`. */
@@ -162,7 +162,7 @@ export function roundsOf({ file, renderer, scene, ground, decks, uniforms, defin
   const goAll = (dt: number, eye: THREE.Vector3, look: THREE.Vector3, distance: number, street: boolean) => {
     // From above, a cart is larger than life, like the other vehicles.
     const size = street ? 1 : 1 + min(1, max(0, (distance - 110) / 700)) + 0.4 * min(1, max(0, (distance - 800) / 1700)), near = small ? CURB.small : CURB.large;
-    fleet.begin(eye, look, scale.value, dt); crew.here?.begin(eye, look);
+    fleet.begin(eye, look, sees.value, dt); crew.here?.begin(eye, look);
     bodies.length = 0;
     let many = 0;
     for (const district of shown!.run) {

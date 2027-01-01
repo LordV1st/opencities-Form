@@ -168,7 +168,7 @@ export type Shade = { middle: THREE.Vector3; reach: number };
 export const strays = (fine: Shade, seen: Shade, rests: boolean) => Math.hypot(seen.middle.x - fine.middle.x, seen.middle.z - fine.middle.z) > fine.reach * (rests ? 0.25 : 0.5) || Math.max(seen.reach / fine.reach, fine.reach / seen.reach) > (rests ? 1.5 : 2.5);
 
 /** Photos, trees and shadows between buildings. The plain city shows first, and this fades in when it arrives. */
-export function buildDetail({ base, photos, spots, conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, skylight, lamps, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
+export function buildDetail({ base, photos, spots, conifers, christmas, first, scenery, sharp: finer, paved, parked, cleared, skylight, lamps, town = 1, open = 1e5 }: Extras & { town?: number; open?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: Parameters<typeof treeKit>[0]["shadowOf"], scale: THREE.IUniform<number>, sees: { readonly value: number }, /** The ground with its finest heights and closed over streams, where a place has those. */ fine?: Ground) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = onPhone();
@@ -245,7 +245,7 @@ export function buildDetail({ base, photos, spots, conifers, christmas, first, s
   const grove = async (renderer: THREE.WebGLRenderer, wake: () => void) => {
     // The lights of Christmas hang only on the drawn shapes.
     if (christmas) return;
-    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, shadowOf, heights: fine ?? (hilly ? ground : undefined), wake });
+    const made = await (await import("./trees.ts")).treeKit({ scene, light, uniforms, defines, grown: trees, conifers, small, astc: readsAstc(renderer), scale, sees, shadowOf, heights: fine ?? (hilly ? ground : undefined), wake });
     if (gone) return made.dispose();
     made.ready(renderer);
     kit = made;

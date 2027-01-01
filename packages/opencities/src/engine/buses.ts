@@ -18,7 +18,7 @@ export type Signal = { x: number; z: number; turn: number; first: boolean };
 /** Someone roaming, whom buses brake for, and the traffic lights around them. */
 export type Street = { at: { x: number; y: number; z: number }; signals: Signal[]; round: number; /** They look out of something that drives, so no bus brakes for them. */ inside?: boolean };
 type Host = {
-  file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** What the city's shadows need. */ defines?: Record<string, unknown>; small?: boolean; scale: THREE.IUniform<number>; dense: () => number;
+  file: BusFile; ground: Ground; scene: THREE.Scene; uniforms: Record<string, THREE.IUniform>; /** What the city's shadows need. */ defines?: Record<string, unknown>; small?: boolean; scale: THREE.IUniform<number>; /** The same with all pixels, see build.ts. */ sees: { readonly value: number }; dense: () => number;
   /** Roads on bridges, in half meters: width, then east, north and height of each point. */
   decks: number[][]; cars: () => { x: number; y: number; z: number }[];
   /** Marks the stops only while someone chose the lines that show, and not from the start. */
@@ -45,7 +45,7 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.fillText(text, x, y, room);
 }
 
-export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, dense, decks, cars, stopsWithLines = false }: Host) {
+export function busesOf({ file, ground, scene, uniforms, defines = {}, small = false, scale, sees, dense, decks, cars, stopsWithLines = false }: Host) {
   const group = new THREE.Group(), { lines, stops, routes } = file, service = serviceOf(file);
   scene.add(group);
   const seat = new THREE.Object3D(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(t: T) => { trash.push(t); return t; };
@@ -299,7 +299,7 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       for (let i = 0; i < n; i++) { const o = (i / (n - 1) - 0.5) * (m.shape.long - m.shape.wide); m.blocks.push({ x: m.x + fx * o, y: m.y, z: m.z + fz * o, r: m.shape.wide / 2 }); }
     }
     bodies.length = 0; blocks.length = 0;
-    fleet.begin(eye, look, scale.value, dt, eye === look);
+    fleet.begin(eye, look, sees.value, dt, eye === look);
     for (const m of moving.values()) {
       bodies.push(...m.blocks);
       blocks.push({ x: m.x, y: m.y, z: m.z, sin: Math.sin(m.turn), cos: Math.cos(m.turn), wide: m.shape.wide / 2, long: m.shape.long / 2, tall: m.shape.tall });
