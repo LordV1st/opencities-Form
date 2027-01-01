@@ -1,6 +1,6 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
 import { clouds, floorShader } from "./floor-shader.ts";
-import { puddleShader } from "./puddles.ts";
+import { puddleShader } from "./puddle-shader.ts";
 import { stoneOf, stones } from "./laid-shader.ts";
 import { heaven } from "./heaven-shader.ts";
 import { lamplight } from "./lamplight.ts";
@@ -627,7 +627,9 @@ export const terrainFragment = /* glsl */ `
   ${sunlight}
   ${heaven}
   ${floorShader}
+  #ifdef SHARP_GROUND
   ${puddleShader}
+  #endif
   ${opened}
   #ifdef TUNNELS
   uniform vec4 uEntry[TUNNELS], uExit[TUNNELS];
@@ -789,9 +791,9 @@ export const terrainFragment = /* glsl */ `
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
     c = onGround(c, vPos, unblocked(vPos, n), uStorm, lamplight(vPos) * dry);
     #ifdef SHARP_GROUND
-    // Farther off nobody knows what is paved, so whatever is gray in the photo gets wet there. It fades out, so that no edge shows.
-    float gray = 1.0 - smoothstep(0.08, 0.2, 1.0 - min(real.r, min(real.g, real.b)) / max(max(real.r, max(real.g, real.b)), 0.01));
-    c = rained(c, vPos, n, mix(gray * (1.0 - smoothstep(120.0, 400.0, vDist)), floorWet, floorHere.x) * dry, floorHere.x, vDist);
+    // Farther off nobody knows what is paved, so whatever isn't green in the photo gets wet there, as it does up close. It fades out, so that no edge shows.
+    float bare = 1.0 - smoothstep(1.0, 1.06, real.g / (0.5 * (real.r + real.b) + 0.01));
+    c = rained(c, vPos, n, mix(bare * (1.0 - smoothstep(120.0, 400.0, vDist)), floorWet, floorHere.x) * dry, floorHere.x, vDist);
     #endif
     c = mix(mirrored(c, vPos, vDist), c, dry);
     #if !defined(COUNTRY) && !defined(LAMPS)

@@ -3,9 +3,10 @@ import type { SceneData } from "./build.ts";
 import { pairs } from "./facades.ts";
 import type { Landmark } from "./data.ts";
 import { footing, type Ground } from "./hills.ts";
+import type { Model } from "./models.ts";
 
 /** An upright solid standing in for a building, for finding what someone tapped. */
-export type Solid = { id: string; ring: THREE.Vector2[]; low: number; high: number; box: THREE.Box3; /** The outline is only roughly right, so there may be gaps inside it. */ rough?: boolean; /** How much higher its tile roof reaches than its walls, which are all that `high` counts, in meters. */ ridge?: number; /** People can be inside it, such as on a bridge's road, and look out. */ open?: boolean; /** Ways through it at street level. */ gates?: Gate[]; /** The corners of its triangles, when only the shape itself can be tapped. */ shape?: Float32Array };
+export type Solid = { id: string; ring: THREE.Vector2[]; low: number; high: number; box: THREE.Box3; /** The outline is only roughly right, so there may be gaps inside it. */ rough?: boolean; /** How much higher its tile roof reaches than its walls, which are all that `high` counts, in meters. */ ridge?: number; /** People can be inside it, such as on a bridge's road, and look out. */ open?: boolean; /** Ways through it at street level. */ gates?: Gate[]; /** The corners of its triangles, when only the shape itself can be tapped. */ shape?: Float32Array; /** What a model is made of: where its corners are, how high, and the triangles between them. */ faces?: { at: THREE.Vector2[]; ups: number[]; list: Model["faces"] } };
 /** A straight way through a building, in meters: from a to b, half its width, and the height of its ceiling. */
 export type Gate = { ax: number; az: number; bx: number; bz: number; half: number; top: number };
 
@@ -51,6 +52,7 @@ export function solidsOf(data: SceneData & Ridges, ground: Ground, all = false):
     for (let i = 0; i < m.corners.length; i += 3) { for (const j of [0, 1, 2]) sum[j] += m.corners[i + j]; points.push(new THREE.Vector2(sum[0] / 10, sum[2] / 10)); ups.push(sum[1] / 10); high = Math.max(high, sum[1] / 10); low = Math.min(low, sum[1] / 10); }
     add(m.id ?? 0, hull(points), low, high, {
       rough: true,
+      ...(all && { faces: { at: points, ups, list: m.faces } }),
       ...(m.gates && { gates: m.gates.map(([w, h, ax, ay, bx, by]) => ({ ax: ax / 10, az: -ay / 10, bx: bx / 10, bz: -by / 10, half: w / 20, top: (m.foot + h) / 10 })) }),
       ...(m.hollow && !all && { shape: new Float32Array(m.faces.flatMap(([, , ...c]) => c.flatMap((v) => [points[v].x, ups[v], -points[v].y]))) }),
     });

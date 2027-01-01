@@ -1273,7 +1273,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const roams = inside(), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
     // Puddles are only drawn on the ground close to the eye, wherever it looks.
-    if (city.puddles && effectsOf(weather).wet > 0 && eye.y - city.ground(eye.x, eye.z) < FLOOR_FAR) city.puddles.around(eye, heldVersion + here.length, () => wallsNear(eye.x, eye.z).filter(({ open, low, box }) => !open && low < city.ground((box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2) + 3));
+    if (city.puddles && effectsOf(weather).wet > 0 && eye.y - city.ground(eye.x, eye.z) < FLOOR_FAR) city.puddles.around(eye, heldVersion + here.length, () => wallsNear(eye.x, eye.z), city.ground);
     if (seasons?.step(flow)) wake();
     if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
     turbines?.step(still ? 0 : dt, flow, camera.position);

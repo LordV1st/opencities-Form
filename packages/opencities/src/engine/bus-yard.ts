@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import type { BusFile } from "./bus-times.ts";
 import type { Ground } from "./hills.ts";
+import { clouds } from "./floor-shader.ts";
+import { FLOOR_FAR } from "./floors.ts";
+import { heaven } from "./heaven-shader.ts";
+import { puddleShader } from "./puddle-shader.ts";
 import { sunlight } from "./shaders.ts";
 
 /** How wide a bus lane is where the map doesn't say, and how many pixels a meter of it gets. */
@@ -10,8 +14,13 @@ const vertex = /* glsl */ `
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   void main() { vUv = uv; vPos = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const fragment = /* glsl */ `
-  uniform vec3 uHorizon, uGround, uShade, uBeam, uSun; uniform float uNight, uDark, uStorm, uSnow, uWet, uFar;
+  uniform vec3 uHorizon, uGround, uShade, uBeam, uSun; uniform float uNight, uDark, uSnow, uWet, uFar;
   ${sunlight}
+  ${heaven}
+  #ifdef PUDDLES
+  ${clouds}
+  ${puddleShader}
+  #endif
   uniform sampler2D uYard;
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -22,9 +31,15 @@ const fragment = /* glsl */ `
     float close = 1.0 - smoothstep(25.0, 90.0, vDist);
     vec3 c = own.rgb * (1.0 + 0.16 * (soft(vPos.xz * 9.0) - 0.5) * close + 0.14 * (soft(vPos.xz * 0.35) - 0.5));
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.55);
+    #ifndef PUDDLES
     c *= 1.0 - 0.18 * uWet * (1.0 - uSnow);
+    #endif
     // The lamps of the station after dark.
     c = onGround(c, vPos, unblocked(vPos, vec3(0.0, 1.0, 0.0), vDist), uStorm, uNight * vec3(0.24, 0.18, 0.11));
+    #ifdef PUDDLES
+    // As wet as the streets that lead here, except for its lawns.
+    c = rained(c, vPos, vec3(0.0, 1.0, 0.0), 1.0 - smoothstep(0.0, 0.03, own.g - own.r), 1.0 - smoothstep(${(FLOOR_FAR * 0.55).toFixed(1)}, ${FLOOR_FAR.toFixed(1)}, vDist), vDist);
+    #endif
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), own.a);
   }`;
 
@@ -91,7 +106,7 @@ export function yardOf(yard: NonNullable<BusFile["yard"]>, ground: Ground, unifo
   const texture = new THREE.CanvasTexture(sheet), geometry = clothOf(g, ground, x0, y0, x1, y1, dense);
   texture.anisotropy = 8;
   let walked = false;
-  const material = new THREE.ShaderMaterial({ defines, vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uYard: { value: texture } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), mesh = new THREE.Mesh(geometry, material);
+  const material = new THREE.ShaderMaterial({ defines: { ...defines, ...(uniforms.uMirrorRoofs && { PUDDLES: 1 }) }, vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uYard: { value: texture } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), mesh = new THREE.Mesh(geometry, material);
   mesh.renderOrder = order; mesh.frustumCulled = false;
   /** The posts look at whoever comes in from the street. */
   const signs = yard.signs.map(([x, y, turn]) => { const h = (turn * Math.PI) / 180; return { x: x / 10, z: -y / 10, turn: Math.atan2(-Math.sin(h), Math.cos(h)) }; });
