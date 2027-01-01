@@ -20,6 +20,9 @@ import type { buildRails, Rails } from "./rails.ts";
 import { type Beyond, buildBeyond, buildHills, type Deck, type DeckPaths, decksOf, type Ground, groundOf, type Hills, liningOf, type Paint } from "./hills.ts";
 import type { Beside } from "./helper.ts";
 import { sandOnIslands } from "./islets.ts";
+import { FLOOR_FAR } from "./floors.ts";
+import type { Solid } from "./pick.ts";
+import { puddlesOf } from "./puddles.ts";
 import { gridOf, type ReliefFile, reliefFrom, reliefOf, settle } from "./relief.ts";
 import { HOUSE_MARK, HOUSES } from "./turns.ts";
 import type { WaterFile } from "./water.ts";
@@ -224,7 +227,9 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     return ground.wet(min.x, min.z, max.x, max.z) ? HOUSES.usual : HOUSES.first;
   };
   const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale, data.hills?.relief ? land : undefined);
-  const extra = { defines: detail.defines, uniforms: detail.uniforms };
+  /** What puddles mirror, where the ground is sharp enough to show some. */
+  const puddles = detail.defines.SHARP_GROUND ? puddlesOf() : null;
+  const extra = { defines: detail.defines, uniforms: { ...detail.uniforms, ...puddles?.uniforms } };
 
   // Flat layers are painted in order without depth, so they never flicker against each other.
   const flat = (geometry: THREE.BufferGeometry, color: string, order: number, water = 0, lamp = 0, edge?: string) => {
@@ -456,7 +461,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       lamps.geometry.attributes.aSize.setX(i, wide >= 11 ? 17 : 13);
     });
     scene.add(lamps);
-    detail.puddles?.lamps(spots);
+    puddles?.lamps(spots);
     shining?.shine(spots.map(([x, y, z]) => [x, y, z, Math.max(1, y - ground(x, z))]));
   };
   hang();
@@ -643,8 +648,8 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     cancelTreesPrep: detail.cancelTreesPrep,
     sceneryStatus: detail.sceneryStatus,
     groundStatus: detail.groundStatus,
-    /** What puddles mirror, where the ground is sharp enough to show some. */
-    puddles: detail.puddles,
+    /** Puddles look around an eye close to the ground while it rains. `map` counts the changes to the buildings that `solids` gives. */
+    mirror(eye: THREE.Vector3, map: number, solids: () => readonly Solid[]) { if (puddles && weather.wet > 0 && eye.y - ground(eye.x, eye.z) < FLOOR_FAR) puddles.around(eye, map, solids, ground); },
     paved: detail.paved,
     retryScenery: detail.retryScenery,
     /** Makes traffic stop at red lights, behind other cars and for people, or not. */
@@ -794,6 +799,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hidden.clear();
       for (const paint of skins.values()) paint.dispose();
       detail.dispose();
+      puddles?.dispose();
       shining?.dispose();
       hills?.dispose();
       water?.dispose();

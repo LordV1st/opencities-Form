@@ -37,16 +37,13 @@ test("a tile roof climbs to its ridge, and a tower stands on its foot", () => {
 });
 
 test("a church is as high as its own shape, not as the box around it", () => {
-  // A nave 40 m long and 10 m high, with a spire at its west end.
-  const points = [[-20, -6, 10], [20, -6, 10], [20, 6, 10], [-20, 6, 10], [-20, 0, 42]], faces = { at: points.map(([x, y]) => new THREE.Vector2(x, y)), ups: points.map(([, , up]) => up), list: [["#cdc3b1", "stone", 0, 1, 2, 0, 2, 3]] };
-  faces.list[0].push(0, 3, 4);
-  const church = around({ ...house(square(0, 0, 20), 42), rough: true, faces });
+  // A nave 40 m long and 10 m high, with a spire at its west end. Each corner is the change from the one before it, east, up and north.
+  const points = [[-200, 100, -60], [200, 100, -60], [200, 100, 60], [-200, 100, 60], [-200, 420, 0]], corners = points.flatMap((p, i) => p.map((v, k) => v - (points[i - 1]?.[k] ?? 0)));
+  const model = { id: "w1", foot: 0, corners, faces: [["#cdc3b1", "stone", 0, 1, 2, 0, 2, 3, 0, 3, 4]] }, [solid] = solidsOf({ buildings: [], models: [model] }, flat, true), church = around(solid);
+  assert.equal(solid.high, 42);
   assert.equal(at(church, 10, 0), 10);
   assert.equal(at(church, -20, 0), 42);
   assert.equal(at(church, 10, 15), -500);
-  // The viewer hands such a shape over with every model that stops people.
-  const [solid] = solidsOf({ buildings: [], models: [{ id: "w1", foot: 0, corners: [0, 0, 0, 100, 0, 0, 0, 90, 100], faces: [["#cdc3b1", "stone", 0, 1, 2]] }] }, flat, true);
-  assert.deepEqual(solid.faces.ups, [0, 0, 9]);
 });
 
 test("puddles look around again only after some steps, or once the map has changed", () => {

@@ -10,6 +10,10 @@ export const clouds = /* glsl */ `
   float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(speck(i), speck(i + vec2(1.0, 0.0)), f.x), mix(speck(i + vec2(0.0, 1.0)), speck(i + 1.0), f.x), f.y); }`;
 
+/** How much of the ground that is drawn from scans shows so many meters away. */
+export const floorFade = /* glsl */ `
+  float floorFade(float d) { return 1.0 - smoothstep(${(FLOOR_FAR * 0.55).toFixed(1)}, ${FLOOR_FAR.toFixed(1)}, d); }`;
+
 /** What a scan of real ground looks like at a spot of its picture. Half is as bright as the ground around it. */
 export const scans = /* glsl */ `
   uniform float uFloorOn; uniform mediump sampler2DArray uFloorDetail;
@@ -29,6 +33,9 @@ export const floorShader = /* glsl */ `
   uniform float uFloorGreen; uniform float uFloorWide; uniform vec4 uFloorBox; uniform sampler2D uFloor; uniform mediump sampler2DArray uFloorShape;
   ${clouds}
   ${patches}
+  ${floorFade}
+  /** Above 1 for what is green in a photo, and below it for what is paved or bare. */
+  float greenOf(vec3 c) { return c.g / (0.5 * (c.r + c.b) + 0.01); }
   /** One scan at this spot, turned as way says: its light and dark, and which way its little bumps face. How fast the spot changes from pixel to pixel comes along, so no line shows where one scan ends and the next begins. */
   void scanned(vec2 at, vec2 dx, vec2 dy, vec2 way, vec2 scan, float close, out vec3 light, out vec2 slope) {
     mat2 turned = mat2(way.x, -way.y, way.y, way.x) / scan.y; vec3 spot = vec3(turned * at, scan.x); dx = turned * dx; dy = turned * dy;
@@ -41,7 +48,7 @@ export const floorShader = /* glsl */ `
   float floorWet = 0.0;
   vec3 underfoot(vec2 at, vec3 c, float d, inout vec3 n) {
     vec2 inside = min(at - uFloorBox.xy, uFloorBox.zw - at);
-    float near = uFloorOn * smoothstep(0.0, 7.0, min(inside.x, inside.y)) * (1.0 - smoothstep(${(FLOOR_FAR * 0.55).toFixed(1)}, ${FLOOR_FAR.toFixed(1)}, d));
+    float near = uFloorOn * smoothstep(0.0, 7.0, min(inside.x, inside.y)) * floorFade(d);
     vec2 dx = dFdx(at), dy = dFdy(at);
     float across = max(length(dx), length(dy));
     if (near < 0.004) return c;
@@ -56,7 +63,7 @@ export const floorShader = /* glsl */ `
     float gravel = min(firm.r, firm.g), asphalt = firm.r - gravel, stones = firm.g - gravel, open = 1.0 - gravel - asphalt - stones, ragged = cloud(at * 7.0) - 0.5;
     // A little blue means plants, but the edges of curbs and of white paint have some too, and there it comes with red and green.
     // Plants show in infrared light, even in the shade. Without such a photo, the color has to tell.
-    float green = wide.g / (0.5 * (wide.r + wide.b) + 0.01), lawn = uFloorGreen > 0.5 ? smoothstep(0.3, 0.7, max(0.0, m.b - 0.63 * m.g - 0.37 * min(m.r, m.g)) * ${(255 / LEAFY).toFixed(2)} / max(1.0 - max(m.r, m.g), 0.15) + 0.5 * ragged) : smoothstep(1.0, 1.06, green + 0.05 * ragged);
+    float green = greenOf(wide), lawn = uFloorGreen > 0.5 ? smoothstep(0.3, 0.7, max(0.0, m.b - 0.63 * m.g - 0.37 * min(m.r, m.g)) * ${(255 / LEAFY).toFixed(2)} / max(1.0 - max(m.r, m.g), 0.15) + 0.5 * ragged) : smoothstep(1.0, 1.06, green + 0.05 * ragged);
     if (uFloorGreen < 0.5) { float over = stones * smoothstep(1.04, 1.1, green); stones -= over; open += over; }
     float grass = open * lawn, bare = open - grass;
     // How stones are laid is a number, so it is read without mixing it with the one beside it.

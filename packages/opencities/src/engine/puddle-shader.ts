@@ -1,12 +1,12 @@
-/** The picture of rooftops around the eye: how wide a cell of it is in meters, how many it has across, and how far it reaches from its middle. */
-export const CELL = 3, ACROSS = 128, REACH = (CELL * ACROSS) / 2;
+/** The picture of rooftops around the eye: how wide a cell of it is in meters, and how many it has across. */
+export const CELL = 3, ACROSS = 128;
 /** How many lamps shine in puddles, and from how far, in meters. */
 export const LAMPS = 10, SHINES = 90;
 
 /** `rained` wets the ground at a spot. `c` is its color in the light of the day, `n` which way it faces, `street` how much of it is paved, `wide` how much of a puddle can show there and `d` how many meters off it is. Goes after `heaven` and `floorShader`. */
 export const puddleShader = /* glsl */ `
   uniform sampler2D uMirrorRoofs; uniform float uMirrorTop; uniform vec2 uMirrorAt; uniform vec3 uMirrorLamps[${LAMPS}]; uniform int uMirrorCount;
-  float roofAt(vec2 p) { return texture2D(uMirrorRoofs, (p - uMirrorAt) / ${(2 * REACH).toFixed(1)} + 0.5).r; }
+  float roofAt(vec2 p) { return texture2D(uMirrorRoofs, (p - uMirrorAt) / ${(CELL * ACROSS).toFixed(1)} + 0.5).r; }
   /** What still water mirrors: the sky, and the outlines of the buildings around, with made-up windows. The last number becomes how far away the first of them is. */
   vec3 housesIn(vec3 at, vec3 c, vec2 way, float climb, inout float wall) {
     // Under a roof, or in a courtyard of a shape that is only roughly known, every step would meet a wall.
@@ -73,7 +73,9 @@ export const puddleShader = /* glsl */ `
     vec3 r = reflect(-eye, up); r.y = abs(r.y);
     float run = max(length(r.xz), 0.001), climb = r.y / run; vec2 way = r.xz / run;
     vec3 seen = heaven(r); float wall = 1e5;
-    if (stands > 0.01) seen = mix(seen, housesIn(at, seen, way, climb, wall), stands);
+    // Someone who looks down steeply sees hardly anything in a puddle but its bottom.
+    float shows = stands * smoothstep(0.045, 0.08, shine);
+    if (shows > 0.01) seen = mix(seen, housesIn(at, seen, way, climb, wall), shows);
     c = mix(c, seen, shine);
     // Farther away than the lamps it knows, none can lie behind a spot.
     if (uNight > 0.05 && d < ${SHINES.toFixed(1)}) c += uNight * lampsIn(at, way, climb, stands, wall) * mix(0.45 * damp, 1.0, stands) * (0.12 + 0.88 * much);

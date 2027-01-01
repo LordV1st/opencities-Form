@@ -17,7 +17,6 @@ import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Daylight, Sun } from "./light.ts";
 import { AMONG, climbed, HIGHEST, LOWEST, type Pane, seatOf, standAt, steady, windowOf } from "./pane.ts";
-import { FLOOR_FAR } from "./floors.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
@@ -485,7 +484,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const here: Square[] = [], solidIn = (rows: Rows, all = false) => solidsOf({ ...data, ...listed(rows) }, city.ground, all);
   const blocks = blocksOf(place.landmarks, flat), known: Solid[] = [...blocks];
   let counted = 0, every: Solid[] | null = null;
-  const bring = (square: Square) => { here.push(square); every = null; };
+  const bring = (square: Square) => { here.push(square); every = null; heldVersion++; };
   /** What can be tapped so far. Worked out when someone taps. */
   const solids = () => {
     while (counted < here.length) known.push(...solidIn(here[counted++].rows));
@@ -1272,8 +1271,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // While roaming, the spot is where the eye is. On the map it is a little in front of the middle, where people see the most, less so from farther than `full` meters.
     const roams = inside(), eye = camera.position, away = roams ? Math.max(0, eye.y - city.ground(eye.x, eye.z)) : cam.distance;
     const spotNear = (share: number, full: number) => { const k = roams ? 1 : share * Math.min(1, full / Math.max(1, cam.distance)); return [look.x + (eye.x - look.x) * k, look.z + (eye.z - look.z) * k] as const; };
-    // Puddles are only drawn on the ground close to the eye, wherever it looks.
-    if (city.puddles && effectsOf(weather).wet > 0 && eye.y - city.ground(eye.x, eye.z) < FLOOR_FAR) city.puddles.around(eye, heldVersion + here.length, () => wallsNear(eye.x, eye.z), city.ground);
+    city.mirror(eye, heldVersion, () => wallsNear(eye.x, eye.z));
     if (seasons?.step(flow)) wake();
     if (fields?.step(flow, ...spotNear(0.35, 260), away)) wake();
     turbines?.step(still ? 0 : dt, flow, camera.position);

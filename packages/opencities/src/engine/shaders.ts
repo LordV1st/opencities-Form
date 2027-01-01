@@ -792,7 +792,7 @@ export const terrainFragment = /* glsl */ `
     c = onGround(c, vPos, unblocked(vPos, n), uStorm, lamplight(vPos) * dry);
     #ifdef SHARP_GROUND
     // Farther off nobody knows what is paved, so whatever isn't green in the photo gets wet there, as it does up close. It fades out, so that no edge shows.
-    float bare = 1.0 - smoothstep(1.0, 1.06, real.g / (0.5 * (real.r + real.b) + 0.01));
+    float bare = 1.0 - smoothstep(1.0, 1.06, greenOf(real));
     c = rained(c, vPos, n, mix(bare * (1.0 - smoothstep(120.0, 400.0, vDist)), floorWet, floorHere.x) * dry, floorHere.x, vDist);
     #endif
     c = mix(mirrored(c, vPos, vDist), c, dry);

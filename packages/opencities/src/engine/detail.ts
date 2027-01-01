@@ -348,7 +348,6 @@ export function buildDetail({ base, photos, spots, conifers, christmas, first, s
     swap: closer && { other: (folder: string | null) => closer.other(folder), rough: () => closer.rough() },
     /** How much of the sharp ground is there. */
     groundStatus: () => closer?.status() ?? null,
-    puddles: closer?.puddles,
     /** Whether the ground itself shows the streets to someone who walks, as sharp as they need them. Only the ground of hills does. */
     paved: () => hilly && (closer?.paved() ?? false),
     sceneryStatus: () => streaming?.status() ?? { active: [], pending: [], failed: [], bytes: 0 },

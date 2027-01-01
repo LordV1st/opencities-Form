@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { ACROSS, CELL, LAMPS, SHINES } from "./puddle-shader.ts";
-import { holds, sides, type Solid } from "./pick.ts";
+import { cornersOf, holds, sides, type Solid } from "./pick.ts";
 
 // Puddles and damp streets in the rain, after explore/puddles.ts of the original, pull request 396.
 
@@ -12,29 +12,32 @@ const NOTHING = -500, LIFTED = 3;
 type Lamp = readonly [x: number, y: number, z: number, ...rest: number[]];
 
 /** The cells that a building covers: how many of them east and south of the center, and how high it is there. Worked out once for each. */
-const known = new WeakMap<Solid, number[]>();
+const known = new WeakMap<Solid, Float32Array>();
 function cellsOf(solid: Solid) {
-  const { ring, box, high, ridge = 0, faces } = solid, old = known.get(solid), out: number[] = [];
+  const old = known.get(solid);
   if (old) return old;
+  const { ring, box, high, ridge = 0, model } = solid, tops = new Map<string, [i: number, j: number, top: number]>();
+  const add = (i: number, j: number, top: number) => { const key = `${i}_${j}`, was = tops.get(key); if (!was) tops.set(key, [i, j, top]); else if (top > was[2]) was[2] = top; };
   const over = (x0: number, x1: number, z0: number, z1: number, see: (i: number, j: number, x: number, z: number) => void) => {
     for (let j = Math.ceil(z0 / CELL - 0.5); (j + 0.5) * CELL <= z1; j++) for (let i = Math.ceil(x0 / CELL - 0.5); (i + 0.5) * CELL <= x1; i++) see(i, j, (i + 0.5) * CELL, (j + 0.5) * CELL);
   };
-  if (faces) {
+  if (model) {
     // A model is as high as its own triangles. Those that fall between the middles of all cells still count with their corners.
-    const { at, ups, list } = faces;
-    for (const [, , ...c] of list) for (let k = 0; k < c.length; k += 3) {
-      const [a, b, d] = [c[k], c[k + 1], c[k + 2]], A = at[a], B = at[b], D = at[d], area = (B.x - A.x) * (D.y - A.y) - (D.x - A.x) * (B.y - A.y);
-      for (const v of [a, b, d]) out.push(Math.floor(at[v].x / CELL), Math.floor(-at[v].y / CELL), ups[v]);
+    const { points, ups } = cornersOf(model);
+    for (const [, , ...c] of model.faces) for (let k = 0; k < c.length; k += 3) {
+      const [a, b, d] = [c[k], c[k + 1], c[k + 2]], A = points[a], B = points[b], D = points[d], area = (B.x - A.x) * (D.y - A.y) - (D.x - A.x) * (B.y - A.y);
+      for (const v of [a, b, d]) add(Math.floor(points[v].x / CELL), Math.floor(-points[v].y / CELL), ups[v]);
       if (Math.abs(area) > 1) over(Math.min(A.x, B.x, D.x), Math.max(A.x, B.x, D.x), -Math.max(A.y, B.y, D.y), -Math.min(A.y, B.y, D.y), (i, j, x, z) => {
         const v = ((x - A.x) * (D.y - A.y) - (D.x - A.x) * (-z - A.y)) / area, w = ((B.x - A.x) * (-z - A.y) - (x - A.x) * (B.y - A.y)) / area;
-        if (v >= 0 && w >= 0 && v + w <= 1) out.push(i, j, ups[a] + v * (ups[b] - ups[a]) + w * (ups[d] - ups[a]));
+        if (v >= 0 && w >= 0 && v + w <= 1) add(i, j, ups[a] + v * (ups[b] - ups[a]) + w * (ups[d] - ups[a]));
       });
     }
   } else {
-    over(box.min.x, box.max.x, box.min.z, box.max.z, (i, j, x, z) => { if (holds(ring, x, -z)) out.push(i, j, ridge ? Math.min(...sides(ring, x, -z).map((s) => s.far)) : high); });
+    over(box.min.x, box.max.x, box.min.z, box.max.z, (i, j, x, z) => { if (holds(ring, x, -z)) add(i, j, ridge ? Math.min(...sides(ring, x, -z).map((s) => s.far)) : high); });
     // A tile roof climbs from the walls to its ridge.
-    if (ridge) { let most = 0; for (let k = 2; k < out.length; k += 3) most = Math.max(most, out[k]); for (let k = 2; k < out.length; k += 3) out[k] = high + (ridge * out[k]) / most; }
+    if (ridge) { const list = [...tops.values()], most = Math.max(...list.map((c) => c[2])); for (const c of list) c[2] = high + (ridge * c[2]) / most; }
   }
+  const out = Float32Array.from([...tops.values()].flat());
   known.set(solid, out);
   return out;
 }
@@ -63,7 +66,7 @@ export function puddlesOf() {
   return {
     uniforms: { uMirrorRoofs: { value: roofs }, uMirrorAt: { value: where }, uMirrorLamps: { value: near }, uMirrorCount: count, uMirrorTop: highest },
     /** Which lamps there are. */
-    lamps(list: readonly Lamp[]) { all = [...list]; last.x = Infinity; },
+    lamps(list: readonly Lamp[]) { all = list; last.x = Infinity; },
     /** Looks around the eye again once it has moved, or once the map has changed, which `map` counts. `solids` is only asked for then, because collecting them takes time. */
     around({ x, z }: { x: number; z: number }, map: number, solids: () => readonly Solid[], ground: Ground) {
       if (Math.hypot(x - last.x, z - last.z) < 12 && map === last.map) return;
