@@ -224,13 +224,15 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     return ground.wet(min.x, min.z, max.x, max.z) ? HOUSES.usual : HOUSES.first;
   };
   const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale, data.hills?.relief ? land : undefined);
+  const { uCloudMap, uCloudShade } = pictures.uniforms;
+  Object.assign(detail.uniforms, { uCloudMap, uCloudShade });
   const extra = { defines: detail.defines, uniforms: detail.uniforms };
 
   // Flat layers are painted in order without depth, so they never flicker against each other.
   const flat = (geometry: THREE.BufferGeometry, color: string, order: number, water = 0, lamp = 0, edge?: string) => {
     const mesh = new THREE.Mesh(
       geometry,
-      new THREE.ShaderMaterial({ defines: { ...extra.defines, ...(edge && { EDGE: edge }), ...(color === LIGHT.sand && { SAND: 1 }), ...(data.hills?.level && { LEVEL: 1 }) }, vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: { ...(data.hills?.level && sun), ...extra.uniforms, ...light.uniforms, ...shining?.uniforms, uFar, uSnow: snow, uLamp: { value: lamp }, uColor: { value: new THREE.Color(color) }, uWater: { value: water }, uTime: time }, depthWrite: false, side: order ? THREE.DoubleSide : THREE.FrontSide }),
+      new THREE.ShaderMaterial({ defines: { ...extra.defines, ...(edge && { EDGE: edge }), ...(color === LIGHT.sand && { SAND: 1 }), ...(data.hills?.level && { LEVEL: 1 }) }, vertexShader: flatVertex, fragmentShader: flatFragment, uniforms: { ...sun, ...extra.uniforms, uLamp: { value: lamp }, uColor: { value: new THREE.Color(color) }, uWater: { value: water } }, depthWrite: false, side: order ? THREE.DoubleSide : THREE.FrontSide }),
     );
     mesh.renderOrder = order;
     mesh.frustumCulled = false;
@@ -274,7 +276,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
 
   // Mountains are the point of a park, so they come with it. The haze hides the fields around a city until people zoom out, so those wait.
   let past: ReturnType<typeof buildBeyond> | null = null, later: (() => void) | null = null;
-  const surround = () => { if (!data.beyond || !data.hills) return; past = buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, sun, coastal, faded); past.mesh.userData.stays = true; scene.add(past.mesh); };
+  const surround = () => { if (!data.beyond || !data.hills) return; past = buildBeyond(data.beyond, data.hills, ground, look.wild ?? look.green, { ...sun, uCloudMap, uCloudShade }, coastal, faded); past.mesh.userData.stays = true; scene.add(past.mesh); };
   if (!data.beyond?.plain) surround();
   if (data.falls?.length) scene.add(buildFalls(data.falls, ground, sun, time, scale));
 

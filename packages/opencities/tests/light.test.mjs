@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { effectsOf } from "../src/engine/air.ts";
 import { strays } from "../src/engine/detail.ts";
 import { buildLight, hourOf, HOURS } from "../src/engine/light.ts";
 import { equator, heaven, skyLight } from "../src/engine/heaven.ts";
 import { skyUniforms } from "../src/engine/sky.ts";
 import { Matrix3, Vector3 } from "three";
 
-test("the sky keeps partial pictures hidden and restores the headset target", async (t) => {
+function skyRenderer(t, draw) {
   const original = globalThis.matchMedia;
   globalThis.matchMedia = () => ({ matches: true });
   t.after(() => { if (original) globalThis.matchMedia = original; else delete globalThis.matchMedia; });
   const eyes = {}, gl = { FRAMEBUFFER_COMPLETE: 1, checkFramebufferStatus: () => 1 };
-  let target = eyes, draws = 0;
+  let target = eyes;
   const renderer = {
     xr: { enabled: true }, autoClear: true, getContext: () => gl,
     getRenderTarget: () => target, setRenderTarget: (to) => { target = to; },
@@ -20,9 +21,15 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
     render() {
       assert.equal(this.xr.enabled, false);
       assert.notEqual(target, eyes);
-      draws++;
+      draw(target);
     },
   };
+  return { renderer, eyes };
+}
+
+test("the sky keeps partial pictures hidden and restores the headset target", async (t) => {
+  let draws = 0;
+  const { renderer, eyes } = skyRenderer(t, () => draws++);
   for (const still of [true, false]) {
     const u = skyUniforms();
     let sky;
@@ -32,7 +39,7 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
     assert.ok(first);
     for (let i = 0; i < 5; i++) sky.update(HOURS.noon, .05, 45);
     assert.equal(u.uNextDome.value, first);
-    assert.equal(target, eyes);
+    assert.equal(renderer.getRenderTarget(), eyes);
     assert.ok(renderer.xr.enabled && renderer.autoClear);
     if (still) {
       assert.equal(draws, before);
@@ -41,7 +48,7 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
       assert.equal(draws, before + 1);
       // Someone who pulls the sun along gets small pictures, and a fine one once it rests.
       const sizes = [], { render } = renderer;
-      renderer.render = function () { sizes.push(target.width); render.call(this); };
+      renderer.render = function () { sizes.push(renderer.getRenderTarget().width); render.call(this); };
       for (let up = 14; up > 4; up -= 2) sky.update(hourOf({ up, toward: 220 }), 0, 45);
       await new Promise((r) => setTimeout(r, 500));
       renderer.render = render;
@@ -50,7 +57,7 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
       for (let i = 0; i < 40; i++) sky.update(HOURS.noon, .05, 45);
       assert.notEqual(u.uDome.value, first);
       // Held still, no cloud drifts on, but new weather and another time of day still come.
-      const hold = (hour, air, n) => { for (let i = 0; i < n; i++) sky.update(hour, .05, 45, air, 0); }, usual = { clouds: null, glow: 0, wind: null }, gray = { ...usual, clouds: 1 };
+      const hold = (hour, air, n) => { for (let i = 0; i < n; i++) sky.update(hour, .05, 45, air, 0); }, usual = effectsOf(null), gray = effectsOf({ clouds: 1 });
       const now = u.uDome.value, drawn = draws;
       hold(HOURS.noon, usual, 2000);
       assert.equal(u.uDome.value, now);
@@ -86,6 +93,98 @@ test("the sky keeps partial pictures hidden and restores the headset target", as
   assert.equal(hold({ up: -20, toward: 350 }, 1), 1);
   assert.ok(u.uDome.value === dark && draws === 0);
   sky.dispose();
+});
+
+test("low clouds shade the city with one picture that follows the wind, sun and pause", async (t) => {
+  let slices = 0, freed = 0;
+  const { renderer } = skyRenderer(t, (target) => {
+    if (target.width !== target.height) return;
+    slices++;
+    target.addEventListener("dispose", () => freed++);
+  });
+  const west = effectsOf({ clouds: .5, wind: { from: 270, speed: 5 } }), noon = hourOf({ up: 90, toward: 180 });
+  for (const still of [false, true]) {
+    const u = skyUniforms(), shade = u.uCloudShade.value;
+    let sky;
+    await new Promise((wake) => { sky = heaven(renderer, u, still, wake); });
+    const step = (air, flow = 0, hour = noon) => sky.update(hour, .05, 52, air, flow);
+    for (const weather of [null, { clouds: 0 }, { clouds: 1 }, { clouds: .5, rain: 1 }, { clouds: .5, sight: 500 }]) {
+      step(effectsOf(weather));
+      assert.equal(shade.w, 0);
+      assert.equal(u.uCloudMap.value, null);
+    }
+    for (let i = 0; i < (still ? 1 : 140); i++) step(west);
+    const map = u.uCloudMap.value, start = shade.clone();
+    assert.ok(map && shade.w > 0);
+    for (let i = 0; i < 20; i++) step(west, .05);
+    assert.ok(Math.abs(shade.x - start.x + (still ? 0 : 8)) < 1e-6);
+    assert.equal(shade.y, start.y);
+    const held = shade.x;
+    for (let i = 0; i < 100; i++) step(west);
+    assert.equal(shade.x, held);
+    const calm = effectsOf({ clouds: .6, wind: { from: 0, speed: 0 } });
+    for (let i = 0; i < (still ? 1 : 140); i++) step(calm, .05);
+    assert.equal(shade.x, held);
+    assert.ok(shade.z < start.z, "more cloud fills in the gaps");
+    const east = hourOf({ up: 45, toward: 90 });
+    for (let i = 0; i < 20; i++) step(west, 0, east);
+    assert.ok(shade.x > held + 1000, "a sun in the east casts shadows west");
+    assert.equal(u.uCloudMap.value, map);
+    for (let i = 0; i < 20; i++) step(west, 0, HOURS.night);
+    assert.equal(shade.w, 0);
+    sky.dispose();
+  }
+  assert.equal(slices, 2);
+  assert.equal(freed, slices);
+});
+
+test("the shadows change with the visible sky even when weather arrives during a slow blend", async (t) => {
+  const { renderer } = skyRenderer(t, () => {}), u = skyUniforms();
+  let sky;
+  await new Promise((wake) => { sky = heaven(renderer, u, false, wake); });
+  t.after(() => sky.dispose());
+  const clear = effectsOf({ clouds: 0 }), broken = effectsOf({ clouds: .5 }), gray = effectsOf({ clouds: 1 });
+  const step = (air) => sky.update(HOURS.noon, .05, 52, air);
+  // Past the first fine picture, wait for the next pair of clear skies to start blending.
+  for (let i = 0; i < 900; i++) step(clear);
+  assert.ok(u.uBlend.value > 0 && u.uBlend.value < .5);
+  const old = u.uNextDome.value;
+  for (let i = 0; i < 80 && u.uNextDome.value === old; i++) {
+    step(broken);
+    if (u.uNextDome.value === old) assert.equal(u.uCloudShade.value.w, 0);
+  }
+  assert.notEqual(u.uNextDome.value, old);
+  assert.equal(u.uDome.value, old);
+  const part = u.uBlend.value, first = u.uCloudShade.value.w;
+  assert.ok(part > 0 && first > 0);
+  for (let i = 0; i < 70; i++) step(broken);
+  const full = u.uCloudShade.value.w;
+  assert.ok(Math.abs(first - part * full) < 1e-6);
+  for (let i = 0; i < 140; i++) step(gray);
+  assert.equal(u.uCloudShade.value.w, 0);
+  for (let i = 0; i < 140; i++) {
+    step(clear);
+    assert.equal(u.uCloudShade.value.w, 0, "no scattered shadows between gray and clear");
+  }
+});
+
+test("a small clock tick and a slider step ease the projected shadow without changing wind speed", async (t) => {
+  const { renderer } = skyRenderer(t, () => {}), u = skyUniforms();
+  const calm = effectsOf({ clouds: .5, wind: { from: 0, speed: 0 } });
+  let sky;
+  await new Promise((wake) => { sky = heaven(renderer, u, false, wake); });
+  t.after(() => sky.dispose());
+  const step = (up) => sky.update(hourOf({ up, toward: 90 }), .05, 52, calm);
+  for (let i = 0; i < 50; i++) step(14);
+  for (const up of [14.2, 17.2]) {
+    const start = u.uCloudShade.value.x;
+    step(up);
+    const first = u.uCloudShade.value.x;
+    for (let i = 0; i < 150; i++) step(up);
+    const end = u.uCloudShade.value.x;
+    assert.ok(start > first && first > end);
+    assert.ok(start - first < (start - end) / 5);
+  }
 });
 
 test("the visible celestial pole is above the correct horizon in each hemisphere", () => {

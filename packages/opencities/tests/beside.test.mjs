@@ -1,10 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closest, drawerOf, ownerOf } from "../src/engine/beside.ts";
+import { skyUniforms } from "../src/engine/sky.ts";
+import { closest, drawerOf, neighborX, ownerOf, shareClouds } from "../src/engine/beside.ts";
 
 const west = { id: "west", center: [0, 0], reach: 3000, border: [[[-1, -1], [1, -1], [1, 0.02], [-1, 0.02]]] };
 const east = { id: "east", center: [0, 0.04], reach: 3000, border: [[[-1, 0.02], [1, 0.02], [1, 1], [-1, 1]]] };
 const own = (areas, lon, lat = 0) => areas[ownerOf(areas, [lat, lon])].id;
+
+test("a neighbor samples the same cloud at the seam, even after the texture changes", () => {
+  const sky = skyUniforms(), other = skyUniforms();
+  sky.uCloudShade.value.set(320, -45, .55, .4);
+  for (const texture of [{}, null, {}]) {
+    sky.uCloudMap.value = texture;
+    const x = 1700, z = -300, east = neighborX(x, 4200, 40, 40.1), south = z - 800;
+    shareClouds(sky, other, x - east, z - south);
+    assert.equal(other.uCloudMap.value, texture);
+    const at = other.uCloudShade.value;
+    assert.ok(Math.abs(east + at.x - (x + 320)) < 1e-6);
+    assert.equal(south + at.y, z - 45);
+    assert.deepEqual([at.z, at.w], [.55, .4]);
+    assert.deepEqual(sky.uCloudShade.value.toArray(), [320, -45, .55, .4]);
+  }
+});
 
 test("the real border decides which city draws a spot, whichever map is open", () => {
   for (const areas of [[west, east], [east, west]]) {

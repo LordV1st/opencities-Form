@@ -98,15 +98,15 @@ export function mountWorld(el: HTMLElement, { base = "/world", camera: start, on
   const spanOf = (zoom: number, x: number, y: number) => { const [w, s, e, n] = boxOf(zoom, x, y), [x0, z0] = toScene(n, w); return [x0, z0, (e - w) * across0, (n - s) * M]; };
 
   const uFar = { value: 6000 }, grown = { value: 1 }, still = { value: 0 }, shaded = { value: 0 }, time = { value: 0 };
+  const pictures = skyPictures(), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const shared: Record<string, THREE.IUniform> = {
-    ...light.uniforms, uFar, uSnow: still, uStorm: still, uHelp: still, uTime: time, uShaded: shaded,
+    ...light.uniforms, ...pictures.uniforms, uFar, uSnow: still, uStorm: still, uHelp: still, uTime: time, uShaded: shaded,
     uTone: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, uWaterColor: { value: new THREE.Color(LIGHT.water) }, uSandColor: { value: new THREE.Color(LIGHT.sand) },
     uSunMap: { value: null }, uWideMap: { value: null }, uSunView: { value: new THREE.Matrix4() }, uWideView: { value: new THREE.Matrix4() }, uSunLift: { value: 1.6 }, uSlack: { value: 0.0002 },
   };
   const defines = { PHOTO: 1, HILLS: 1, TILED: 1 }, colors = (list: string[]) => ({ value: list.map((c) => new THREE.Color(c)) }), lookOf = (style: string): Look => STYLES[style] ?? STYLES.city;
 
-  const pictures = skyPictures(), reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(40_000, 32, 16), new THREE.ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: { ...shared, ...pictures.uniforms }, side: THREE.BackSide, depthWrite: false }));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(40_000, 32, 16), new THREE.ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: shared, side: THREE.BackSide, depthWrite: false }));
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   // The country between and beyond the cities, until a light map fills it in.
