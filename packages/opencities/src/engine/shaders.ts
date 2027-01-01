@@ -851,7 +851,7 @@ export const lightVertex = /* glsl */ `
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vColor = aColor * (1.0 - smoothstep(uFade * 0.25, uFade, -mv.z));
-    gl_PointSize = clamp(aSize * uScale / -mv.z, 1.5 * min(uFine, 1.0), 260.0);
+    gl_PointSize = clamp(aSize * uScale / -mv.z, 1.5 * min(uFine, 1.0), 260.0 * min(uFine, 1.0));
     gl_Position = projectionMatrix * mv;
   }
 `;

@@ -1211,7 +1211,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Runs `show`, which draws the city, or the land of another year, with the hole of the shaft in it. */
   const inYear = (show: () => void) => { const all = shaft ? () => shaft!.draw(show, sharp > 0) : show; if (olden && !shaft?.within) olden.draw(all); else all(); };
   /** Draws the city as the camera sees it right now, or the land of another year. */
-  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? sightFrom(outlook.over) : cam.distance, city.far.value, city.scale.value) : renderer.render(city.scene, camera)));
+  const paint = () => inYear(() => (next ? next.render(city.scene, camera, look, person || vehicle?.frame ? 60 : outlook ? sightFrom(outlook.over) : cam.distance, city.far.value, city.scale.value, city.fine.value) : renderer.render(city.scene, camera)));
   /** The same on the screen, with the glow of its lights. */
   const present = () => { paint(); if (!shaft?.within) city.finish(renderer); };
   /** Moves everything on and draws it. `picture` does the last part for a photo, which needs more than one. */
