@@ -1026,7 +1026,9 @@ if (what === "schonen") {
   const first = await view();
   expect(await wide() === 2, "At first the map isn't as sharp as the phone");
   if (parts.includes("pause")) {
-    // Nobody touches it.
+    // Nobody touches it. What someone opened before would lie over the words.
+    await press("#look"); await page.focus("#q");
+    expect(await page.isVisible("#looks") && await page.isVisible("#hits"), "The search or the button for the view opens nothing");
     const slow = await later(61);
     expect(slow === "30", `After a minute the page asks for ${slow} pictures a second`);
     expect(await later(200) === "30" && await page.isHidden("#rest"), "The map stops before five minutes are over");
@@ -1034,6 +1036,8 @@ if (what === "schonen") {
     // The last squares may still arrive, because only the clock of the page is five minutes ahead. Each of them draws its shadow once.
     let more = 1; for (let i = 0; i < 10 && more; i++) more = await counts(2000);
     expect(!more, `A map that has stopped still draws ${more} pictures in two seconds`);
+    const over = await page.evaluate(() => { const words = document.querySelector("#rest span"), { left, top, width, height } = words.getBoundingClientRect(); return [0.05, 0.35, 0.65, 0.95].flatMap((x) => [0.1, 0.5, 0.9].map((y) => document.elementFromPoint(left + x * width, top + y * height))).filter((el) => !words.contains(el) && el !== words.parentElement).map((el) => el?.id || el?.tagName); });
+    expect(!over.length, `This lies over the words of a map that has stopped: ${over}`);
     await shot("pause");
     await page.touchscreen.tap(160, 330); await page.waitForTimeout(600);
     expect(await later(0) === "30,0,Infinity" && await page.isHidden("#rest") && await counts(3000) > 0, "A touch doesn't wake the map");
@@ -1062,7 +1066,16 @@ if (what === "schonen") {
     await shot("neustart");
     // Once more, so soon, and people decide themselves.
     await lose(); await page.waitForSelector("#msg button", { timeout: 30_000 });
+    expect(/an derselben Stelle/.test(await message()), `After the second time the page says "${await message()}"`);
     await shot("frage");
+    // Once the map has shown where someone is, no spot is kept, and the page doesn't promise one.
+    await context.grantPermissions(["geolocation"], { origin: home }); await context.setGeolocation({ latitude: 51.8262, longitude: 8.1437, accuracy: 8 });
+    await mark(); await page.click("#msg button"); await started();
+    expect(same(await view(), first), `The button starts the page somewhere else: ${await view()} instead of ${first}`);
+    await press("#here"); await turnsTo("follows", 'After "Standort"');
+    await lose(); await page.waitForSelector("#msg button", { timeout: 30_000 });
+    expect(/von vorn/.test(await message()), `After "Standort" the page says "${await message()}"`);
+    await shot("frage-standort");
   }
   if (parts.includes("fuss")) {
     if (parts.includes("neustart")) { await page.goto("about:blank"); await page.goto(`${home}/#blick=51.8262,8.1437,60,300,0.5,20`); await opens(); }

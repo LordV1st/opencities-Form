@@ -52,8 +52,8 @@ let toasted = 0;
 const toast = (text) => { clearTimeout(toasted); $("toast").textContent = text; toasted = setTimeout(() => { $("toast").textContent = ""; }, Math.max(3500, text.length * 80)); };
 let hinted = 0;
 const hint = (text, long = 0) => { clearTimeout(hinted); $("hint").textContent = text ?? ""; if (long) hinted = setTimeout(hint, long); };
-/** Says that the map has stopped to save the battery. The cover goes a moment after the touch, so that this only wakes the map. */
-const halted = (on) => { clearTimeout(uncovers); if (on) { hint(); $("rest").hidden = false; } else uncovers = setTimeout(() => { if (document.activeElement === $("rest")) toMap(); $("rest").hidden = true; }, 300); };
+/** Says that the map has stopped to save the battery. What is open at the top goes, so that the words can be read. The cover goes a moment after the touch, so that this only wakes the map. */
+const halted = (on) => { clearTimeout(uncovers); if (on) { hint(); showLooks(false); shut(); $("rest").hidden = false; } else uncovers = setTimeout(() => { if (document.activeElement === $("rest")) toMap(); $("rest").hidden = true; }, 300); };
 let uncovers = 0;
 /** The map itself, for the keyboard. */
 const canvas = () => $("city").querySelector("canvas"), toMap = () => canvas()?.focus({ preventScroll: true });
@@ -616,7 +616,9 @@ $("in").onclick = () => { hurry(); city?.zoom(0.7); };
 $("out").onclick = () => { hurry(); city?.zoom(1.4); };
 $("turn").onclick = () => { flight++; letGo(); city?.turn(); };
 $("tilt").onclick = () => { hurry(); city?.tilt(); };
-$("look").onclick = () => { const open = $("tools").classList.toggle("open"); $("look").setAttribute("aria-expanded", open); };
+/** Opens what belongs to "Ansicht", or closes it. */
+const showLooks = (on) => { $("tools").classList.toggle("open", on); $("look").setAttribute("aria-expanded", on); };
+$("look").onclick = () => showLooks(!$("tools").classList.contains("open"));
 const shine = () => { $("light").querySelector("span").textContent = daytime.word; $("light").setAttribute("aria-label", `Licht: ${daytime.word}. Umschalten auf ${daytime.next}`); weather.show(); if (stars) stars.fresh(); else if (city && daytime.word === "Nacht") setTimeout(withStars, SOON); };
 $("light").onclick = () => daytime.turn();
 shine();
@@ -632,7 +634,7 @@ const snap = async () => {
   if (busy() || $("go").disabled) return;
   // Nobody should pass on where they are without knowing it. On a phone, the open buttons would stand in the picture.
   stopHere(); clear();
-  if ($("tools").classList.contains("open")) $("look").click();
+  showLooks(false);
   // Whoever looks through the phone while they walk keeps that view, and turns it with a finger from now on.
   const through = Boolean(stroll?.on);
   if (through) { me.eyes(true); stroll.stop(); }
@@ -1016,26 +1018,28 @@ const failed = (error) => {
   say(navigator.onLine === false ? "Keine Verbindung zum Internet. Sobald sie wieder da ist, bitte neu laden." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
 };
 // Phones take the memory of a page back when it runs short. Then it starts again by itself, at the same spot and with fewer pixels.
+/** What people see and do right now. Once the map has shown where someone is, it names no spot, as in `address`. */
+const doing = () => {
+  if (!city) return was ?? { hash: location.hash.slice(1) };
+  if (tv?.on) return { hash: "tv" };
+  const nowhere = shy || Boolean(mine), at = me && !nowhere ? standsAt() : null, walk = at && { at, walk: at, turn: me.facing(), way: chosen() };
+  return {
+    hash: nowhere ? themeOf() : walk ? withTheme({ at, facing: facingOf({ angle: walk.turn }), distance: 150, rise: 0.5, lift: 0 }) : hashOf(),
+    walk, minutes: daytime.live || daytime.lent ? null : daytime.minutes, frozen: frozen && !busy(),
+  };
+};
 recover({
-  box: $("city"), before: was, load: loadAgain,
+  box: $("city"), before: was, load: loadAgain, note: doing,
   // Nobody should lose a letter that they have begun, or a photo that they haven't saved yet.
   may: () => !post?.begun && !fotos?.on,
-  /** What people see and do right now. Once the map has shown where someone is, it names no spot, as in `address`. */
-  note() {
-    if (!city) return was ?? { hash: location.hash.slice(1) };
-    if (tv?.on) return { hash: "tv" };
-    const nowhere = shy || Boolean(mine), at = me && !nowhere ? standsAt() : null, walk = at && { at, walk: at, turn: me.facing(), way: chosen() };
-    return {
-      hash: nowhere ? themeOf() : walk ? withTheme({ at, facing: facingOf({ angle: walk.turn }), distance: 150, rise: 0.5, lift: 0 }) : hashOf(),
-      walk, minutes: daytime.live || daytime.lent ? null : daytime.minutes, frozen: frozen && !busy(),
-    };
-  },
   tell(what, leave) {
     if (what === "soon") say("Dem Gerät ist der Grafikspeicher ausgegangen. Die Karte startet gleich neu …", { wait: true });
     else if (what) {
       // On a phone the sheet could lie over the button.
       if (!wide.matches) sheet.close();
-      say(`Dem Gerät ist der Grafikspeicher ausgegangen. Nach dem Neuladen geht es an derselben Stelle weiter.${post?.begun ? " Die angefangene Nachricht geht dabei verloren." : ""}`, { retry: true, first: leave });
+      const to = linked(doing().hash);
+      // The letter can still be sent while this waits under its form.
+      say(`Dem Gerät ist der Grafikspeicher ausgegangen. Nach dem Neuladen ${to?.pose || to?.tv ? "geht es an derselben Stelle weiter" : "beginnt die Karte von vorn"}.${post?.begun ? " Schicken Sie Ihre angefangene Nachricht vorher ab, sonst geht sie verloren." : ""}`, { retry: true, first: leave });
     } else say();
   },
 });
