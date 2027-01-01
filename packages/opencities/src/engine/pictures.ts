@@ -34,6 +34,9 @@ export function handOver(renderer: THREE.WebGLRenderer, t: THREE.Texture) {
 
 /** The numbers that a text in base 64 stands for. */
 export function bytesOf(text: string) {
+  // Decode straight into the buffer. Older browsers need a temporary string and a second pass.
+  const native = Uint8Array as typeof Uint8Array & { fromBase64?: (s: string) => Uint8Array<ArrayBuffer> };
+  if (native.fromBase64) return native.fromBase64(text);
   const raw = atob(text), bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
   return bytes;

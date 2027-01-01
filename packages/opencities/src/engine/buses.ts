@@ -155,19 +155,19 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   const print = (list: number[]) => {
     const g = signs.getContext("2d")!;
     for (const stop of list) {
-      const i = cellAt.get(stop)!, x = (i % 6) * 256, y = Math.floor(i / 6) * 384, s = stops[stop], all = departuresAt(file, stop, 0, 2000), kinds = new Map<string, number[]>();
+      const i = cellAt.get(stop)!, x = (i % 6) * 256, y = Math.floor(i / 6) * 384, s = stops[stop], all = departuresAt(file, stop, file.rolling ? Date.now() / 1000 : 0, 2000), kinds = new Map<string, number[]>();
       for (const d of all) { const k = `${d.line} ${d.to}`, l = kinds.get(k); if (l) l.push(d.at); else kinds.set(k, [d.at]); }
       g.fillStyle = "#f7f7f3"; g.fillRect(x, y, 256, 384); g.textBaseline = "alphabetic"; g.textAlign = "left";
       // The board: the name of the stop, then every line.
       g.fillStyle = "#0f7a43"; g.fillRect(x, y, 256, 44); g.fillStyle = "#ffffff"; write(g, s.letter ? `${s.name}  ${s.letter}` : s.name, x + 10, y + 32, 236, 28, 700);
       s.lines.slice(0, 12).forEach((l, n) => { const px = x + 10 + (n % 4) * 60, py = y + 52 + Math.floor(n / 4) * 25; g.fillStyle = "#20292d"; g.fillRect(px, py, 55, 22); g.fillStyle = "#ffffff"; g.textAlign = "center"; write(g, lines[l].ref, px + 27.5, py + 17, 50, 18, 700); });
       // The timetable of the day, as much as fits.
-      g.textAlign = "left"; g.fillStyle = "#dfe6e2"; g.fillRect(x, y + 138, 256, 26); g.fillStyle = "#17211c"; write(g, `${s.name}   ${file.day.split("-").reverse().join(".")}`, x + 8, y + 156, 240, 15, 700);
+      g.textAlign = "left"; g.fillStyle = "#dfe6e2"; g.fillRect(x, y + 138, 256, 26); g.fillStyle = "#17211c"; write(g, `${s.name}   ${file.rolling ? "" : file.day.split("-").reverse().join(".")}`, x + 8, y + 156, 240, 15, 700);
       let py = y + 180;
       for (const [k, times] of [...kinds].slice(0, 9)) {
         const [line, ...to] = k.split(" ");
         g.fillStyle = "#17211c"; write(g, `${lines[Number(line)].ref}  ${to.join(" ")}`, x + 8, py, 240, 13, 700);
-        const text = times.sort((a, b) => a - b).map((t) => `${Math.floor(t / 3600)}.${String(Math.floor(t / 60) % 60).padStart(2, "0")}`), fit = Math.max(1, Math.floor((9 - kinds.size) / Math.max(1, kinds.size)) + 1);
+        const text = times.sort((a, b) => a - b).map(t => file.rolling ? secondsIn(file.timeZone, new Date(t * 1000)) : t).map((t) => `${Math.floor(t / 3600)}.${String(Math.floor(t / 60) % 60).padStart(2, "0")}`), fit = Math.max(1, Math.floor((9 - kinds.size) / Math.max(1, kinds.size)) + 1);
         g.fillStyle = "#3c4742";
         for (let n = 0; n < fit && n * 8 < text.length; n++) { py += 13; g.font = `500 11px ${FONT}`; text.slice(n * 8, n * 8 + 8).forEach((t, c) => g.fillText(t, x + 8 + c * 30, py)); }
         py += 16;
@@ -215,6 +215,12 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   group.add(onRoad);
   const rides = new Map<number, Ride>(), ways = new Map<number, Way>(), moving = new Map<string, Moving>();
   const wayTo = (path: number) => ways.get(path) ?? ways.set(path, wayOf(file.paths[path])).get(path)!, rideTo = (r: number) => rides.get(r) ?? rides.set(r, rideOf(routes[r], wayTo(routes[r].path))).get(r)!;
+  let rolling = false, revision = 0, ids = new Map<string, string>();
+  /** A bus that runs later than expected has a new key with the next forecast. Its id stays. */
+  const keyOfId = (id: string) => [...ids].find(([, value]) => value === id)?.[0];
+  // Only a preview runs ahead of the live clock. Keep it across timetable updates.
+  let previewBus: (Trip & { key: string; shift: number; id?: string }) | undefined;
+  const timeFor = (key: string) => clock + (previewBus?.key === key ? previewBus.shift : 0);
   let clock = shownAt(secondsIn(file.timeZone), service), looked = -Infinity, set = false, speed = 1;
   const road = roadHeight(ground, decks);
   const bodies: Body[] = [], blocks: BusBlock[] = [];
@@ -253,15 +259,21 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
   const step = (dt: number, look: THREE.Vector3, distance: number, street: Street | null, eye = look) => {
     time.value += dt; clock += dt * speed;
     // A tab that slept for a while catches up at once. For people who prefer less motion the buses stand still, and move on once half a minute has passed. Whoever held the city still sees them catch up as soon as it goes on.
-    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
-    if (clock > service[1]) clock = shownAt(clock, service);
-    const live = tripsAt(file, clock), keys = new Set(live.map(keyOf)), all = cars();
+    if (!set && (!dt || Math.abs(clock - looked) > 5)) { const now = rolling ? Date.now() / 1000 : shownAt(secondsIn(file.timeZone), service); if (Math.abs(now - clock) > (dt ? 4 : 30)) { clock = now; moving.clear(); } looked = dt ? clock : -Infinity; }
+    if (!rolling && clock > service[1]) clock = shownAt(clock, service);
+    let live = tripsAt(file, clock);
+    if (previewBus) {
+      const current = previewBus;
+      live = live.filter(t => keyOf(t) !== current.key && (!current.id || ids.get(keyOf(t)) !== current.id));
+      live.push({ route: current.route, start: current.start });
+    }
+    const keys = new Set(live.map(keyOf)), all = cars();
     for (const t of live) if (!moving.has(keyOf(t))) setOut(t);
-    for (const m of moving.values()) if (!keys.has(m.key) && !(m.late > 0.5 && clock - m.start - m.late < routes[m.route].long && clock >= m.start)) moving.delete(m.key);
+    for (const m of moving.values()) if (!keys.has(m.key) && !(!rolling && m.late > 0.5 && clock - m.start - m.late < routes[m.route].long && clock >= m.start)) moving.delete(m.key);
     // From above, buses are larger than life, like the cars, but never so large that they touch in the station.
     const far = street ? 1 : 1 + Math.min(1, Math.max(0, (distance - 90) / 700)) + 0.4 * Math.min(1, Math.max(0, (distance - 800) / 1700));
     for (const m of moving.values()) {
-      const now = clock - m.start - m.late, s = alongAt(m.ride, now), ahead = alongAt(m.ride, now + 0.5), v = (ahead - s) * 2, sin = Math.sin(m.turn), cos = Math.cos(m.turn);
+      const now = timeFor(m.key) - m.start - m.late, s = alongAt(m.ride, now), ahead = alongAt(m.ride, now + 0.5), v = (ahead - s) * 2, sin = Math.sin(m.turn), cos = Math.cos(m.turn);
       let goal = m.late > 0.4 ? 1.25 : 1;
       if (dt > 0 && v > 0.3 && m.x && m.late < 45) {
         const half = m.shape.long / 2, hx = m.x + sin * (half - 2.2), hz = m.z + cos * (half - 2.2);
@@ -276,9 +288,10 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       m.rate += Math.max(-3 * dt, Math.min(1.2 * dt, goal - m.rate));
       if (goal === 0 && m.rate < 0.08) m.rate = 0;
       m.late = Math.max(0, m.late + (1 - m.rate) * dt * speed);
-      steer(m, alongAt(m.ride, clock - m.start - m.late));
-      attend(m, clock - m.start - m.late, v, (s - alongAt(m.ride, now - 0.5)) * 2, dt);
-      const r = routes[m.route], gone = clock - m.start - m.late, inStation = stationAt.length ? Math.min(...stationAt.map(([x, z]) => Math.hypot(x - m.x, z - m.z))) : Infinity;
+      const gone = timeFor(m.key) - m.start - m.late;
+      steer(m, alongAt(m.ride, gone));
+      attend(m, gone, v, (s - alongAt(m.ride, now - 0.5)) * 2, dt);
+      const r = routes[m.route], inStation = stationAt.length ? Math.min(...stationAt.map(([x, z]) => Math.hypot(x - m.x, z - m.z))) : Infinity;
       m.show = Math.min(1, Math.max(0, gone / 1.2), Math.max(0, (r.long - gone) / 1.2));
       m.size = 1 + (far - 1) * Math.min(1, Math.max(0.1, (inStation - 45) / 60));
       m.blocks.length = 0;
@@ -345,6 +358,17 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
     /** Every bus that is out now, as bodies that cars brake for, and as blocks that people bump into. */
     bodies, blocks,
     /** The moment of the timetable that is shown, in seconds after midnight. With a number, the clock is set to it, for pictures and tests. */
+    get revision() { return revision; },
+    schedule(starts: number[][], nextIds = new Map<string, string>()) {
+      revision++;
+      ids = nextIds;
+      cellAt.clear();
+      cx = Infinity;
+      if (!rolling) { clock = Date.now() / 1000; moving.clear(); }
+      rolling = true;
+      routes.forEach((route, i) => { route.starts = starts[i] ?? []; });
+      if (!set) looked = -Infinity;
+    },
     clock(to?: number, pace = 1) { if (to !== undefined) { clock = to; set = true; speed = pace; moving.clear(); } return clock; },
     /** The bus or stop at a spot on the screen, in pixels from the top left. `clear` says how far people see there before a building stands in the way. */
     under(px: number, py: number, camera: THREE.PerspectiveCamera, width: number, height: number, slack: number, street: boolean, clear: () => number): What | null {
@@ -368,27 +392,47 @@ export function busesOf({ file, ground, scene, uniforms, defines = {}, small = f
       const [x, z] = street ? at(stops[what.stop].at) : marks.find((k) => k.stop === groups[what.stop][0])!.at;
       return new THREE.Vector3(x, ground(x, z) + (street ? 3.4 : 8), z);
     },
+    /** What stays the same about a bus while its forecasts change, and the key that it has by the newest one. */
+    idOf: (key: string) => ids.get(key),
+    keyOfId,
     /** Which trip a bus is on, and how late it runs. */
     trip(key: string) { const m = moving.get(key); return m ? { route: m.route, start: m.start, late: m.late } : null; },
     /** The next bus of each line from the stops around a spot: its trip, its line, where it goes, and the minute that the timetable prints. */
-    leaving(x: number, z: number, reach: number) { return leavingAt(file, stopsNear(x, z, reach), secondsIn(file.timeZone)).map(({ trip, line, to, at }) => ({ trip, line: lines[line].ref, color: colorOf(line), to, at })); },
+    leaving(x: number, z: number, reach: number) { return leavingAt(file, stopsNear(x, z, reach), rolling ? Date.now() / 1000 : secondsIn(file.timeZone)).map(({ trip, line, to, at }) => ({ trip, line: lines[line].ref, color: colorOf(line), to, at: rolling ? secondsIn(file.timeZone, new Date(at * 1000)) : at })); },
     /** Lets someone get into the bus of a trip at its stop closest to a spot. For that, all buses go to that moment of the timetable, and `leave` brings them back to the real one. A bus that is on its way right now takes them where it is, when there is no spot. */
-    board(trip: string, from?: { x: number; z: number }): Boarded | null {
+    board(trip: string, from?: { x: number; z: number }, departure?: number): Boarded | null {
       const [route, start] = trip.split(":").map(Number), r = routes[route];
       if (!r?.starts.includes(start)) return null;
-      if (from) {
+      const id = ids.get(trip);
+      const preview = departure !== undefined && (clock < start || clock >= start + r.long - 1.5);
+      let version = revision, current = route, when = start;
+      if (departure !== undefined) {
+        if (preview) previewBus = { route, start, key: trip, id, shift: start + Math.max(1, departure - EARLY) - clock };
+      } else if (from) {
         const [stop] = r.calls.filter(([, , , , due]) => due !== NO_PICKUP).sort((a, b) => farFrom(a[0], from) - farFrom(b[0], from));
         if (!stop) return null;
         clock = start + Math.max(1, stop[3] - EARLY); set = true; speed = 1; moving.clear();
       }
       return {
+        preview: departure === undefined ? undefined : preview,
         seat(ahead = 0) {
-          const m = moving.get(trip) ?? setOut({ route, start }), now = clock + ahead * m.rate - start - m.late;
-          if (now < 0 || now > r.long - 1.5) return null;
+          if (id && !preview && version !== revision) {
+            const key = keyOfId(id);
+            if (!key) return null;
+            trip = key;
+            [current, when] = trip.split(":").map(Number);
+            version = revision;
+          }
+          const m = moving.get(trip) ?? setOut({ route: current, start: when });
+          const now = timeFor(trip) + ahead * m.rate - when - m.late;
+          if (now < 0 || now > routes[current].long - 1.5) return null;
           const { x, y, z, fx, fz, pitch } = seatOn(m, alongAt(m.ride, now));
           return { x, y, z, heading: Math.atan2(fx, -fz), slope: -pitch, front: m.shape.long / 2, eyes: 2 };
         },
-        leave() { if (from) { set = false; looked = -Infinity; } },
+        leave() {
+          if (previewBus?.key === trip) { previewBus = undefined; moving.delete(trip); }
+          if (from) { set = false; looked = -Infinity; }
+        },
       };
     },
     /** Every line with its color on the map and where its buses go. */

@@ -8,7 +8,7 @@ const HEADS = { train: "Zug ab Bahnhof Oelde", bus: "Bus ab Bahnhof Oelde", car:
 const bar = () => {
   $("ride").hidden = !trip;
   if (!trip) return;
-  const { name, line, foot, map, soon } = trip, look = make("button", "Blick nach vorn", { onclick: () => { map.ride(!map.front); bar(); } }), out = make("button", "Aussteigen", { onclick: leave });
+  const { name, line, foot, map, soon } = trip, look = make("button", "Blick nach vorn", { onclick: () => { map.ride(!map.front); bar(); } }), out = make("button", trip.what.track ? "Folgen beenden" : "Aussteigen", { onclick: leave });
   look.setAttribute("aria-pressed", map.front);
   $("ride").firstElementChild.replaceChildren(make("b", name), make("small", [line, soon ? "Gleich geht es los" : foot].filter(Boolean).join(" · ")));
   refill($("ride").lastElementChild, () => $("ride").lastElementChild.replaceChildren(look, out));
@@ -25,7 +25,7 @@ const start = async (city, to) => {
   const leaves = to.waits && performance.now() + to.waits * 1000;
   return map && { pose: map.pose, landed: (there) => {
     if (mine !== turn || !there || !map.ride()) return map.leave();
-    const own = trip = { ...to, map, soon: leaves > performance.now() };
+    const own = trip = { ...to, line: map.preview ? "Vorschau · " + to.line : to.line, map, soon: leaves > performance.now() };
     tell();
     if (own.soon) setTimeout(() => { own.soon = false; if (trip === own) bar(); }, leaves - performance.now());
   } };
@@ -34,7 +34,7 @@ const start = async (city, to) => {
 /** A ride in a train or a bus by the timetable, or in one of the cars on the motorway. */
 export const mit = {
   id: "mit", name: "Mitfahren", group: "erleben", icon: "i-wheel", color: "#9b1c31",
-  line: "Im Zug, im Bus oder auf der A2", words: ["Zug fahren", "Bus fahren", "Auto fahren", "Führerstand", "Lokführer", "Cockpit", "Fahrt", "Autobahn", "Simulator"], layer: "rails",
+  line: "Im Zug, im Bus oder auf der A2", words: ["Zug fahren", "Bus fahren", "Auto fahren", "Führerstand", "Lokführer", "Cockpit", "Fahrt", "Autobahn", "Simulator"], layer: "city",
   on() {},
   off() { turn++; leave(); },
   near: ({ count, distance }) => (distance < 900 && count([{ at: BAHNHOF }], 250) ? 0.8 : 0),
@@ -46,7 +46,7 @@ export const mit = {
     return {
       text: trip ? `${trip.name}. Ziehen dreht den Blick.` : "Einsteigen und mitfahren, von hinten gesehen oder mit Blick nach vorn.",
       items: Object.entries(HEADS).flatMap(([kind, head]) => { const own = all.filter((r) => r.kind === kind); return own.length ? [{ head }, ...own.map((r) => ({ name: r.name, line: r.line, color: r.color, press: still ? null : () => helpers.visit(r) }))] : []; }),
-      note: `${still ? "Dieses Gerät ist auf weniger Bewegung eingestellt. Darum fährt hier nichts. " : ""}Wer einsteigt, springt zur Abfahrt im Beispielfahrplan. Echtzeit gibt es hier nicht, und der Verkehr auf der A2 ist simuliert.`,
+      note: `${still ? "Dieses Gerät ist auf weniger Bewegung eingestellt. Darum fährt hier nichts. " : ""}Wer einsteigt, springt zur Abfahrt laut Fahrplan mit verfügbaren Prognosen. Der Verkehr auf der A2 ist simuliert.`,
     };
   },
   /** `to` is one from the list, which may have left since then, or a bus that is out right now, from `busNow`. */

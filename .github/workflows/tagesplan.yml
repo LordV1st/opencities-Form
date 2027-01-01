@@ -1,0 +1,31 @@
+# Cuts the timetable of the next days for Oelde out of the one for all of Germany, and puts it into the branch `tagesplan`.
+# The page of Oelde reads it there. `eigene-seite/README.md` explains it under „Fahrplan und Echtzeit“.
+name: Tagesplan
+on:
+  schedule:
+    # Every night at 3:20 or 4:20 in Germany. When nothing is new, it stops after a few seconds.
+    - cron: "20 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tagesplan
+jobs:
+  tagesplan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: git fetch --depth 1 origin tagesplan && git worktree add --detach "$RUNNER_TEMP/plan" FETCH_HEAD && rm "$RUNNER_TEMP/plan/.git" || echo "There is no timetable yet."
+      - run: node eigene-seite/tagesplan.mjs "$RUNNER_TEMP/plan"
+      # The branch always has a single commit, so it stays small.
+      - run: |
+          cd "$RUNNER_TEMP/plan"
+          git init -q -b tagesplan
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Timetable for Oelde"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q --force "https://github.com/$GITHUB_REPOSITORY" tagesplan
+        env:
+          TOKEN: ${{ github.token }}
