@@ -713,7 +713,7 @@ dialog.station-board{width:min(820px,calc(100vw - 20px));max-width:none;max-heig
 @media(max-width:600px){
  dialog.station-board{--pad:10px;--cols:18% 20% 1fr 22%;border-width:3px}
  .station-board h2{font-size:21px}
- .station-board header,.station-board nav{gap:5px}
+ .station-board nav{gap:5px}
  .station-board time{font-size:15px}
  .station-board nav button,.station-board p{font-size:14px}
  .station-board li button{font-size:15px}
