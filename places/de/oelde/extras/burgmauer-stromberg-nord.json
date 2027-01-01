@@ -3,7 +3,9 @@
   "name": "Nördliche Burgmauer Stromberg",
   "by": "LordV1st",
   "checked": "2027-01-01",
-  "notes": "The line of the wall, the gate and the way through it are measured in the open aerial photo of the state (10 cm). That it is rough gray stone, higher beside the gate, was seen in photos of the Architektur-Bildarchiv that were only looked at. The heights are estimated from them. The real wall is thicker, and the round arch over the gate is missing, because a fence or a wall can't have one.",
+  "notes": "The line of the wall, the gate and the way through it are measured in the open aerial photo of the state (10 cm). That it is rough gray stone, higher beside the gate, was seen in photos of the Architektur-Bildarchiv that were only looked at. The heights are estimated from them. The real wall is thicker, and the round arch over the gate is missing, because a fence or a wall can't have one. The board about the gate is on the map in the middle of the wall. It isn't in the photo from the meadow, so it stands on the other side here.",
+  "boards": [{ "at": [51.800053,8.203648], "facing": 342, "name": "Toranlage" }],
+  "clear": { "things": [[[51.800046,8.203657],[51.800046,8.203667],[51.800052,8.203667],[51.800052,8.203657]]] },
   "fences": [
     {
       "line": [

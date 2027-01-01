@@ -59,6 +59,15 @@ export const thingFragment = /* glsl */ `
     bool front = dot(n, toEye) > 0.0;
     if (!front) n = -n;
     vec3 light = uShade * 0.8 + uBeam * 0.4 * max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
+    #ifdef STONES
+      // Rough stones in level courses, each with a tone of its own. From farther away they blend into one color.
+      if (abs(n.y) < 0.5) {
+        vec2 at = vec2(dot(vWorld.xz, normalize(vec2(-n.z, n.x))), vWorld.y); at += sin(at.yx * vec2(5.3, 3.1)) * vec2(0.03, 0.02); float high = 0.115, row = mod(floor(at.y / high), 289.0), own = fract(sin(row * 12.9898) * 43758.5453), wide = 0.2 + 0.34 * own;
+        vec2 cell = vec2(at.x / wide + own * 7.0, at.y / high), off = (0.5 - abs(fract(cell) - 0.5)) * vec2(wide, high);
+        float soft = fwidth(at.x) + fwidth(at.y), tone = fract(sin(dot(vec2(mod(floor(cell.x), 289.0), row), vec2(12.9898, 78.233))) * 43758.5453), joint = 1.0 - smoothstep(0.004, 0.014 + soft, min(off.x, off.y));
+        c *= mix(vec3(1.0), mix(vec3(0.80, 0.82, 0.86), vec3(1.16, 1.15, 1.12), tone) * (1.0 - 0.24 * joint), 1.0 - smoothstep(0.04, 0.14, soft));
+      }
+    #endif
     #ifdef SIGN
       vec4 t = faceAt(vOwn.x, vUv);
       if (!front && vOwn.y > -0.5) t = faceAt(vOwn.y, vec2(1.0 - vUv.x, vUv.y));
