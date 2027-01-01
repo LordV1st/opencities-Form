@@ -52,6 +52,11 @@ export type CameraPose = {
   lift?: number;
 };
 export type Options = {
+  /** Optional rolling timetable. Keep the route geometry and vehicle pools between updates. */
+  prepareTransit?: {
+    rail: (file: import("./rails.ts").Rails) => void;
+    bus: (file: import("./bus-times.ts").BusFile) => void;
+  };
   /** Such as "us/chicago". */
   place: string;
   /** Where the place folders are served. */
@@ -84,6 +89,7 @@ export type Options = {
   busRide?: import("./bus-card.ts").BusRide;
   /** Someone tapped the map, and what the tap was for is done. The two quick taps that zoom don't count. */
   onTap?: () => void;
+  groundAction?: (east: number, south: number) => (() => void) | null;
   /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
@@ -247,7 +253,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -666,10 +672,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** For the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
   const chooseGround = (x: number, y: number, slack: number) => {
     // On an old map or photo, neither of them is to be seen.
-    if ((!fields && !streets && !flood?.level) || olden?.year) return null;
+    if ((!groundAction && !fields && !streets && !flood?.level) || olden?.year) return null;
     const p = groundUnder(rayAt(x, y));
     if (!p) return null;
     if (flood?.level) return () => { flood!.choose(true); onFlood?.({ at: latLon(p.x, p.z), water: flood!.at(p) }); };
+    const action = groundAction?.(p.x, p.z);
+    if (action) return action;
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
     const street = streets?.at(p.x, p.z, Math.min(40, 6 + (slack * 2 * Math.tan((camera.fov * Math.PI) / 360) * p.far) / height)) ?? null;
     if (street !== null) return () => { onStreet?.(streets!.choose(street)); wake(); };
@@ -1905,6 +1913,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   city.share(carts);
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
+    prepareTransit?.bus(file);
     buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { if (!aboard) ride = null; }, busNote, busClose, busRide && { ...busRide, free: () => !person });
@@ -1915,7 +1924,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
   // Tracks and trains wait until the first view is up, so they never slow it down.
-  if (place.rails) void get<import("./rails.ts").Rails>("rails.json").then(async (rails) => { await city.addRails(rails, breath); if (gone()) return; if (still && rails.timeZone) minutes ??= setInterval(wake, 60_000); wake(); onLayer?.("rails"); }).catch(() => {});
+  if (place.rails) void get<import("./rails.ts").Rails>("rails.json").then(async (rails) => { prepareTransit?.rail(rails); await city.addRails(rails, breath); if (gone()) return; if (still && rails.timeZone) minutes ??= setInterval(wake, 60_000); wake(); onLayer?.("rails"); }).catch(() => {});
   window.addEventListener("online", () => {
     // A failed key can be outside current demand but still blocked on the next visit.
     const buildingsRetried = buildingStream?.retry();
@@ -2571,6 +2580,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
     buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), lines: buses.lines(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, enter: () => busInfo?.enter() ?? false, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
     /** What people can get into around a spot, at most `reach` meters away: the next train of each route and the next bus of each line, with where they go and when they leave there, in seconds after midnight, and the motorways, with the way that their cars go, as a compass direction. */
+    timetable(starts: number[][], trains: import("./rails.ts").ScheduledTrain[], ids?: Map<string, string>) {
+      buses?.schedule(starts, ids);
+      city.rails()?.schedule(trains);
+      wake();
+    },
     rides(at: [lat: number, lon: number], reach = 400) { const [x, z] = spotOf(at); return { trains: city.rails()?.leaving(x, z, reach) ?? [], buses: buses?.leaving(x, z, reach) ?? [], cars: city.motorways(x, z, reach) }; },
     /**
      * Gets a seat in a train, a bus or a car that drives by itself, from the list of `rides`. The train or bus waits at the stop closest to the spot `at`, and leaves a moment later. Without a spot, someone gets into a bus that is out right now.
@@ -2581,7 +2595,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       aboard?.getOff(false);
       if (gone() || person || vehicle || loadingVehicle || enteringStreet) return null;
       left?.boarded.leave(); left = null;
-      const kind = "train" in what ? "train" : "bus" in what ? "bus" : "car", [x, z] = at ? spotOf(at) : [goal.x, goal.z], boarded = "train" in what ? city.rails()?.board(what.train, x, z) : "bus" in what ? buses?.board(what.bus, at && { x, z }) : city.boardCar(what.car, x, z);
+      const track = "track" in what && what.track;
+      const kind = "train" in what ? "train" : "bus" in what ? "bus" : "car", [x, z] = at ? spotOf(at) : [goal.x, goal.z], boarded = "train" in what ? city.rails()?.board(what.train, x, z) : "bus" in what ? buses?.board(what.bus, at && { x, z }, what.departure) : city.boardCar(what.car, x, z);
       if (!boarded) return null;
       left = { boarded, rest: WAITS };
       wake();
@@ -2592,13 +2607,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           lookOut(false);
           aboard = null;
           if (ride === trip) ride = null;
-          left = { boarded, rest: STAYS, off: true };
+          if (track) boarded.leave();
+          else left = { boarded, rest: STAYS, off: true };
           ended?.(over);
         },
       };
-      const seen = () => { const s = boarded.seat(); return s && behind(s.x, s.z, s.heading, BEHIND[kind], BEHIND[kind].distance * 0.15 + s.y - level(s.x, s.z)); };
+      const chase = track ? { distance: kind === "train" ? 105 : 44, rise: 0.53, beside: 0.63 } : BEHIND[kind];
+      const seen = () => { const s = boarded.seat(); return s && behind(s.x, s.z, s.heading, chase, chase.distance * 0.15 + s.y - level(s.x, s.z)); };
       let last = seen();
-      if (!last) return null;
+      if (!last) { boarded.leave(); left = null; return null; }
       /** Looks out of the front, or back at it from behind. */
       const lookOut = (on: boolean) => {
         if (on === Boolean(trip.front)) return;
@@ -2610,6 +2627,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         wake();
       };
       return {
+        preview: Boolean(track && (boarded.preview ?? true)),
         /** The view from behind it. Once it has left the map, that is the last one. */
         pose: () => (last = seen() ?? last),
         ride(front = false) {

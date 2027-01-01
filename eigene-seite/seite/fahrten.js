@@ -1,6 +1,7 @@
 // What people can ride in: the next trains and buses from the station, and cars on the motorway. Works without the page, so it
 // can be tested. The map knows when what leaves, and this file how people say it.
 
+import { transitNote } from "./fahrplan.js";
 import { timeOf } from "./licht.js";
 
 /** Between the platforms and the bus station. Everything within so many meters leaves "ab Bahnhof". */
@@ -12,8 +13,8 @@ export const A2 = [51.8142, 8.1528];
 const TOWNS = { east: "Hannover", west: "Dortmund" };
 /** `waits` is how many seconds it still stands at the stop when someone gets in, as `EARLY` in the engine's `rails.ts` and `buses.ts` says. */
 const KINDS = {
-  train: { color: "#9b1c31", over: "Der Zug hat den Rand der Karte erreicht.", foot: "Beispielfahrplan, keine Echtzeit", waits: 14 },
-  bus: { over: "Hier endet die Fahrt.", foot: "Beispielfahrplan, keine Echtzeit", waits: 12 },
+  train: { color: "#9b1c31", over: "Der Zug hat den Rand der Karte erreicht.", foot: transitNote, waits: 14 },
+  bus: { over: "Hier endet die Fahrt.", foot: transitNote, waits: 12 },
   car: { color: "#1d4fa0", over: "Das Auto hat den Rand der Karte erreicht." },
 };
 
@@ -23,6 +24,9 @@ const clock = (at) => `${timeOf(Math.floor(at / 60) % 1440)} Uhr`;
 const nameOf = (line, to) => (to === "Oelde, Bahnhof" ? `${line}, eine Runde durch Oelde` : `${line} nach ${tidy(to)}`);
 /** "Hamm(Westf)Hbf" and "HC-Clarholz, Bahnhof" are written for a computer. */
 const tidy = (to) => to.replace(/^HC-/, "").replace(/\s*\(/g, " (").replace(/\)(?=\w)/g, ") ").trim();
+
+/** Where something goes, for a list with the line beside it. */
+export const whither = (to) => (to === "Oelde, Bahnhof" ? "Runde durch Oelde" : tidy(to));
 
 /** One thing to ride in. `what` is how the map calls it. */
 const ride = (kind, own, more) => ({ kind, what: { [kind]: own }, ...KINDS[kind], ...more });

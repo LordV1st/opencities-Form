@@ -695,3 +695,62 @@ dd{margin:0}
 @media (max-width:360px){#sheet:has(.picks~.swatches){--least:208px}.step b{font-size:20px}#menu button{font-size:13px}.tiles button{font-size:14px;gap:7px}.tiles .badge{width:28px;height:28px}}
 @media (prefers-reduced-motion:reduce){.wheel{animation-duration:4s}#here svg{animation:none!important}#poster,#toast{transition:none}}
 @media (prefers-reduced-motion:no-preference){#sheet{animation:rise .22s ease-out}@keyframes rise{from{transform:translateY(24px);opacity:.4}}}
+
+.train-board{font-variant-numeric:tabular-nums}
+.train-board>div,.train-board li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.train-board>div{justify-content:flex-start;flex-wrap:wrap}
+#page .train-board button{padding:9px 12px;border-radius:20px;font-size:14px;min-height:40px}
+.train-board .next-train{margin-top:0}
+.train-board ol{list-style:none;padding:0;margin:3px 0 6px}
+.train-board li{padding:10px 4px;border-bottom:1px solid #6f211929;font-size:15px}
+.train-board .next-train li{background:var(--deep);color:var(--cream);padding:12px;border-radius:10px;border:none}
+.train-board li>b{white-space:nowrap;color:var(--deep)}
+.train-board .next-train li>b{color:var(--gold)}
+.train-board small{display:block;font-size:13px;line-height:1.35;margin-top:3px}
+.train-board>small{color:#6b4a43}
+
+/* Bahnhof Oelde. The highlighted row is the next train or bus. */
+dialog.station-board{width:min(820px,calc(100vw - 20px));max-width:none;max-height:92dvh;background:#061b50;color:white;font:16px/1.26 "Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;border:5px solid #182134;border-radius:9px;box-shadow:0 24px 75px #0009;--pad:22px}
+.station-board[open]{display:flex;flex-direction:column}
+.station-board::backdrop{background:#05112c94;backdrop-filter:blur(3px)}
+.station-board header,.station-board nav{display:flex;align-items:center;padding:0 var(--pad);background:#0b3288;gap:14px}
+.station-board header{padding-block:12px 6px}
+.station-board h2{margin:0 auto 0 0;font-size:30px;letter-spacing:-.03em}
+.station-board time{font:600 22px ui-monospace,monospace}
+.station-board button{background:transparent;color:inherit;border-radius:0;padding:0}
+.station-board header button{font-size:29px;font-weight:400;margin-right:-10px}
+.station-board nav button{border-bottom:4px solid transparent;padding:4px 6px 6px}
+.station-board nav button[aria-pressed=true]{border-color:#ffdc48;color:#ffdc48}
+.station-board button:is(:hover,:focus-visible){background:#2356ae;outline-offset:-3px}
+.station-board{--cols:16% 19% 1fr 22%}
+.station-board .labels,.station-board li button{display:grid;grid-template-columns:var(--cols);width:100%;text-align:left;align-items:center;padding:10px var(--pad)}
+.station-board .labels{color:#d2e3ff;font-size:14px;background:#041539;border-bottom:1px solid #6085c0}
+.station-board .labels span:nth-child(4),.station-board li button>b{text-align:right}
+.station-board ol{padding:0;margin:0;list-style:none;overflow:auto;overscroll-behavior:contain}
+.station-board li{border-bottom:1px solid #5573a8;background:#082565}
+.station-board li:nth-child(even){background:#071f55}
+.station-board li:not(:has(button)){padding:30px var(--pad)}
+.station-board li button{font-size:19px;min-height:62px}
+.station-board li strong{font-size:.92em;overflow-wrap:anywhere}
+.station-board li button>b{color:#ffdc48;white-space:nowrap}
+.station-board small{display:block;color:#cadcff;font-size:13px;font-weight:400;margin-top:3px}
+.station-board .delay{color:#ffba99;font-weight:bold}
+.station-board p,.station-board footer{margin:0;padding:10px var(--pad);font-size:14px}
+.station-board footer{background:#041539;color:#c5d8ff;font-size:12px}
+.station-board .pair{padding:0 var(--pad) 12px}
+.station-board .pair>*{background:#2356ae;color:white;border-radius:10px}
+.station-board .pair>.slim{padding:0}
+.station-board .pair:has(.lead)>:not(.slim)>svg{display:none}
+.station-board .pair>:not(.slim){flex:1 1 auto;padding-inline:6px}
+.station-board .pair>:is(:hover,:focus-visible){background:#3a6cc4}
+@media(max-width:600px){
+ dialog.station-board{--pad:10px;--cols:18% 20% 1fr 22%;border-width:3px}
+ .station-board h2{font-size:21px}
+ .station-board nav{gap:5px}
+ .station-board time{font-size:15px}
+ .station-board nav button,.station-board p{font-size:14px}
+ .station-board li button{font-size:15px}
+ .station-board li button>b{font-size:13px}
+ .station-board li strong{padding-right:4px}
+ .station-board small,.station-board .labels{font-size:12px}
+}
