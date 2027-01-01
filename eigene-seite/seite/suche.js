@@ -119,8 +119,8 @@ function find(list, text, most, off, known) {
     // "Parkplatz Stromberg" means those in Stromberg, and not the one at "Stromberger Tor" in Oelde.
     if (entry.town && exact !== 0 && !PLAIN.test(entry.kind) && kindsOf(entry).some((kind) => asked === `${once(kind)} ${once(entry.town)}`)) return [[0.9, 0, off(entry), entry]];
     if (best <= 2) return [[best, alone ? 0.5 : best === kind ? 1 : first, (best !== called && (entry.inside || kind < 9 || road)) || best === 0 ? off(entry) : 0, entry]];
-    // "Zahnarzt Stromberg": what it is, and the town it is in. "E-Auto tanken": several words for one theme.
-    if ((entry.town || entry.words) && asked.includes(" ") && (fit(entry.wide ??= [...(entry.words ?? kindsOf(entry)), entry.town ?? "", name].map(once).join(" ")) ?? 9) <= 2) return [[entry.town ? 2.3 : 2.4, 0, off(entry), entry]];
+    // "Zahnarzt Stromberg": what it is, and the town it is in, or the street that tells it from others of its name. "E-Auto tanken": several words for one theme.
+    if ((entry.town || entry.street || entry.words) && asked.includes(" ") && (fit(entry.wide ??= [...(entry.words ?? kindsOf(entry)), entry.town ?? "", entry.street ?? "", name].map(once).join(" ")) ?? 9) <= 2) return [[entry.town || entry.street ? 2.3 : 2.4, 0, off(entry), entry]];
     return near < 9 ? [[near, first, 0, entry]] : [];
   });
   const best = found.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3].name.length - b[3].name.length || a[3].name.localeCompare(b[3].name, "de")).map(([, , , entry]) => entry);

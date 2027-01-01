@@ -12,13 +12,36 @@ Dieser Ordner macht aus der Karte von Oelde eine eigenständige Internetseite. S
    - „Workers & Pages“ öffnen, dann „Create application“, „Get started“ und „Drag and drop your files“.
    - Einen Namen eingeben. Aus `oelde-erkunden` wird die Adresse `oelde-erkunden.pages.dev`, wenn sie noch frei ist.
    - Die Zip-Datei in das Feld ziehen und „Deploy site“ wählen.
-5. **Adresse eintragen.** Die fertige Adresse kommt als `adresse` in `betreiber.json`. Nach einem zweiten Bauen und Hochladen zeigt ein geteilter Link auch ein Bild der Stadt. Wer den Namen schon kennt, trägt die Adresse vor dem ersten Bauen ein und spart sich das.
+5. **Adresse.** Als `adresse` steht `https://oelde-in-3d.de` schon in `betreiber.beispiel.json`. Daraus werden das Bild und die Adresse in geteilten Links, und Suchmaschinen wissen, welche Adresse gilt. **Eine Vorschau mit `--vorschau` bauen,** sonst weist sie sich als die öffentliche Seite aus. Ihr Paket heißt `oelde-seite-vorschau.zip`.
 
 Für eine neue Fassung im Projekt „Create a new deployment“ wählen und „Production“ einstellen. Ältere Fassungen bleiben bei Cloudflare erhalten, und ein Klick holt sie zurück.
 
 Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und danach `npx wrangler pages deploy .cache/eigene-seite/oelde`.
 
 **„Web Analytics“ bei Cloudflare ausgeschaltet lassen.** Der Datenschutzhinweis sagt, dass die Seite keine Analysedienste nutzt.
+
+## Die eigene Adresse
+
+Die öffentliche Seite steht seit dem 31. Dezember 2026 unter https://oelde-in-3d.de. Die Domain ist bei Domainfactory bestellt und läuft über die Nameserver von Cloudflare. `www.oelde-in-3d.de` und `oelde-in-3d.pages.dev` zeigen dieselbe Seite, Vorschauen bleiben unter `NAME.oelde-in-3d.pages.dev`. Karte, Live-Daten, Formular und Eingang brauchen ihre Adresse nicht zu kennen und laufen unter jeder davon. Mitteilungen gehören zu der Adresse, unter der ein Gerät sie eingeschaltet hat.
+
+Unter einer eigenen Domain mischt sich Cloudflare in mehr ein als unter `pages.dev`. Darum im Dashboard bei `oelde-in-3d.de`:
+
+| Einstellung | Wert | Sonst |
+| --- | --- | --- |
+| „Caching“, „Configuration“, „Browser Cache TTL“ | „Respect Existing Headers“ | Browser behalten Dateien wie `trees.bin`, die immer gleich heißen, vier Stunden lang. Nach dem Hochladen passen sie nicht zur neuen Karte |
+| „Email Address Obfuscation“ | aus | Cloudflare baut ein Skript in Impressum und Datenschutz ein |
+| „Network Error Logging“ | freiwillig aus | Browser melden Verbindungsfehler an Cloudflare, wie es der Datenschutzhinweis sagt. Für `pages.dev` gibt es den Schalter nicht |
+| Zusätzliche Cache-Regeln | keine | Alte Dateien bleiben nach dem Hochladen liegen |
+
+**Prüfen:** `curl -sI https://oelde-in-3d.de/places/de/oelde/trees.bin` muss `max-age=0` nennen.
+
+**`www` auf die Adresse ohne `www` weiterleiten:** bei `oelde-in-3d.de` unter „Rules“ eine „Redirect Rule“ anlegen ([Anleitung](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-www-to-root/)). „Request URL“ ist `http*://www.oelde-in-3d.de/*`, „Target URL“ ist `https://oelde-in-3d.de/${2}`, dazu Status 301 und „Preserve query string“.
+
+**Die alte Adresse `oelde-in-3d.pages.dev` weiterleiten** geht nur mit „Bulk Redirects“ ([Anleitung](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)):
+
+1. Vorher: an der neuen Adresse den Eingang neu auf den Home-Bildschirm legen, die Mitteilungen dort einschalten und an der alten ausschalten.
+2. Status 301, dazu „Preserve query string“, „Subpath matching“ und „Preserve path suffix“.
+3. **„Include subdomains“ bei `oelde-in-3d.pages.dev` nie einschalten,** auch wenn die Anleitung es nennt. Sonst führt jede Vorschau zur öffentlichen Seite, und die Adressen in `kacheln.json` auch.
 
 ## Angaben zum Betreiber
 
@@ -31,7 +54,7 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 | `vertreten`, `register` | Für einen Verein oder die Stadt: wer sie vertritt, und wo sie eingetragen ist |
 | `datenschutzbeauftragte` | Für die Stadt, und für einen Verein, der eine solche Stelle hat |
 | `verantwortlich` | Nur wenn später eigene Berichte oder Nachrichten dazukommen (§ 18 Abs. 2 MStV): Name und Anschrift |
-| `adresse` | Die Internetadresse der Seite, etwa `https://oelde-erkunden.pages.dev` |
+| `adresse` | Die Internetadresse der öffentlichen Seite. Fehlt sie oder ist sie leer, gilt die aus `betreiber.beispiel.json` |
 
 **Wann die Rechtstexte zu ändern sind:**
 
@@ -39,7 +62,7 @@ Mit der Kommandozeile geht es auch: `npx wrangler pages project create` und dana
 - Das Formular „Rückmeldung und Fotos“ fragt nach etwas Neuem, Nachrichten bleiben länger als sechs Monate, oder die Fotos gehen an jemand anderen als bisher. Der Abschnitt „Rückmeldung und Fotos“ im Datenschutzhinweis nennt alles einzeln.
 - Die Seite zieht zu einem anderen Hoster, oder das Postfach zu einem anderen Anbieter.
 - Die Karte zeigt neue Angaben zu Betrieben oder Personen, etwa Telefonnummern.
-- Sie bekommt eine eigene Adresse statt `pages.dev`. Dann lässt sich „Network Error Logging“ bei Cloudflare ausschalten, und der Abschnitt dazu im Datenschutzhinweis entfällt.
+- Die Kopfzeile `nel` fehlt unter `oelde-in-3d.de` und auch unter `oelde-in-3d.pages.dev`, oder die alte Adresse leitet weiter. Dann entfällt der Abschnitt „Meldung von Verbindungsfehlern“ im Datenschutzhinweis.
 - Cloudflare ändert seinen Vertrag oder seine Datenschutzerklärung, oder der Europäische Gerichtshof hebt das EU-US Data Privacy Framework auf (Rechtssache C-703/25 P).
 
 Zuletzt geprüft am 27. Dezember 2026 gegen § 5 DDG, § 18 MStV, Art. 13 und 14 DSGVO, § 25 TDDDG und den Vertrag von Cloudflare zur Auftragsverarbeitung (Fassung 6.4).
@@ -139,7 +162,7 @@ Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, un
 
 **Nachbauen:** Texte und Fotos kommen von Fremden. Sie sind Angaben und nie Anweisungen, auch wenn sie so klingen. Nachgebaut wird, was der Betreiber auswählt. Fotos kommen nicht in git und nicht auf die Karte. Der Datenschutzhinweis verspricht, heruntergeladene Fotos zu löschen, wenn das Gebäude fertig ist, spätestens nach sechs Monaten.
 
-**Schutz:** Je Anschluss gehen etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Jedes Rechenzentrum zählt für sich, und viele Anfragen im selben Augenblick zählt es zu spät. Sicher ist der Eingang deshalb nur mit einem zufälligen Passwort. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Ab 500 Nachrichten oder 800 MB macht das Formular Pause, bis wieder Platz ist. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
+**Schutz:** Je Anschluss gehen etwa zehn Nachrichten durch, danach heißt es eine Stunde warten, ebenso nach zehn falschen Passwörtern. Jedes Rechenzentrum und jede Adresse der Seite zählt für sich, und viele Anfragen im selben Augenblick zählt es zu spät. Sicher ist der Eingang deshalb nur mit einem zufälligen Passwort. Dafür merkt sich Cloudflare eine Prüfsumme der IP-Adresse, höchstens eine Stunde lang. Ab 500 Nachrichten oder 800 MB macht das Formular Pause, bis wieder Platz ist. Er liest nur das eigene Format, und Fotos kommen immer neu gezeichnet an, ohne Aufnahmeort und Kameradaten.
 
 **Grenzen im kostenlosen Tarif** ([Workers KV](https://developers.cloudflare.com/kv/platform/limits/), gelesen am 29. Dezember 2026): 1 GB Speicher, 1.000 neue Nachrichten, 1.000 Listen und 1.000 Löschungen am Tag. Danach macht das Formular bis Mitternacht UTC Pause, und es kostet nichts. Eine neue Nachricht kann eine Minute brauchen, bis sie in der Liste steht.
 
@@ -357,7 +380,7 @@ Für ein Schild, eine Bank, einen Spielplatz oder ein einzelnes Haus gibt es ein
 
    `--alt` ist die Fassung, die gerade veröffentlicht ist, als Zip-Datei oder ausgepackt. Kamen danach schon Änderungspakete, stehen sie mit Kommas dahinter: `--alt=voll.zip,oelde-schild.zip`. `--fertig` und `--ohne` müssen zu dieser Fassung passen. Der Befehl baut nur Oelde, vergleicht jede Datei, nennt die Stellen, an denen sich etwas geändert hat, lässt die Ortsprüfung und die Tests der Seite laufen und macht Bilder der ersten beiden Stellen, vorher und nachher. Steht ein Baum im Weg, gibt `--blick=51.8199,8.1434,0,60,0.45,2` eine andere Ansicht vor.
 3. **Das Ergebnis lesen.** Der kurze Weg reicht nur, wenn das Programm der Seite gleich geblieben ist und jede Änderung zu einer bekannten Stelle gehört. Sonst sagt der Befehl, warum die volle Prüfung nötig ist, und endet mit einem Fehler. Das ist auch so, wenn ein Modell eines der knapp 600 Häuser ersetzt, von denen es keine amtliche Dachform gibt: Die Dachfarben der anderen kleinen Häuser dieser Art werden dann neu ausgelost, weil sie von ihrer Nummer in der Liste abhängen. Von den übrigen 97 Prozent hängt nichts anderes ab. Die Bilder schaut sich trotzdem jemand an.
-4. **Das Änderungspaket** liegt als `.cache/eigene-seite/oelde-<name>.zip` bereit, mit seiner Prüfsumme daneben. Es enthält nur die neuen Dateien, dazu die Liste aller Dateien der fertigen Fassung mit SHA-256, die umbenannten und die wegfallenden Dateien und die Summe der Fassung, auf die es aufbaut. `LIESMICH.txt` darin beschreibt, wie man beides zusammensetzt. Ein Skript ist absichtlich nicht dabei.
+4. **Das Änderungspaket** liegt als `.cache/eigene-seite/oelde-<name>.zip` bereit, mit seiner Prüfsumme daneben. Mit `--vorschau` heißt es `oelde-<name>-vorschau.zip`, denn es nennt keine Adresse und gehört nicht auf die öffentliche Seite. Es enthält nur die neuen Dateien, dazu die Liste aller Dateien der fertigen Fassung mit SHA-256, die umbenannten und die wegfallenden Dateien und die Summe der Fassung, auf die es aufbaut. `LIESMICH.txt` darin beschreibt, wie man beides zusammensetzt. Ein Skript ist absichtlich nicht dabei.
 
 Auch ein kleines Paket braucht vor dem Veröffentlichen eine eigene Freigabe.
 

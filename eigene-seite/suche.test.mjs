@@ -126,6 +126,16 @@ test("places of the same name can be told apart", () => {
   assert.ok(all.find((p) => p.name === "Toilette Vier-Jahreszeiten-Park (Nord)").lat > all.find((p) => p.name === "Toilette Vier-Jahreszeiten-Park (Süd)").lat);
 });
 
+test("bus stops of the same name in different villages are all found, with the street that tells them apart", () => {
+  const { stops } = json("buses.json"), flat = metersFrom(json("place.json").center), halts = all.filter((p) => p.kind === "Haltestelle");
+  for (const { name, at: [x, y] } of stops) {
+    const far = Math.min(...halts.filter((p) => p.name === name).map((p) => { const [u, v] = flat([p.lat, p.lon]); return Math.hypot(u - x / 10, v - y / 10); }));
+    assert.ok(far < 1000, `${name} is found ${Math.round(far)} m from where its bus stops`);
+  }
+  assert.deepEqual(search(all, "Schule Samtholzstraße").map((p) => [p.name, p.label])[0], ["Schule", "Haltestelle, Samtholzstraße"]);
+  assert.equal(search(all, "Haltestelle Schule").filter((p) => p.name === "Schule").length, 2);
+});
+
 test("a container for glass is found for clothes too, and car parks that are open to all come before their neighbors", () => {
   const clothes = search(all, "Altkleider", 99).filter((p) => p.kind === "Altkleider" || p.also?.includes("Altkleider"));
   assert.ok(clothes.length > 5 && clothes.some((p) => p.label === "Altglas und Altkleider"));
