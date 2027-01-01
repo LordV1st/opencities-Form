@@ -994,9 +994,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (worn) return;
     width = Math.max(1, box.clientWidth);
     height = Math.max(1, box.clientHeight);
-    const ratio = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
+    const ratio = Math.min(devicePixelRatio, 2), now = renderer.getSize(new THREE.Vector2());
+    // Setting a size empties the canvas, even the same one, and most who call this only want another lens.
+    if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+    if (now.x !== width || now.y !== height) renderer.setSize(width, height, false);
     camera.aspect = width / height;
     if (place.bounds) widest = longest * Math.min(1.8, Math.max(1.4, 0.95 / camera.aspect));
     lens();
@@ -1351,7 +1352,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let framing = false;
   /** Nothing is drawn until the first view is whole. */
   let opened = false, resting = false, weather: Weather = null;
-  const wake = () => { if (!opened || resting || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
+  /** Whether a picture of the map can reach the screen. */
+  const shows = () => opened && visible && !worn && !gone();
+  const wake = () => { if (!shows() || resting || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
   const nudge = () => { limit(); if (still) wake(); };
 
   const squareByKey = new Map(streaming ? spots!.map((spot) => [spot.key, spot]) : []), demand = prepareDemand(streaming ? spots! : [], data.hills && streaming ? data.hills : undefined);
@@ -1705,8 +1708,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (e.timeStamp - rolled.at > 400 || Math.hypot(x - rolled.x, y - rolled.y) > 20) { closer.begin(); rolled = { at: e.timeStamp, x, y }; } else rolled.at = e.timeStamp;
     zoomBy(by, [x, y]);
   }, { passive: false });
-  // A new size empties the canvas. A map that rests behind something of the page gets its picture back, and nothing loads for it. One that lies hidden under another map doesn't need it.
-  const sizes = new ResizeObserver(() => { resize(); if (!resting) wake(); else if (opened && visible && !worn && !gone() && !box.closest("[inert]")) present(); });
+  // A new size empties the canvas after this moment's picture is drawn, so it is drawn again right away and nothing flashes. A map that rests behind something of the page gets its picture back too, and nothing loads for it. One that lies hidden under another map doesn't need it.
+  const sizes = new ResizeObserver(() => { resize(); if (shows() && !box.closest("[inert]")) present(); wake(); });
   sizes.observe(box);
   const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); else { cancelAnimationFrame(frame); frame = 0; } });
   watch.observe(box);
