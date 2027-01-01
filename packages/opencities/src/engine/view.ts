@@ -74,7 +74,7 @@ export type Options = {
   gentle?: boolean;
   /** Works out how much of the sky each spot between houses and trees sees, and lets sunny ground and walls throw light back. Only for places with ground heights and without neighboring maps, which wouldn't have it. See "Light between the houses" in BUILDING.md. */
   skylight?: boolean;
-  /** Draws fewer pixels while the view moves, on a computer that is too slow for all of them, and every pixel again once it stands still. Phones and people who prefer less motion always get all of them. See "Fewer pixels while the view moves" in BUILDING.md. */
+  /** Draws fewer pixels while the view moves, on a device that is too slow for all of them, and every pixel again once it stands still. People who prefer less motion always get all of them. See "Fewer pixels while the view moves" in BUILDING.md. */
   fewerPixels?: boolean;
   /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
   preloaded?: boolean;
@@ -988,15 +988,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let sharp = 0;
   /** How many pixels are drawn for one of the page's. */
   const dense = () => sharp || renderer.getPixelRatio();
-  const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
+  const allPixels = () => Math.min(devicePixelRatio, 2);
+  /** How wide the lens of the map is, in degrees. The flight into the shaft widens the camera's own. */
+  let angle = camera.fov;
+  const measure = () => { city.fine.value = dense() / allPixels(); city.scale.value = (height * dense()) / (2 * Math.tan((angle * Math.PI) / 360)); };
   const lens = () => {
-    camera.fov = inside() && !(outlook && "id" in outlook) ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
+    angle = camera.fov = inside() && !(outlook && "id" in outlook) ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (inside()) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
   };
   /** Says how many pixels to draw while the view moves, or null to draw them all. */
-  const easingOf = (on?: boolean) => (on && !still && !onPhone() ? pixelsOf() : null);
+  const easingOf = (on?: boolean | "always") => (on && !still ? pixelsOf(on === "always") : null);
   let easing = easingOf(fewerPixels);
-  const allPixels = () => Math.min(devicePixelRatio, 2);
   /** Gives the canvas its size. Setting one empties it, even the same one, so it happens only for a new one and says so: a picture has to follow right away. */
   const size = new THREE.Vector2(), fit = (ratio: number) => {
     renderer.getSize(size);
@@ -1882,22 +1884,22 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, guess);
   if (place.cars) void Promise.all([get<import("./parked-cars.ts").ParkedCarsFile | null>("parked-cars.json", null), import("./parked-cars.ts")]).then(([file, { parkedCarsOf }]) => {
     if (!file || gone()) return;
-    parked = parkedCarsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small });
+    parked = parkedCarsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.sees, small: city.closeUp.small });
     wake();
   }, () => {});
   if (place.strolls) void Promise.all([get<import("./passers.ts").StrollsFile | null>("strolls.json", null), import("./passers.ts")]).then(([file, { passersOf }]) => {
     if (!file || gone()) return;
-    passers = passersOf({ file, renderer, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
+    passers = passersOf({ file, renderer, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.sees, small: city.closeUp.small, wake });
     wake();
   }, () => {});
   if (place.sports) void Promise.all([get<import("./sports-plan.ts").SportsFile | null>("sports.json", null), import("./sports.ts")]).then(([file, { sportsOf }]) => {
     if (!file || gone()) return;
-    sports = sportsOf({ file, renderer, ground: city.surface, spot: spotOf, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
+    sports = sportsOf({ file, renderer, ground: city.surface, spot: spotOf, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.sees, small: city.closeUp.small, wake });
     wake();
   }, () => {});
   if (place.fauna) void Promise.all([get<import("./fauna-life.ts").FaunaFile | null>("fauna.json", null), import("./fauna.ts")]).then(([file, { faunaOf }]) => {
     if (!file || gone()) return;
-    fauna = faunaOf({ file, renderer, ground: city.surface, hides: (x, z) => fields?.hides(x, z) ?? null, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.scale, small: city.closeUp.small, wake });
+    fauna = faunaOf({ file, renderer, ground: city.surface, hides: (x, z) => fields?.hides(x, z) ?? null, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, scale: city.sees, small: city.closeUp.small, wake });
     wake();
   }, () => {});
   // Modules lie on roofs, so they wait for every building.
@@ -1930,7 +1932,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
     prepareTransit?.bus(file);
-    buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
+    buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, sees: city.sees, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { if (!aboard) ride = null; }, busNote, busClose, busRide && { ...busRide, free: () => !person });
     // Nothing draws by itself for people who prefer less motion, but the times go on.
@@ -2229,8 +2231,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     needsHelp(show: boolean) { city.setHelp(show); next?.setHelp(show); wake(); },
     /** Turns the light between the houses on or off, to compare. With `now` the next picture has all of it. */
     deepen(on: boolean, now?: boolean) { city.deepen(on, now); wake(); },
-    /** Turns fewer pixels while the view moves on or off, to compare both. */
-    fewerPixels(on: boolean) { easing = easingOf(on); wake(); },
+    /** Turns fewer pixels while the view moves on or off, to compare both. With `"always"`, a fast device gets them too. */
+    fewerPixels(on: boolean | "always") { easing = easingOf(on); wake(); },
     /** How far that light is, or null in a city without it. */
     depth: () => city.depth(),
     /** Moves the sun, or brings out the moon and the city's lights. Places open in the afternoon. Besides the lights with a name it takes the place of the sun at any moment, such as `{ up: 14, toward: 180 }` for noon in winter. */
@@ -2541,7 +2543,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         if (!touring) return;
         const { roundsOf } = await import("./rounds.ts");
         if (gone() || !touring) return;
-        rounds ??= roundsOf({ file: touring.file, renderer, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, bodies: carts, rest: breath, still, wake });
+        rounds ??= roundsOf({ file: touring.file, renderer, ground: city.surface, decks: data.decks ?? [], scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, sees: city.sees, dense, bodies: carts, rest: breath, still, wake });
       }
       if (next.show !== undefined) { if (rounds.chosen) { rounds.choose(null); onRound?.(null); } await rounds.show(touring); }
       // They can be gone by now.

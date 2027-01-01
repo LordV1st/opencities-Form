@@ -4,11 +4,11 @@ import { PerspectiveCamera } from "three";
 import { pixelsOf } from "../src/engine/fewer-pixels.ts";
 
 /** A device that needs so many milliseconds for a picture with all pixels, and for one with fewer. `turn` is how fast the view turns, in degrees a second. */
-const device = (all, fewer, full = 2) => {
-  const ask = pixelsOf(), camera = new PerspectiveCamera();
+const device = (all, fewer, full = 2, always = false) => {
+  const costs = { all, fewer }, ask = pixelsOf(always), camera = new PerspectiveCamera();
   let now = 0, ratio = full;
-  const draw = (turn = 0) => { const took = ratio === full ? all : fewer; now += took; camera.rotateY((turn * Math.PI * took) / 180_000); return (ratio = ask(camera, 100, now, full)); };
-  return { camera, draw, run: (many, turn) => Array.from({ length: many }, () => draw(turn)), wait: (ms) => { const end = now + ms; while (now < end) draw(); } };
+  const draw = (turn = 0) => { const took = ratio === full ? costs.all : costs.fewer; now += took; camera.rotateY((turn * Math.PI * took) / 180_000); return (ratio = ask(camera, 100, now, full)); };
+  return { costs, camera, draw, run: (many, turn) => Array.from({ length: many }, () => draw(turn)), wait: (ms) => { const end = now + ms; while (now < end) draw(); } };
 };
 
 test("a slow device draws fewer pixels while the view moves, and all of them once it stands still", () => {
@@ -54,4 +54,21 @@ test("a jump to another spot and things that load change nothing", () => {
 test("an ordinary screen keeps three quarters, and nobody gets more pixels than before", () => {
   assert.equal(device(33, 16.7, 1).run(60, 12).at(-1), 0.75);
   assert.equal(device(33, 16.7, 0.5).run(60, 12).at(-1), 0.5);
+});
+
+test("one bad moment after long success costs a minute, not many", () => {
+  const { costs, run, wait } = device(33, 16.7);
+  for (const minutes of [0, 1, 2, 4]) { wait(minutes * 60_000 + 1000); assert.equal(run(60, 12).at(-1), 1); }
+  // Something else holds the page up while it judges again.
+  wait(8 * 60_000 + 1000); costs.fewer = 33;
+  assert.equal(run(60, 12).at(-1), 2);
+  costs.fewer = 16.7; wait(61_000);
+  assert.equal(run(60, 12).at(-1), 1);
+});
+
+test("to look at them, a fast device gets fewer pixels too, and only while the view moves", () => {
+  const { run, wait, draw } = device(8.3, 8.3, 2, true);
+  assert.equal(run(3, 12).at(-1), 1);
+  wait(400);
+  assert.equal(draw(), 2);
 });

@@ -125,7 +125,7 @@ function unpack(shapes: readonly Shape[], text: string) {
 }
 
 /** Trees that show their branches and leaves up close, and a picture of the same tree from farther away. Each picture is two triangles, so a whole forest costs less than one detailed landmark. `grown` is how far they have grown in, from 0 to 1. */
-export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, astc, scale, shadowOf, heights, wake }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** Whether the graphics chip `readsAstc`. */ astc: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh; /** How high the ground is at a spot, or nothing where all of it is flat. */ heights?: Ground; /** Asks for a new picture when something arrived late. */ wake: () => void }) {
+export async function treeKit({ scene, light, uniforms, defines, grown, conifers = false, small, astc, scale, sees, shadowOf, heights, wake }: { scene: THREE.Scene; light: Uniforms; uniforms: Uniforms; defines: Record<string, number>; grown: THREE.IUniform<number>; conifers?: boolean; small: boolean; /** Whether the graphics chip `readsAstc`. */ astc: boolean; /** How many pixels something 1 m wide takes from 1 m away. */ scale: THREE.IUniform<number>; /** The same with all pixels, see build.ts. */ sees: { readonly value: number }; shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry, fragmentShader?: string, uniforms?: Uniforms) => THREE.Mesh; /** How high the ground is at a spot, or nothing where all of it is flat. */ heights?: Ground; /** Asks for a new picture when something arrived late. */ wake: () => void }) {
   const fill = <T,>(list: T[], rest: T) => Array.from({ length: KINDS }, (_, i) => list[i] ?? rest), close = { value: 0 };
   const card = new THREE.PlaneGeometry(2, 2), day = { value: 0 }, /** What a texture is read as before it is there. */ blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
   blank.needsUpdate = true;
@@ -249,7 +249,7 @@ export async function treeKit({ scene, light, uniforms, defines, grown, conifers
     if (limit === lastMost && last.distanceTo(eye) < SLACK) return;
     last.copy(eye); lastMost = limit;
     // A picture may be drawn a little larger than it was taken. Closer than that, a tree needs its leaves.
-    const want = Math.min(small ? 11 : 12, scale.value / (side * 0.95)), reach = want * 40 + SLACK, found: Found[] = [];
+    const want = Math.min(small ? 11 : 12, sees.value / (side * 0.95)), reach = want * 40 + SLACK, found: Found[] = [];
     for (const s of stands) {
       const step = (s.middle.x - s.west) * 2 / FINE;
       if (eye.x < s.west - reach || eye.z < s.north - reach || eye.x > s.west + step * FINE + reach || eye.z > s.north + step * FINE + reach) continue;

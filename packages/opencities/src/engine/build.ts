@@ -122,12 +122,12 @@ export function roadGeometry(roads: SceneData["roads"]) {
   return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
 }
 
-function lights(count: number, scale: THREE.IUniform<number>, level: THREE.IUniform<number>, fade: THREE.IUniform<number> = { value: 1e9 }) {
+function lights(count: number, scale: THREE.IUniform<number>, fine: THREE.IUniform<number>, level: THREE.IUniform<number>, fade: THREE.IUniform<number> = { value: 1e9 }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   g.setAttribute("aColor", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   g.setAttribute("aSize", new THREE.BufferAttribute(new Float32Array(count), 1));
-  const m = new THREE.ShaderMaterial({ vertexShader: lightVertex, fragmentShader: lightFragment, uniforms: { uScale: scale, uLevel: level, uFade: fade }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.ShaderMaterial({ vertexShader: lightVertex, fragmentShader: lightFragment, uniforms: { uScale: scale, uFine: fine, uLevel: level, uFade: fade }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const p = new THREE.Points(g, m);
   p.frustumCulled = false;
   p.renderOrder = 20;
@@ -163,7 +163,9 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const scene = new THREE.Scene();
   // A scene or a group that works its own place out again makes everything in it do the same, in every frame. So those that never move don't.
   scene.matrixAutoUpdate = false;
-  const time = { value: 0 }, scale = { value: 1 }, /** How much finer than the page's picture this one is: 1, or more on a photo. */ fine = { value: 1 }, ballpark = { value: 0.04 };
+  const time = { value: 0 }, scale = { value: 1 }, /** How much finer this picture is than the page's own with all its pixels: 1, more on a photo, and less while the view moves with fewer pixels. */ fine = { value: 1 }, ballpark = { value: 0.04 };
+  /** The same as `scale` with all pixels. Whatever chooses by its size how finely to draw something goes by this, so that nothing turns plainer or disappears while the view moves with fewer pixels. */
+  const sees = { get value() { return scale.value / Math.min(1, fine.value); } };
   const light = buildLight(), shining = extras.lamps ? buildLamps() : null;
   const storm = { value: 0 }, snow = { value: 0 }, rainy = { value: 0 }, sway = { value: 1 }, breeze = { value: new THREE.Vector2(0.13, 0.08) }, /** How far gusts bend the trees to the east and south, and how far the wind has carried the gusts there, in meters. */ gale = { value: new THREE.Vector4() }, merry = { value: 0 };
   /** What stands on each square, kept so that Christmas lights can be hung on it. */
@@ -223,7 +225,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     const { min, max } = box();
     return ground.wet(min.x, min.z, max.x, max.z) ? HOUSES.usual : HOUSES.first;
   };
-  const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale, data.hills?.relief ? land : undefined);
+  const detail = buildDetail({ ...extras, town: look.photo, open: look.open, conifers: look.conifers }, scene, () => Array.from(standing, (s) => s.solid.geometry), sun, underfoot, Boolean(data.hills), shadowOf, scale, sees, data.hills?.relief ? land : undefined);
   const extra = { defines: detail.defines, uniforms: detail.uniforms };
 
   // Flat layers are painted in order without depth, so they never flicker against each other.
@@ -415,7 +417,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
         walked += len;
       });
     }
-    const flood = lights(lamps.length, scale, ballpark);
+    const flood = lights(lamps.length, scale, fine, ballpark);
     lamps.forEach((p, i) => {
       flood.geometry.attributes.position.setXYZ(i, ...p);
       flood.geometry.attributes.aColor.setXYZ(i, 0.92, 0.95, 1);
@@ -448,7 +450,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const spots = shining ? [] : usual(), glow = { value: 0 };
   // From the street, a lamp is a lamp, not a glow the size of a house.
   const bulb = { value: 1 };
-  let lamps = lights(spots.length, bulb, glow, uFar);
+  let lamps = lights(spots.length, bulb, fine, glow, uFar);
   const hang = () => {
     spots.forEach(([x, y, z, wide], i) => {
       lamps.geometry.attributes.position.setXYZ(i, x, y, z);
@@ -478,7 +480,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
   const busy = (r: Road) => r[0] >= 9 && Math.hypot(r[1], r[2]) < 5000, single = new Set(data.oneWay?.roads), singleDecks = new Set(data.oneWay?.decks), main = (which: (r: Road) => boolean, one: boolean) => joined(data.roads.filter((r, i) => which(r) && single.has(i) === one), one), far = (r: Road) => r[0] >= (extras.flows ? 9 : 15) && !busy(r);
   await rest();
   const both = main(busy, false), oneWay = main(busy, true), streets = [...both, ...oneWay], beyond = main(far, true);
-  const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small, flows: extras.flows });
+  const traffic = trafficOf({ streets, further: [...main(far, false), ...beyond], decks: decks.filter((_, i) => (data.deckPaths?.[i] ?? "lanes") === "lanes"), oneWay: data.oneWay && new Set<readonly number[]>([...oneWay, ...beyond, ...decks.filter((_, i) => singleDecks.has(i))]), ground: land, left: Boolean(extras.left), scene, scale: sees, uniforms: { ...light.uniforms, ...extra.uniforms, ...sun }, defines: extra.defines, small: detail.small, flows: extras.flows });
   let real = false, random = 7;
   const rand = () => (random = (random * 16807) % 2147483647) / 2147483647;
 
@@ -515,6 +517,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** The ground as it is drawn, which stays closed over the beds of streams and lakes. A camera has to stay above it. */
     surface: land,
     scale,
+    sees,
     fine,
     ballpark,
     far: uFar,
@@ -545,7 +548,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hills?.follow?.(eye, target, distance);
       garlands?.follow(eye, target);
       water?.follow(eye);
-      windows?.follow(eye, scale.value * finer);
+      windows?.follow(eye, sees.value * finer);
       const size = Math.max(1, distance / 430);
       for (const w of [rain.o, flakes.o]) {
         w.position.set(target.x, ground(target.x, target.z), target.z);
@@ -655,7 +658,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
     /** How many vehicles were drawn in each shape. */
     drawnCars: traffic.drawn,
     /** Puts lamps where they really stand. Without a list, they stand along every street, because nobody could say where. */
-    relight(list = usual()) { const { visible } = lamps; lamps.removeFromParent(); lamps.geometry.dispose(); (lamps.material as THREE.Material).dispose(); spots.splice(0, Infinity, ...list); lamps = lights(spots.length, bulb, glow, uFar); lamps.visible = visible; hang(); },
+    relight(list = usual()) { const { visible } = lamps; lamps.removeFromParent(); lamps.geometry.dispose(); (lamps.material as THREE.Material).dispose(); spots.splice(0, Infinity, ...list); lamps = lights(spots.length, bulb, fine, glow, uFar); lamps.visible = visible; hang(); },
     /** Hides the lights of the lamps in this list far below the ground, and shows all others. */
     dim(which: Set<number>) { const at = lamps.geometry.attributes.position as THREE.BufferAttribute; spots.forEach(([, y], i) => at.setY(i, which.has(i) ? -900 : y)); at.needsUpdate = true; },
     /** Everything built, in pieces that give their triangle corners when asked. */

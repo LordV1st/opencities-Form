@@ -15,24 +15,25 @@ const AGAIN = 60_000;
 
 /**
  * Says how many pixels to draw for one of the page's. While the view stands still, it is always all of them. While it moves, it is half as many each way, but only on a device that is too slow for all of them, and only if that helps.
- * It hears about every picture: the camera, how far away the things are that people look at, the time in milliseconds and how many pixels there are at most.
+ * It hears about every picture: the camera, how far away the things are that people look at, the time in milliseconds and how many pixels there are at most. With `always`, it doesn't judge and gives fewer on every device, to look at them.
  */
-export function pixelsOf() {
+export function pixelsOf(always = false) {
   const position = new Vector3(), rotation = new Quaternion();
   let last = -Infinity, quick = false, until = -Infinity;
   /** `all` until pictures come too late, then `trying` fewer pixels, and `fewer` once that has helped. */
-  let state: "all" | "trying" | "fewer" = "all", next = -Infinity, pause = AGAIN;
+  let state: "all" | "trying" | "fewer" = always ? "fewer" : "all", next = -Infinity, pause = AGAIN;
   /** Pictures since a change that didn't count and that did, how many of those were late, how long they took, and how long as many took with all pixels. */
   let fresh = 0, seen = 0, late = 0, sum = 0, slow = 0;
   const change = (to: typeof state) => { state = to; fresh = seen = late = sum = 0; };
   const judge = (gap: number, now: number) => {
-    if (gap > STUCK || fresh++ < FRESH) return;
+    if (always || gap > STUCK || fresh++ < FRESH) return;
     seen++; sum += gap; if (gap > LATE) late++;
     if (seen < MANY) return;
     if (state === "all" && late > FEW && now >= next) { slow = sum; change("trying"); }
     else if (state === "trying") {
       const helps = sum < slow * WORTH;
-      next = now + pause; pause = helps ? pause * 2 : AGAIN;
+      if (!helps) pause = AGAIN;
+      next = now + pause; pause *= 2;
       change(helps ? "fewer" : "all");
     }
     else seen = late = sum = 0;
@@ -46,7 +47,7 @@ export function pixelsOf() {
     quick = fast;
     const moves = now < until;
     if (moves) judge(gap, now);
-    else { fresh = 0; if (state === "fewer" && now >= next) change("all"); }
+    else { fresh = 0; if (!always && state === "fewer" && now >= next) change("all"); }
     return moves && state !== "all" ? Math.min(full, Math.max(0.75, full / 2)) : full;
   };
 }

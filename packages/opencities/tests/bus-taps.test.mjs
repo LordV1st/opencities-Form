@@ -16,7 +16,7 @@ const file = () => ({
   routes: [0, 1].map((line) => ({ line, to: "Station", path: 0, long: 160, ends: [1, 1], calls: [[0, 0, 0, 60, 60], [1, 600, 130, 160, -1]], starts: line ? [43200] : Array.from({ length: 1440 }, (_, i) => i * 60) })),
 });
 const city = (more) => {
-  const scene = new THREE.Scene(), one = { value: 1 }, buses = busesOf({ file: file(), ground: () => 0, scene, uniforms: { uNight: one }, scale: one, dense: () => 1, decks: [], cars: () => [], ...more });
+  const scene = new THREE.Scene(), one = { value: 1 }, buses = busesOf({ sees: one, file: file(), ground: () => 0, scene, uniforms: { uNight: one }, scale: one, dense: () => 1, decks: [], cars: () => [], ...more });
   return { buses, scene, step: (dt) => buses.step(dt, new THREE.Vector3(), 300, null) };
 };
 

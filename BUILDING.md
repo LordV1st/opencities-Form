@@ -1042,13 +1042,14 @@ Every place has a sky full of made-up stars. A page that knows better gives its 
 
 ## Fewer pixels while the view moves
 
-A computer with a sharp screen draws four times as many pixels as the page has. Oelde's town center then took 33 ms for a picture on a MacBook Air (M4), and 16 ms with half as many each way, which is fast enough for 60 pictures a second. In motion the difference is hard to see, so a page can give `fewerPixels: true`. `engine/fewer-pixels.ts` decides, and `view.ts` only asks it.
+A device with a sharp screen draws four times as many pixels as the page has. Oelde's town center then took 33 ms for a picture on a MacBook Air (M4), and 16 ms with half as many each way, which is fast enough for 60 pictures a second. In motion the difference is hard to see, so a page can give `fewerPixels: true`. `engine/fewer-pixels.ts` decides, and `view.ts` only asks it.
 
 - **Only where it helps.** It first watches 15 pictures of a moving view. If more than two came late, it tries fewer pixels, and keeps them only if pictures then come at least a tenth faster. It judges again after a minute, then after two and so on, because another view may be easier to draw.
-- **Never on a phone.** Every change takes new memory from the graphics chip, often before the old is free, and another project saw Safari close its page because of that. In the size of a phone, the same MacBook drew 60 pictures a second with all pixels anyway.
+- **Phones are the open question.** Every change takes new memory from the graphics chip, often before the old is free, and another project saw Safari close its page because of that. Try it on a real iPhone before a page for everybody gives it to phones.
 - **Count speed, not steps.** How far the view moves in one picture depends on how many pictures a second the screen shows.
-- **A change empties the canvas.** Draw in the same moment, or the map flashes. The first picture after the view stands still takes about 20 to 30 ms longer, so it waits 300 ms before it gives all pixels back.
-- To compare both, call `city.fewerPixels(false)` on the running city.
+- **A change empties the canvas.** Draw in the same moment, or the map flashes. Only `fit` in `view.ts` sets its size. The first picture after the view stands still takes about 20 to 30 ms longer, so it waits 300 ms before it gives all pixels back.
+- **Nothing may turn plainer with it.** `scale` says how large a meter is in the pixels that are drawn, for lines that keep their width. Whatever chooses by its size how finely to draw something, or whether to draw it, goes by `sees`, which counts all pixels. Otherwise animals vanish with every move, and trees stay flat after it.
+- **To compare both,** call `city.fewerPixels(false)` on the running city, or `city.fewerPixels("always")` for fewer pixels on a fast device too.
 
 ## Speed
 

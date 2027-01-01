@@ -77,7 +77,7 @@ const shownWith = (still) => {
   globalThis.document = { createElement: () => ({ getContext: () => g }) };
   try {
     const bodies = [], scene = new THREE.Scene(), uniforms = { uFar: { value: 5000 }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
-    const rounds = roundsOf({ file, renderer: null, scene, ground: () => 3, decks: [], uniforms, defines: {}, small: false, scale: { value: 1000 }, dense: () => 1, bodies, rest: async () => {}, still, wake: () => {} });
+    const rounds = roundsOf({ sees: { value: 1 }, file, renderer: null, scene, ground: () => 3, decks: [], uniforms, defines: {}, small: false, scale: { value: 1000 }, dense: () => 1, bodies, rest: async () => {}, still, wake: () => {} });
     return { rounds, bodies, scene, step: (dt, distance = 60) => rounds.step(dt, still ? 0 : dt, new THREE.Vector3(0, 40, 30), new THREE.Vector3(), distance, false) };
   } finally { delete globalThis.document; }
 };
