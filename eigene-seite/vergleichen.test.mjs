@@ -32,6 +32,10 @@ test("a sign and a tree are one spot, and the program counts as the same under a
   assert.ok(Math.abs((lat - 51.8) * 111320 - 30) < 0.1 && Math.abs((lon - 8.1) * 111320 * Math.cos((51.8 * Math.PI) / 180) - 20) < 0.1);
   assert.deepEqual(found.steps.renamed.map(([a]) => a.split("/").at(-1)), ["16_1_1.json", "base.json"], "a square with a new path isn't sent again");
 });
+test("a preview is the same program as the public page, which also names its address", () => {
+  const text = page()["index.html"], named = (home) => `<meta property="og:url" content="${home}/">\n<meta property="og:image" content="${home}/teilen.jpg">\n<meta name="twitter:card" content="summary_large_image">\n<link rel="canonical" href="${home}/">\n${text}`;
+  for (const other of [text, named("https://oelde-in-3d.pages.dev")]) assert.deepEqual(differencesOf(folder(page({ "index.html": named("https://oelde-in-3d.de") })), folder(page({ "index.html": other }))).full, []);
+});
 test("what changes everywhere needs the full check", () => {
   for (const [more, words] of [
     [{ "app/chunk-BBBB2222.js": "draw(2)" }, /Programm der Seite ist anders: app\/chunk\.js/], [{ "_worker.js": "live(2)" }, /_worker\.js/], [{ "index.html": page()["index.html"] + "<p>" }, /index\.html/],

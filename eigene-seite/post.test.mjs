@@ -18,9 +18,9 @@ const spot = { at: [51.8262123456, 8.1437], view: "blick=51.82621,8.14370,0,170,
 const house = { kind: "nachbau", text: " Ein Tor\r\nlinks ", email: "jemand@example.org", own: true, spot };
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
 /** The box with its cache, as at Cloudflare. */
-const service = (env = {}, more = {}) => {
+const service = (env = {}, more = {}, home = HOME) => {
   const keep = cache(), all = { BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, ...env };
-  const ask = (path, { headers, ...rest } = {}) => letters(new Request(`${HOME}/post/${path}`, { ...rest, headers: { Origin: HOME, "CF-Connecting-IP": "192.0.2.1", ...headers } }), { env: all, keep, now: NOW, ...more });
+  const ask = (path, { headers, ...rest } = {}) => letters(new Request(`${home}/post/${path}`, { ...rest, headers: { Origin: home, "CF-Connecting-IP": "192.0.2.1", ...headers } }), { env: all, keep, now: NOW, ...more });
   return { keep, env: all, ask, send: async (letter, more) => ask("", { method: "POST", body: await bytesOf(letter), ...more }), read: (path, method = "GET", password = PASSWORD, body) => ask(path, { method, body, headers: { Authorization: keyOf(password) } }) };
 };
 
@@ -138,6 +138,8 @@ const gadget = async (endpoint = "https://push.example/abc") => {
   it.done = () => Promise.all(work);
   return it;
 };
+/** What the pass of a knock says. */
+const saidIn = ({ headers }) => JSON.parse(Buffer.from(headers.Authorization.split(".")[1], "base64url"));
 const devicesIn = async (env) => (await env.BRIEFKASTEN.list({ prefix: "geraet-" })).keys.length, idea = () => pack({ kind: "idee", text: "Ein Geheimnis" }, []);
 
 test("a device hears of a new letter, and nothing about it", async () => {
@@ -204,7 +206,7 @@ test("a pass is made anew before it runs out, however many letters come", async 
     now += 1800_000;
     await go("", { method: "POST", headers: { Origin: HOME, "CF-Connecting-IP": `192.0.2.${i}` }, body: idea() });
     await it.done();
-    const { exp } = JSON.parse(Buffer.from(it.knocks.at(-1).headers.Authorization.split(".")[1], "base64url"));
+    const { exp } = saidIn(it.knocks.at(-1));
     assert.ok(exp * 1000 > now, `after ${i / 2 + 0.5} hours`);
   }
   assert.equal(it.knocks.length, 31);
@@ -218,6 +220,16 @@ test("only the form of this page sends letters", async () => {
   assert.equal((await send(letter, { headers: { "Content-Length": String(MOST.all + 1) } })).status, 413);
   assert.equal((await ask("", { method: "PUT", body: "x" })).status, 405);
   assert.equal((await env.BRIEFKASTEN.list()).keys.length, 0);
+});
+
+test("letters and news work at every address of the page", async () => {
+  for (const home of ["https://oelde-in-3d.de", "https://oelde-in-3d.pages.dev"]) {
+    const it = await gadget(), { read, send } = service({}, it.more, home);
+    assert.equal((await read("geraet", "POST", PASSWORD, it.body)).status, 201, home);
+    assert.equal((await send(idea())).status, 201, home);
+    await it.done();
+    assert.deepEqual(it.knocks.map((knock) => saidIn(knock).sub), [home, home]);
+  }
 });
 
 test("the sheet for rebuilding names the spot, but not who sent it", async () => {
