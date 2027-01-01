@@ -374,12 +374,13 @@ const judge = async () => {
   // The list names a place only while the map still shows it. Some views aim well beside the place itself.
   if (sight >= 0 && Math.min(farFrom(SIGHTS[sight].at), farFrom(cameraOf(SIGHTS[sight]).at)) > Math.max(150, distance * 0.6)) mark(-1);
   const places = await wanted().catch(() => []), reach = distance * 0.6 + 120, step = (distance * 0.5) / 111320;
+  // All suggestions refer to the same view. Reading the camera for every single place creates two poses each time.
   const view = {
     at, distance,
     /** How many of these stand within so many meters of the middle of the map. */
-    count: (list, meters) => list.filter((t) => farFrom(t.at) < meters).length,
+    count: (list, meters) => list.reduce((n, t) => apart(at, t.at) < meters ? n + 1 : n, 0),
     /** How many places of a kind are in sight. */
-    within: (kind) => places.filter((p) => p.kind === kind && farFrom([p.lat, p.lon]) < reach).length,
+    within: (kind) => places.reduce((n, p) => p.kind === kind && apart(at, [p.lat, p.lon]) < reach ? n + 1 : n, 0),
     /** Which share of nine spots in sight has something. */
     sample: (what) => [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => what([at[0] + y * step, at[1] + x * step * 1.6]))).filter(Boolean).length / 9,
   };
@@ -712,7 +713,8 @@ const look = async () => {
     try { all = await wanted(); } catch { return toast("Die Suche konnte nicht geladen werden. Bitte noch einmal versuchen."); }
     if (turn !== asked || text !== $("q").value) return;
     // A sight stands for the entry of the same name.
-    hits = search(picks ? all : [...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : farFrom([p.lat, p.lon])));
+    const center = city.gaze().goal.at;
+    hits = search(picks ? all : [...ENTRIES, ...THEMES.flatMap((theme) => inside[theme.id] ?? []), ...all.filter((p) => !isSight(p))], text, 8, (p) => (p.lat === undefined ? 0 : apart(center, [p.lat, p.lon])));
   }
   const rows = hits.map((h, i) => { const li = make("li", "", { id: `hit-${i}`, onclick: () => choose(h) }); li.setAttribute("role", "option"); if (h.theme) li.append(badge(h.theme)); li.append(make("b", h.name), make("span", h.label ?? h.kind)); return li; });
   const none = rows.length ? "" : "Nichts gefunden. Vielleicht hilft ein anderes Wort oder nur ein Teil des Namens.";

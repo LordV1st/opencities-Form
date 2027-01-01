@@ -333,7 +333,8 @@ const closing = async (names) => {
 // The weather is the same in every run, so that pictures can be compared. Those that are only pictures have none.
 const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
 let air = ["baeume", "zoom", "messen", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
-await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
+// A weather retry every two to five seconds would restart the three seconds of network quiet that messen waits for.
+await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: what === "messen" ? 600 : 1, keep: 2700, failed: true, data: AIR } })));
 /** Trains and buses of a busy hour, whenever a check runs. */
 const trips = busyHour(Date.now());
 await page.route("**/live/fahrplan", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 240, failed: false, data: trips } }));
