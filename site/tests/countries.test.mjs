@@ -10,7 +10,9 @@ import { MOVED } from "../src/lib/moved.ts";
 import { badgeOf } from "../src/lib/tour.ts";
 
 const root = new URL("../../places/", import.meta.url), names = (dir) => readdirSync(dir).filter((f) => !f.startsWith("."));
-const places = names(root).flatMap((c) => names(new URL(`${c}/`, root)).map((p) => JSON.parse(readFileSync(new URL(`${c}/${p}/place.json`, root), "utf8"))));
+/** Places that this repository doesn't have, as they are in the original, because their names are the hard ones. */
+const elsewhere = JSON.parse(readFileSync(new URL("./places.json", import.meta.url), "utf8"));
+const places = [...names(root).flatMap((c) => names(new URL(`${c}/`, root)).map((p) => JSON.parse(readFileSync(new URL(`${c}/${p}/place.json`, root), "utf8")))), ...elsewhere];
 const { pathToRegexp, compile } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp");
 /** Where an old address leads. The same matcher as the site's own. */
 const moved = (path) => { for (const [from, to] of MOVED) { const keys = [], m = pathToRegexp(from, keys, { strict: true, sensitive: false, delimiter: "/" }).exec(path); if (m) return compile(to, { validate: false })(Object.fromEntries(keys.map((k, i) => [k.name, m[i + 1]]))); } return null; };

@@ -4,6 +4,8 @@ What we have learned so far about building cities, towns and national parks, and
 
 **Add what you learn.** If something surprised you, write it down in the same pull request: in `LESSONS.md` in the place's folder if it is about one place, or here if it helps every place. Where a lesson says to set something for a city in `builder/records.mjs`, put it in the city's own file in `builder/cities/`. If you remove a limit, move it out of the list.
 
+**This fork holds only Oelde,** so most places and scripts named below are in [the original](https://github.com/william-wei-zhu/opencities). See "This fork" in [CLAUDE.md](CLAUDE.md).
+
 ## The order that works
 
 1. **Build the base** with `npm run new`. It brings outlines, streets, water, parks, trees, ground heights and, in most of the US, aerial photos.

@@ -26,9 +26,7 @@ test("the opening follows each deck and ends at the portal", async () => {
 });
 
 // The Yerba Buena Tunnel has two decks whose edges do not quite line up with the walls.
-const bay = (name) => JSON.parse(readFileSync(new URL(`../../../examples/bay/bridge/${name}.json`, import.meta.url), "utf8"));
-const { center: [lat, lon], tunnels: [opening] } = bay("place");
-const { hills, decks } = bay("scene");
+const { center: [lat, lon], tunnels: [opening], hills, decks } = JSON.parse(readFileSync(new URL("./shapes/tunnel.json", import.meta.url), "utf8"));
 const local = ([a, b, up]) => [(b - lon) * 111320 * Math.cos(lat * Math.PI / 180), (lat - a) * 111320, up - (hills.low ?? 0)];
 const tunnel = { ...opening, from: local(opening.from), to: local(opening.to) };
 const { from: a, to: b, width } = tunnel;

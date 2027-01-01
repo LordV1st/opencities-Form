@@ -14,7 +14,7 @@ test("pieces of a street become one, and side streets stay apart", () => {
   assert.deepEqual([...all[0].slice(1)].filter((_, i) => i % 2 === 0).sort((a, b) => a - b), [0, 10, 20]);
 });
 test("no street is lost or used twice", () => {
-  const roads = JSON.parse(readFileSync(new URL("../../../places/gb/london/scene.json", import.meta.url))).roads.filter((r) => r[0] >= 9), long = (list) => list.reduce((sum, [, ...l]) => { for (let i = 2; i < l.length; i += 2) sum += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); return sum; }, 0), all = joined(roads);
+  const roads = JSON.parse(readFileSync(new URL("../../../places/de/oelde/scene.json", import.meta.url))).roads.filter((r) => r[0] >= 9), long = (list) => list.reduce((sum, [, ...l]) => { for (let i = 2; i < l.length; i += 2) sum += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); return sum; }, 0), all = joined(roads);
   assert.ok(Math.abs(long(all) - long(roads)) < 1); assert.ok(all.length < roads.length * 0.7, `${all.length} of ${roads.length}`);
 });
 test("one-way pieces join only in the direction of traffic", () => {

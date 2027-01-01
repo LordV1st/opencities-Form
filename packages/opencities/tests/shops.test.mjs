@@ -44,9 +44,9 @@ test("after a comma, more hours of a day add to those before", () => {
 test("hours that aren't fully understood claim nothing", () => { for (const h of ["by appointment", "Mo-Fr 11:30+", "Mar-Oct Mo-Su 12:00-22:00", "", "off"]) assert.equal(readHours(h), null, h); });
 test("the time is the place's own", () => assert.deepEqual(nowIn("America/Chicago", new Date("2026-12-24T03:30:00Z")), [2, 21 * 60 + 30]));
 
-const places = new URL("../../../places/", import.meta.url), read = (f) => JSON.parse(readFileSync(new URL(f, places), "utf8"));
-for (const id of ["us/chicago", "us/san-francisco"]) test(`signs in ${id} hang on outside walls and never overlap`, () => {
-  const scene = read(`${id}/scene.json`), place = read(`${id}/place.json`), file = read(`${id}/street.json`), ground = scene.hills ? groundOf(scene.hills) : () => 0, flat = flatten(place.center), taken = new Map(), signs = [];
+const oelde = new URL("../../../places/de/oelde/", import.meta.url), read = (f) => JSON.parse(readFileSync(new URL(f, oelde), "utf8"));
+test("signs in Oelde hang on outside walls and never overlap", () => {
+  const scene = read("scene.json"), place = read("place.json"), file = read("street.json"), ground = scene.hills ? groundOf(scene.hills) : () => 0, flat = flatten(place.center), taken = new Map(), signs = [];
   const world = worldOf(solidsOf(scene, ground, true), ground, scene.decks ?? []), roads = roadsOf(scene.roads);
   const shops = file.shops.slice(0, 1500);
   for (const s of shops) { const [x, y] = flat(s.at), sign = hang(world, roads, s, [x / 2, -y / 2], taken); if (sign) signs.push(sign); }

@@ -11,7 +11,7 @@ test("preparing a place that doesn't exist deletes nothing", (t) => {
   const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), own = mkdtempSync(join(tmpdir(), "prepare-")), kept = join(own, "site/public/places/de/oelde/scene.json");
   t.after(() => rmSync(own, { recursive: true, force: true }));
   cpSync(join(root, "site/scripts"), join(own, "site/scripts"), { recursive: true, filter: (f) => !f.includes("/art") });
-  for (const f of ["packages", "node_modules", "examples"]) symlinkSync(join(root, f), join(own, f));
+  for (const f of ["packages", "node_modules"]) symlinkSync(join(root, f), join(own, f));
   mkdirSync(join(own, "places/de/oelde"), { recursive: true });
   mkdirSync(dirname(kept), { recursive: true });
   writeFileSync(kept, "{}"); writeFileSync(join(own, "site/public/places/regions.json"), "[]");

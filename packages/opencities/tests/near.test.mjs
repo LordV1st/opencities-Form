@@ -7,18 +7,18 @@ import { packNear } from "../src/builder/detail.mjs";
 import { checkNear } from "../src/check.mjs";
 import { bySkin, nearby, readNear } from "../src/engine/near.ts";
 
-const file = (f) => readFileSync(new URL(`../../../places/gb/london/near/${f}`, import.meta.url));
+const file = (f) => readFileSync(new URL(`../../../places/de/oelde/near/${f}`, import.meta.url));
 const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 
 test("a detailed landmark unpacks to its real size", () => {
-  const n = readNear(buffer(gunzipSync(file("elizabeth-tower.bin")))), box = new THREE.Box3();
+  const n = readNear(buffer(gunzipSync(file("st-johannes.bin")))), box = new THREE.Box3();
   for (let i = 0; i < n.head.corners; i++) box.expandByPoint(new THREE.Vector3(...[0, 1, 2].map((j) => n.head.low[j] + n.place[i * 4 + j] * n.head.step)));
-  assert.ok(Math.abs(box.max.y - 96) < 2, `${box.max.y} m tall`);
+  assert.ok(Math.abs(box.max.y - 43.6) < 2, `${box.max.y} m tall`);
   assert.ok(n.index.every((v) => v < n.head.corners));
   assert.equal(String.fromCharCode(...n.image.slice(8, 12)), "WEBP");
 });
 test("the parts of a landmark hold each triangle once, and those with holes come last", () => {
-  const { index, place } = readNear(buffer(gunzipSync(file("elizabeth-tower.bin")))), parts = bySkin(index, place), kindAt = (i) => place[parts.index[i + 2] * 4 + 3] & 15;
+  const { index, place } = readNear(buffer(gunzipSync(file("st-johannes.bin")))), parts = bySkin(index, place), kindAt = (i) => place[parts.index[i + 2] * 4 + 3] & 15;
   const triangles = (list) => Array.from({ length: list.length / 3 }, (_, i) => list.subarray(i * 3, i * 3 + 3).join()).sort();
   assert.deepEqual(triangles(parts.index), triangles(index));
   assert.equal(parts.groups.reduce((end, { start, count }) => { assert.equal(start, end); assert.ok(count > 0); return end + count; }, 0), index.length, "nothing between them, and no empty one");
@@ -26,12 +26,12 @@ test("the parts of a landmark hold each triangle once, and those with holes come
   assert.ok(parts.groups.slice(0, -1).every(({ skin }) => skin !== "CUTOUTS"));
 });
 test("a file that is cut short is refused", () => {
-  const b = gunzipSync(file("elizabeth-tower-small.bin")).subarray(0, 90_000);
+  const b = gunzipSync(file("st-johannes-small.bin")).subarray(0, 90_000);
   assert.throws(() => readNear(buffer(b)), /cut short/);
   assert.match(checkNear(["a"], ["a.bin", "a-small.bin"], () => gzipSync(b)).join(), /cut short/);
 });
 test("each detailed landmark needs a full file and a small one, and nothing else", () => {
-  assert.match(checkNear(["a"], ["a.bin", "b.bin"], () => file("tower-bridge.bin")).join(), /b\.bin belongs to no model.*a-small\.bin is missing/);
+  assert.match(checkNear(["a"], ["a.bin", "b.bin"], () => file("st-lambertus-stromberg.bin")).join(), /b\.bin belongs to no model.*a-small\.bin is missing/);
 });
 
 test("buildings that open one after the other get new shadows once, and again when they close", async () => {
@@ -108,7 +108,7 @@ test("a file that turns out to need more room closes nothing while people turn",
   const { spots, open, look, woken } = phone(t, [ahead]), at = new THREE.Vector3(0, 0, -50);
   spots[0].sections.triangles = 90_000;
   await look(0, 0);
-  t.mock.method(globalThis, "fetch", async () => new Response(file("county-hall-small.bin")));
+  t.mock.method(globalThis, "fetch", async () => new Response(file("st-johannes-small.bin")));
   spots.push({ index: 2, name: "county-hall", at, box: new THREE.Box3().setFromCenterAndSize(at, new THREE.Vector3(60, 40, 10)) });
   await look(0, 350);
   const before = woken();

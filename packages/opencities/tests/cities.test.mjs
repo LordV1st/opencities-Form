@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { CITIES } from "../src/builder/records.mjs";
 
@@ -9,7 +9,10 @@ test("each city's file is named after its place, and its box holds that place", 
   assert.equal(files.length, CITIES.length);
   for (const f of files) {
     const { default: city } = await import(at(`../src/builder/cities/${f}`)), [, country, place] = /^([a-z]{2})-(.+)\.mjs$/.exec(f), [s, w, n, e] = city.box;
-    const { center: [lat, lon] } = JSON.parse(readFileSync(at(`../../../places/${country}/${place}/place.json`), "utf8"));
+    // The builder knows more cities than this repository has places.
+    const own = at(`../../../places/${country}/${place}/place.json`);
+    if (!existsSync(own)) continue;
+    const { center: [lat, lon] } = JSON.parse(readFileSync(own, "utf8"));
     assert.ok(lat > s && lat < n && lon > w && lon < e, `${f}: its box doesn't hold ${place}`);
   }
 });

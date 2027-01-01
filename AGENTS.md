@@ -1,5 +1,7 @@
 # Working on OpenCities
 
+**In this fork, only Oelde is here.** See "This fork" in [CLAUDE.md](CLAUDE.md). The rest of this file is the original's, and examples from other places are in [its repository](https://github.com/william-wei-zhu/opencities).
+
 This file is for AI coding agents and for people. It tells you everything you need to add something and open a pull request.
 
 OpenCities is an open-source 3D map of real cities and national parks. People can add a city, town, national park, building or business, improve an area, fix a mistake, or make every city look better. If the person you are helping hasn't chosen, suggest a few of each:
