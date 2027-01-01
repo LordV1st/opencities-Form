@@ -1,0 +1,3 @@
+Weniger Pixel während der Bewegung, Messung am Mac, 1.1.2027
+Entpacken unter ~/opencities/messung/, wo playwright in einem node_modules daneben oder darüber liegt. Mac am Netzteil. Dann: node bewegung.mjs
+Zurück: ergebnis.txt, ergebnis.json und der Ordner bilder. Stand: main 8fd375de, dazu ein Schalter oelde.motion().

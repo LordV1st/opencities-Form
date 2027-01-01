@@ -1,6 +1,7 @@
 import { aheadOf, type View } from "./ahead.ts";
 import { effectsOf, type Weather } from "./air.ts";
 import { meaning, tapsOf } from "./gesture.ts";
+import { motionResolution } from "./motion-resolution.ts";
 import { vehicleFrame, type VehiclePose } from "./vehicle.ts";
 import * as THREE from "three";
 import { buildCity, type SceneData } from "./build.ts";
@@ -978,6 +979,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** How many pixels are drawn for one of the page's. */
   const dense = () => sharp || renderer.getPixelRatio();
   const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
+  /** PROBE: "off" draws every pixel, "pr7" draws fewer while the camera moves, and a number always draws that many for one of the page's. */
+  let motion: "off" | "pr7" | number = "off", moving = motionResolution();
+  const pixels = (now: number) => {
+    if (worn || sharp) return;
+    const full = Math.min(devicePixelRatio, 2), ratio = motion === "off" ? full : motion === "pr7" ? moving(camera, now, full) : Math.min(full, motion);
+    if (ratio !== renderer.getPixelRatio()) { renderer.setDrawingBufferSize(width, height, ratio); measure(); }
+  };
   const lens = () => {
     camera.fov = inside() && !(outlook && "id" in outlook) ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (inside()) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
@@ -1246,6 +1254,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // The room below the ground is drawn instead of the city, which waits meanwhile.
     if (shaft?.within) { picture(); hideTags(); return again(); }
     shaft?.camera(camera, look, width, height);
+    pixels(now);
     updateDemand();
     checkLanding();
     if (changedSquares) {
@@ -2782,6 +2791,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       }, next.map(({ id, name, center }) => { const [x, y] = flat(center); return { id, name, x: x / 2, y: -y / 2 }; }));
     },
     /** Pause hidden maps. Keep the other side of this crossing for a return trip. */
+    motion(mode: "off" | "pr7" | number) { motion = mode; moving = motionResolution(); wake(); },
     rest(on: boolean, keep?: string) {
       if (resting === on) return;
       resting = on;
