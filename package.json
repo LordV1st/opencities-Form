@@ -36,6 +36,7 @@
     "strolls": "node packages/opencities/bin/opencities.mjs strolls",
     "fauna": "node packages/opencities/bin/opencities.mjs fauna",
     "things": "node packages/opencities/bin/opencities.mjs things",
+    "lines": "node packages/opencities/bin/opencities.mjs lines",
     "paving": "node packages/opencities/bin/opencities.mjs paving",
     "trails": "node packages/opencities/bin/opencities.mjs trails",
     "elevation": "node packages/opencities/bin/opencities.mjs elevation",

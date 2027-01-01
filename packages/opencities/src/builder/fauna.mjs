@@ -10,7 +10,7 @@ import { OAK, shapeIn, tallOf } from "../engine/tree-shapes.mjs";
 import { beside, undo, UNITS } from "../engine/water-shapes.ts";
 import { wholeOf } from "./apart.mjs";
 import { drawnIn } from "./drawn.mjs";
-import { HEADS, LINES, NOTHING } from "./extras.mjs";
+import { HEADS, NOTHING, WALLS } from "./extras.mjs";
 import { away, boxOf, dice, inside, metersFrom, tallHomesIn } from "./geo.mjs";
 import { cornersOf } from "./models.mjs";
 import { savedIn } from "./sharp-ground.mjs";
@@ -197,7 +197,7 @@ export function mapOf(folder) {
   for (const m of scene.models ?? []) { const [a, b, c, d] = boxOf(cornersOf(m).map(([x, , y]) => [x / 10, y / 10])); solids.push({ is: "model", ring: [[a, b], [c, b], [c, d], [a, d]] }); }
   const stands = read("street-things.json") ?? NOTHING, spots = (list, is, r) => { for (const at of list ?? []) solids.push({ is, at, r }); };
   for (const k of Object.keys(NOTHING)) spots(stands[k]?.map(([x, y]) => [x / 10, y / 10]), "thing", 0.4);
-  for (const k of LINES) for (const row of stands[k] ?? []) solids.push(...along(pairs(row.slice(HEADS[k]), 10), "thing", 0.6));
+  for (const k of WALLS) for (const row of stands[k] ?? []) solids.push(...along(pairs(row.slice(HEADS[k]), 10), "thing", 0.6));
   const paving = read("paving.json"), rails = read("rails.json"), power = read("power.json");
   // Its streets are among the roads already.
   for (const [kind, wide, ...line] of paving?.lines ?? []) if (kind < STREET) solids.push(...along(undo(line, [10, 10]), "path", wide / 20));

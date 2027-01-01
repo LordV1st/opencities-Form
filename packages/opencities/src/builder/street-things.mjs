@@ -40,7 +40,7 @@ export function onLine([x, y], line) {
 }
 
 /** Finds what lies near a spot: boxes of 50 meters with whatever touches them. */
-function gridOf(list, around) {
+export function gridOf(list, around) {
   const cells = new Map(), size = 50;
   for (const o of list) {
     const [w, s, e, n] = around(o);

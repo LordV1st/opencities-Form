@@ -120,7 +120,7 @@ export function measureRoads({ ways, plots = [] }) {
   return roads;
 }
 
-const isBridge = (t) => Boolean(t.bridge && t.bridge !== "no");
+export const isBridge = (t) => Boolean(t.bridge && t.bridge !== "no");
 const lanesOf = (t) => Number.parseInt(t.lanes ?? "", 10) || (t.oneway === "yes" ? 1 : 2);
 const isZebra = (t) => t.highway === "crossing" && (t.crossing === "zebra" || t.crossing_ref === "zebra" || /^zebra/.test(t["crossing:markings"] ?? ""));
 /** Whether the map says that a crossing has paint, but not which. It can be a zebra crossing, or just a spot to cross. */
