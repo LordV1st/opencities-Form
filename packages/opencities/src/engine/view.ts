@@ -17,6 +17,7 @@ import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Daylight, Sun } from "./light.ts";
 import { AMONG, climbed, HIGHEST, LOWEST, type Pane, seatOf, standAt, steady, windowOf } from "./pane.ts";
+import { FLOOR_FAR } from "./floors.ts";
 import { puddles } from "./puddles.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
@@ -1401,7 +1402,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let landing: Landing | null = null, streetFailed = false, enteringStreet = false, entering = 0;
   let retryStreet: (() => void) | null = null, checking = false, releaseLanding = false;
   let collisionSquares: Held[] = [], collisionSolids: Solid[] = [];
-  const wetAround = setInterval(() => { if (gone()) return clearInterval(wetAround); if (effectsOf(weather).wet > 0 && camera.position.distanceTo(look) < 110) { puddles.around(everySolid(), camera.position.x, camera.position.z); wake(); } }, 300);
+  // Another city's lamps must not shine here.
+  puddles.lamps([]);
+  const wetAround = place.ground && setInterval(() => {
+    if (gone()) return clearInterval(wetAround || undefined);
+    const { x, y, z } = camera.position;
+    // Puddles are drawn on the ground close to the eye, wherever it looks.
+    if (!puddles.on.value || document.hidden || effectsOf(weather).wet <= 0 || y - city.ground(x, z) > FLOOR_FAR) return;
+    if (puddles.around(() => wallsNear(x, z).filter(({ open, low, box }) => !open && low < city.ground((box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2) + 3), heldVersion + here.length, x, z)) wake();
+  }, 300);
   const streetSolids = (x: number, z: number) => {
     if (whole) return mapWalls();
     const squares = streetKeys(demand, { x, z }, STREET_MARGIN).flatMap(({ key }) => { const live = held.get(key); return live ? [live] : []; });
@@ -1863,7 +1872,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (gone()) return;
     if (!file) return guess();
     things = streetThingsOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, dense, wake });
-    { const shine = things.lights.map(([x, up, z, wide]) => [x, city.ground(x, z) + up, z, wide] as const); city.relight(shine.map((l) => [...l])); puddles.lamps(shine); }
+    const shine = things.lights.map(([x, up, z, wide]): [number, number, number, number] => [x, city.ground(x, z) + up, z, wide]);
+    city.relight(shine);
+    puddles.lamps(shine);
     wake();
   }, guess);
   if (place.cars) void Promise.all([get<import("./parked-cars.ts").ParkedCarsFile | null>("parked-cars.json", null), import("./parked-cars.ts")]).then(([file, { parkedCarsOf }]) => {
@@ -2645,9 +2656,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Holds everything still that moves by itself: cars, buses, trains, clouds, water, plants and rotors. Buses and trains catch up with the clock every half a minute, as for people who prefer less motion. */
     pause(on: boolean) { paused = on; wake(); },
+    /** Preview: puddles in the rain, in the lean way, the full one or none. */
+    puddles(way: "lean" | "full" | null) { puddles.on.value = way === "full" ? 2 : way ? 1 : 0; wake(); },
     /** Rain or snow as in a picture book, or with numbers the weather that there really is, which also turns the wind turbines. */
-    /** Preview: puddles in the rain, on or off. */
-    puddles(on: boolean) { puddles.on.value = on ? 1 : 0; wake(); },
     weather(w: Weather) { weather = w; city.setWeather(w); next?.setWeather(w); turbines?.blow(effectsOf(w).wind); wake(); },
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */
     async attachVehicle(url: string, mountRoad: (scene: THREE.Scene, center: [number, number]) => () => void) {
