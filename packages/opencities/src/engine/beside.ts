@@ -58,6 +58,14 @@ export function neighborX(x: number, offset: number, here: number, there: number
   return (x - offset) * Math.cos(there * Math.PI / 180) / Math.cos(here * Math.PI / 180);
 }
 
+/** Match the main view at the same spot using the very shift applied to the camera. Only the main view owns the texture. */
+export function shareClouds(sky: City["pictures"]["uniforms"], other: City["pictures"]["uniforms"], east: number, south: number) {
+  other.uCloudMap.value = sky.uCloudMap.value;
+  const at = other.uCloudShade.value.copy(sky.uCloudShade.value);
+  at.x += east;
+  at.y += south;
+}
+
 /** Sample the border on lines of longitude and latitude shared by both views,
  * about 40 meters apart. Keep the old texture budget on very large maps. */
 export function maskGrid([lat, lon]: [number, number], boxes: { x: number; z: number; reach: number }[]) {
@@ -266,6 +274,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
         o.city.far.value = far; o.city.scale.value = scale;
         shifted.copy(camera, false);
         const x = neighborX(look.x, o.x, place.center[0], near[i].center[0]);
+        shareClouds(sky, o.city.pictures.uniforms, look.x - x, o.z);
         shifted.position.set(camera.position.x - look.x + x, camera.position.y - o.y, camera.position.z - o.z);
         shifted.updateMatrixWorld();
         o.city.follow(shifted.position, new THREE.Vector3(x, look.y - o.y, look.z - o.z), distance);

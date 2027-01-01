@@ -1,8 +1,8 @@
 import { CUT, KIND, KINDS, STUBBLED } from "./field-shapes.ts";
 import { INSIDE } from "./field-edges.ts";
 import { lamplight } from "./lamplight.ts";
-import { fog, photo, sunlight } from "./shaders.ts";
-import { skylight } from "./skylight-shader.ts";
+import { cloudShade, fog, photo, sunlight } from "./shaders.ts";
+import { shadedPaint, skylight } from "./skylight-shader.ts";
 
 /**
  * How each kind of crop looks around the middle of May, when rape blooms, and in the middle of July, when grain is ripe and maize is tall:
@@ -201,6 +201,12 @@ export const fieldFragment = /* glsl */ `
 const around = /* glsl */ `
   uniform vec3 uGround, uBeam; uniform float uDark;
   ${skylight}
+  ${cloudShade}
+  vec4 lightAtRoot(vec3 p) {
+    lookAround(p, p, 0.0);
+    float sun = pastClouds(p);
+    return vec4(grounded(sun), sun);
+  }
 `;
 
 /** Single plants close by, made in field-plants.ts. They bend in the wind, and shrink away at the edge of the circle they stand in. */
@@ -208,9 +214,9 @@ export const plantVertex = /* glsl */ `
   ${around}
   ${stubble}
   attribute float aPart; attribute vec2 aOn; attribute vec4 aAt; attribute vec3 aOwn; uniform vec4 uGrow[${KINDS.length}]; uniform vec3 uStanding; uniform float uTime, uSway; uniform vec2 uBreeze;
-  varying vec3 vAround; varying vec3 vPos; varying float vDist; varying float vUp; varying vec2 vOn; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
+  varying vec4 vAround; varying vec3 vPos; varying float vDist; varying float vUp; varying vec2 vOn; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
   void main() {
-    lookAround(aAt.xyz, aAt.xyz, 0.0); vAround = grounded(1.0);
+    vAround = lightAtRoot(aAt.xyz);
     vKind = int(aOwn.x + 0.5); vPart = int(aPart + 0.5); vSeed = aOwn.z; vOn = aOn;
     float which = fract(aPart); vUp = position.y;
     vec4 grow = uGrow[vKind];
@@ -231,8 +237,9 @@ export const plantVertex = /* glsl */ `
 `;
 export const plantFragment = /* glsl */ `
   ${fog}
+  ${shadedPaint}
   uniform vec3 uLeaf[${KINDS.length}], uTop[${KINDS.length}]; uniform vec4 uGrow[${KINDS.length}]; uniform float uStorm;
-  varying vec3 vAround; varying vec3 vPos; varying float vDist; varying float vUp; varying vec2 vOn; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
+  varying vec4 vAround; varying vec3 vPos; varying float vDist; varying float vUp; varying vec2 vOn; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
   ${blossoms}
   void main() {
     vec3 leaf = uLeaf[vKind], top = uTop[vKind], c = leaf * (0.88 + 0.24 * vSeed), n = normalize(cross(dFdx(vPos), dFdy(vPos)));
@@ -262,7 +269,7 @@ export const plantFragment = /* glsl */ `
     float lit = abs(dot(n, uSun));
     c *= (0.42 + 0.64 * smoothstep(0.0, 0.8, vUp)) * (0.80 + 0.36 * lit * (1.0 - 0.5 * uStorm));
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.7 * smoothstep(0.4, 1.0, vUp));
-    gl_FragColor = vec4(haze(c * uGround * vAround, vDist), 1.0);
+    gl_FragColor = vec4(haze(inShade(c, vAround.a, uStorm) * uGround * vAround.rgb, vDist), 1.0);
   }
 `;
 
@@ -270,9 +277,9 @@ export const plantFragment = /* glsl */ `
 export const thingVertex = /* glsl */ `
   ${around}
   attribute float aPart; attribute vec4 aAt, aOwn; uniform float uTime; uniform vec3 uSun;
-  varying vec3 vAround; varying vec3 vPos; varying vec3 vNormal2; varying vec3 vIn; varying float vDist; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
+  varying vec4 vAround; varying vec3 vPos; varying vec3 vNormal2; varying vec3 vIn; varying float vDist; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
   void main() {
-    lookAround(aAt.xyz, aAt.xyz, 0.0); vAround = grounded(1.0);
+    vAround = lightAtRoot(aAt.xyz);
     vKind = int(aOwn.x + 0.5); vPart = int(aPart + 0.5); vSeed = aOwn.y; vIn = position;
     float c = cos(aAt.w), s = sin(aAt.w);
     vec3 p = position * vec3(aOwn.w, aOwn.z, aOwn.w);
@@ -289,8 +296,9 @@ export const thingVertex = /* glsl */ `
 `;
 export const thingFragment = /* glsl */ `
   ${fog}
+  ${shadedPaint}
   uniform vec3 uLeaf[${KINDS.length}], uTop[${KINDS.length}], uOther[${KINDS.length}]; uniform vec4 uGrow[${KINDS.length}]; uniform float uStorm;
-  varying vec3 vAround; varying vec3 vPos; varying vec3 vNormal2; varying vec3 vIn; varying float vDist; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
+  varying vec4 vAround; varying vec3 vPos; varying vec3 vNormal2; varying vec3 vIn; varying float vDist; flat varying int vPart; flat varying int vKind; flat varying float vSeed;
   float dots(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float soft(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(dots(i), dots(i + vec3(1, 0, 0)), f.x), mix(dots(i + vec3(0, 1, 0)), dots(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(dots(i + vec3(0, 0, 1)), dots(i + vec3(1, 0, 1)), f.x), mix(dots(i + vec3(0, 1, 1)), dots(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   void main() {
@@ -315,7 +323,7 @@ export const thingFragment = /* glsl */ `
       c = (vKind == ${CUT} ? uLeaf[vKind] : uOther[vKind]) * mix(0.64, 0.9, uStorm); light = 1.0;
     }
     c = mix(c * light, vec3(0.90, 0.92, 0.95), uSnow * 0.8 * smoothstep(0.1, 0.7, n.y));
-    gl_FragColor = vec4(haze(c * uGround * vAround, vDist), 1.0);
+    gl_FragColor = vec4(haze(inShade(c, vAround.a, uStorm) * uGround * vAround.rgb, vDist), 1.0);
   }
 `;
 

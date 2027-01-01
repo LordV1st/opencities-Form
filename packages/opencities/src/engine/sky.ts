@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Effects } from "./air.ts";
+import { effectsOf, type Effects } from "./air.ts";
 import type { Hour } from "./light.ts";
 
 /** The picture of the sky in a direction: its color, and how much of what is behind the clouds shines through them. */
@@ -58,8 +58,13 @@ export const dome = /* glsl */ `
   }
 `;
 
+/** Width in meters of the repeating slice through the low clouds. */
+export const CLOUD_SPAN = 16384;
+
 export function skyUniforms() {
   return {
+    /** Density in the low clouds, the offset to look it up at, the threshold for cloud and the most light it can take. */
+    uCloudMap: { value: null as THREE.Texture | null }, uCloudShade: { value: new THREE.Vector4(0, 0, 0, 0) },
     uDome: { value: null as THREE.Texture | null }, uNextDome: { value: null as THREE.Texture | null },
     uBlend: { value: 0 }, uDrawn: { value: 0 },
     uEquator: { value: new THREE.Matrix3() },
@@ -73,12 +78,14 @@ export function skyUniforms() {
 /** Only the main view paints the dome. Adjacent cities borrow its uniforms. */
 export function skyPictures() {
   const uniforms = skyUniforms();
-  let hour: Hour | undefined, started = false, closed = false, weather: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null };
+  let hour: Hour | undefined, started = false, closed = false, weather = effectsOf(null);
   let pictures: ReturnType<typeof import("./heaven.ts").heaven> | undefined;
   function reset() {
     pictures?.dispose();
     pictures = undefined;
     started = false;
+    uniforms.uCloudMap.value = null;
+    uniforms.uCloudShade.value.set(0, 0, 0, 0);
     uniforms.uDrawn.value = 0;
     uniforms.uDome.value = uniforms.uNextDome.value = null;
   }
