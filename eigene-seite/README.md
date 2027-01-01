@@ -309,7 +309,7 @@ Damit neue Themen klingen wie die alten:
 - **Erst der Nutzen, dann der Handgriff:** „Für Höhe, Leistung und Alter ein Windrad antippen.“ Das letzte Wort kommt als `TAP` aus `seite/bau.js`, denn am Computer heißt es „anklicken“.
 - **Knöpfe sagen, was kommt:** „Nächstes Windrad“, nicht „Eins ansehen“.
 - **Fehler sagen, was fehlt und was hilft:** „Dieses Thema konnte nicht geladen werden. Bitte noch einmal versuchen.“
-- **Ein Wort für eine Sache:** antippen, Karte, Thema, Standort, Live-Status, Beispielfahrplan, außer Betrieb.
+- **Ein Wort für eine Sache:** antippen, Karte, Thema, Standort, Live-Status, Fahrplan, außer Betrieb.
 - **Anrede:** auf der Karte ohne „Sie“ und „du“, also „Bitte noch einmal versuchen.“ Impressum, Datenschutz und Quellen siezen.
 - **Geschätztes heißt geschätzt.** Einzelheiten dazu gehören unter „Daten und Genauigkeit“ und nicht in den ersten Satz.
 
@@ -317,7 +317,7 @@ Damit neue Themen klingen wie die alten:
 
 - Cloudflare Pages nimmt 25 MiB pro Datei und 1.000 Dateien in einer Zip-Datei, mit Wrangler 20.000. Das Paket hat seit den Häusern nach Fotos und den Schulen etwa 1.100 und geht deshalb nur noch mit Wrangler.
 - Cloudflare empfiehlt für neue Seiten inzwischen „Workers Static Assets“. Pages läuft weiter und ist für eine Zip-Datei der einfachere Weg.
-- Die Busse fahren jeden Tag nach demselben Beispieltag. Das steht beim Thema „Busse und Bahn“, im Impressum und auf jeder Haltestellenkarte.
+- „Fahrplan“ an einer Zeit heißt, dass über diese Fahrt nichts Aktuelles bekannt ist. Eine Zeit ohne dieses Wort ist eine Prognose.
 - Das Solarpotenzial ist eine Rechnung des Landes und keine Beratung. Das steht im Thema, auf jeder Infokarte und unter „Daten und Genauigkeit“ und muss dort bleiben. Die Seite nennt ein Dach nie „geeignet“ oder „ungeeignet“. Die Flächen liegen auf den vereinfachten Dächern der Karte. Modelle wie die Stadtkirche haben eigene Dächer, dort liegt die Farbe auf dem einfachen Dach darunter und kann verdeckt sein. Die Daten lädt die Karte erst mit dem Thema (etwa 1 MB).
 - Das Wetter kommt von Stationen in 6 bis 33 km Entfernung und ist bis zu einer Stunde alt. Eine Station in Oelde gibt es nicht. Nach 75 Minuten ohne neue Meldung steht dort „Keine aktuellen Wetterdaten“, und die Karte zeigt wieder den üblichen Himmel. `node eigene-seite/pruefen.mjs wetter` zeigt die Karte in jedem Wetter mit erfundenen Werten.
 - Die Flugzeuge fliegen auf der Karte in einem Fünftel ihrer Höhe und sind größer gezeichnet, damit sie zu sehen sind. Beim Loslaufen stehen sie so hoch, wie sie wirklich sind. Die Karte fragt jede Minute neu und lässt sie dazwischen geradeaus weiterfliegen. Eine Kurve erscheint deshalb erst mit der nächsten Meldung. Die Antennen hören nicht jedes Flugzeug, tief fliegende am wenigsten.
@@ -357,3 +357,24 @@ Für ein Schild, eine Bank, einen Spielplatz oder ein einzelnes Haus gibt es ein
 4. **Das Änderungspaket** liegt als `.cache/eigene-seite/oelde-<name>.zip` bereit, mit seiner Prüfsumme daneben. Es enthält nur die neuen Dateien, dazu die Liste aller Dateien der fertigen Fassung mit SHA-256, die umbenannten und die wegfallenden Dateien und die Summe der Fassung, auf die es aufbaut. `LIESMICH.txt` darin beschreibt, wie man beides zusammensetzt. Ein Skript ist absichtlich nicht dabei.
 
 Auch ein kleines Paket braucht vor dem Veröffentlichen eine eigene Freigabe.
+
+## Fahrplan und Echtzeit
+
+Züge und Busse fahren nach dem Fahrplan von heute, mit den Verspätungen von [gtfs.de](https://gtfs.de/de/realtime/) (CC BY-SA 4.0, ohne Gewähr). Zwei Teile kommen in `live/gtfs.js` zusammen:
+
+- **Der Fahrplan jedes Tages.** `node eigene-seite/tagesplan.mjs` schneidet die Fahrten der nächsten vier Wochen aus dem Fahrplan für ganz Deutschland und legt sie nach `.cache/tagesplan`. Das dauert eine Minute und lädt 285 MB, aber nur, wenn es einen neuen Fahrplan gibt. `.github/workflows/tagesplan.yml` macht das jede Nacht und legt das Ergebnis in den Zweig `tagesplan`. Dort liest es der Server bei Cloudflare. `bauen.mjs` packt den eigenen Stand dazu, für den Fall, dass GitHub nicht antwortet.
+- **Die Verspätungen.** Eine Datei für ganz Deutschland mit mehreren Megabyte, höchstens einmal in der Minute. Der Server liest nur die Einträge der Fahrten von Oelde, weil der kostenlose Tarif 10 Millisekunden Rechenzeit gibt. Wer daran etwas ändert, misst das nach.
+
+Gut zu wissen:
+
+- **Ohne neuen Tagesplan fehlen die Verspätungen.** Sie nennen eine Fahrt nur mit einer Kennung, und die ändert sich mit jedem neuen Fahrplan. Die Tafel zeigt dann überall „Fahrplan“. Dann auf GitHub unter „Actions“ nachsehen, ob „Tagesplan“ läuft. Zeitgesteuerte Abläufe schaltet GitHub in einem Fork erst nach einem Klick dort ein, und sie laufen nur im Zweig `main`.
+- **Der VRR zum Vergleich:** http://localhost:4100/?vrr fragt alle 90 Sekunden dessen [Testzugang](https://www.opendata-oepnv.de/ht/de/api), über `live/vrr.js`. Der darf nicht öffentlich laufen. Darum steht dort `local`: Der Server antwortet nur auf dem eigenen Rechner, und Datenschutz und Quellen nennen ihn nicht. In der ersten Stunde nach Mitternacht fragt er zweimal, weil der VRR die Tafel eines vergangenen Tages um Mitternacht enden lässt.
+- Die Karte kann nur Fahrten zuordnen, deren Linie, Ziel und Haltestelle zu den vorhandenen Wegen passen. Nach einer Änderung der Busdaten die Haltestellen in `seite/fahrplan.js` abgleichen. Kommt keine Antwort, verfallen die Zeiten nach vier Minuten, und die Tafel sagt es.
+- Bei ICE und IC werden die Fahrzeiten und Prognosen derselben Zugnummer zwischen Hamm und Gütersloh oder Bielefeld nach [Streckenkilometern](https://de.wikipedia.org/wiki/Bahnstrecke_Hamm%E2%80%93Minden) gewichtet. Die Schätzung setzt den üblichen Laufweg voraus. Sie erkennt keine kurzfristigen Umleitungen.
+- Einen Güterzug zeichnet die Karte beispielhaft in der Mitte einer Lücke von 18 bis 40 Minuten zwischen zwei Prognosen derselben Richtung. Die Grenzen sind eine Gestaltungsentscheidung. Weder der Zug noch eine freie Trasse sind damit nachgewiesen.
+
+Tests laufen mit `node --test eigene-seite/fahrplan.test.mjs`. Unter „Busse und Bahn“ zählt die Zugtafel bis zur nächsten Ankunft oder Durchfahrt am Bahnhof Oelde herunter. „Zum Bahnhof“ zeigt die Gleise, „Nur Durchfahrten“ blendet haltende Züge aus. Die Busabfahrten stehen unter der Linienliste.
+
+Über „Orte“ → „Bahnhof Oelde“ oder einen Klick auf das Gebäude, die Bahnsteige oder die Gleise am Bahnhof öffnet sich die Tafel. Eine Fahrt auswählen, um ihr zu folgen. Ist sie noch außerhalb der Karte, startet eine gekennzeichnete Vorschau. Die übrigen Fahrzeuge fahren weiter nach dem aktuellen Datenstand. „Folgen beenden“ beendet die Kamerafahrt.
+
+Der Server priorisiert Oelde, Hamm, Bielefeld und Gütersloh. Alle Anfragen zusammen haben zwölf Sekunden Zeit. Bei Teilausfällen zeigt die Tafel den Stand der ältesten verwendeten Antwort. Bei einem Komplettausfall gilt das Alter der letzten erfolgreichen Abfrage.

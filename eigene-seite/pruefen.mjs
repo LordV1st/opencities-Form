@@ -103,6 +103,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { busyHour } from "./pruefplan.mjs";
 import { closed as gone, moved, renamed } from "./korrigieren.mjs";
 import { directionOf } from "../packages/opencities/src/engine/light.ts";
 import { tallOf } from "../packages/opencities/src/engine/tree-shapes.mjs";
@@ -221,7 +222,7 @@ const windPlan = async () => {
   // From so high over the city nobody sees a bus, so a tap where one drives doesn't open its card.
   const { buses, lines } = await page.evaluate(async () => {
     const { oelde } = window, [lat, lon] = oelde.place.center, card = document.querySelector("#city [role=dialog]"), { angle, ...was } = oelde.gaze().goal, lines = [];
-    oelde.buses(9 * 3600, 0); for (let i = 0; i < 3 || (!oelde.buses().buses.length && i < 60); i++) await new Promise(requestAnimationFrame);
+    oelde.buses(Date.now() / 1000, 0); for (let i = 0; i < 3 || (!oelde.buses().buses.length && i < 60); i++) await new Promise(requestAnimationFrame);
     const { buses } = oelde.buses();
     for (const { x, z } of buses.slice(0, 5)) {
       oelde.setCamera({ at: [lat - z / 111320, lon + x / (111320 * Math.cos((lat * Math.PI) / 180))], facing: 0, distance: 14_000, rise: 1.2, lift: 0 });
@@ -332,7 +333,11 @@ const closing = async (names) => {
 // The weather is the same in every run, so that pictures can be compared. Those that are only pictures have none.
 const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 40, sight: 24000, fall: 0, kind: "dry", wind: 14, gusts: 25, direction: 230, from: { temperature: { name: "Ennigerloh-Ostenfelde", far: 6 }, fall: { name: "Ennigerloh-Ostenfelde", far: 6 }, wind: { name: "Gütersloh", far: 16 }, clouds: { name: "Werl", far: 33 } } };
 let air = ["baeume", "zoom", "messen", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
-await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: 1, keep: 2700, failed: true, data: AIR } })));
+// A weather retry every two to five seconds would restart the three seconds of network quiet that messen waits for.
+await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: what === "messen" ? 600 : 1, keep: 2700, failed: true, data: AIR } })));
+/** Trains and buses of a busy hour, whenever a check runs. */
+const trips = busyHour(Date.now());
+await page.route("**/live/fahrplan", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 240, failed: false, data: trips } }));
 /** The warnings of the weather service. No other run has any, and none asks for real ones. */
 let warns = { data: [] };
 await page.route("**/live/warnung", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "warnung" ? 1 : 300, keep: 7200, failed: false, ...warns } }));
@@ -842,9 +847,9 @@ if (what === "tastatur") {
   await find("Lange Straße", "Straße");
   await is("map", "Choosing a street from the search");
   // A stop: its card, one of its lines and back to the map.
-  await find("Bahnhof", "Haltestelle");
+  await find("Olympiahalle", "Haltestelle");
   await page.waitForFunction(() => document.activeElement.getAttribute("role") === "dialog", null, { timeout: 30_000 }).catch(() => wrong.push("The keyboard doesn't come to the card of a stop"));
-  expect(await page.evaluate(() => document.activeElement.getAttribute("aria-label")) === "Bahnhof", "The card of a stop doesn't say its name");
+  expect(await page.evaluate(() => document.activeElement.getAttribute("aria-label")) === "Olympiahalle", "The card of a stop doesn't say its name");
   await shot("haltestelle");
   const line = await page.textContent("#city [role=dialog] button[aria-pressed]");
   await enter("#city [role=dialog] button[aria-pressed]");
@@ -1924,6 +1929,23 @@ if (what === "orte") {
     await page.evaluate((n) => [...document.querySelectorAll("#page .list.two button")].find((b) => b.firstChild.textContent === n).click(), name);
     await page.evaluate(() => { window.calm = 0; });
     await page.waitForFunction(() => { const s = window.oelde.groundStatus(); window.calm = s && !s.waiting ? window.calm + 1 : 0; return window.calm > 5; }, null, { timeout: 480_000, polling: 1000 });
+    if (slug === "bahnhof-oelde") {
+      const dialog = page.getByRole("dialog", { name });
+      await dialog.getByRole("button", { name: /folgen/ }).first().waitFor();
+      await shot(`${device}-${slug}`);
+      await dialog.getByRole("button", { name: "Busse" }).click();
+      await dialog.getByRole("button", { name: /folgen/ }).first().waitFor();
+      // It says where the times come from, and people can do here what they can do at every other place.
+      const board = await dialog.innerText();
+      expect(/gtfs\.de · Stand \d\d:\d\d/.test(board), `The board doesn't say where its times come from: ${board}`);
+      for (const way of [/^Zurück: /, "Teilen", "Loslaufen", /^Weiter: /]) expect(await dialog.getByRole("button", { name: way }).count() === 1, `The board has no button ${way}`);
+      await dialog.getByRole("button", { name: /^Weiter: / }).click();
+      const next = SIGHTS[(SIGHTS.findIndex((s) => s.slug === slug) + 1) % SIGHTS.length].name;
+      await page.waitForFunction((n) => document.querySelector("#title").textContent === n, next, { timeout: 30_000 }).catch(() => wrong.push(`The board leads to no card of ${next}`));
+      await press("#close");
+      if (!(await page.locator("#page .list.two").first().isVisible())) await press("#t-orte");
+      continue;
+    }
     expect(await page.textContent("#title") === name && (await words()).includes(text), `The card of ${name} says ${await words()}`);
     await shot(`${device}-${slug}`);
     if (process.argv[4] === "fuss") {
@@ -3076,13 +3098,13 @@ if (what === "mitfahren") {
   await theme("Mitfahren");
   await wait(3500);
   const list = await words();
-  expect(/Zug ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Bus ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Auto auf der A2[^]*Hannover[^]*Dortmund[^]*Echtzeit gibt es hier nicht/.test(list) && !/undefined|null|NaN|HC-/.test(list), `The list says ${list}`);
+  expect(/Zug ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Bus ab Bahnhof Oelde[^]*Abfahrt \d\d:\d\d Uhr[^]*Auto auf der A2[^]*Hannover[^]*Dortmund[^]*verfügbaren Prognosen/.test(list) && !/undefined|null|NaN|HC-/.test(list), `The list says ${list}`);
   await shot(`${device}-liste`);
   await into("^RE 6");
   expect(/Gleich geht es los/.test(await bar()), `Nobody knows that the train is about to leave: ${await bar()}`);
   await wait(1500);
   await shot(`${device}-zug`);
-  await until(() => /Beispielfahrplan/.test(document.querySelector("#ride").textContent), "The train is always about to leave");
+  await until(() => /Position geschätzt/.test(document.querySelector("#ride").textContent), "The train is always about to leave");
   // Some way down the line. The view goes along, also while people look out of the front.
   const from = await goal();
   await page.evaluate(() => { const { oelde } = window; oelde.trains(oelde.trains().clock + 60); });
@@ -3120,10 +3142,10 @@ if (what === "mitfahren") {
   await into("^\\S+ nach|eine Runde");
   await page.evaluate(() => { const { oelde } = window; oelde.buses(oelde.buses().clock + 3 * 3600); });
   await until(() => document.querySelector("#ride").hidden && /endet die Fahrt|Rand der Karte/.test(document.querySelector("#toast").textContent), "Nobody hears that the ride is over");
-  // A bus that is on its way has a button on its card. Whoever held the map still wants to see things move then.
+  // A bus that is on its way has a button on its card. It has only just set out: the first one on the map could be at its last stop before a slow computer shows the card. Whoever held the map still wants to see things move then.
   await press("#t-mehr");
   await press("#hold");
-  await page.evaluate(async () => { const { oelde } = window; for (let t = 7 * 3600; !oelde.buses().buses.length && t < 20 * 3600; t += 300) { oelde.buses(t); await new Promise((done) => setTimeout(done, 150)); } oelde.buses().open({ bus: oelde.buses().buses[0].key }); });
+  await page.evaluate(async () => { const { oelde } = window, bus = oelde.rides([51.82905, 8.1433], 150).buses[0].trip; oelde.buses(Number(bus.split(":")[1]) + 30); while (!oelde.buses().buses.some((b) => b.key === bus)) await new Promise((done) => setTimeout(done, 150)); oelde.buses().open({ bus }); });
   // The card is there even if its bus is out of view. Waiting until it is to be seen took so long that a bus could be at its last stop by then.
   await page.waitForSelector("#city [role=dialog] button", { state: "attached", timeout: 30_000 }).catch(() => {});
   await wait(1500);
@@ -3771,7 +3793,7 @@ const [near, still] = await page.evaluate(() => { const far = () => Math.round(w
 expect(near === still, `Turning the map at the Alte Post moves the view from ${near} to ${still} meters away`);
 if (what !== "quer") {
   await page.waitForFunction(() => window.oelde.buses(), null, { timeout: 120_000 });
-  await page.fill("#q", "Bahnhof");
+  await page.fill("#q", "Olympiahalle");
   await page.waitForSelector("#hits li");
   // With the arrow keys, as people without a mouse do it.
   const steps = await page.evaluate(() => [...document.querySelectorAll("#hits li span")].findIndex((kind) => /^Haltestelle/.test(kind.textContent)));
@@ -3784,7 +3806,7 @@ if (what !== "quer") {
   // The stops have marks only while the theme of the buses is on. A stop that nobody sees doesn't answer a tap either. At night no bus is in the way.
   const [lat, lon] = await page.evaluate(() => window.oelde.gaze().goal.at), marked = () => page.evaluate(async (at) => {
     const { oelde } = window, card = document.querySelector("#city [role=dialog]");
-    oelde.buses(3 * 3600, 0); oelde.setCamera({ at, facing: 0, distance: 320, rise: 1.2, lift: 0 });
+    oelde.buses(Date.now() / 1000 + 12 * 3600, 0); oelde.setCamera({ at, facing: 0, distance: 320, rise: 1.2, lift: 0 });
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
     for (let y = 0; y > -0.4 && !card.childElementCount; y -= 0.02) oelde.tap(0, y);
     const found = card.childElementCount > 0; oelde.select(null); card.querySelector("button[aria-label='Schließen']")?.click();
@@ -3813,7 +3835,7 @@ if (what !== "quer") {
   await shot("linien");
   expect(await marked(), "The theme of the buses doesn't mark the stops");
   // Someone who taps a bus rides along, until they choose something else.
-  await page.evaluate(() => { window.oelde.buses(9 * 3600, 0); });
+  await page.evaluate(() => { window.oelde.buses(Date.now() / 1000, 0); });
   await wait(1500);
   const at = await page.evaluate(() => { const { oelde } = window, [bus] = oelde.buses().buses, [lat, lon] = oelde.place.center, spot = [lat - bus.z / 111320, lon + bus.x / (111320 * Math.cos((lat * Math.PI) / 180))]; oelde.setCamera({ at: spot, facing: 0, distance: 220, rise: 1.4, lift: 0 }); return spot; });
   await wait(3000);
