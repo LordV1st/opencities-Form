@@ -35,7 +35,15 @@ const mat = /* glsl */ `
   float bars(float at, float apart, float wide) { float soft = max(fwidth(at), 0.0004), off = abs(fract(at / apart) - 0.5) * apart; return min(1.0, wide / soft) * (1.0 - smoothstep(max(wide, soft) * 0.5, max(wide, soft) * 0.5 + soft, off)); }
   // A pattern of 16 steps without clumps, so the veil doesn't look like dust.
   float evenly(vec2 at) { vec2 a = mod(floor(at), 2.0), b = mod(floor(at / 2.0), 2.0); return (4.0 * (2.0 * abs(a.x - a.y) + a.y) + 2.0 * abs(b.x - b.y) + b.y + 0.5) / 16.0; }
-  float matAt(vec2 uv, vec4 own) { vec2 at = uv * own.yz; float up = bars(at.x, 0.05, 0.006), level = bars(at.y, 0.2, 0.012); return max(max(up, level), 0.17 * smoothstep(0.008, 0.03, fwidth(at.x))) * (1.0 - smoothstep(0.03, 0.09, fwidth(at.x))); }`;
+  float matAt(vec2 uv, vec4 own) {
+    vec2 at = uv * own.yz;
+    #ifdef STRANDS
+      // Four level wires, the highest one just under the tip of the stakes.
+      return bars(at.y + 0.1, own.z * 0.25, 0.007) * (1.0 - smoothstep(0.03, 0.12, fwidth(at.y)));
+    #else
+      float up = bars(at.x, 0.05, 0.006), level = bars(at.y, 0.2, 0.012); return max(max(up, level), 0.17 * smoothstep(0.008, 0.03, fwidth(at.x))) * (1.0 - smoothstep(0.03, 0.09, fwidth(at.x)));
+    #endif
+  }`;
 export const thingFragment = /* glsl */ `
   uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uSnow, uFar, uEnd;
   varying vec3 vColor, vOut, vAt, vWorld; varying vec2 vUv; varying float vPart, vDist; varying vec4 vOwn;

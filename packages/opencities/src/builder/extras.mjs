@@ -33,6 +33,7 @@ const LONG = {
   // A list of their own for what nobody clips, so that a page that is still open from before finds its hedges where they were.
   shrubs: ({ kind = "cotoneaster", tall = 0.8, wide = 1.5 }) => [numberOf(HEDGES, kind), ...tenths([tall, wide])],
   barriers: ({ tall = 1 }) => tenths([tall]),
+  steps: ({ wide = 2 }) => tenths([wide]),
 };
 /** How many numbers each of them has before its line. */
 export const HEADS = Object.fromEntries(Object.entries(LONG).map(([k, row]) => [k, row({}).length]));

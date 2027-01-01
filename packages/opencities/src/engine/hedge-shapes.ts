@@ -31,9 +31,11 @@ function sectionOf(wide: number, tall: number) {
   if (top - r > 0.12) rows.push([0, tall, 0, 1]);
   return rows;
 }
+/** How long one piece of the skin of loose shrubs is in meters. Tall thickets beside fields run on for kilometers, and nobody misses the small bumps on them. */
+const fineOf = (tall: number) => max(0.42, tall * 0.22);
 /** The same for loose shrubs, whose top is as round as a mound. */
 function moundOf(wide: number, tall: number) {
-  const half = wide / 2, n = max(3, ceil((half + tall) / 0.42)), rows: Row[] = [[half, -0.25, 1, 0]];
+  const half = wide / 2, n = max(3, ceil((half + tall) / fineOf(tall))), rows: Row[] = [[half, -0.25, 1, 0]];
   for (let i = 0; i < n; i++) { const a = (PI / 2) * (i / n); rows.push([half * cos(a) ** 0.8, tall * sin(a) ** 0.8, cos(a), sin(a)]); }
   return [...rows, [0, tall, 0, 1] as Row];
 }
@@ -43,7 +45,7 @@ export function hedgeShell({ line: given, wide, tall, loose = false }: Hedge, ki
   // A spot that comes twice in a row has no way from one to the other.
   const line = given.filter(([x, z], i) => !i || x !== given[i - 1][0] || z !== given[i - 1][1]);
   if (line.length < 2) return into;
-  const half = (loose ? moundOf : sectionOf)(wide, tall), flat = half.at(-1)![0] === 0, rows = [...half, ...half.slice(0, flat ? -1 : undefined).reverse().map(([o, h, n, u]): Row => [-o, h, -n, u])], step = kind.fold > 0.03 ? kind.plant / 3 : 0.42;
+  const half = (loose ? moundOf : sectionOf)(wide, tall), flat = half.at(-1)![0] === 0, rows = [...half, ...half.slice(0, flat ? -1 : undefined).reverse().map(([o, h, n, u]): Row => [-o, h, -n, u])], step = kind.fold > 0.03 ? kind.plant / 3 : loose ? fineOf(tall) : 0.42;
   // Where the hedge is cut across, with the way to its right side there. On a corner the cut is slanted, and longer. Where the line turns right back, it is cut straight.
   const cuts: { x: number; z: number; rx: number; rz: number; along: number; slim: number }[] = [], ways = line.slice(1).map(([x, z], i) => { const [a, b] = line[i], l = hypot(x - a, z - b); return { x: (x - a) / l, z: (z - b) / l, l }; });
   let along = 0;
@@ -59,7 +61,7 @@ export function hedgeShell({ line: given, wide, tall, loose = false }: Hedge, ki
   const round = min(0.12, wide * 0.3, along / 4), [first, last] = [cuts[0], cuts.at(-1)!], [w0, w1] = [ways[0], ways.at(-1)!], slim = 1 - round / wide;
   cuts.splice(1, 0, { ...first, x: first.x + w0.x * round, z: first.z + w0.z * round, along: round }); cuts.splice(-1, 0, { ...last, x: last.x - w1.x * round, z: last.z - w1.z * round, along: along - round }); first.slim = last.slim = slim;
   // Loose shrubs get lower and narrower over the last of them.
-  if (loose) for (const c of cuts) { const t = min(1, min(c.along, along - c.along) / (wide / 2)); c.slim = max(0.12, sqrt(t * (2 - t))); }
+  if (loose) for (const c of cuts) { const t = max(0, min(1, min(c.along, along - c.along) / (wide / 2))); c.slim = max(0.12, sqrt(t * (2 - t))); }
   const put = (spot: Vec, out: Vec, u: number, v: number, foot: number) => { into.spots.push(...spot); into.outs.push(...out); into.uvs.push(u, v); into.feet.push(foot); return into.feet.length - 1; };
   const spotOf = (c: (typeof cuts)[number], [o, h, n, u]: Row, low: number): [Vec, Vec] => {
     // Loose shrubs are wider and taller here and there, and end almost on the ground.

@@ -72,7 +72,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   // The ground they walk on is as uneven as it is drawn, which few places have a file for.
   const [avatar, rows] = await Promise.all([loadAvatar(folder, name, renderer, city.skin, undefined, gentle), rough()]);
   if (cancelled()) { avatar.dispose(); return null; }
-  const fine = rows && bumpsOf(rows, city.closeUp.small), laid = pavedOn(city.ground, floors), ground = fine ? (x: number, z: number) => Math.max(laid(x, z), fine.high(x, z)) : laid, walls = worldOf(solids, ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits, deckPaths), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(ground, net, city.leafless);
+  const fine = rows && bumpsOf(rows, city.closeUp.small), paved = pavedOn(city.ground, floors), laid = (x: number, z: number) => Math.max(paved(x, z), stands()?.tread(x, z) ?? -Infinity), ground = fine ? (x: number, z: number) => Math.max(laid(x, z), fine.high(x, z)) : laid, walls = worldOf(solids, ground, decks, roofsNear(street ? [] : city.pieces()), tunnels, pits, deckPaths), streetsNow = city.streets(), net = roadsOf(streetsNow), things = thingsOf(ground, net, city.leafless);
   /** Buildings, and also trees, posts and cars, and the platforms of a bus station. */
   const world = { ...walls, floor(x: number, y: number, z: number) { const up = Math.max(walls.floor(x, y, z), city.rails()?.floor(x, y, z) ?? -Infinity), high = buses()?.lift(x, z); return high && up - walls.ground(x, z) < high ? walls.ground(x, z) + high : up; }, push(p: { x: number; y: number; z: number }, radius: number, tall: number) { const a = things.push(p, radius, tall), b = walls.push(p, radius, tall); return a || b; } };
   const at = new THREE.Vector3(start.x, 0, start.z), held = new Set<string>(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), ray = new THREE.Ray();
@@ -414,7 +414,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
         say();
       } else if (isRide(way)) {
         if (way !== ride || paint !== coat) {
-          const made = await loadRide(way, paint, url, renderer, city.light).catch((e) => { if (request === asked && !closed()) throw e; });
+          const made = await loadRide(way, paint, url, renderer, city.light, city.scene, () => request !== asked || closed()).catch((e) => { if (request === asked && !closed()) throw e; });
           // Something else was chosen while it loaded, or the city was left.
           if (!made) return;
           if (request !== asked || closed()) return made.dispose();

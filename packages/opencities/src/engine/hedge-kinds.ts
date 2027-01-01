@@ -13,7 +13,7 @@ export type HedgeKind = {
 };
 /**
  * What the hedges and bushes in `street-things.json` can be made of, in the order of their numbers there. Never move one, because the files count on the order.
- * The first five grow wild in the Münsterland. All look as in December, when beech keeps its brown leaves and hornbeam has lost most of them.
+ * The first five grow wild in the Münsterland. All but the last look as in December, when beech keeps its brown leaves and hornbeam has lost most of them.
  */
 export const HEDGES: Record<string, HedgeKind> = {
   /** Rotbuche */
@@ -38,4 +38,6 @@ export const HEDGES: Record<string, HedgeKind> = {
   spirea: { leaf: { outline: "oval", long: 0.032, wide: 0.5 }, colors: ["#8b8746", "#969050", "#80723f", "#70603f", "#7b8145"], inside: "#302a1e", wood: "#73594a", bare: 0.7, rough: 0.12, shoot: 0.38, stray: 0.2, plant: 0.8, fold: 0.03 },
   /** Weißdorn, a thicket of bare twigs along roads, with red berries */
   hawthorn: { leaf: { outline: "round", long: 0.026, wide: 0.8 }, colors: ["#544a38", "#4a4030", "#5e5340", "#5a5a3c", "#6e3a2c"], inside: "#221d17", wood: "#574b40", bare: 0.85, rough: 0.2, shoot: 0.5, stray: 0.3, plant: 1.2, fold: 0.03 },
+  /** Hazel, blackthorn and others that grow wild between fields and pastures. It has its summer leaves, as the trees and crops beside it do. */
+  wild: { leaf: { outline: "oval", long: 0.055, wide: 0.66 }, colors: ["#55663a", "#4b5b34", "#617242", "#5b6138", "#6b7846"], inside: "#1f2618", wood: "#5d5142", bare: 0.15, rough: 0.2, shoot: 0.46, stray: 0.24, plant: 1.5, fold: 0.03 },
 };

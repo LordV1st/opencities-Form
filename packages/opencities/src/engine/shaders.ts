@@ -118,6 +118,10 @@ export const sunlight = /* glsl */ `
   #endif
 `;
 
+/** How much farther away the back of a wall counts, as a share of its distance: 1 cm at 10 m. That is enough to tell two walls apart, and less than what hangs on the outside of a wall. */
+export const BEHIND = 0.001;
+/** How much farther away a building can count by its own number, so that two roofs in the same place never tie. It stays below half of `BEHIND`, and only ever moves a building back, so whatever hangs on its walls stays in front. */
+export const APART = 0.0004;
 export const buildingVertex = /* glsl */ `
   attribute vec2 aWall; // window bays along the wall, meters up (up is -1 on roofs)
   attribute vec4 aTurn; attribute vec2 aLow; // which way it faces, with what is known (0 to 3) and the facade in one number, then seed and height in meters. Fours in what is known say more: what a wall without windows is made of, 1 for brick, 2 for plaster and 3 for unknown, or how high a window on its own is in decimeters, with 200 more for a shop window, 300 for a garage gate, and 400 to 900 for a front door: bright, medium or dark, and the same three under a small roof. On a plain facade 1 is a stone step, and 2 and 3 are a dark and a white roof over a door
@@ -135,6 +139,12 @@ export const buildingVertex = /* glsl */ `
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     vDist = -mv.z;
     gl_Position = projectionMatrix * mv;
+    #ifndef MODEL
+    // Where two houses touch, the back of one wall lies exactly on the front of the other, and people see it across a flat roof. The front always wins, and of two houses in the same place always the same one, or both would flicker.
+    float late = ${APART} * fract(aLow.x * 0.6180339);
+    if (aWall.y >= 0.0 && dot(mat3(modelViewMatrix) * aTurn.xyz, mv.xyz) > 0.0) late += ${BEHIND};
+    gl_Position.z -= late * projectionMatrix[3][2];
+    #endif
   }
 `;
 
