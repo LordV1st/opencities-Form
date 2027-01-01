@@ -3,7 +3,7 @@ export const CELL = 3, ACROSS = 128;
 /** How many lamps shine in puddles, and from how far, in meters. */
 export const LAMPS = 10, SHINES = 90;
 
-/** `rained` wets the ground at a spot. `c` is its color in the light of the day, `n` which way it faces, `street` how much of it is paved, `wide` how much of a puddle can show there and `d` how many meters off it is. Goes after `heaven` and `floorShader`. */
+/** `rained` wets the ground at a spot. `c` is its color in the light of the day, `n` which way it faces, `street` how much of it is paved, `wide` how much of a puddle can show there and `d` how many meters off it is. Goes after `heaven` and `floorShader`, and is called after `onGround`, which finds out what stands over the spot. */
 export const puddleShader = /* glsl */ `
   uniform sampler2D uMirrorRoofs; uniform float uMirrorTop; uniform vec2 uMirrorAt; uniform vec3 uMirrorLamps[${LAMPS}]; uniform int uMirrorCount;
   float roofAt(vec2 p) { return texture2D(uMirrorRoofs, (p - uMirrorAt) / ${(CELL * ACROSS).toFixed(1)} + 0.5).r; }
@@ -73,12 +73,13 @@ export const puddleShader = /* glsl */ `
     vec3 r = reflect(-eye, up); r.y = abs(r.y);
     float run = max(length(r.xz), 0.001), climb = r.y / run; vec2 way = r.xz / run;
     vec3 seen = heaven(r); float wall = 1e5;
-    // Someone who looks down steeply sees hardly anything in a puddle but its bottom.
-    float shows = stands * smoothstep(0.045, 0.08, shine);
+    // Someone who looks down steeply sees hardly anything in a puddle but its bottom, and under a tree its leaves.
+    float leaves = covered() * smoothstep(0.25, 0.55, climb), shows = stands * smoothstep(0.06, 0.11, shine) * (1.0 - leaves);
+    seen = mix(seen, vec3(0.11, 0.12, 0.08) * uShade, leaves);
     if (shows > 0.01) seen = mix(seen, housesIn(at, seen, way, climb, wall), shows);
     c = mix(c, seen, shine);
     // Farther away than the lamps it knows, none can lie behind a spot.
-    if (uNight > 0.05 && d < ${SHINES.toFixed(1)}) c += uNight * lampsIn(at, way, climb, stands, wall) * mix(0.45 * damp, 1.0, stands) * (0.12 + 0.88 * much);
+    if (uNight > 0.05 && d < ${SHINES.toFixed(1)}) c += uNight * (1.0 - leaves) * lampsIn(at, way, climb, stands, wall) * mix(0.45 * damp, 1.0, stands) * (0.12 + 0.88 * much);
     return c;
   }
 `;
