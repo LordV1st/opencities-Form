@@ -1,4 +1,3 @@
-import { localTransit } from "../fahrplan.js";
 import { $, calm, make, refill } from "../bau.js";
 import { BAHNHOF, board, ridesOf } from "../fahrten.js";
 
@@ -47,7 +46,7 @@ export const mit = {
     return {
       text: trip ? `${trip.name}. Ziehen dreht den Blick.` : "Einsteigen und mitfahren, von hinten gesehen oder mit Blick nach vorn.",
       items: Object.entries(HEADS).flatMap(([kind, head]) => { const own = all.filter((r) => r.kind === kind); return own.length ? [{ head }, ...own.map((r) => ({ name: r.name, line: r.line, color: r.color, press: still ? null : () => helpers.visit(r) }))] : []; }),
-      note: `${still ? "Dieses Gerät ist auf weniger Bewegung eingestellt. Darum fährt hier nichts. " : ""}Wer einsteigt, springt zur Abfahrt ${localTransit ? "laut VRR-Fahrplan mit verfügbaren Prognosen." : "im Beispielfahrplan. Echtzeit gibt es hier nicht."} Der Verkehr auf der A2 ist simuliert.`,
+      note: `${still ? "Dieses Gerät ist auf weniger Bewegung eingestellt. Darum fährt hier nichts. " : ""}Wer einsteigt, springt zur Abfahrt laut Fahrplan mit verfügbaren Prognosen. Der Verkehr auf der A2 ist simuliert.`,
     };
   },
   /** `to` is one from the list, which may have left since then, or a bus that is out right now, from `busNow`. */

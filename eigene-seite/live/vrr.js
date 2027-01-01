@@ -1,4 +1,5 @@
 import { clock } from "./a2.js";
+import { AROUND, couple, passageOf } from "./strecke.js";
 
 // Fixed EFA boards. The server never forwards a visitor's search or position.
 const boards = {
@@ -24,7 +25,6 @@ export function eventOf(x, station, arrival) {
 }
 
 // Pair the same train on both sides. Use the closest available stop east of Oelde.
-// Approximate distances along the Hamm–Bielefeld main line, in km. No GPS positions.
 export function passages(events) {
   const result = [];
   for (const a of events.filter(e => e.station === "Hamm" && /^ICE? /.test(e.line))) {
@@ -33,21 +33,12 @@ export function passages(events) {
       && (b.plan - a.plan) * (east ? 1 : -1) > 0 && Math.abs(b.plan - a.plan) <= 48 * 60000);
     const b = matches.find(e => e.station === "Gütersloh") ?? matches[0];
     if (!b || events.some(e => e.station === "Oelde" && e.line === a.line)) continue;
-    // Line 1700 km 176.4 / 146.2 / 126.9 / 109.5 (Hamm–Minden).
-    const fraction = 30.2 / (b.station === "Gütersloh" ? 49.5 : 66.9);
-    const plan = Math.round(a.plan + fraction * (b.plan - a.plan));
-    const da = a.at - a.plan, db = b.at - b.plan;
-    const delay = a.predicted && b.predicted ? da + fraction * (db - da) : da || db;
-    const at = plan + Math.round(delay);
-    // Two portions of one ICE may share both timings.
-    const coupled = result.find(r => r.east === east && r.plan === plan);
-    if (coupled) coupled.line += " / " + a.line;
-    else result.push({ line: a.line, east, plan, at, predicted: a.predicted || b.predicted });
+    couple(result, passageOf(a, b));
   }
   return result;
 }
 
-export const fahrplan = {
+export const vrr = {
   every: 90, keep: 240, local: true,
   about: "Fahrpläne und Zeitprognosen für Busse und Züge über den VRR OpenService. Der Server fragt feste Haltestellen ab, unabhängig vom Standort der Besucher",
   credit: { name: "VRR OpenService", url: "https://www.opendata-oepnv.de/ht/de/api", license: "VRR", used: "Fahrzeiten und Prognosen, daraus geschätzte Positionen und Durchfahrten" },
@@ -68,7 +59,7 @@ export const fahrplan = {
         if (cache[key]?.emptyUntil > now) continue;
         const params = new URLSearchParams({ outputFormat: "rapidJSON", version: "10.4.18.1", language: "de", type_dm: "stop",
           name_dm: "de:" + boards[station], useRealtime: "1", mode: "direct", limit: "40", itdDate: date, itdTime: time, itdDateTimeDepArr: arrival ? "arr" : "dep" });
-        if (["Hamm", "Gütersloh", "Bielefeld"].includes(station)) {
+        if (AROUND.includes(station)) {
           params.set("includedMeans", "checkbox");
           for (const n of [0, 14, 15, 16]) params.set("inclMOT_" + n, "1");
         }
@@ -103,6 +94,6 @@ export const fahrplan = {
     if (missing.length && !succeeded) throw Error("VRR nicht erreichbar");
     // Around midnight, both questions can name the same bus.
     const events = [...new Map(found.map(e => [[e.station, e.arrival, e.line, e.id, e.plan].join("|"), e])).values()];
-    return { oldest, events: events.filter(e => !["Hamm", "Bielefeld", "Gütersloh"].includes(e.station)), passing: passages(events), missing: [...new Set(missing)] };
+    return { by: "VRR", oldest, events: events.filter(e => !AROUND.includes(e.station)), passing: passages(events), missing: [...new Set(missing)] };
   },
 };
