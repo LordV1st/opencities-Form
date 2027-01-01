@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { left, recover, SOON } from "./seite/neustart.js";
+import { keep, left, recover, SOON } from "./seite/neustart.js";
 
 /** A page with a map that the browser can take away and bring back. */
 const pageOn = (t, { state = { run: 1, depth: 0 }, may = true, online = true, slow = false, before } = {}) => {
@@ -26,6 +26,12 @@ test("the page starts again at the same spot, and forgets it right after", async
   // The way back of the browser keeps its numbers.
   assert.deepEqual(page.on.history.state, { run: 1, depth: 0 });
   assert.equal(left(page.on), null);
+});
+test("when the map doesn't load after that, the next try still knows the spot and when it was", (t) => {
+  const { on } = pageOn(t, { state: { run: 1, again: { hash: "blick=1", when: 5 } }, before: {} }), was = left(on);
+  assert.deepEqual(on.history.state, { run: 1 });
+  keep(was, on);
+  assert.deepEqual(left(on), { hash: "blick=1", when: 5 });
 });
 test("it never starts again and again by itself", async (t) => {
   const page = pageOn(t, { before: { when: 1e12 - 60_000 } });

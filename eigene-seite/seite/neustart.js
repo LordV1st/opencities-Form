@@ -17,15 +17,18 @@ export const left = ({ history } = globalThis) => {
   return again;
 };
 
+/** Leaves `note` for the page that loads next. */
+export const keep = (note, { history } = globalThis) => history.replaceState({ ...history.state, again: note }, "");
+
 /**
  * Watches over the map in `box`. `before` is what `left` found, `note` says where people are, `may` whether the page may go now, and
  * `load` loads it again after it asked the function that it gets, and answers with false if it can't, such as without internet. `tell` shows what happens: "soon" before it
  * starts again, "ask" when people have to do it, with what has to run before the page loads, and null once the map is back.
  */
 export function recover({ box, before, note, may, load, tell }, on = globalThis) {
-  const { document, history } = on;
+  const { document } = on;
   let /** The map is gone. */ gone = false, /** It went while nobody saw the page. */ unseen = false, /** The browser brought it back. */ back = false, /** People were asked to start it again. */ asked = false, /** When that was good enough to go on. */ came = -Infinity, timer = 0;
-  const leave = () => history.replaceState({ ...history.state, again: { ...note(), when: Date.now() } }, "");
+  const leave = () => keep({ ...note(), when: Date.now() }, on);
   /** To ask whether the page is there takes a while, so much may have changed. */
   const go = () => { const goes = gone && !document.hidden && may(); if (goes) leave(); return goes; };
   /** Goes on with the map that the browser brought back. */

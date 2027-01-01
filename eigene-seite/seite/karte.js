@@ -15,7 +15,7 @@ import { busNow } from "./fahrten.js";
 import { warning } from "./warnstreifen.js";
 import { weather } from "./wetterknopf.js";
 import { opening, routeTo } from "./zeiten.js";
-import { left, recover, SPARING } from "./neustart.js";
+import { keep, left, recover, SPARING } from "./neustart.js";
 import { saving } from "./ruhe.js";
 import { wayBack } from "./zurueck.js";
 import { askCompass, canLocate, follow, HELP, inOneGo, NO_SPOT } from "./ortung.js";
@@ -1058,9 +1058,10 @@ addEventListener("keyup", (e) => { if (me && KEYS[e.code]) { me.held.delete(KEYS
 addEventListener("blur", () => { me?.held.clear(); me?.dive(false); });
 
 // The start.
+/** The next try still goes back to where people were before the page started again by itself. */
 const failed = (error) => {
   console.error(error);
-  say(navigator.onLine === false ? "Keine Verbindung zum Internet. Sobald sie wieder da ist, bitte neu laden." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true });
+  say(navigator.onLine === false ? "Keine Verbindung zum Internet. Sobald sie wieder da ist, bitte neu laden." : "Die Karte konnte nicht geladen werden. Bitte noch einmal versuchen.", { retry: true, first: was ? () => keep(was) : undefined });
 };
 // Phones take the memory of a page back when it runs short. Then it starts again by itself, at the same spot and with fewer pixels.
 /** What people see and do right now. Once the map has shown where someone is, it names no spot, as in `address`. */
