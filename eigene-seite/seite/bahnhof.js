@@ -1,11 +1,10 @@
 // The station card shares the map's data. No separate requests or polling.
 import { make } from "./bau.js";
-import { stationTrains, stationBuses, info } from "./fahrplan.js";
+import { stationTrains, stationBuses, info, said, callWords, lateBy, lateWords } from "./fahrplan.js";
 import { whither } from "./fahrten.js";
 import { waiting } from "./zugtafel.js";
 
 const zone = "Europe/Berlin";
-const time = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: zone });
 /** The tabs by what they show. */
 const TRAINS = 0, THROUGH = 1, BUSES = 2, faces = ["Züge", "Durchfahrten", "Busse"];
 
@@ -16,7 +15,7 @@ export function stationRows(trains, buses, mode, now) {
 
 export function followRide(e) {
   const bus = "bus" in e.vehicle;
-  const line = (e.simulated ? "Simulation" : e.through ? "Durchfahrt ca." : e.leaves ? "Ankunft" : "Abfahrt") + " " + time.format(e.at);
+  const line = callWords(e.simulated ? { ...e.calls[0], what: "Simulation" } : e.calls[0]);
   return { kind: bus ? "bus" : "train", what: { ...e.vehicle, track: true }, name: e.name, short: e.line ?? e.name,
     line, foot: e.simulated ? "Simuliert" : "Position geschätzt", waits: 0,
     over: bus ? "Hier endet die Busfahrt." : "Der Zug hat den Kartenrand erreicht." };
@@ -33,26 +32,27 @@ function keyOf(e) {
 }
 
 function entry(follow) {
-  const row = make("li"), when = make("div"), words = make("div"), count = make("b"), service = make("strong");
+  const row = make("li"), count = make("b", "", { className: "wait" }), ride = make("span", "", { className: "ride" });
   const action = make("button", "", { type: "button", title: "Fahrzeug folgen" });
-  action.append(when, service, words, count);
   row.append(action);
   const cell = { row, count, action, update };
   action.onclick = () => follow(followRide(cell.event));
   function update(e) {
     cell.event = e;
-    const kind = e.simulated ? "Güterzug · Simulation" : e.through ? "Durchfahrt · ca." : e.leaves ? e.estimated ? "Ankunft · ca." : "Ankunft" : "Abfahrt";
-    const delta = Math.round((e.at - e.plan) / 60000);
-    const status = e.simulated ? "" : !e.predicted ? "Fahrplan" : delta ? (delta > 0 ? "+" : "") + delta + " Min." : "pünktlich";
-    const label = make("small", status);
-    if (delta > 0 && e.predicted) label.className = "delay";
-    when.replaceChildren(make("b", time.format(e.at)), label);
-    // On a phone the column is too narrow for „Güterzug“, which stands below the direction.
-    const line = e.simulated ? "Güter" : e.line?.replace(/^(RE|RB)(\d)/, "$1 $2") ?? "";
-    const title = e.simulated ? e.name.replace(/^Güterzug /, "") : e.through ? e.name.split(" · ").at(-1) : whither(e.to || e.name);
-    words.replaceChildren(make("b", title), make("small", kind + (e.leaves ? " · Ab " + time.format(e.leaves) : "")));
-    action.setAttribute("aria-label", e.name + " um " + time.format(e.at) + " folgen" + (e.simulated ? " (Simulation)" : ""));
-    service.textContent = line;
+    const title = e.simulated ? e.name : e.through ? e.name.split(" · ").at(-1) : whither(e.to || e.name);
+    // The spaces inside a line's name don't break, except between the two of a coupled train.
+    const line = e.line?.replace(/^(RE|RB)(\d)/, "$1 $2").replace(/([A-Z]) (?=\d)/g, "$1\u00a0");
+    ride.replaceChildren(count, ...line ? [make("strong", line)] : [], make("b", title));
+    const calls = e.calls.map(({ what, plan, planAbout, at, about }) => {
+      const late = plan && at ? lateBy(at, plan) : undefined, words = !plan ? "simuliert" : at ? lateWords(late) : "unbekannt";
+      const planned = plan && said(plan, planAbout), expected = at && said(at, about), className = late === undefined ? "" : late > 0 ? "late" : "fine";
+      return {
+        cells: [make("span", what), make("span", planned ?? "–"), make("b", expected ?? "–", { className }), make("span", words, { className })],
+        spoken: [what, planned && "nach Plan " + planned, expected && "erwartet " + expected, late > 0 ? late + " Min. Verspätung" : expected ? words : "Verspätung " + words].filter(Boolean).join(", "),
+      };
+    });
+    action.replaceChildren(ride, ...calls.flatMap((c) => c.cells));
+    action.setAttribute("aria-label", `${e.name}: ${calls.map((c) => c.spoken).join("; ")}; folgen`);
   }
   return cell;
 }
@@ -69,7 +69,7 @@ export function stationCard(city, follow, ways) {
   close.setAttribute("aria-label", "Tafel schließen");
   header.append(make("h2", "Bahnhof Oelde"), clock, close);
   const controls = make("nav"), list = make("ol"), note = make("footer"), labels = make("div", "", { className: "labels" });
-  labels.append(...["Zeit", "Linie", "Ziel / Richtung", "Wartezeit"].map(text => make("span", text)));
+  labels.append(...["Fahrt", "Plan", "Erwartet", "Verspätung"].map(text => make("span", text)));
   let mode = TRAINS, visible = [], source;
   const tabs = faces.map((name, i) => make("button", name, { onclick: () => {
     mode = i;
@@ -106,7 +106,7 @@ export function stationCard(city, follow, ways) {
       note.textContent = info.source + (mode === BUSES ? " · Abfahrten am Busbahnhof" : " · Durchfahrten geschätzt · Güterzüge simuliert");
     }
     clock.textContent = fullTime.format(now);
-    for (const { event, count } of visible) count.textContent = waiting(event,now).replace(/(:\d\d) Min\.$/, "$1");
+    for (const { event, count } of visible) count.textContent = waiting(event, now, "bus" in event.vehicle ? "fährt in" : "kommt in", "");
   }
   box.append(header, controls, labels, list, make("p", "Fahrt auswählen, um dem Fahrzeug zu folgen"), ways, note);
   ways.addEventListener("click", e => { if (e.target.closest("button")) shut(); }, true);

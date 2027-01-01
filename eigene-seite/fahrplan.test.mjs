@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { asksFrom, eventOf, passages, vrr } from "./live/vrr.js";
-import { busStarts, prepareRail, railTrips, departures } from "./seite/fahrplan.js";
+import { busStarts, prepareRail, railTrips, departures, beside, lateBy } from "./seite/fahrplan.js";
 const file = name => JSON.parse(readFileSync(new URL("../places/de/oelde/" + name + ".json", import.meta.url)));
 const now = Date.parse("2026-12-31T15:00:00Z");
 const event = (station, minutes, delay, arrival = false) => ({ station, line: "ICE 546", arrival, plan: now + minutes * 60000, at: now + (minutes + (delay ?? 0)) * 60000, predicted: delay != null });
@@ -62,7 +62,7 @@ test("Missing arrivals use the model's stopping time and are marked estimated", 
   const d = file("rails");
   const departure = { ...event("Oelde",3,2), line:"RB69", to:"Hamm", id:"2" };
   const { board } = railTrips(d,{events:[departure],passing:[]},now);
-  assert.ok(board[0].estimated);
+  assert.ok(board[0].calls[0].about && board[0].calls[0].planAbout);
   assert.equal(board[0].at,departure.at-45000);
 });
 
@@ -79,6 +79,29 @@ test("Station card separates buses and through trains and keeps standing trains 
   assert.deepEqual(stationRows(trains,buses,2,now),buses);
   assert.deepEqual(stationRows(trains,buses,0,now+15000),[ice,freight]);
   assert.deepEqual(stationRows([],[],1,now),[]);
+});
+
+test("Every stop has its planned and its expected time, without the seconds that the map adds", () => {
+  const d = file("rails"), train = { line: "RB69", to: "Bielefeld Hbf", id: "late" }, minute = 60000;
+  const boardOf = (...events) => railTrips(d, { events: events.map((e) => ({ ...e, ...train })), passing: [] }, now).board[0];
+  const late = boardOf(event("Oelde",5,3,true), event("Oelde",7,1)).calls;
+  assert.deepEqual(late.map((c) => [c.what, c.plan - now, c.at - now, c.about]), [["Ankunft", 5*minute, 8*minute, false], ["Abfahrt", 7*minute, 8*minute, false]]);
+  assert.deepEqual(late.map((c) => lateBy(c.at, c.plan)), [3, 1]);
+  // Without a forecast nobody knows whether it is late. With one for the arrival only, the departure is an estimate.
+  assert.deepEqual(boardOf(event("Oelde",5,null,true), event("Oelde",6,null)).calls.map((c) => c.at), [undefined, undefined]);
+  assert.deepEqual(boardOf(event("Oelde",5,1,true), event("Oelde",7,null)).calls.map((c) => c.about), [false, true]);
+  // Both 50 seconds late in the same minute: neither time moves into another minute, and the train still stands for a moment.
+  const short = boardOf(event("Oelde",5,5/6,true), event("Oelde",5,5/6));
+  assert.deepEqual(short.calls.map((c) => lateBy(c.at, c.plan)), [0, 0]);
+  const planned = boardOf(event("Oelde",5,null,true), event("Oelde",5,null));
+  assert.equal(waiting(planned, planned.at), "Am Gleis");
+});
+test("A delay is the difference of the two times that people read", () => {
+  // 16:01:00 and 16:02:40 show as 16:01 and 16:02.
+  assert.equal(beside({ at: now + 160000, plan: now + 60000 }), "+1 Min. · Plan 16:01");
+  assert.equal(beside({ at: now, plan: now + 60000 }), "1 Min. früher · Plan 16:01");
+  assert.equal(beside({ at: now + 20000, plan: now }), "pünktlich");
+  assert.equal(beside({ plan: now }), "Fahrplan");
 });
 
 import { atStation, followRide } from "./seite/bahnhof.js";

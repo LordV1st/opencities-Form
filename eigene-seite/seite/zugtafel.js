@@ -1,22 +1,18 @@
 import { make } from "./bau.js";
-const clock = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+import { beside, callWords } from "./fahrplan.js";
 
-export function waiting(train, now) {
+/** How long until a train comes. `lead` and `unit` stand before and after the time. */
+export function waiting(train, now, lead = "in", unit = " Min.") {
   if (now >= (train.leaves ?? train.at + 6000)) return null;
   if (now >= train.at) return train.leaves ? "Am Gleis" : "Jetzt";
   const seconds = Math.ceil((train.at - now) / 1000);
   // Nobody counts the seconds of hours.
-  if (seconds >= 7200) return "in " + Math.round(seconds / 3600) + " Std.";
-  if (seconds >= 3600) return "in " + Math.round(seconds / 60) + " Min.";
-  return "in " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") + " Min.";
+  if (seconds >= 7200) return lead + " " + Math.round(seconds / 3600) + " Std.";
+  if (seconds >= 3600) return lead + " " + Math.round(seconds / 60) + " Min.";
+  return lead + " " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") + unit;
 }
 
-function detail(train) {
-  const delay = Math.round((train.at - train.plan) / 60000);
-  const event = train.simulated ? "Simulierte Durchfahrt" : train.through ? "Durchfahrt" : "Ankunft";
-  const status = train.simulated ? "" : !train.predicted ? " · Fahrplan" : delay ? " · " + (delay > 0 ? "+" : "") + delay + " Min." : " · pünktlich";
-  return event + (train.through || train.estimated || train.simulated ? " ca. " : " ") + clock.format(train.at) + status;
-}
+const detail = ({ simulated, calls: [call] }) => simulated ? "Simulierte " + callWords(call) : callWords(call) + " · " + beside(call);
 
 let throughOnly = false;
 export function trainPanel(trains, info, showStation, nextBus, refresh) {
