@@ -52,8 +52,8 @@ export const heldDown = (button, { down, up, press }) => {
   button.onpointerup = button.onpointercancel = up;
   button.onclick = (e) => { if (!e.detail) press(); };
 };
-/** Loads the page again, but only if it is there. Offline the browser would show a page of its own instead, and a screen in a hall would never get back from that. */
-export const loadAgain = () => fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then((answer) => { if (answer.ok) location.reload(); }, () => {});
+/** Loads the page again, but only if it is there. Offline the browser would show a page of its own instead, and a screen in a hall would never get back from that. `first` runs right before and can stop it with false. The answer is whether it goes. Phones before iOS 16 and old screens know no `timeout`, and wait as long as the browser does. */
+export const loadAgain = (first) => fetch(location.pathname, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout?.(8000) }).then(({ ok }) => { const goes = ok && first?.() !== false; if (goes) location.reload(); return goes; }, () => false);
 /** Whether this device asks for less motion. */
 export const calm = () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 /** What people do to open something on the map. */

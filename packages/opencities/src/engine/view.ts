@@ -73,6 +73,8 @@ export type Options = {
   gentle?: boolean;
   /** Works out how much of the sky each spot between houses and trees sees, and lets sunny ground and walls throw light back. Only for places with ground heights and without neighboring maps, which wouldn't have it. See "Light between the houses" in BUILDING.md. */
   skylight?: boolean;
+  /** How many pixels are drawn at most for one of the page's. Without it there are 2, and fewer take less memory. It can't change later, because each change takes new memory before the old is free. */
+  sharpest?: number;
   /** The page may have asked for `place.json` already, with a preload link. Browsers only use that for an ordinary request, so the server itself has to say that nobody may keep an old copy. */
   preloaded?: boolean;
   /** What screen readers call the map. */
@@ -253,7 +255,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, sharpest = 2, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -994,7 +996,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (worn) return;
     width = Math.max(1, box.clientWidth);
     height = Math.max(1, box.clientHeight);
-    const ratio = Math.min(devicePixelRatio, 2), now = renderer.getSize(new THREE.Vector2());
+    const ratio = Math.min(devicePixelRatio, sharpest), now = renderer.getSize(new THREE.Vector2());
     // Setting a size empties the canvas, even the same one, and most who call this only want another lens.
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
     if (now.x !== width || now.y !== height) renderer.setSize(width, height, false);
@@ -1338,8 +1340,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (framing || shaft?.inside || (outlook && "id" in outlook)) hideTags(); else placeTags();
     again();
   };
+  /** How many pictures a second the page wants at most, or 0 for none, and when the last one was drawn. */
+  let most = Infinity, drawn = 0;
+  /** The page lets the map rest, or the device took the memory for the graphics back. */
+  let resting = false, lost = false;
+  const stopped = () => resting || lost || !most;
+  /** Stops drawing until `wake`. */
+  const halt = () => { cancelAnimationFrame(frame); frame = 0; shaft?.rest(); };
+  /** Waits with the next picture until it is due. Screens are never exactly on time. */
+  const due = (now: number) => { if (now - drawn < 1000 / most - 4) { frame = requestAnimationFrame(due); return; } drawn = now; draw(now); };
   /** Asks for the next picture, as long as something may move. */
-  const again = () => { if ((!still || person || city.growing()) && visible && !resting && !worn && !frame && !gone()) frame = requestAnimationFrame(draw); };
+  const again = () => { if ((!still || person || city.growing()) && visible && !stopped() && !worn && !frame && !gone()) frame = requestAnimationFrame(due); };
   /** Takes the headset off. The page goes on once the session has really ended. */
   const takeOff = () => {
     renderer.xr.setAnimationLoop(null);
@@ -1351,10 +1362,10 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Someone is framing a photo. */
   let framing = false;
   /** Nothing is drawn until the first view is whole. */
-  let opened = false, resting = false, weather: Weather = null;
+  let opened = false, weather: Weather = null;
   /** Whether a picture of the map can reach the screen. */
   const shows = () => opened && visible && !worn && !gone();
-  const wake = () => { if (!shows() || resting || frame) return; before = performance.now(); frame = requestAnimationFrame(draw); };
+  const wake = () => { if (!shows() || stopped() || frame) return; before = performance.now(); frame = requestAnimationFrame(due); };
   const nudge = () => { limit(); if (still) wake(); };
 
   const squareByKey = new Map(streaming ? spots!.map((spot) => [spot.key, spot]) : []), demand = prepareDemand(streaming ? spots! : [], data.hills && streaming ? data.hills : undefined);
@@ -1820,7 +1831,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       void coming.whole.then(() => { if (gone()) return; city.shade(); nameBusinesses(); pinTour(); wake(); });
     }
     life.signal.throwIfAborted();
-    view.addEventListener("webglcontextrestored", () => { city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); sunPath?.again(); passers?.again(); sports?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
+    view.addEventListener("webglcontextlost", () => { lost = true; halt(); });
+    view.addEventListener("webglcontextrestored", () => { lost = false; city.restore(renderer, wake); next?.restore(); close?.restore(); roofPaint?.again(); overlay?.again(); things?.again(); drafted?.again(); pillars?.again(); sunPath?.again(); passers?.again(); sports?.again(); fauna?.again(); rounds?.again(); void flood?.again(); void olden?.again().then(wake, () => {}); wake(); });
     await city.load(renderer, () => { reportError(); wake(); }, breath);
     await breath();
     life.signal.throwIfAborted();
@@ -2002,7 +2014,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** How far the ground right at a spot lies over the ground around it, in meters. With this in `lift`, `setCamera` looks at small things there. */
     knoll(at: [number, number]) { const [x, z] = spotOf(at); return groundAt(x, z) - level(x, z, park ? 0 : 1); },
     /** Where the view is and where it is going, so the map of the next city can go on from there. */
-    gaze: () => { const to = ({ angle, rise, distance, x, z }: typeof goal) => ({ angle, rise, distance, at: [place.center[0] - z / 111320, place.center[1] + x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))] as [number, number] }); return { cam: to(cam), goal: to(goal), lift: aloft, fov: camera.fov }; },
+    gaze: () => { const to = ({ angle, rise, distance, x, z }: typeof goal) => ({ angle, rise, distance, at: [place.center[0] - z / 111320, place.center[1] + x / (111320 * Math.cos((place.center[0] * Math.PI) / 180))] as [number, number] }); return { cam: to(cam), goal: to(goal), lift: aloft, fov: camera.fov, /** Whether the view goes along with something that moves by itself, such as a bus, an aircraft or the person with the phone. */ follows: Boolean(ride || follows || (watches && planes?.chosen) || (outlook && "id" in outlook)) }; },
     /** Goes on from the view of another map, without a jump. */
     adopt(from: Gaze) {
       for (const [mine, theirs] of [[cam, from.cam], [goal, from.goal]] as const) { const [x, y] = flat(theirs.at); Object.assign(mine, { angle: theirs.angle, rise: theirs.rise, distance: theirs.distance, x: x / 2, z: -y / 2 }); }
@@ -2643,6 +2655,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     },
     /** Holds everything still that moves by itself: cars, buses, trains, clouds, water, plants and rotors. Buses and trains catch up with the clock every half a minute, as for people who prefer less motion. */
     pause(on: boolean) { paused = on; wake(); },
+    /** Draws at most so many pictures a second, or none at all with 0, to save the battery of a phone that nobody touches. Without a number it draws as many as the screen shows. */
+    pace(fps = Infinity) {
+      if (most === fps) return;
+      most = fps;
+      if (most) return wake();
+      halt();
+    },
     /** Rain or snow as in a picture book, or with numbers the weather that there really is, which also turns the wind turbines. */
     weather(w: Weather) { weather = w; city.setWeather(w); next?.setWeather(w); turbines?.blow(effectsOf(w).wind); wake(); },
     /** Draw an externally simulated vehicle. The caller supplies every position and decides when to move. */
@@ -2808,8 +2827,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       resting = on;
       if (on) {
         next?.park(keep);
-        cancelAnimationFrame(frame); frame = 0;
-        shaft?.rest();
+        halt();
       } else if (person && !gone()) {
         // Paint the transferred camera before the layer is revealed. No time
         // elapsed in this map while it was parked at its starting position.
