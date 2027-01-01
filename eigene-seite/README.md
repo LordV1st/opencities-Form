@@ -35,9 +35,11 @@ Unter einer eigenen Domain mischt sich Cloudflare in mehr ein als unter `pages.d
 
 **Prüfen:** `curl -sI https://oelde-in-3d.de/places/de/oelde/trees.bin` muss `max-age=0` nennen.
 
-**Eine Adresse auf eine andere weiterleiten** geht nur bei Cloudflare, mit „Bulk Redirects“ ([Anleitung](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)):
+**`www` auf die Adresse ohne `www` weiterleiten:** bei `oelde-in-3d.de` unter „Rules“ eine „Redirect Rule“ anlegen ([Anleitung](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-www-to-root/)). „Request URL“ ist `http*://www.oelde-in-3d.de/*`, „Target URL“ ist `https://oelde-in-3d.de/${2}`, dazu Status 301 und „Preserve query string“.
 
-1. Vor `oelde-in-3d.pages.dev`: an der neuen Adresse den Eingang neu auf den Home-Bildschirm legen, die Mitteilungen dort einschalten und an der alten ausschalten.
+**Die alte Adresse `oelde-in-3d.pages.dev` weiterleiten** geht nur mit „Bulk Redirects“ ([Anleitung](https://developers.cloudflare.com/pages/how-to/redirect-to-custom-domain/)):
+
+1. Vorher: an der neuen Adresse den Eingang neu auf den Home-Bildschirm legen, die Mitteilungen dort einschalten und an der alten ausschalten.
 2. Status 301, dazu „Preserve query string“, „Subpath matching“ und „Preserve path suffix“.
 3. **„Include subdomains“ bei `oelde-in-3d.pages.dev` nie einschalten,** auch wenn die Anleitung es nennt. Sonst führt jede Vorschau zur öffentlichen Seite, und die Adressen in `kacheln.json` auch.
 
