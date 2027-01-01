@@ -1174,6 +1174,9 @@ if (what === "schonen") {
     expect(!beside.length, `On a tablet with a folded menu, this lies over the words of a map that has stopped: ${beside}`);
     await shot("tablet");
     await page.setViewportSize(PHONE.viewport);
+    // What follows needs a map that draws. The sheet is still open there, so a finger would choose something.
+    await page.keyboard.press("Shift"); await wait(600);
+    expect(await page.isHidden("#rest") && await goesOn(), "A key doesn't wake the map");
   }
   if (parts.includes("neustart")) {
     // The browser takes the map away and brings it back by itself.
