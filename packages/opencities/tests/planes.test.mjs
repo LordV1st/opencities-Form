@@ -57,6 +57,14 @@ test("after a new message it glides to its new spot instead of jumping there", (
   pass(12); assert.ok(Math.abs(one().x - 1000) < 2);
 });
 
+test("one that lands never sinks into the ground, and neither does whoever looks out of it", (t) => {
+  const { planes, pass, one } = sky(t), eye = new THREE.Vector3();
+  planes.set([plane({ high: 280, climb: -4 })]);
+  pass(5, 0.05, true); assert.ok(one().y > 150);
+  pass(60, 0.05, true); assert.equal(one().y, 10);
+  assert.ok(planes.eye("a", eye)); assert.deepEqual([eye.x, eye.y], [one().x, 10]);
+});
+
 test("it waits while someone holds the city still, and catches up afterwards", (t) => {
   const { planes, pass, one } = sky(t);
   planes.set([plane()]); pass(1);

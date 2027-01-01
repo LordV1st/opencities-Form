@@ -6,10 +6,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Oelde als 3D-Karte: Straßen suchen, Sehenswürdigkeiten anfliegen, durch die Stadt laufen und Busse und Züge nach Fahrplan fahren sehen. Kostenlos, ohne Anmeldung und ohne Cookies.">
 <meta name="theme-color" content="#8f2f23">
+<link rel="stylesheet" href="./{{KARTE_CSS}}">
+<script type="module" src="./{{KARTE_JS}}"></script>
 {{TEILEN}}
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./symbol.png">
-<link rel="stylesheet" href="./{{KARTE_CSS}}">
 </head>
 <body data-version="{{VERSION}}">
 <svg width="0" height="0" aria-hidden="true" class="vh"><defs>
@@ -47,6 +48,7 @@
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.500 5.500L16 12l-6.500 6.500"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M20.500 3.500L3.500 10.600l7 2.900 2.900 7z"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></symbol>
+  <symbol id="i-fold" viewBox="0 0 24 24"><path d="M11.500 5.500L5 12l6.500 6.500M18.500 5.500L12 12l6.500 6.500"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M5.500 15L12 8.500l6.500 6.500"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M5.500 9L12 15.500l6.500-6.500"/></symbol>
   <symbol id="i-lift" viewBox="0 0 24 24"><path d="M12 2v5.500M8 7.500h8v8H8zM12 7.500v8M2.500 5h4v16.500h11V5h4"/></symbol>
@@ -88,6 +90,10 @@
 <header id="head">
   <h1>Oelde erkunden</h1>
   <p>Die Stadt als 3D-Karte, von oben und zu Fuß.</p>
+  <div id="folds" role="group" aria-label="Breite des Menüs">
+    <button id="narrow" aria-label="Menü verkleinern" title="Menü verkleinern"><svg><use href="#i-back"/></svg></button>
+    <button id="fold" aria-label="Menü zuklappen" title="Menü zuklappen"><svg><use href="#i-fold"/></svg></button>
+  </div>
 </header>
 
 <main id="view">
@@ -101,6 +107,7 @@
   <div id="ring" aria-hidden="true" hidden><svg><use href="#i-up"/></svg></div>
   <div id="height" data-covers role="group" aria-label="Höhe" hidden><button id="higher" class="float"><svg><use href="#i-up"/></svg>Höher</button><output id="above"></output><button id="lower" class="float"><svg><use href="#i-down"/></svg>Tiefer</button></div>
 
+  <button id="unfold" data-covers class="float" aria-label="Menü aufklappen"><svg><use href="#i-more"/></svg>Menü</button>
   <div id="over">
     <form id="find" data-covers role="search">
       <svg><use href="#i-find"/></svg>
@@ -161,7 +168,7 @@
 <section id="sky" hidden>
   <h2 id="seen" role="status"></h2><p></p><p></p><small>Flugdaten: adsb.lol</small>
   <div id="finds" role="group" aria-label="Am Himmel finden" hidden></div>
-  <div class="pair"><button id="flight" hidden>Mehr zum Flug</button><button id="later" class="main" hidden></button><button id="land">Fertig</button></div>
+  <div class="pair"><button id="center-flight" hidden>Blick auf Oelde</button><button id="flight" hidden>Mehr zum Flug</button><button id="later" class="main" hidden></button><button id="land">Fertig</button></div>
 </section>
 <section id="photo" aria-label="Fotomodus" hidden>
   <div id="shapes" class="pair" role="group" aria-label="Format"></div>
@@ -240,7 +247,7 @@
       <section class="touch"><h3>Mit dem Finger</h3>
         <dl><dt>Ein Finger</dt><dd>Karte verschieben</dd><dt>Zwei Finger auf und zu</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, was zwischen den Fingern liegt.</dd><dt>Zweimal schnell tippen</dt><dd>Näher heran, auch mit einer Hand. Bleibt der Finger beim zweiten Tippen liegen, holt Ziehen nach unten näher heran und nach oben weiter weg.</dd><dt>Zwei Finger drehen</dt><dd>Karte drehen</dd><dt>Zwei Finger hoch oder runter</dt><dd>Flacher oder steiler schauen</dd><dt>Antippen</dt><dd>Gebäude, Straßen, Felder, Windräder, Solaranlagen, Strommasten, Ladesäulen,<!--nur a2--> Meldungen auf der A2,<!--/nur--> Routen, Haltestellen und Busse öffnen</dd></dl></section>
       <section class="mouse"><h3>Mit Maus und Tastatur</h3>
-        <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, worauf die Maus zeigt.</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd><dt>Eingabetaste</dt><dd>Öffnen, was im Kreis in der Mitte der Karte liegt</dd></dl></section>
+        <dl><dt>Ziehen</dt><dd>Karte verschieben</dd><dt>Mausrad</dt><dd>Näher heran, weiter weg. Es geht bis auf etwa zwei Meter an das heran, worauf die Maus zeigt.</dd><dt>Rechte Taste und ziehen</dt><dd>Drehen und neigen</dd><dt>Pfeiltasten, + und −</dt><dd>Verschieben und zoomen, mit Umschalt drehen und neigen</dd><dt>Eingabetaste</dt><dd>Öffnen, was im Kreis in der Mitte der Karte liegt</dd><dt>Pfeile über dem Menü</dt><dd>Der einfache macht das Menü schmal oder wieder breit, der doppelte klappt es ganz zu. „Menü“ oben links auf der Karte holt es zurück.</dd></dl></section>
     </div>
     <section id="where" hidden><h3>Eigener Standort</h3>
     <p>„Standort“ zeigt die eigene Position als blauen Punkt, der helle Kreis darum die Genauigkeit. Die Karte dreht sich mit dem Gerät: Oben liegt, was vor einem liegt. Wer die Karte verschiebt, löst sie davon. Ein Tipp auf „Standort“ führt zurück zum Punkt, ein weiterer schaltet die Ortung aus.</p>
@@ -248,7 +255,7 @@
     <p><strong>Was steht da am Himmel?</strong> Bei „Umsehen“ stehen Mond, Sterne, Planeten und die Raumstation ISS dort, wo sie gerade über Oelde sind. Einen Namen unter der Karte antippen, dann führt ein Pfeil hin. Was noch nicht zu sehen ist, zeigt die Karte zur passenden Uhrzeit. Der Mond ist größer gezeichnet, als er am Himmel aussieht, und Wolken verdecken die Sterne hier nicht.</p>
     <p><strong>Kein Standort zu sehen?</strong> Der Browser fragt vorher um Erlaubnis. Wurde sie einmal abgelehnt, lässt sie sich in den Einstellungen des Browsers für diese Seite ändern. Auch die Ortungsdienste des Geräts müssen eingeschaltet sein.</p>
     <p><strong>Falsche Richtung?</strong> Das Handy in der Luft wie eine liegende Acht bewegen. Metall, Autos und Hüllen mit Magnet stören den Kompass.</p>
-    <!--nur flug--><p><strong>Welches Flugzeug ist das?</strong> Im Thema „Flugzeuge“ auf „Handy zum Himmel halten“ tippen und das Handy auf das Flugzeug richten. Die Karte folgt der Neigung des Handys und nennt den Flug im Kreis. Ein Pfeil führt zum nächsten. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.</p><!--/nur--></section>
+    <!--nur flug--><p><strong>Welches Flugzeug ist das?</strong> „Einsteigen“ zeigt die 3D-Stadt aus der gemeldeten Flugposition. Durch Ziehen lässt sich der Blick drehen. Im Thema „Flugzeuge“ auf „Handy zum Himmel halten“ tippen und das Handy auf das Flugzeug richten. Die Karte folgt der Neigung des Handys und nennt den Flug im Kreis. Ein Pfeil führt zum nächsten. Passt die Richtung nicht ganz, das Bild mit dem Finger zur Seite schieben.</p><!--/nur--></section>
     <h3>Loslaufen</h3>
     <p>„Loslaufen“ stellt eine Figur in die Mitte der Karte. Auf dem Handy steuert der Kreis links: Bis etwa zur Hälfte geht die Figur, und je weiter der Daumen dann nach außen schiebt, desto schneller rennt sie. Ein kurzer Tipp auf einen Pfeil macht einen Schritt oder dreht den Blick. Mit „Umsehen“ schaut die Figur dorthin, wohin das Handy zeigt, und der Kreis links führt sie auch dorthin. Am Computer geht die Figur mit den Pfeiltasten, und mit Umschalt rennt sie. Q, E, Bild auf und Bild ab drehen den Blick. Den Blick dreht auch Ziehen. Die kleine Karte zeigt, wo die Figur steht, und groß führt sie auch an eine andere Stelle. Im Menü stehen dann auch Auto, Besen, Ballons und mehr. „Zurück zur Karte“ beendet den Ausflug.</p>
     <h3>Foto machen</h3>
@@ -315,10 +322,12 @@
   <p>Häuser, Farben, Gärten, Hecken und Garagen sind ausgedacht. Sie zeigen nur, wie die Regeln gebaut aussehen können. Mit den Häusern, die dort wirklich entstehen, haben sie nichts zu tun. Nur ein Architekt oder die Stadt kann sagen, ob ein bestimmtes Haus erlaubt ist.</p>
 </template>
 <template id="about-bus">
-    <p>Die Busse und die Züge der Linien RE 6, RB 67 und RB 69 fahren nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Echtzeit, Verspätungen, Ferien und Wochenenden sind nicht enthalten. Nachts zeigt die Karte Fahrten vom Tag. Andere Züge ohne Halt in Oelde fehlen. Für echte Fahrten bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a> nutzen.</p>
+    <p>Die Busse und die Züge der Linien RE 6, RB 67 und RB 69 fahren nach dem Fahrplan von heute. Wo es Echtzeitdaten gibt, kommen Verspätungen und Ausfälle dazu. Beides stammt von <a href="https://gtfs.de/de/realtime/" target="_blank" rel="noopener">gtfs.de</a> und ist etwa eine Minute alt. Steht „Fahrplan“ an einer Zeit, ist über diese Fahrt nichts Aktuelles bekannt.</p>
+    <p>Wo ein Zug oder ein Bus zwischen zwei Halten gerade ist, rechnet die Karte aus den Zeiten aus. ICE und IC halten hier nicht. Wann sie durchfahren, ist aus ihren Zeiten in Hamm und in Gütersloh oder Bielefeld geschätzt, und Umleitungen kennt die Karte nicht. Güterzüge sind erfunden. Einige Busse fehlen, weil die Karte ihren Weg nicht kennt.</p>
+    <p>Wer wirklich fahren will, nutzt bitte die <a href="https://www.rvm-online.de/" target="_blank" rel="noopener">Auskunft der RVM</a> oder für Züge die <a href="https://www.bahn.de/" target="_blank" rel="noopener">Auskunft der Bahn</a>.</p>
 </template>
 <template id="about-mit">
-  <p>Züge und Busse fahren hier nach dem Fahrplan von {{FAHRPLANTAG}}, und zwar jeden Tag gleich. Wer einsteigt, springt zu einer Abfahrt in diesem Fahrplan. Wie schnell sie unterwegs beschleunigen und bremsen, ist geschätzt. Echtzeit und Verspätungen sind nicht enthalten.</p>
+  <p>Züge und Busse fahren hier nach dem Fahrplan von heute, mit Verspätungen, wo es Echtzeitdaten gibt. Wer einsteigt, springt zur gewählten Abfahrt. Wie schnell sie unterwegs beschleunigen und bremsen, ist geschätzt.</p>
   <p>Die Autos auf der A2 gibt es nicht wirklich. Wie viele dort fahren, folgt den öffentlichen Verkehrszählungen, alles andere ist simuliert.</p>
 </template>
 <template id="about-dach">
@@ -421,6 +430,5 @@
     <p>Leistung, Zahl der Module und Beginn stehen im Marktstammdatenregister, hier mit Stand vom {{SOLARSTAND}}. Seinen Ort nennt das Register nur bei Anlagen ab 30 Kilowatt, die übrigen fehlen deshalb. Gezeigt sind Anlagen aus dem Oelder Stadtgebiet, die auf dieser Karte liegen. Wo die Module liegen, ist von Hand aus dem Luftbild vom {{LUFTBILDTAG}} abgelesen und nicht vermessen. Ist eine Anlage neuer als das Luftbild, ist ihre Lage auf dem Dach geschätzt. Farbe, Neigung, Zellen und Gestelle sind typisch für das Baujahr. Unter den Solarparks ist statt des Luftbilds Gras gezeichnet.</p>
 </template>
 <div id="toast" role="status"></div>
-<script type="module" src="./{{KARTE_JS}}"></script>
 </body>
 </html>

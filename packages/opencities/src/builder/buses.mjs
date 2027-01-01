@@ -9,6 +9,8 @@ import { drawnIn } from "./drawn.mjs";
 import { readExtract } from "./extract.mjs";
 import { METERS } from "./geo.mjs";
 import { ROADS } from "./roads.mjs";
+import { cells, runsOn, seconds } from "./tables.mjs";
+export { cells, runsOn, seconds };
 
 /** How far a bus drives from the middle of its road, in meters, by the road's width on the map. Cars keep the same lane: see `lanes` in routes.ts. */
 export const laneOf = (width, oneway) => (oneway ? 0 : width >= 9 ? Math.max(1.8, width * 0.235) : width / 4);
@@ -16,19 +18,6 @@ export const laneOf = (width, oneway) => (oneway ? 0 : width >= 9 ? Math.max(1.8
 const { pedestrian: _, ...STREETS } = ROADS, WIDE = { ...STREETS, service: 5, busway: 5 };
 const BUS = 2.55, clamp = (n, a, b) => Math.min(b, Math.max(a, n)), ease = (t) => t * t * (3 - 2 * t);
 
-/** One line of a CSV file. */
-export function cells(line) {
-  if (!line.includes('"')) return line.split(",");
-  const out = [];
-  let word = "", quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quoted) { if (c !== '"') word += c; else if (line[i + 1] === '"') { word += '"'; i++; } else quoted = false; }
-    else if (c === '"') quoted = true;
-    else if (c === ",") { out.push(word); word = ""; } else word += c;
-  }
-  return [...out, word];
-}
 /** Reads a table of the feed line by line, because the ones of a whole country don't fit in memory. */
 async function table(file, each) {
   let head = null;
@@ -40,14 +29,6 @@ async function table(file, each) {
     each((name) => row[head.indexOf(name)]?.trim() ?? "");
   }
 }
-/** Seconds after midnight, null where the feed names no time and NaN where it isn't one. Some feeds leave out the seconds. */
-export function seconds(t) {
-  if (!t) return null;
-  if (!/^\d{1,2}:[0-5]\d(:[0-5]\d)?$/.test(t)) return NaN;
-  const [h, m, s = 0] = t.split(":").map(Number);
-  return h * 3600 + m * 60 + s;
-}
-
 /** GTFS may omit intermediate times. Interpolate between timed stops, excluding their dwell time. A stop with only one of its two times has no dwell time. */
 export function fillTimes(calls, id) {
   let prev = -1;
@@ -71,14 +52,6 @@ export function fillTimes(calls, id) {
 export function entryTime(start, calls) {
   while (calls.some((c) => c.in && !c.last && c.due - start === NO_PICKUP)) start--;
   return start;
-}
-
-/** The services that run on a day such as 2027-01-12. */
-export function runsOn(day, weeks, exceptions) {
-  const date = day.replaceAll("-", ""), name = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date(`${day}T12:00:00Z`).getUTCDay()], runs = new Set();
-  for (const w of weeks) if (w[name] === "1" && w.start_date <= date && date <= w.end_date) runs.add(w.service_id);
-  for (const e of exceptions) if (e.date === date) { if (e.exception_type === "1") runs.add(e.service_id); else runs.delete(e.service_id); }
-  return runs;
 }
 
 /** Timetables name whole minutes, so stops close together often share one. This spreads them out by distance, to know roughly where a bus is. */

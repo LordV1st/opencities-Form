@@ -16,7 +16,7 @@ import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
 import { applyEdits, type Business, type Edits, type Facts, flatten, howKnown, type Landmark, type Place, type Sight } from "./data.ts";
 import type { Daylight, Sun } from "./light.ts";
-import { AMONG, climbed, HIGHEST, LOWEST, type Pane, standAt, steady, windowOf } from "./pane.ts";
+import { AMONG, climbed, HIGHEST, LOWEST, type Pane, seatOf, standAt, steady, windowOf } from "./pane.ts";
 import { apart, blocksOf, clearFor, holds, pick, seenOf, shell, type Solid, solidsOf } from "./pick.ts";
 import { postUnder } from "./posts.ts";
 import { type Car, drivesLeft } from "./traffic.ts";
@@ -52,6 +52,11 @@ export type CameraPose = {
   lift?: number;
 };
 export type Options = {
+  /** Optional rolling timetable. Keep the route geometry and vehicle pools between updates. */
+  prepareTransit?: {
+    rail: (file: import("./rails.ts").Rails) => void;
+    bus: (file: import("./bus-times.ts").BusFile) => void;
+  };
   /** Such as "us/chicago". */
   place: string;
   /** Where the place folders are served. */
@@ -86,6 +91,7 @@ export type Options = {
   busRide?: import("./bus-card.ts").BusRide;
   /** Someone tapped the map, and what the tap was for is done. The two quick taps that zoom don't count. */
   onTap?: () => void;
+  groundAction?: (east: number, south: number) => (() => void) | null;
   /** The page names the sources of the map itself, where people see them, so the map leaves out its own line. The licenses require one of the two. */
   ownCredit?: boolean;
   /** `tapped` is true when someone clicked it on the map, and false when a search, a link or the page chose it. */
@@ -249,7 +255,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, sharpest = 2, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, sharpest = 2, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -499,7 +505,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** What someone rides in, from `board`: a train, a bus or a car that drives by itself. While they look out of its front, it is the `vehicle` too. */
   let aboard: (Followed & { seat: import("./aboard.ts").Seat | null; front: ReturnType<typeof import("./aboard.ts").windshield> | null; getOff: (over: boolean) => void }) | null = null, /** What waits for them to get in, or what they got `off` from, and for how many more seconds it drives by the time of the ride. */ left: { boarded: import("./aboard.ts").Boarded; rest: number; off?: boolean } | null = null;
   /** Someone looks out of their phone as if it were a window: where their eye is and how many meters `over` the ground, which way they look, and how far away the map was before. `x`, `z` and `high` are what the page asked for, and `stand` is what `standAt` found there among so many `squares`. */
-  let outlook: { x: number; z: number; high: number; stand: ReturnType<typeof standAt>; squares: number; eye: THREE.Vector3; over: number; turn: THREE.Quaternion; from: number } | null = null;
+  type Phone = { x: number; z: number; high: number; stand: ReturnType<typeof standAt>; squares: number; eye: THREE.Vector3; over: number; turn: THREE.Quaternion; from: number };
+  type Cabin = { id: string; yaw: number; pitch: number; over: number };
+  let outlook: Phone | Cabin | null = null;
   /** Whether the view is that of an eye in the city, and not the map from above. */
   const inside = () => Boolean(person || vehicle?.frame || outlook);
   const camera = new THREE.PerspectiveCamera(38, 1, 4, 60_000), look = new THREE.Vector3();
@@ -666,10 +674,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** For the counted street or the field at a spot on the screen, from -1 to 1 each way, unless something stands in front of it. `slack` is how many pixels a tap may miss a street by. */
   const chooseGround = (x: number, y: number, slack: number) => {
     // On an old map or photo, neither of them is to be seen.
-    if ((!fields && !streets && !flood?.level) || olden?.year) return null;
+    if ((!groundAction && !fields && !streets && !flood?.level) || olden?.year) return null;
     const p = groundUnder(rayAt(x, y));
     if (!p) return null;
     if (flood?.level) return () => { flood!.choose(true); onFlood?.({ at: latLon(p.x, p.z), water: flood!.at(p) }); };
+    const action = groundAction?.(p.x, p.z);
+    if (action) return action;
     // From high above, a street is thinner than a finger, but a field beside it should still be easy to hit.
     const street = streets?.at(p.x, p.z, Math.min(40, 6 + (slack * 2 * Math.tan((camera.fov * Math.PI) / 360) * p.far) / height)) ?? null;
     if (street !== null) return () => { onStreet?.(streets!.choose(street)); wake(); };
@@ -979,16 +989,17 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const dense = () => sharp || renderer.getPixelRatio();
   const measure = () => { city.fine.value = dense() / renderer.getPixelRatio(); city.scale.value = (height * dense()) / (2 * Math.tan((camera.fov * Math.PI) / 360)); };
   const lens = () => {
-    camera.fov = inside() ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
+    camera.fov = inside() && !(outlook && "id" in outlook) ? (camera.aspect < 0.8 ? 68 : 55) : fovFor(width, height);
     if (inside()) camera.clearViewOffset(); else camera.setViewOffset(width, height, 0, -height * 0.1, width, height);
   };
   const resize = () => {
     if (worn) return;
     width = Math.max(1, box.clientWidth);
     height = Math.max(1, box.clientHeight);
-    const ratio = Math.min(devicePixelRatio, sharpest);
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(width, height, false);
+    const ratio = Math.min(devicePixelRatio, sharpest), now = renderer.getSize(new THREE.Vector2());
+    // Setting a size empties the canvas, even the same one, and most who call this only want another lens.
+    if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+    if (now.x !== width || now.y !== height) renderer.setSize(width, height, false);
     camera.aspect = width / height;
     if (place.bounds) widest = longest * Math.min(1.8, Math.max(1.4, 0.95 / camera.aspect));
     lens();
@@ -1065,7 +1076,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** From how far away the map would show as much as someone sees from so many meters over the ground. */
   const sightFrom = (over: number) => Math.min(4000, Math.max(100, (over * OUTLOOK) / OVER));
   /** Looks where the phone points. */
-  const peer = ({ eye, over, turn }: NonNullable<typeof outlook>, by: number) => {
+  const peer = ({ eye, over, turn }: Phone, by: number) => {
     const { y } = camera.position, far = sightFrom(over);
     camera.position.lerp(eye, by);
     // Up and down goes more slowly, like in a lift.
@@ -1079,6 +1090,22 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.far.value = Math.max(hazeAt(Math.max(OUTLOOK, far)), air) * city.sight();
     // Turning on the spot shouldn't load the ground of a whole circle, so it is sharp below the eye.
     city.follow(camera.position, foot.set(camera.position.x, groundAt(camera.position.x, camera.position.z), camera.position.z), far);
+  };
+  /** Keep the city in view even after the aircraft passes it. Turning only moves the eye's direction. */
+  const windowSeat = (seat: Cabin) => {
+    const eye = camera.position;
+    if (!planes?.eye(seat.id, eye)) return;
+    look.set(0, groundAt(0, 0), 0);
+    const distance = eye.distanceTo(look), { turn, pitch } = seatOf(eye, look, seat.yaw, seat.pitch);
+    seat.over = eye.y - look.y;
+    seat.pitch = pitch;
+    camera.quaternion.copy(turn);
+    camera.near = Math.max(1, distance / 1000);
+    camera.far = Math.max(60_000, distance + 25_000);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    city.far.value = Math.max(air, distance * 1.65, 16_000);
+    city.follow(camera.position, look, distance);
   };
   /** The spot nearest to this one where a tag of this width can be read as a whole. It moves down from under a bar at the top, such as a search, up from the edge of a sheet at the bottom, and beside anything else at its height. */
   const clearSpot = (x: number, y: number, wide: number, tall: number): [x: number, y: number] => {
@@ -1223,6 +1250,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (releaseLanding) cancelLanding();
     }
     else if (vehicle?.frame) { if (aboard?.front) vehicle.frame = aboard.front.frame(aboard.seat!, dt); chase(vehicle.frame); }
+    else if (outlook && "id" in outlook) windowSeat(outlook);
     else if (outlook) peer(outlook, still ? 1 : steady(dt));
     else { aim(); city.far.value = Math.max(hazeAt(cam.distance), air) * city.sight(); city.follow(camera.position, look, cam.distance); }
     if (shaft && !shaft.step(elapsed, dt, flow, camera.position, width, height)) { shaft.dispose(); shaft = digging = null; }
@@ -1267,7 +1295,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (top) { title ??= Object.assign(tagAt(top.name, new THREE.Vector3(), GOLD), { from: 1400 }); title.at.copy(top.at); }
     const was = watches && !roams && !follows ? planes?.where() : null;
     // Whoever holds the phone up compares them with the real sky, which nobody can hold still.
-    planes?.step(dt, outlook ? dt : flow, camera, roams);
+    planes?.step(dt, outlook ? dt : flow, camera, roams, outlook && "id" in outlook ? outlook.id : undefined);
     const is = was && planes!.where();
     // The view turns with the chosen aircraft, which would soon be out of the picture. Right over the spot that people look at it stays in sight by itself.
     if (is) goal.angle += swing(Math.atan2(was.x - goal.x, was.z - goal.z), Math.atan2(is.x - goal.x, is.z - goal.z)) * THREE.MathUtils.smoothstep(Math.hypot(is.x - goal.x, is.z - goal.z) / goal.distance, 0.2, 0.5);
@@ -1309,7 +1337,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     picture();
     olden?.step(camera.position, cam.distance);
-    if (framing || shaft?.inside) hideTags(); else placeTags();
+    if (framing || shaft?.inside || (outlook && "id" in outlook)) hideTags(); else placeTags();
     again();
   };
   /** How many pictures a second the page wants at most, or 0 for none, and when the last one was drawn. */
@@ -1335,7 +1363,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let framing = false;
   /** Nothing is drawn until the first view is whole. */
   let opened = false, weather: Weather = null;
-  const wake = () => { if (!opened || stopped() || !visible || worn || gone() || frame) return; before = performance.now(); frame = requestAnimationFrame(due); };
+  /** Whether a picture of the map can reach the screen. */
+  const shows = () => opened && visible && !worn && !gone();
+  const wake = () => { if (!shows() || stopped() || frame) return; before = performance.now(); frame = requestAnimationFrame(due); };
   const nudge = () => { limit(); if (still) wake(); };
 
   const squareByKey = new Map(streaming ? spots!.map((spot) => [spot.key, spot]) : []), demand = prepareDemand(streaming ? spots! : [], data.hills && streaming ? data.hills : undefined);
@@ -1689,8 +1719,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     if (e.timeStamp - rolled.at > 400 || Math.hypot(x - rolled.x, y - rolled.y) > 20) { closer.begin(); rolled = { at: e.timeStamp, x, y }; } else rolled.at = e.timeStamp;
     zoomBy(by, [x, y]);
   }, { passive: false });
-  // A new size empties the canvas. A map that rests behind something of the page gets its picture back, and nothing loads for it. One that lies hidden under another map doesn't need it.
-  const sizes = new ResizeObserver(() => { resize(); if (!stopped()) wake(); else if (opened && visible && !worn && !gone() && !box.closest("[inert]")) present(); });
+  // A new size empties the canvas after this moment's picture is drawn, so it is drawn again right away and nothing flashes. A map that rests behind something of the page gets its picture back too, and nothing loads for it. One that lies hidden under another map doesn't need it.
+  const sizes = new ResizeObserver(() => { resize(); if (shows() && !box.closest("[inert]")) present(); wake(); });
   sizes.observe(box);
   const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); else { cancelAnimationFrame(frame); frame = 0; } });
   watch.observe(box);
@@ -1895,6 +1925,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   city.share(carts);
   if (place.buses) void Promise.all([get<import("./bus-times.ts").BusFile | null>("buses.json", null), import("./buses.ts"), import("./bus-card.ts")]).then(([file, { busesOf }, { busCard }]) => {
     if (!file || gone()) return;
+    prepareTransit?.bus(file);
     buses = busesOf({ file, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, small: city.closeUp.small, scale: city.scale, dense, decks: data.decks ?? [], cars: () => city.cars, stopsWithLines });
     city.share(buses.bodies);
     busInfo = busCard(box, buses, wake, () => { if (!aboard) ride = null; }, busNote, busClose, busRide && { ...busRide, free: () => !person });
@@ -1905,7 +1936,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   }, () => {});
   if (next) setTimeout(() => void next.start(), initialPose ? 0 : 600);
   // Tracks and trains wait until the first view is up, so they never slow it down.
-  if (place.rails) void get<import("./rails.ts").Rails>("rails.json").then(async (rails) => { await city.addRails(rails, breath); if (gone()) return; if (still && rails.timeZone) minutes ??= setInterval(wake, 60_000); wake(); onLayer?.("rails"); }).catch(() => {});
+  if (place.rails) void get<import("./rails.ts").Rails>("rails.json").then(async (rails) => { prepareTransit?.rail(rails); await city.addRails(rails, breath); if (gone()) return; if (still && rails.timeZone) minutes ??= setInterval(wake, 60_000); wake(); onLayer?.("rails"); }).catch(() => {});
   window.addEventListener("online", () => {
     // A failed key can be outside current demand but still blocked on the next visit.
     const buildingsRetried = buildingStream?.retry();
@@ -2074,13 +2105,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
      * The eye is a little over the roofs, so that no house or tree of the map hides what people see, or `high` meters over the ground, and `by`
      * times as high for whoever goes up or down. It gives where the eye is, in meters as `planeStatus()` counts them, how many of them it is `over`
      * the ground, the `high` to ask for next, and whether that is the `lowest` or the `highest` there is, or null when all of that doesn't work right now.
+     * An aircraft id instead puts the eye at its real height, looking at the center of the map with yaw and pitch offsets in radians. It gives the `pitch` that was possible.
      * With null, the map comes back over the same spot, from as far away as before.
      */
-    outlook(next: (Pane & { at: [lat: number, lon: number]; high?: number; by?: number }) | null) {
+    outlook(next: (Pane & { at: [lat: number, lon: number]; high?: number; by?: number }) | { id: string; yaw: number; pitch: number } | null) {
       if (next) aboard?.getOff(false);
       if (gone() || person || enteringStreet || vehicle || loadingVehicle) return null;
       if (!next) {
         if (!outlook) return null;
+        if ("id" in outlook) {
+          outlook = null;
+          camera.far = 60_000;
+          planes?.jump(false);
+          resize(); wake();
+          return null;
+        }
         goal.distance = outlook.from;
         outlook = null;
         camera.getWorldDirection(look);
@@ -2091,6 +2130,16 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         resize(); wake();
         return null;
       }
+      if ("id" in next) {
+        if ((outlook && !("id" in outlook)) || !planes?.eye(next.id, foot)) return null;
+        const first = !outlook;
+        outlook = { ...next, over: foot.y };
+        if (first) { letGo(); follows = false; planes.jump(true); resize(); }
+        windowSeat(outlook);
+        wake();
+        return { x: camera.position.x, y: camera.position.y, z: camera.position.z, over: outlook.over, pitch: outlook.pitch };
+      }
+      if (outlook && "id" in outlook) return null;
       const [x, z] = spotOf(next.at), { turn } = windowOf(next), high = climbed(next.high ?? OVER, next.by, outlook?.over), squares = streaming ? held.size : here.length, first = !outlook;
       // More houses may have come in since.
       const stays = outlook && outlook.squares === squares && Math.hypot(outlook.x - x, outlook.z - z) <= 1;
@@ -2543,6 +2592,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     /** Every bus that is out right now. With a number, the timetable's clock is set to it first, in seconds after midnight, for pictures and tests. */
     buses(clock?: number, pace?: number) { if (!buses) return null; const at = buses.clock(clock, pace); wake(); return { clock: at, buses: buses.buses(), lines: buses.lines(), open: (what: import("./buses.ts").What) => { busInfo?.open(what); }, enter: () => busInfo?.enter() ?? false, stops: buses.file.stops.map((s, i) => ({ stop: i, name: s.name, letter: s.letter })) }; },
     /** What people can get into around a spot, at most `reach` meters away: the next train of each route and the next bus of each line, with where they go and when they leave there, in seconds after midnight, and the motorways, with the way that their cars go, as a compass direction. */
+    timetable(starts: number[][], trains: import("./rails.ts").ScheduledTrain[], ids?: Map<string, string>) {
+      buses?.schedule(starts, ids);
+      city.rails()?.schedule(trains);
+      wake();
+    },
     rides(at: [lat: number, lon: number], reach = 400) { const [x, z] = spotOf(at); return { trains: city.rails()?.leaving(x, z, reach) ?? [], buses: buses?.leaving(x, z, reach) ?? [], cars: city.motorways(x, z, reach) }; },
     /**
      * Gets a seat in a train, a bus or a car that drives by itself, from the list of `rides`. The train or bus waits at the stop closest to the spot `at`, and leaves a moment later. Without a spot, someone gets into a bus that is out right now.
@@ -2553,7 +2607,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       aboard?.getOff(false);
       if (gone() || person || vehicle || loadingVehicle || enteringStreet) return null;
       left?.boarded.leave(); left = null;
-      const kind = "train" in what ? "train" : "bus" in what ? "bus" : "car", [x, z] = at ? spotOf(at) : [goal.x, goal.z], boarded = "train" in what ? city.rails()?.board(what.train, x, z) : "bus" in what ? buses?.board(what.bus, at && { x, z }) : city.boardCar(what.car, x, z);
+      const track = "track" in what && what.track;
+      const kind = "train" in what ? "train" : "bus" in what ? "bus" : "car", [x, z] = at ? spotOf(at) : [goal.x, goal.z], boarded = "train" in what ? city.rails()?.board(what.train, x, z) : "bus" in what ? buses?.board(what.bus, at && { x, z }, what.departure) : city.boardCar(what.car, x, z);
       if (!boarded) return null;
       left = { boarded, rest: WAITS };
       wake();
@@ -2564,13 +2619,15 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
           lookOut(false);
           aboard = null;
           if (ride === trip) ride = null;
-          left = { boarded, rest: STAYS, off: true };
+          if (track) boarded.leave();
+          else left = { boarded, rest: STAYS, off: true };
           ended?.(over);
         },
       };
-      const seen = () => { const s = boarded.seat(); return s && behind(s.x, s.z, s.heading, BEHIND[kind], BEHIND[kind].distance * 0.15 + s.y - level(s.x, s.z)); };
+      const chase = track ? { distance: kind === "train" ? 105 : 44, rise: 0.53, beside: 0.63 } : BEHIND[kind];
+      const seen = () => { const s = boarded.seat(); return s && behind(s.x, s.z, s.heading, chase, chase.distance * 0.15 + s.y - level(s.x, s.z)); };
       let last = seen();
-      if (!last) return null;
+      if (!last) { boarded.leave(); left = null; return null; }
       /** Looks out of the front, or back at it from behind. */
       const lookOut = (on: boolean) => {
         if (on === Boolean(trip.front)) return;
@@ -2582,6 +2639,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         wake();
       };
       return {
+        preview: Boolean(track && (boarded.preview ?? true)),
         /** The view from behind it. Once it has left the map, that is the last one. */
         pose: () => (last = seen() ?? last),
         ride(front = false) {

@@ -673,6 +673,8 @@ On Oelde's own page, whoever roams can put a small car on the ground and drive i
 - **On the map they fly at a fifth of their height.** An airliner at 11 km would be far over the picture. Over people who walk or fly themselves, it is where it really is.
 - **They are drawn larger than they are,** and so is what a tap may miss. An airliner 15 km away would be two pixels long. A line down to the ground shows which spot it is over.
 - **Someone who holds the phone up can find them.** `planeStatus()` says where each is drawn and `outlook()` where the eye is, so a page can tell which one the phone points at. `mark` lets that one stand out, and nobody hears a tap meanwhile.
+- **Someone can look out of one.** `outlook({ id, yaw, pitch })` puts the eye where the aircraft really is and looks at the middle of the city. Turn such a view around the upright axis of the world and not of the camera, or the horizon leans as soon as people look to the side.
+- **One that lands sinks on until the next message.** So none is drawn, and nobody looks out of one, lower than 10 m over the ground.
 - **They lie far outside the map,** so their shader pulls them in front of the end of what the camera sees.
 - **Check who gives the data and to whom.** Many networks allow it only for research or for private use. Leave out names and destinations of private aircraft, of the police and of rescue helicopters, and what asked not to be shown.
 

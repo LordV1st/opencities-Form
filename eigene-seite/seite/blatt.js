@@ -12,10 +12,14 @@ import { EASING, heightFor, REACH, restOf, ROLLS, SLOPS, speedOf, stepAt, timeFo
 
 /** The same widths as in karte.css. */
 export const wide = matchMedia("(min-width:900px),(orientation:landscape) and (max-height:520px) and (min-width:560px)");
+/** The same limits as in karte.css: in a window this large, the menu can fold. */
+const large = matchMedia("(min-width:900px) and (min-height:521px)");
+/** Whether the sheet has a place of its own beside the map. It loses that while the menu is folded, and what opens then lies over the map. The photo mode needs all of the menu, and brings it back for that long. */
+export const beside = () => wide.matches && !(large.matches && document.body.matches("[data-menu]:not(.shoots)"));
 /** Whether what there is to read covers the menu, as in a window that someone zoomed in to 400 %. karte.css has the same limits. */
 const tight = matchMedia("(max-width:559px) and (max-height:420px)");
 /** The open page is the last one, and the way back leads through the others. On a phone they may wait out of sight. */
-let stack = [], out = false, home = null, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where people came from who opened the sheet with the keyboard, and where they go if that is gone. */ came = null, rest = () => [], /** Where the buttons of its top row were until a moment ago. */ was = null;
+let stack = [], out = false, home = null, /** Whether it was beside the map until now. */ stood = false, /** The page that is on the screen. */ drawn = null, tell = () => {}, /** Where people came from who opened the sheet with the keyboard, and where they go if that is gone. */ came = null, rest = () => [], /** Where the buttons of its top row were until a moment ago. */ was = null;
 
 /** On a phone the sheet grows upward when its live data arrives, and its top row goes along. Whoever was just about to tap the × or the way back, within this many milliseconds, still means that. */
 const LATE = 700;
@@ -88,7 +92,9 @@ const goBack = () => {
   if ($("sheet").hidden && (at === document.body || $("sheet").contains(at))) focusOn([came, ...rest()]);
 };
 const draw = (focus) => {
-  const page = stack.at(-1), seen = Boolean(page) && (out || wide.matches), at = document.activeElement, inside = $("sheet").contains(at);
+  // Beside the map something always shows.
+  if (beside() && !stack.length) stack = [home];
+  const page = stack.at(-1), seen = Boolean(page) && (out || beside()), at = document.activeElement, inside = $("sheet").contains(at);
   // A finger has put the sheet away. It counts as closed, and only its picture still glides out. Then this comes again.
   if (!seen && glides?.to === 0) return tell(null);
   // Another page has a height of its own. New data on the same one leaves the finger and the glide alone.
@@ -106,7 +112,7 @@ const draw = (focus) => {
     $("back").querySelector("span").textContent = before?.title ?? "";
     $("back").setAttribute("aria-label", `Zurück: ${before?.title ?? ""}`);
     // Beside the map the first list always stays, so there is nothing to close.
-    $("close").hidden = wide.matches && stack.length === 1;
+    $("close").hidden = beside() && stack.length === 1;
     // What stays the same is left alone, so that nobody hears it twice or loses their place in it, and what they unfolded stays open.
     const same = drawn === page, like = drawn?.id === page.id, open = same && $("page").querySelector("details")?.open, row = like ? ["back", "close"].map((id) => [$(id), $(id).getBoundingClientRect()]).filter(([, r]) => r.width) : [];
     // Whoever was in the sheet, or nowhere, goes on from the title of another page. On a phone, a card in place of a card leaves them on its buttons, such as the one to the next.
@@ -127,19 +133,28 @@ const draw = (focus) => {
 };
 /** Puts other pages in place of the ones that are open. What belongs to a card that goes away is let go on the map. */
 const swap = (pages) => { const old = stack; stack = pages; return () => { for (const page of old) if (!pages.includes(page)) page.gone?.(); }; };
+/** The sheet got its place beside the map or lost it. What people opened goes along, but not the first list, which only fills that place. */
+const stand = () => {
+  const now = beside();
+  if (stood && !now) { if (stack.length === 1 && stack[0] === home) stack = []; out = stack.length > 0; }
+  stood = now;
+  draw();
+};
+/** Takes the sheet off the map. A card goes, and the other pages wait out of sight. */
+const rests = () => { const free = swap(stack.filter((page) => !page.card)); out = stood = false; draw(); free(); };
 /** Remembers how far people have read the page on the screen. After `base` the last one may not be on it yet, and keeps its own place. */
-const keep = () => { const page = stack.at(-1); if (page && page === drawn) page.scroll = $("page").scrollTop; };
+const keep = () => { const page = stack.at(-1); if (page && page === drawn && !$("sheet").hidden) page.scroll = $("page").scrollTop; };
 
 export const sheet = {
   /** Sets the page that a computer shows when nothing else is open, who hears when the pages change, and where the keyboard may go when the sheet is put away and the button that opened it is gone. */
-  start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; if (wide.matches) stack = [home]; draw(); },
-  get page() { return out || wide.matches ? stack.at(-1) ?? null : null; },
+  start(page, onChange, onRest) { home = page; tell = onChange; rest = onRest; stand(); },
+  get page() { return out || beside() ? stack.at(-1) ?? null : null; },
   /** How much of a phone the sheet takes once it has come to rest. */
   get high() { return glides?.to ?? finger?.from ?? $("sheet").offsetHeight; },
   /** The open pages that people can close one after the other, the one on the screen last. Beside the map the first list always stays, and on a phone it is gone once something covers it. */
-  get steps() { return out || wide.matches ? stack.filter((page, i) => (wide.matches ? i > 0 : !page.full || i === stack.length - 1)) : []; },
+  get steps() { return out || beside() ? stack.filter((page, i) => (beside() ? i > 0 : !page.full || i === stack.length - 1)) : []; },
   /** Closes the last of them, as the way back of the browser does. */
-  leave() { if (sheet.steps.length > 1 || wide.matches) sheet.back(); else sheet.close(); },
+  leave() { if (sheet.steps.length > 1 || beside()) sheet.back(); else sheet.close(); },
   /** Opens a page of the menu, or one below it with its way back. */
   open(...pages) { keep(); const free = swap(pages); out = true; draw(true); free(); },
   /** Opens a page on top of the others. A card takes the place of the card before. */
@@ -153,7 +168,9 @@ export const sheet = {
   /** Puts the open pages back to one of the menu, for something that belongs there and not to what was open before. */
   base(page) { if (stack[0] === page) return; const free = swap([page]); free(); },
   back() { if (stack.length < 2) return; const free = swap(stack.slice(0, -1)); draw(true); free(); },
-  close() { const free = swap(wide.matches ? [home] : []); out = false; draw(); free(); },
+  close() { const free = swap([]); out = false; draw(); free(); },
+  /** Puts it away only where it lies over the map, so that nothing hides what comes there. Its pages come back with a menu that is folded. */
+  clear() { if (beside()) return; if (wide.matches) { keep(); rests(); } else sheet.close(); },
   /** Something on the map is no longer chosen, so its card goes. On a phone the map is free again, and the page below waits. */
   drop() {
     if (!stack.some((p) => p.card)) return;
@@ -161,15 +178,19 @@ export const sheet = {
     // Below another page, such as the weather, the card only leaves the way back.
     if (stack.at(-1).card) out = false;
     stack = stack.filter((p) => !p.card);
-    if (wide.matches && !stack.length) stack = [home];
     draw();
   },
   /** Takes a page out, wherever it is. */
-  remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (wide.matches && !stack.length) stack = [home]; if (!stack.length) out = false; draw(); },
+  remove(id) { if (!stack.some((p) => p.id === id)) return; stack = stack.filter((p) => p.id !== id); if (!stack.length) out = false; draw(); },
+  /** The menu folds or opens again, once the page has `changed` for that. Folded, the map is free, and the menu brings its pages back. */
+  fold(change) {
+    keep(); change();
+    if (beside()) stand(); else rests();
+  },
   /** On a phone: leaves only the first lines of the open page, so that the map has room for what it is about. People pull it up again. */
   lower() { const { page } = sheet; if (!page || wide.matches) return; settle(page, { low: true, tall: false }); if ($("page").contains(document.activeElement)) $("title").focus({ preventScroll: true }); },
   /** Fills the page anew if it is open, and a page that shows the same things. `top` brings its first line back, for a page that says something else now. */
-  fresh(id, { top = false } = {}) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); if (top) page.scroll = 0; draw(); } },
+  fresh(id, { top = false } = {}) { const page = stack.at(-1); if (page && (page.id === id || page.shows?.includes(id))) { keep(); if (top) page.scroll = 0; if (sheet.page) draw(); } },
 };
 
 $("back").onclick = () => sheet.back();
@@ -186,7 +207,7 @@ $("sheet").addEventListener("click", (e) => {
 }, true);
 $("sheet").addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (stack.length > 1) sheet.back(); else sheet.close(); });
 tight.addEventListener("change", () => draw());
-wide.addEventListener("change", () => { if (wide.matches) { if (!stack.length) stack = [home]; } else if (stack.length === 1 && stack[0] === home) { stack = []; out = false; } else out = stack.length > 0; draw(); });
+for (const limit of [wide, large]) limit.addEventListener("change", stand);
 // The sheet follows a finger from any spot on it, and from just above it. Only a page that people read scrolls instead, until they are back at its start. Then the sheet glides to the next stop: all of it, its first lines, or away.
 /** The heights at which a page can rest that is `now` so high, and 0 for away. */
 const stopsOf = (page, now) => {

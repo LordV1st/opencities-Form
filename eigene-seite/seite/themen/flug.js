@@ -100,11 +100,12 @@ export const flug = {
       note: credit(),
     };
   },
-  card(id, city) {
+  card(id, city, { board }) {
     open = planes(city).find((p) => p.id === id) ?? open;
     const p = open;
     return {
       name: titleOf(p), rows: factsOf(p, p.at),
+      more: [{ name: "Einsteigen", icon: "i-plane", press: () => board(titleOf(p)) }],
       foot: [p.call ? `${p.call} ist das Rufzeichen im Funk. Die Flugnummer auf dem Ticket ist oft eine andere. ${p.to ? "Start und Ziel stammen aus einem offenen Verzeichnis und können veraltet sein. " : ""}` : "Wer hier fliegt und wohin, zeigt die Karte bei kleinen und privaten Flugzeugen nicht. ", ...credit()],
     };
   },

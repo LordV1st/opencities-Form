@@ -16,14 +16,16 @@ const ASKING = 20_000;
 
 /** Asks a provider. Every question is the same for all visitors, and none of their headers go along. `key` is a header and the name of what the operator stored for it at Cloudflare, and without that, or when the provider refuses it, the question goes out without a key. No source ever holds one. `patience` says how long to wait, in milliseconds. */
 const asker = (ask, env) => async (url, { as = "json", key: [header, name] = [], patience = 8000 } = {}) => {
-  const secret = env[name], put = (known) => ask(url, { headers: { "User-Agent": AGENT, ...(known && { [header]: known }) }, signal: AbortSignal.timeout(patience) });
+  // What was published together with the page lies at Cloudflare itself.
+  const from = url.startsWith("/") ? (path, more) => env.ASSETS.fetch(new Request(new URL(path, "https://page"), more)) : ask;
+  const secret = env[name], put = (known) => from(url, { headers: { "User-Agent": AGENT, ...(known && { [header]: known }) }, signal: AbortSignal.timeout(patience) });
   let answer = await put(secret);
   // A key can run out or be refused. That must not leave the page with less than it gets without one. Cloudflare's log says why.
   if (secret && [401, 403].includes(answer.status)) {
     console.warn(`${name}: ${answer.status} ${(await answer.text()).replaceAll(secret, "…").slice(0, 200)}`);
     answer = await put();
   }
-  if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url).host}`); }
+  if (!answer.ok) { await answer.body?.cancel(); throw new Error(`${answer.status} from ${new URL(url, "https://page").host}`); }
   return answer[as]();
 };
 
@@ -36,6 +38,7 @@ const asker = (ask, env) => async (url, { as = "json", key: [header, name] = [],
  */
 export async function answer(request, { sources = SOURCES, keep, env = {}, ask = fetch, now = Date.now(), later = () => {} }) {
   const url = new URL(request.url), name = url.pathname.replace(/^\/live\//, ""), source = Object.hasOwn(sources, name) ? sources[name] : null;
+  if (source?.local && !env.VRR_TEST) return reply({ error: "VRR test access is local only" }, 503);
   if (!source) return reply({ error: "Unknown" }, 404);
   if (request.method !== "GET") return reply({ error: "Only GET" }, 405);
   // Other sites can ask the providers themselves. Browsers that don't say where a question comes from still get their answer.
@@ -49,7 +52,10 @@ export async function answer(request, { sources = SOURCES, keep, env = {}, ask =
   if (last) await store({ ...last, next: now + ASKING });
   const notes = last?.notes ?? {};
   let made;
-  try { made = { at: now, next: now + source.every * 1000, failed: false, data: await source.load(asker(ask, env), now, notes), notes }; }
+  try {
+    const data = await source.load(asker(ask, env), now, notes);
+    made = { at: data?.oldest ?? now, next: now + source.every * 1000, failed: false, data, notes };
+  }
   catch (error) { console.warn(`${name}: ${error.message}`); made = { at: last?.at ?? 0, next: now + Math.min(PAUSE, source.every * 1000), failed: true, data: last?.data ?? null, notes }; }
   later(store(made));
   return give(made);
