@@ -6,6 +6,16 @@ const SOURCE = new URLSearchParams(globalThis.location?.search).has("vrr") ? "vr
 export const transitNote = "Fahrplan mit verfügbaren Prognosen, Position geschätzt";
 const zone = "Europe/Berlin";
 const stamp = new Intl.DateTimeFormat("de-DE", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
+/** How many minutes lie between the two times as people read them, without their seconds. So planned time and delay always add up to the time beside them. */
+export const lateBy = (at, plan) => Math.floor(at / 60000) - Math.floor(plan / 60000);
+export const lateWords = (late) => late > 0 ? `+${late} Min.` : late ? `${-late} Min. früher` : "pünktlich";
+// Every ride has `calls`: what it does here, when by the timetable (`plan`) and when it is expected (`at`), for people to read.
+// `planAbout` and `about` mark a time that is only an estimate. Without `at` nobody has said whether it is late.
+export const said = (time, about) => (about ? "ca. " : "") + stamp.format(time);
+/** A call where there is room for only one time. */
+export const callWords = ({ what, plan, planAbout, at, about }) => what + " " + (at ? said(at, about) : said(plan, planAbout));
+/** What stands behind that time. */
+export const beside = ({ plan, at }) => !at ? "Fahrplan" : lateWords(lateBy(at, plan)) + (lateBy(at, plan) ? " · Plan " + stamp.format(plan) : "");
 const white = ["#f1f1ec", "#c81026", "#57565a", "#b2b4b2"];
 // Reserve instances on both through tracks. They are only used by the rolling timetable.
 export function prepareRail(file) {
@@ -59,7 +69,7 @@ export function busStarts(file, events) {
     used.add(e.id);
     const start = Math.round(e.at / 1000) - best.offset;
     starts[best.i].push(start);
-    mapped.push({ ...e, vehicle: { bus: best.i + ":" + start, departure: best.offset } });
+    mapped.push({ ...e, vehicle: { bus: best.i + ":" + start, departure: best.offset }, calls: [{ what: e.arrival ? "Ankunft" : "Abfahrt", plan: e.plan, at: e.predicted ? e.at : undefined }] });
   }
   return { starts: starts.map(a => a.sort((a,b) => a-b)), mapped };
 }
@@ -92,8 +102,11 @@ export function railTrips(file, { events, passing }, now) {
     trips.push(train);
     if (route < 4) {
       busy[Number(east)].push({ ...e, at: leaves });
-      board.push({ ...e, vehicle: { train }, name, at, plan: planned, leaves, predicted: Boolean(arrival?.predicted || e.predicted),
-        estimated: !arrival || !arrival.predicted && e.predicted || at !== expected });
+      // `at` and `leaves` are for the train on the map, which always stands for some seconds. The calls have the times without that.
+      const known = arrival?.predicted || e.predicted;
+      board.push({ ...e, vehicle: { train }, name, at, leaves, calls: [
+        { what: "Ankunft", plan: planned, planAbout: !arrival, at: known ? expected : undefined, about: !arrival?.predicted },
+        { what: "Abfahrt", plan: e.plan, at: known ? Math.max(e.at, expected) : undefined, about: !e.predicted }] });
     }
   }
   const pass = (east, at, model, name, speed, id) => {
@@ -107,7 +120,8 @@ export function railTrips(file, { events, passing }, now) {
     // A train of a line that usually stops here looks like itself, and the night trains and those of other companies like an IC.
     const model = e.line.startsWith("ICE") ? "ICE" : /^R[EB]/.test(e.line) ? file.trips.find(t => t[0] === (e.east ? 0 : 2))[1] : "IC";
     const vehicle = pass(e.east, e.at, model, e.line, e.line.startsWith("ICE") ? 55 : 50, e.line + "/" + e.plan);
-    board.push({ ...e, vehicle, name: e.line + " · Richtung " + (e.east ? "Bielefeld" : "Hamm"), through: true });
+    board.push({ ...e, vehicle, name: e.line + " · Richtung " + (e.east ? "Bielefeld" : "Hamm"), through: true,
+      calls: [{ what: "Durchfahrt", plan: e.plan, planAbout: true, at: e.predicted ? e.at : undefined, about: true }] });
   }
   // Illustrative freight only in a gap bounded by two passenger services with forecasts.
   busy.forEach((list, direction) => {
@@ -117,7 +131,7 @@ export function railTrips(file, { events, passing }, now) {
       if (!a.predicted || !b.predicted || gap < 18 || gap > 40) continue;
       const at = (a.at + b.at) / 2;
       const vehicle = pass(Boolean(direction), at, "freight", "Güterzug · simuliert", 25, "freight/" + direction + "/" + a.plan + "/" + b.plan);
-      board.push({ at, vehicle, name: "Güterzug Richtung " + (direction ? "Bielefeld" : "Hamm"), simulated: true });
+      board.push({ at, vehicle, name: "Güterzug Richtung " + (direction ? "Bielefeld" : "Hamm"), simulated: true, calls: [{ what: "Durchfahrt", at, about: true }] });
     }
   });
   return { trips, board };
@@ -153,10 +167,7 @@ export function updateTransit(city) {
 export function departures(now = Date.now(), buses = stationBuses) {
   const upcoming = buses.filter(e => e.at > now).sort((a,b) => a.at - b.at).slice(0,12);
   return upcoming.length ? [{ head: "Busse ab Bahnhof Oelde" }, ...upcoming.map(e => {
-    const late = Math.round((e.at - e.plan) / 60000);
-    const status = !e.predicted ? "Fahrplan" : late ? (late > 0 ? "+" : "") + late + " Min. · Plan " + stamp.format(e.plan) : "Prognose pünktlich";
-    return { name: e.name, color: "#6a3d9a",
-      line: stamp.format(e.at) + " · " + status };
+    return { name: e.name, color: "#6a3d9a", line: stamp.format(e.at) + " · " + beside(e.calls[0]) };
   })] : [];
 }
 export function startTransit(city, redraw) {
