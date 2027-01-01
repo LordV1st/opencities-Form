@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { NEEDS } from "../engine/passers.ts";
 import { wholeOf } from "./apart.mjs";
 import { readExtract } from "./extract.mjs";
-import { HEADS, LINES, NOTHING } from "./extras.mjs";
+import { HEADS, NOTHING, WALLS } from "./extras.mjs";
 import { away, boxOf, cheapestFirst, dice, homesIn, insideOf, METERS, metersFrom, simplify, squareMeters } from "./geo.mjs";
 import { deltas, together } from "./paving.mjs";
 
@@ -88,8 +88,8 @@ export function addStrolls(folder, say, { extract }) {
   const things = Object.keys(NOTHING).flatMap((k) => stands[k] ?? []).map(([x, y]) => [x / 10, y / 10]);
   for (let i = 0; i < trees.length; i += 3) if (trees[i + 2]) things.push([trees[i] / 2, trees[i + 1] / 2]);
   // Fences and hedges are spots close together. A hedge says how wide it is.
-  for (const k of LINES) for (const row of stands[k] ?? []) {
-    const line = row.slice(HEADS[k]).map((v) => v / 10), thick = k === "hedges" ? row[2] / 20 : THICK / 2;
+  for (const k of WALLS) for (const row of stands[k] ?? []) {
+    const line = row.slice(HEADS[k]).map((v) => v / 10), thick = k === "hedges" || k === "shrubs" ? row[2] / 20 : THICK / 2;
     for (let i = 2; i < line.length; i += 2) { const [ax, ay, bx, by] = line.slice(i - 2, i + 2), n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.2)); for (let j = 0; j <= n; j++) things.push([ax + ((bx - ax) * j) / n, ay + ((by - ay) * j) / n, thick]); }
   }
   const shops = (read("street.json")?.shops ?? []).map((s) => to(s.at));

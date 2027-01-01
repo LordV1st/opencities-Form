@@ -81,19 +81,19 @@ export function hedgesOf({ hedges, bushes, ground, group, uniforms, defines, sma
   return {
     /** `x` and `z` are where people look, or where they stand. Pictures and patches are made one at a time, so nothing stutters. */
     step(x: number, z: number, eye: THREE.Vector3, sunUp: boolean) {
-      let made = false;
+      let made = false, close = false;
       for (const p of patches.values()) {
         const d = Math.hypot(p.x - x, p.z - z) - p.r;
         if (p.made) { if (d > far * 1.3) drop(p); else for (const s of p.made.shadows) s.visible = sunUp; }
         else if (d < far && !made) {
           made = true;
-          if (dresses.has(p.kind)) { make(p); continue; }
+          if (dresses.has(p.kind)) { make(p); close = Math.hypot(p.x - eye.x, p.z - eye.z) - p.r < best.reach + AGAIN; continue; }
           drawing ??= { kind: p.kind, steps: dressOf(kinds[p.kind]) };
           const { done, value } = drawing.steps.next();
           if (done) { dresses.set(drawing.kind, value); drawing = null; }
         }
       }
-      if (made || Math.hypot(eye.x - ex, eye.y - ey, eye.z - ez) > AGAIN) choose(eye);
+      if (close || Math.hypot(eye.x - ex, eye.y - ey, eye.z - ez) > AGAIN) choose(eye);
       if (made) wake();
     },
     /** Makes everything again after the graphics chip lost it, because the canvases of the pictures are empty by then. */
