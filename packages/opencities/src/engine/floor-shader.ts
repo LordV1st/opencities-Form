@@ -37,6 +37,8 @@ export const floorShader = /* glsl */ `
   }
   /** How much of the ground at this spot is drawn here, and how much of it is a street or a sidewalk, where lamps shine after dark. */
   vec2 floorHere = vec2(0.0);
+  /** How much of it gets wet so that it shows: all but lawns. */
+  float floorWet = 0.0;
   vec3 underfoot(vec2 at, vec3 c, float d, inout vec3 n) {
     vec2 inside = min(at - uFloorBox.xy, uFloorBox.zw - at);
     float near = uFloorOn * smoothstep(0.0, 7.0, min(inside.x, inside.y)) * (1.0 - smoothstep(${(FLOOR_FAR * 0.55).toFixed(1)}, ${FLOOR_FAR.toFixed(1)}, d));
@@ -99,7 +101,7 @@ export const floorShader = /* glsl */ `
     float chalk = smoothstep(0.72, 0.9, m.b), curb = smoothstep(0.38, 0.55, m.b) * (1.0 - chalk), along = fract(dot(at, way));
     own = mix(own, vec3(0.66, 0.655, 0.635) * (0.4 + 0.6 * light) * (1.0 - 0.35 * (1.0 - smoothstep(0.008, 0.02 + soft * 0.1, along))), curb);
     own = mix(own, vec3(0.90, 0.895, 0.875) * (0.55 + 0.45 * light), chalk * (chalk > 0.004 ? 0.80 + 0.2 * smoothstep(0.25, 0.6, cloud(at * 9.0)) : 1.0));
-    floorHere = vec2(near, max(asphalt, 0.8 * stones));
+    floorHere = vec2(near, max(asphalt, 0.8 * stones)); floorWet = near * (1.0 - grass) * (bare > 0.5 ? 0.85 : 1.0);
     n = normalize(n + near * (1.0 - 0.6 * chalk) * vec3(slope.x, 0.0, slope.y));
     return mix(c, own, near);
   }

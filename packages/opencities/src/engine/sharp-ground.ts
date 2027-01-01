@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { floorsOf } from "./floors.ts";
+import { puddles } from "./puddles.ts";
 import { clearedOf, type ParkedCarsFile } from "./parked-cars.ts";
 import { type Parking, type ParkingFile, parkingOf } from "./parking.ts";
 import { pavingOf, type Paving, type PavingFile } from "./paving.ts";
@@ -52,7 +53,7 @@ export function sharpGround(base: string, { made, levels: plan }: SharpGround, s
   // Up close, the same streets are drawn once more from scans of real ground.
   const floors = floorsOf(small);
   const on = { value: 0 }, uniforms = {
-    ...floors.uniforms,
+    ...floors.uniforms, ...puddles.uniforms,
     uSharpOn: on, uSharpWide: { value: levels.map((l) => l.wide * SHARP_TILE * l.size) }, uSharpBox: { value: levels.map((l) => l.box) },
     ...Object.fromEntries(levels.map((l, k) => [`uSharp${k}`, { value: l.texture }])),
   };

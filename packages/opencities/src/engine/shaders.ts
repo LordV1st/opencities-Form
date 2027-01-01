@@ -1,5 +1,6 @@
 import { PHOTO_ATLAS_GRID, PHOTO_PAD, PHOTO_SIZE } from "./scenery-format.mjs";
 import { clouds, floorShader } from "./floor-shader.ts";
+import { puddleShader } from "./puddles.ts";
 import { stoneOf, stones } from "./laid-shader.ts";
 import { lamplight } from "./lamplight.ts";
 import { sharpShader } from "./sharp-shader.ts";
@@ -624,6 +625,7 @@ export const terrainFragment = /* glsl */ `
   ${photo}
   ${sunlight}
   ${floorShader}
+  ${puddleShader}
   ${opened}
   #ifdef TUNNELS
   uniform vec4 uEntry[TUNNELS], uExit[TUNNELS];
@@ -784,6 +786,9 @@ export const terrainFragment = /* glsl */ `
     float facing = dot(lit, uSun) / uSun.y;
     c *= mix(1.0, clamp(facing, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6));
     c = onGround(c, vPos, unblocked(vPos, n), uStorm, lamplight(vPos) * dry);
+    #ifdef SHARP_GROUND
+    c = rained(c, vPos, n, floorWet * dry, vDist);
+    #endif
     c = mix(mirrored(c, vPos, vDist), c, dry);
     #if !defined(COUNTRY) && !defined(LAMPS)
     // Nobody knows where the lamps stand, so every street glows.
