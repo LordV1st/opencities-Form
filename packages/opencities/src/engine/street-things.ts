@@ -32,10 +32,12 @@ type Copy = { shape: ShapeName; x: number; z: number; up: number; turn: number; 
 /** Something that people bump into: a round post, or a low wall from its spot to another one. */
 export type Obstacle = { x: number; z: number; r: number; tall: number; to?: { x: number; z: number } };
 /** One straight stretch of a fence, between two corners of its line. Its panels are only worked out while someone is near, because a place can have a hundred kilometers of them. */
-type Stretch = { shape: ShapeName; post: ShapeName | null; ax: number; az: number; dx: number; dz: number; long: number; panels: number; tall: number; /** Whether it begins with a post of its own, which the stretch before it hasn't set. */ first: boolean; /** How high the ground is at both ends and in the middle of each panel, as far as anyone has been near. */ lows?: Float32Array };
+type Stretch = { shape: ShapeName; post: ShapeName | null; ax: number; az: number; dx: number; dz: number; long: number; panels: number; tall: number; /** Whether it begins with a post of its own, which the stretch before it hasn't set. */ first: boolean; /** How high the ground is at both ends and in the middle of each panel, and then how much it climbs on both sides of each, as far as anyone has been near. */ lows?: Float32Array };
 
 /** How far away things are drawn, how far someone moves before they are chosen again, and how far away the map must be to leave them all out. */
 const LIT = 520, REST = 260, AGAIN = 36, HIGH = 900;
+/** So many meters beside a wall its shadow asks how the ground goes on. */
+const ASIDE = 2.5;
 /** How many panels or posts of one kind stand at once, and how long one piece of a wall is that stops people. */
 const MOST = 2400, BLOCK = 8;
 /** Meters along one side of the squares that say which steps are where. */
@@ -148,9 +150,9 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
   const { canvas, across, down } = sheetOf([...cells.keys()], small ? 160 : 288), faces = keep(new THREE.CanvasTexture(canvas));
   faces.anisotropy = 8; faces.premultiplyAlpha = true;
   const uPixel = { value: 0.001 }, sun = uniforms.uSun, meshes = (Object.keys(SHAPES) as ShapeName[]).filter((s) => copies.some((c) => c.shape === s) || stretches.some((c) => c.shape === s || c.post === s)).map((shape) => {
-    const mine = copies.filter((c) => c.shape === shape), far = mine[0]?.far ?? REST, see = FENCES[shape]?.see, most = mine.length + Math.min(MOST, stretches.reduce((n, s) => n + (s.shape === shape ? s.panels : s.post === shape ? s.panels + Number(s.first) : 0), 0)), defines = { ...(shape === "face" && { SIGN: 1 }), ...(see && { WIRES: 1 }), ...(see === "strands" && { STRANDS: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
-    const g = keep(SHAPES[shape]()), own = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), foot = new THREE.InstancedBufferAttribute(new Float32Array(most), 1);
-    g.setAttribute("aOwn", own); if (shape === "face") g.setAttribute("aFoot", foot);
+    const mine = copies.filter((c) => c.shape === shape), far = mine[0]?.far ?? REST, see = FENCES[shape]?.see, most = mine.length + Math.min(MOST, stretches.reduce((n, s) => n + (s.shape === shape ? s.panels : s.post === shape ? s.panels + Number(s.first) : 0), 0)), defines = { ...(shape === "face" && { SIGN: 1 }), ...(stretches.some((c) => c.shape === shape) && { PANEL: 1 }), ...(see && { WIRES: 1 }), ...(see === "strands" && { STRANDS: 1 }), ...(POSTS.includes(shape) && { POST: 1 }) }, paint = { ...uniforms, uFaces: { value: faces }, uGrid: { value: new THREE.Vector2(across, down) }, uPixel, uEnd: { value: far } };
+    const g = keep(SHAPES[shape]()), own = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4), foot = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4);
+    g.setAttribute("aOwn", own); g.setAttribute("aFoot", foot);
     const thing = keep(new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: thingVertex, fragmentShader: thingFragment, uniforms: paint, side: THREE.DoubleSide })), most));
     // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker. A step lies so flat that its shadow would only darken its own top.
     const shadow = shape === "step" ? null : keep(new THREE.InstancedMesh(g, keep(new THREE.ShaderMaterial({ defines, vertexShader: thingShadowVertex, fragmentShader: thingShadowFragment, uniforms: paint, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp })), most));
@@ -160,12 +162,12 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
     return { shape, mine, most, far, own, foot, thing, shadow, count: 0 };
   }), meshOf = new Map(meshes.map((m) => [m.shape, m]));
 
-  /** Adds one copy to what is drawn. `low` is the ground under it and `y` its own height, and `climb` is how much higher its right end is than its left one. */
-  const put = (m: (typeof meshes)[number], x: number, y: number, z: number, low: number, turn: number, own: readonly number[], [wide, tall, deep = 1]: readonly [wide: number, tall: number, deep?: number] = [1, 1], climb = 0) => {
+  /** Adds one copy to what is drawn. `low` is the ground under it and `y` its own height, and `climb` is how much higher its right end is than its left one. `aside` is how much the ground climbs in each meter on both sides of a panel. */
+  const put = (m: (typeof meshes)[number], x: number, y: number, z: number, low: number, turn: number, own: readonly number[], [wide, tall, deep = 1]: readonly [wide: number, tall: number, deep?: number] = [1, 1], climb = 0, aside: readonly [number, number] = [0, 0]) => {
     if (m.count === m.most) return;
     const s = Math.sin(turn), c = Math.cos(turn), n = m.count++;
     m.thing.instanceMatrix.array.set([c * wide, climb, -s * wide, 0, 0, tall, 0, 0, s * deep, 0, c * deep, 0, x, y, z, 1], n * 16);
-    m.own.array.set(own, n * 4); m.foot.array[n] = low;
+    m.own.array.set(own, n * 4); m.foot.array.set([low, climb / wide, ...aside], n * 4);
   };
   /** Draws the panels and posts of a stretch that stand within `far` meters of a spot. A panel follows its ground, so that a fence on a slope has no gaps under it. */
   const putStretch = (f: Stretch, x: number, z: number, far: number) => {
@@ -173,11 +175,13 @@ export function streetThingsOf({ file, ground, scene, uniforms, defines: known, 
     if (aside > far) return;
     const wide = long / panels, half = Math.sqrt(far * far - aside * aside), from = Math.max(0, Math.floor((along - half) / wide)), to = Math.min(panels, Math.ceil((along + half) / wide));
     if (from >= to) return;
-    const turn = -Math.atan2(dz, dx), lows = (f.lows ??= new Float32Array(panels * 2 + 1).fill(NaN)), panel = meshOf.get(f.shape)!, post = f.post && meshOf.get(f.post)!, size = [wide, tall] as const, mine = [1, wide, tall, 0], posts = [tall, 0, 0, 0], short = [1, Math.min(1, tall)] as const;
+    const turn = -Math.atan2(dz, dx), lows = (f.lows ??= new Float32Array(panels * 4 + 1).fill(NaN)), panel = meshOf.get(f.shape)!, post = f.post && meshOf.get(f.post)!, size = [wide, tall] as const, mine = [1, wide, tall, 0], posts = [tall, 0, 0, 0], short = [1, Math.min(1, tall)] as const;
     const on = (k: number) => [ax + (dx * k) / panels / 2, az + (dz * k) / panels / 2] as const, lowAt = (k: number) => { if (Number.isNaN(lows[k])) lows[k] = ground(...on(k)); return lows[k]; };
     const upright = (k: number) => { if (!post) return; const [px, pz] = on(k), low = lowAt(k); put(post, px, low, pz, low, turn, posts, short); };
+    // How the ground goes on beside a panel, where its shadow falls. A bank doesn't go on forever, so a steep one counts less.
+    const ox = (-dz / long) * ASIDE, oz = (dx / long) * ASIDE, climbAt = (k: number, side: number) => { const i = panels * 2 + 1 + k + (side + 1) / 2; if (Number.isNaN(lows[i])) { const [px, pz] = on(k + 1); lows[i] = Math.max(-0.7, Math.min(0.7, ((ground(px + ox * side, pz + oz * side) - lowAt(k + 1)) * side) / ASIDE)); } return lows[i]; };
     if (f.first && !from) upright(0);
-    for (let k = from * 2; k < to * 2; k += 2) { const [px, pz] = on(k + 1), a = lowAt(k), b = lowAt(k + 2); put(panel, px, (a + b) / 2, pz, lowAt(k + 1), turn, mine, size, b - a); upright(k + 2); }
+    for (let k = from * 2; k < to * 2; k += 2) { const [px, pz] = on(k + 1), a = lowAt(k), b = lowAt(k + 2); put(panel, px, (a + b) / 2, pz, lowAt(k + 1), turn, mine, size, b - a, [climbAt(k, 1), climbAt(k, -1)]); upright(k + 2); }
   };
   let cx = Infinity, cz = Infinity;
   /** Chooses what stands around a spot. The rest is too far away to see. */

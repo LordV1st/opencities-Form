@@ -80,18 +80,17 @@ export const thingFragment = /* glsl */ `
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;
 
-/** Lays a spot of a thing on the ground along the sunlight. The ground is level around such a small one, `low` above the map's zero. */
+/** Lays a spot of a thing on the ground along the sunlight. The ground is level around such a small one, `low` above the map's zero. `show` draws a spot that is on the ground already. */
 export const laid = /* glsl */ `
   uniform vec3 uSun; varying float vDist;
-  void lay(vec3 p, float low) {
-    p -= uSun * (max(0.0, p.y - low) / max(0.12, uSun.y));
-    p.y = low + 0.04;
+  void show(vec3 p) {
     vec4 mv = viewMatrix * vec4(p, 1.0);
     vDist = length(mv.xyz); gl_Position = projectionMatrix * mv;
     // Drawn as if a little nearer, so that bumps in the ground don't cover it.
     vec4 nearer = projectionMatrix * vec4(mv.xyz * (1.0 - min(0.12, 0.7 / max(1.0, vDist))), 1.0);
     if (nearer.w > 0.0) gl_Position.z = nearer.z / nearer.w * gl_Position.w;
-  }`;
+  }
+  void lay(vec3 p, float low) { p -= uSun * (max(0.0, p.y - low) / max(0.12, uSun.y)); show(vec3(p.x, low + 0.04, p.z)); }`;
 /** The color of such a shadow, the same for everything beside a street, because they share one stencil. */
 export const shaded = /* glsl */ `
   uniform float uStorm, uDark, uEnd; uniform vec3 uGround; varying float vDist;
@@ -99,15 +98,17 @@ export const shaded = /* glsl */ `
 export const thingShadowVertex = /* glsl */ `
   ${spot} ${laid}
   varying vec2 vUv; varying vec4 vOwn;
-  #ifdef SIGN
-    attribute float aFoot;
-  #endif
+  attribute vec4 aFoot; // how high the ground is there, and for a panel how much it climbs in each meter: along it, and aside of it on both of its sides
   void main() {
     vec3 foot, p = placed(foot); vUv = uv; vOwn = aOwn;
-    #ifdef SIGN
-      foot.y = aFoot;
+    #ifdef PANEL
+      // A wall on a bank throws its shadow down the bank. On level ground it would hang in the air there.
+      vec2 way = normalize(instanceMatrix[0].xz), aside = vec2(-way.y, way.x), climb = way * aFoot.y + aside * (dot(uSun.xz, aside) < 0.0 ? aFoot.z : aFoot.w);
+      p -= uSun * (max(0.0, p.y - aFoot.x - dot(climb, p.xz - foot.xz)) / max(0.12, uSun.y - dot(climb, uSun.xz)));
+      show(vec3(p.x, aFoot.x + dot(climb, p.xz - foot.xz) + 0.04, p.z));
+    #else
+      lay(p, aFoot.x);
     #endif
-    lay(p, foot.y);
   }`;
 export const thingShadowFragment = /* glsl */ `
   ${shaded}
