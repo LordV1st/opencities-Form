@@ -8,6 +8,8 @@ import { CLOUD_SPAN, type skyUniforms } from "./sky.ts";
 
 /** Heights in meters in the sky model. Sample the soft base of the low clouds for their shadow. */
 const EYE = 80, BASE = 1100, SLICE = 230;
+/** How many times smaller the patches of shade are than the banks in the sky, and how many pixels their picture has on each side. */
+const FINER = 4, SHADE = 1024;
 
 const NOISE3 = /* glsl */ `
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -45,8 +47,8 @@ float bank(vec2 p) {
   return f3(vec3(p / 5200., 3.7), 3) * 1.14 + smoothstep(.25, .8, n3(vec3(p / 21000., 9.1))) * (.16 * .82);
 }
 float detailAt(vec3 w, int n) { return (f3(w / vec3(900., 700., 900.) + 5., n) - .47) * .5; }
-/** One soft slice above the base. Blend across the last kilometer to join opposite edges. */
-float sliceAt(vec2 p) { return bank(p) + detailAt(vec3(p.x, ${SLICE}., p.y), 3); }
+/** One soft slice above the base. Blend across the last kilometer to join opposite edges. The banks in the sky are kilometers wide, so a whole town lay in the shade of one and nobody saw an edge. Those on the ground are smaller. */
+float sliceAt(vec2 p) { p *= ${FINER}.; return bank(p) + detailAt(vec3(p.x, ${SLICE}., p.y), 3); }
 const float SPAN = ${CLOUD_SPAN}.;
 float rowAt(vec2 p, float f) { return f == 0. ? sliceAt(p) : mix(sliceAt(p), sliceAt(p - vec2(SPAN, 0.)), f); }
 float density(vec2 p) {
@@ -208,7 +210,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     const strength = (from + to) * smoothstep(hour.height, 3, 14) * sky.uDrawn.value;
     if (!strength) { at.w = 0; return; }
     if (!shade) {
-      shade = new THREE.WebGLRenderTarget(256, 256, { format: THREE.RedFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+      shade = new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
       const fine = u.uFine.value;
       u.uFine.value = -1;
       paint(shade);

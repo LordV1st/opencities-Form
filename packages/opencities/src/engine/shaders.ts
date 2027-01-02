@@ -96,18 +96,19 @@ export const sunOn = /* glsl */ `
     return (a.y * (a.x * texture(map, vec3(low, s.z)) + b.x * texture(map, vec3(high.x, low.y, s.z))) + b.y * (a.x * texture(map, vec3(low.x, high.y, s.z)) + b.x * texture(map, vec3(high, s.z)))) / 9.0;
   }
 `;
-/** How many times smaller the patches of shade are than the banks of the sky's picture. Those are kilometers wide, so a whole town lay in one and nobody saw an edge. It must be whole, or the picture wouldn't repeat. */
-const CLOUDS_FINER = 4;
+/** How far from the middle of a map its clouds begin to lose their shade, and where the last of it is gone, in meters. The picture repeats after `CLOUD_SPAN`, and from high up people see much farther than that. */
+const CLOUDS_END = [9000, 15000];
 /** Light getting through the moving clouds, also on surfaces without a house shadow map. */
 export const cloudShade = /* glsl */ `
   ${cloudTook}
   uniform sampler2D uCloudMap;
   uniform vec4 uCloudShade;
   float pastClouds(vec3 p) {
-    if (uCloudShade.w <= 0.0) return 1.0;
-    vec2 at = (p.xz + uCloudShade.xy) / ${CLOUD_SPAN / CLOUDS_FINER}.0 + 0.5;
+    float near = uCloudShade.w > 0.0 ? uCloudShade.w * (1.0 - smoothstep(${CLOUDS_END[0]}.0, ${CLOUDS_END[1]}.0, length(p.xz))) : 0.0;
+    if (near <= 0.0) return 1.0;
+    vec2 at = (p.xz + uCloudShade.xy) / ${CLOUD_SPAN}.0 + 0.5;
     float d = textureLod(uCloudMap, at, 0.0).r - uCloudShade.z;
-    cloudTook = uCloudShade.w * smoothstep(-0.05, 0.05, d);
+    cloudTook = near * smoothstep(-0.05, 0.05, d);
     return 1.0 - cloudTook;
   }
 `;
