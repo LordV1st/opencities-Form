@@ -199,7 +199,7 @@ test("the page counts rain by its tips and says how the wind blows", () => {
   assert.equal(Math.round(it.rain.hours.reduce((all, [, mm]) => all + mm, 0) * 10) / 10, it.rain.day); assert.ok(it.rain.hours.every(([t]) => t % 3_600_000 === 1_800_000));
   // It speaks every half hour. One message that got lost hides nothing, and without rain no silence does.
   const after = (...list) => readingOf(id, { [rain]: list.map(([m, n]) => [at(m), n]) }, NOW).rain.hour;
-  assert.equal(after([-124, 10], [-94, 10], [-54, 15], [-24, 15]), Math.round(5 * tip * 10) / 10); assert.equal(after([-124, 1776], [-94, 1776], [-54, 1776], [-24, 1776]), 0); assert.equal(after([-400, 10], [-1, 10]), 0); assert.equal(after([-400, 10], [-70, 10]), null);
+  assert.equal(after([-124, 10], [-94, 10], [-54, 15], [-24, 15]), Math.round(5 * tip * 10) / 10); assert.equal(after([-124, 1776], [-94, 1776], [-54, 1776], [-24, 1776]), 0); assert.equal(after([-400, 10], [-1, 10]), 0); assert.equal(after([-400, 10], [-70, 10]), 0); assert.equal(after([-100, 10], [-70, 15]), Math.round(5 * tip * 10) / 10);
   // After a longer silence with rain, or once the counter began anew, nobody knows.
   assert.equal(after([-115, 10], [-1, 60]), null); assert.equal(after([-400, 1776], [-1, 0]), null);
   // What fell while the sensor was silent for hours is no rain of the last hour.
