@@ -269,6 +269,7 @@ export const plantFragment = /* glsl */ `
     float lit = abs(dot(n, uSun));
     c *= (0.42 + 0.64 * smoothstep(0.0, 0.8, vUp)) * (0.80 + 0.36 * lit * (1.0 - 0.5 * uStorm));
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.7 * smoothstep(0.4, 1.0, vUp));
+    cloudTook = 1.0 - vAround.a;
     gl_FragColor = vec4(haze(inShade(c, vAround.a, uStorm) * uGround * vAround.rgb, vDist), 1.0);
   }
 `;
@@ -323,6 +324,7 @@ export const thingFragment = /* glsl */ `
       c = (vKind == ${CUT} ? uLeaf[vKind] : uOther[vKind]) * mix(0.64, 0.9, uStorm); light = 1.0;
     }
     c = mix(c * light, vec3(0.90, 0.92, 0.95), uSnow * 0.8 * smoothstep(0.1, 0.7, n.y));
+    cloudTook = 1.0 - vAround.a;
     gl_FragColor = vec4(haze(inShade(c, vAround.a, uStorm) * uGround * vAround.rgb, vDist), 1.0);
   }
 `;

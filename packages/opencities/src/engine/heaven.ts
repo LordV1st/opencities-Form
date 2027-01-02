@@ -148,7 +148,7 @@ const CALM = 400;
 /** Each dome keeps its own shadow until the next picture has fully replaced it. */
 function shadeOf({ clouds, storm }: Effects) {
   const { smoothstep } = THREE.MathUtils, amount = clouds ?? 0;
-  const strength = .55 * smoothstep(amount, .03, .4) * (1 - smoothstep(amount, .62, .96)) * (1 - smoothstep(storm, .4, .9));
+  const strength = .95 * smoothstep(amount, .03, .4) * (1 - smoothstep(amount, .62, .96)) * (1 - smoothstep(storm, .4, .9));
   return { strength, threshold: (1 - shareOf(amount, false)) * .82 + .04 };
 }
 
