@@ -67,6 +67,7 @@ node eigene-seite/kacheln.mjs                     # once: fetch the ground photo
 node site/scripts/prepare.mjs de/oelde            # once, and after a change to the map or the engine files that cut it. No other place is needed
 node eigene-seite/bauen.mjs --ordner --ohne=a2    # build a draft, without the live data of the motorway A2. It needs no betreiber.json
 node eigene-seite/zeigen.mjs                      # show it at http://localhost:4100 until you stop it
+node eigene-seite/bauplan.mjs seit origin/main    # which commands for the map's data have to run again after a change, and in which order. BAUPLAN.md there explains it
 node eigene-seite/pruefen.mjs strom               # one check of the built page in a browser. It starts its own server. The top of the file lists all
 ```
 

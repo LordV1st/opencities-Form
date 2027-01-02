@@ -1,0 +1,910 @@
+{
+ "sources": {
+  "osm-eine": {"name": "Kartenauszug (eine `.osm.pbf`)", "cloud": "antwortet", "note": "Münster und Detmold liegen bei [openstreetmap.fr](https://download.openstreetmap.fr/extracts/europe/germany/nordrhein_westfalen/). Diese Befehle nehmen nur eine Datei, Oelde liegt aber an der Grenze. Die zusammengefügte Datei entstand bisher von Hand mit `osmium`, dafür gibt es keinen Befehl"},
+  "osm-beide": {"name": "Kartenauszüge Münster und Detmold", "cloud": "antwortet", "note": "Mit Komma dazwischen"},
+  "osm-oelde": {"name": "`.cache/oelde/oelde.osm.pbf`", "cloud": "nur von Hand gemacht", "note": "Der zusammengefügte Auszug. Der Name steht fest im Skript"},
+  "osm-dienst": {"name": "Abfragedienste von OpenStreetMap", "cloud": "teils", "note": "Nominatim und `overpass.private.coffee` antworten, `overpass-api.de` nicht"},
+  "nrw": {"name": "Geobasis NRW und andere Dienste des Landes", "cloud": "antwortet nicht", "note": "`wfs`, `wms`, `wcs`, `gis` und `opengeodata` auf `nrw.de`. Bisher nur im Browser oder am eigenen Rechner"},
+  "nrw-bohrung": {"name": "Bohrungen NRW", "cloud": "antwortet", "note": "`www.bml3.nrw.de` antwortet als einziger geprüfter Dienst des Landes"},
+  "mapterhorn": {"name": "Laserscan des Bodens über Mapterhorn", "cloud": "antwortet"},
+  "terrain": {"name": "Terrain Tiles bei AWS", "cloud": "antwortet"},
+  "satellit": {"name": "Sentinel-2", "cloud": "antwortet", "note": "Das Skript nennt einen festen Tag"},
+  "bkg": {"name": "Starkregenkarte des BKG", "cloud": "antwortet"},
+  "mastr": {"name": "Marktstammdatenregister", "cloud": "antwortet"},
+  "bnetza": {"name": "Ladesäulenregister der Bundesnetzagentur", "cloud": "antwortet"},
+  "mobidata": {"name": "MobiData BW", "cloud": "antwortet"},
+  "gtfs": {"name": "Fahrplan von gtfs.de", "cloud": "antwortet", "note": "Vorher herunterladen und entpacken"},
+  "radnetz": {"name": "Radverkehrsnetz NRW", "cloud": "antwortet nicht", "note": "Die Datei mit den Routen wird vorher von Hand zusammengestellt"},
+  "wikidata": {"name": "Wikidata", "cloud": "antwortet"},
+  "zensus": {"name": "Zensus 2022", "cloud": "antwortet", "note": "Vorher herunterladen"},
+  "pendleratlas": {"name": "Pendleratlas", "cloud": "antwortet"},
+  "osp": {"name": "Bauleitpläne der Stadt bei o-sp.de", "cloud": "antwortet"},
+  "stadt": {"name": "Müllkalender der Stadt", "cloud": "lehnt ab (403)", "note": "Das PDF vorher im Browser laden"},
+  "eba": {"name": "Lärmkarte des Eisenbahn-Bundesamts", "cloud": "antwortet"},
+  "dwd": {"name": "Deutscher Wetterdienst", "cloud": "antwortet"},
+  "gbif": {"name": "GBIF", "cloud": "antwortet"},
+  "nasa": {"name": "Mondbild der NASA und d3-celestial", "cloud": "nicht geprüft"},
+  "vrs": {"name": "Verzeichnis der Fluglinien auf GitHub", "cloud": "nicht geprüft"},
+  "paleomap": {"name": "PALEOMAP", "cloud": "nicht geprüft", "note": "Dateien vorher herunterladen"},
+  "blender": {"name": "Modelle aus Blender", "cloud": "liegen nicht im Repository", "note": "Die `.glb` der Denkmäler. Die Skripte dazu stehen in `site/scripts/blender/`"},
+  "zweiter-bau": {"name": "Ein zweiter, größerer Bau und Luftbilder", "cloud": "nur am eigenen Rechner"},
+  "astcenc": {"name": "Programm `astcenc` von ARM", "cloud": "nur wenn neue Bilder zu packen sind"}
+ },
+ "loads": ["place.json#id", "place.json#sources", "place.json#name", "place.json#kind", "site/scripts/art/oelde-park.json", "site/scripts/art/oelde-pump.json"],
+ "byHand": {
+  "place.json": "Entsteht mit `new`, danach von Hand: Blick, Wahrzeichen, Bäche, Quellen und mehr",
+  "scene.json": "Entsteht mit `new` und `rim`",
+  "buildings/": "199 der 234 Häuser zeichnet `oelde`, die anderen sind von Hand geschrieben oder gehören zu einem Modell",
+  "extras/": "Von Hand geschrieben, bis auf die Zäune des Bewegungsparks (`bumps`) und `workout-fitness-parkplatz.json` (`workout`)",
+  "past-years.json": "Von Hand geschrieben",
+  "charging-spots.json": "Von Hand geschrieben, nach dem Luftbild",
+  "solar-areas.json": "Von Hand geschrieben, nach dem Luftbild",
+  "traffic-counts.json": "Von Hand geschrieben",
+  "turbine-permits.json": "Aus `builder/turbine-permits.js`, das nur in einem Browser auf der Seite des Landes läuft",
+  "walls.json": "Mit eigenen Skripten gemessen, die nicht im Repository liegen, aus dem 3D-Mesh",
+  "fronts.json": "Mit eigenen Skripten gemessen, die nicht im Repository liegen, aus den Schrägbildern, in der Innenstadt von Hand",
+  "power-scan.json": "Mit eigenen Skripten gemessen, die nicht im Repository liegen, aus dem Laserscan",
+  "parked-cars.json": "Mit eigenen Skripten gemessen, die nicht im Repository liegen, aus dem Luftbild",
+  "lamp-heights.json": "Mit eigenen Skripten gemessen, die nicht im Repository liegen, aus den Schatten im Luftbild",
+  "shaft/": "Mit den Skripten in `site/scripts/blender/shaft/`",
+  "preview.jpg": "`node site/scripts/pictures.mjs de/oelde`",
+  "preview-small.webp": "`node site/scripts/pictures.mjs de/oelde`",
+  "LESSONS.md": "Von Hand geschrieben",
+  "SOURCES.md": "Von Hand geschrieben",
+  "eigene-seite/bauland-plan.json": "Von Hand geschrieben",
+  "eigene-seite/bauland-strassen.json": "Mit eigenen Skripten aus den Deckenhöhenplänen gelesen, dafür gibt es keinen Befehl",
+  "eigene-seite/hammelmann-plan.json": "Von Hand geschrieben",
+  "eigene-seite/hammelmann-strassen.json": "Aus dem Kataster, dafür gibt es keinen Befehl",
+  "eigene-seite/denkmal-texte.json": "Von Hand geschrieben",
+  "eigene-seite/rundum.json": "Von Hand geschrieben",
+  "eigene-seite/tiere.json": "Von Hand geschrieben",
+  "eigene-seite/korrekturen.json": "Von Hand geschrieben",
+  "eigene-seite/kacheln.json": "Von Hand geschrieben",
+  "eigene-seite/version.json": "Von Hand geschrieben",
+  "eigene-seite/betreiber.beispiel.json": "Von Hand geschrieben",
+  "eigene-seite/iss-probe.json": "Gespeicherte Antwort für einen Test",
+  "eigene-seite/bauplan.json": "Von Hand geschrieben"
+ },
+ "others": {
+  "npm run measure": "Nur für Orte in den USA, Turku und Dublin",
+  "npm run sights": "Nur für Parks",
+  "npm run areas": "Nur wo Straßen keine Namen haben",
+  "npm run tree-shapes": "Oelde hat kein eigenes Baumkataster. Die Arten kommen mit `woods`",
+  "npm run landmark": "Setzt bei Bedarf ein einzelnes Modell auf die Karte. Schreibt `models/`, `near/`, `facts.json` und die Quelle",
+  "npm run apart": "Nur nach einer Zusammenführung, die Modelle in `scene.json` zurückgebracht hat",
+  "npm run check": "Prüft nur",
+  "npm run neighbors": "Prüft nur",
+  "npm run speed": "Misst nur",
+  "npm run tiles": "Nur für die Testseite `/shared-map`",
+  "npm run ready, review, finish, thank": "Für Beiträge zum Original",
+  "npm run dev, npm test, npm install": "Bauen keine Daten",
+  "node site/scripts/prepare.mjs de/oelde": "Liest alles und schreibt `site/public/`, nichts davon in git. Kommt nach allen Schritten",
+  "node eigene-seite/bauen.mjs": "Baut die Seite aus `site/public/` und den Daten der eigenen Seite. Kommt zuletzt",
+  "node eigene-seite/kacheln.mjs": "Holt fertige Kacheln, statt `ground` und `past` laufen zu lassen",
+  "node eigene-seite/rundum.mjs": "Verkleinert ein einzelnes Denkmal aus Blender für `rundum/`"
+ },
+ "steps": [
+  {
+   "id": "new",
+   "group": "Grundkarte",
+   "does": "Baut die Grundkarte aus OpenStreetMap, 3D-Gebäuden, Gelände und Bäumen",
+   "run": "npm run new -- \"Oelde\" --reach 9000 --extract <karte>",
+   "needs": ["osm-eine", "nrw", "mapterhorn", "osm-dienst"],
+   "reads": ["place.json", "border.json", "walls.json", "buildings/", "models/", "facts.json"],
+   "writes": ["scene.json", "place.json", "facts.json", "trees.bin", "border.json", "street.json", "road-facts.json", "about.json", "near.webp", "near-small.webp", "mid.webp", "mid-small.webp", "far.webp", "far-small.webp"],
+   "when": "einmal",
+   "note": "Die heutige Karte kommt nicht aus einem Lauf: Der Rand von 6 auf 9 km wurde mit `rim` angesetzt, und danach haben viele Schritte `scene.json` geändert. Ein neuer Lauf ersetzt sie alle"
+  },
+  {
+   "id": "rim",
+   "group": "Grundkarte",
+   "does": "Setzt den Rand eines größeren zweiten Baus an die alte Karte",
+   "run": "node site/scripts/art/oelde-rim.mjs <zweiter Bau> <Fotos>",
+   "needs": ["zweiter-bau"],
+   "reads": ["scene.json", "place.json", "facts.json", "trees.bin"],
+   "writes": [],
+   "changes": ["scene.json", "place.json", "facts.json", "trees.bin", "far.webp", "far-small.webp"],
+   "when": "einmal",
+   "note": "Lehnt eine Karte ab, die schon groß ist"
+  },
+  {
+   "id": "border",
+   "group": "Grundkarte",
+   "does": "Liest die Stadtgrenze",
+   "run": "npm run border -- places/de/oelde",
+   "needs": ["osm-dienst"],
+   "reads": ["place.json#osm", "place.json#center", "place.json#reach"],
+   "writes": ["border.json"]
+  },
+  {
+   "id": "languages",
+   "group": "Grundkarte",
+   "does": "Ergänzt Namen in anderen Sprachen",
+   "run": "npm run languages -- places/de/oelde",
+   "needs": ["osm-dienst", "wikidata"],
+   "reads": ["place.json#osm", "facts.json"],
+   "writes": [],
+   "changes": ["place.json#names", "place.json#landmarks", "facts.json"]
+  },
+  {
+   "id": "walls",
+   "group": "Grundkarte",
+   "does": "Malt die gemessenen Wandfarben auf die Häuser",
+   "run": "npm run walls -- places/de/oelde",
+   "needs": [],
+   "reads": ["walls.json", "scene.json#parts"],
+   "writes": [],
+   "changes": ["scene.json#parts"],
+   "credits": true
+  },
+  {
+   "id": "roads",
+   "group": "Grundkarte",
+   "does": "Liest Straßen und Brücken neu, samt ihren Angaben",
+   "run": "npm run roads -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json#reach", "scene.json#land", "scene.json#inland", "scene.json#islands", "scene.json#water"],
+   "writes": ["road-facts.json"],
+   "changes": ["scene.json#roads", "scene.json#decks", "scene.json#deckColors", "scene.json#banks", "scene.json#posts", "scene.json#deckPaths", "scene.json#oneWay", "place.json#counts"],
+   "early": {"scene.json#hills": "Brücken zählen vom Boden. `line-ground` gräbt danach entlang der Straßen, die hier entstehen", "models/": "Nur die Höhe der Fahrbahn auf Brückenmodellen zählt, und die steht im Modell"}
+  },
+  {
+   "id": "beaches",
+   "group": "Grundkarte",
+   "does": "Liest Sandstrände",
+   "run": "npm run beaches -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json#reach"],
+   "writes": [],
+   "changes": ["scene.json#sand"],
+   "note": "Oelde hat keine"
+  },
+  {
+   "id": "line-ground",
+   "group": "Gelände",
+   "does": "Formt Bahndamm, Unterführungen und Einschnitte, nimmt Masten aus den Bäumen",
+   "run": "node site/scripts/art/oelde-line-ground.mjs",
+   "needs": ["osm-oelde", "mapterhorn"],
+   "reads": ["scene.json#roads", "scene.json#hills", "place.json#pits", "place.json#counts", "trees.bin"],
+   "writes": [],
+   "changes": ["scene.json#hills", "place.json#pits", "place.json#counts", "trees.bin"],
+   "note": "Behält nur die eigenen feinen Felder. Danach muss `park-ground` laufen"
+  },
+  {
+   "id": "park-ground",
+   "group": "Gelände",
+   "does": "Formt den Boden des Bewegungsparks",
+   "run": "node site/scripts/art/oelde-park-ground.mjs",
+   "needs": [],
+   "reads": ["site/scripts/art/oelde-park.json", "site/scripts/art/oelde-pump.json", "scene.json#hills"],
+   "writes": [],
+   "changes": ["scene.json#hills"]
+  },
+  {
+   "id": "umland",
+   "group": "Gelände",
+   "does": "Legt das Land rund um die Karte an",
+   "run": "node site/scripts/art/oelde-umland.mjs",
+   "needs": ["terrain", "satellit"],
+   "reads": ["place.json#center", "scene.json#hills", "far.webp"],
+   "writes": ["beyond.webp", "beyond-small.webp", "scene.json#beyond"],
+   "credits": true
+  },
+  {
+   "id": "elevation",
+   "group": "Gelände",
+   "does": "Rechnet aus, wie hoch der Nullpunkt der Karte über dem Meer liegt",
+   "run": "npm run elevation -- places/de/oelde",
+   "needs": ["terrain"],
+   "reads": ["place.json#center", "place.json#reach", "scene.json#hills"],
+   "writes": [],
+   "changes": ["place.json#elevation"],
+   "note": "Ändert in Oelde nichts, weil die Höhen schon vom Meer zählen"
+  },
+  {
+   "id": "ground",
+   "group": "Gelände",
+   "does": "Schneidet die scharfen Luftbilder in Kacheln, mit `--plants` auch das Grün",
+   "run": "npm run ground -- places/de/oelde --from <fotos>",
+   "needs": ["nrw"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#landmarks", "place.json#view", "place.json#walk", "place.json#sharp", "scene.json#buildings", "scene.json#parts", "scene.json#roads"],
+   "writes": ["cache:ground"],
+   "note": "Zu groß für git. `node eigene-seite/kacheln.mjs` holt die fertigen Kacheln von der Seite"
+  },
+  {
+   "id": "past",
+   "group": "Gelände",
+   "does": "Schneidet alte Karten und Luftbilder in Kacheln",
+   "run": "npm run past -- places/de/oelde",
+   "needs": ["nrw"],
+   "reads": ["past-years.json", "place.json#center", "place.json#reach", "cache:ground"],
+   "writes": ["cache:past"]
+  },
+  {
+   "id": "water",
+   "group": "Gelände",
+   "does": "Liest Bäche und Seen mit Bett und Ufer",
+   "run": "npm run water -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine", "mapterhorn"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#currents", "scene.json#hills", "cache:ground"],
+   "writes": ["water.json"],
+   "early": {"models/": "Nur `deck` in den Brückenmodellen zählt, also wo die Brücke liegt", "rails.json": "Nur ob es die Datei gibt, denn dann zeichnet sie die Bahnbrücken selbst"}
+  },
+  {
+   "id": "relief",
+   "group": "Gelände",
+   "does": "Verfeinert das Gelände auf bis zu 2 m",
+   "run": "npm run relief -- places/de/oelde",
+   "needs": ["mapterhorn"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json", "water.json"],
+   "writes": ["relief.json"]
+  },
+  {
+   "id": "flood",
+   "group": "Gelände",
+   "does": "Liest, wie hoch das Wasser nach Starkregen steht",
+   "run": "npm run flood -- places/de/oelde",
+   "needs": ["bkg"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#region", "place.json#apart", "scene.json#hills", "water.json", "relief.json", "extras/*#ground"],
+   "writes": ["flood.json", "flood/"],
+   "note": "`npm run check` vergleicht `scene.json`, `water.json` und `relief.json` mit der Prüfsumme in `flood.json`"
+  },
+  {
+   "id": "fields",
+   "group": "Natur und Energie",
+   "does": "Liest Felder und ihre Früchte",
+   "run": "npm run fields -- places/de/oelde",
+   "needs": ["nrw"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#region", "cache:ground"],
+   "writes": ["fields.json"],
+   "credits": true
+  },
+  {
+   "id": "woods",
+   "group": "Natur und Energie",
+   "does": "Gibt den Bäumen im Wald ihre Art",
+   "run": "npm run woods -- places/de/oelde --from <fotos>",
+   "needs": ["nrw"],
+   "reads": ["place.json#region", "place.json#center", "trees.bin"],
+   "writes": [],
+   "changes": ["trees.bin"],
+   "credits": true
+  },
+  {
+   "id": "turbines",
+   "group": "Natur und Energie",
+   "does": "Liest Windräder, gebaut und geplant",
+   "run": "npm run turbines -- places/de/oelde",
+   "needs": ["mastr"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#country", "turbine-permits.json"],
+   "writes": ["turbines.json"],
+   "keeps": {"turbines.json": "`moved`"},
+   "credits": true
+  },
+  {
+   "id": "power",
+   "group": "Natur und Energie",
+   "does": "Verbindet die gemessenen Strommasten mit der Karte",
+   "run": "npm run power -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "power-scan.json"],
+   "writes": ["power.json"],
+   "credits": true
+  },
+  {
+   "id": "charging",
+   "group": "Natur und Energie",
+   "does": "Liest Ladesäulen mit Leistung und Steckern",
+   "run": "npm run charging -- places/de/oelde",
+   "needs": ["bnetza", "mobidata"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#country", "charging-spots.json"],
+   "writes": ["charging.json"],
+   "credits": true
+  },
+  {
+   "id": "road-facts",
+   "group": "Straßen und Wege",
+   "does": "Liest Namen, Spuren und Tempo der Straßen",
+   "run": "npm run road-facts -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json#roads", "scene.json#decks"],
+   "writes": ["road-facts.json"],
+   "early": {"models/": "Nur die Fahrbahn auf Brückenmodellen zählt"},
+   "note": "Die Angaben hängen an der Reihenfolge der Straßen in `scene.json`. `roads` ruft den Schritt selbst auf"
+  },
+  {
+   "id": "buses",
+   "group": "Straßen und Wege",
+   "does": "Liest Haltestellen, Linien und Fahrplan",
+   "run": "npm run buses -- places/de/oelde --gtfs <ordner> --extract <eine karte> --day <tag> …",
+   "needs": ["gtfs", "osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#busStation", "scene.json#roads"],
+   "writes": ["buses.json"]
+  },
+  {
+   "id": "traffic",
+   "group": "Straßen und Wege",
+   "does": "Legt Verkehrszählungen auf die Hauptstraßen",
+   "run": "npm run traffic -- places/de/oelde",
+   "needs": [],
+   "reads": ["traffic-counts.json", "road-facts.json", "place.json#center", "scene.json#roads", "scene.json#decks"],
+   "writes": ["traffic.json"],
+   "credits": true
+  },
+  {
+   "id": "trails",
+   "group": "Straßen und Wege",
+   "does": "Legt Rad- und Wanderwege auf Straßen und Wege",
+   "run": "npm run trails -- places/de/oelde --routes <routen> --extract <karten>",
+   "needs": ["osm-beide", "radnetz"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json"],
+   "writes": ["trails.json"]
+  },
+  {
+   "id": "paving",
+   "group": "Straßen und Wege",
+   "does": "Liest Beläge, Ränder und Markierungen",
+   "run": "npm run paving -- places/de/oelde --extract <karten> --land <kataster> --photos <kacheln>",
+   "needs": ["osm-beide", "nrw"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json#decks", "cache:ground"],
+   "writes": ["paving.json"],
+   "note": "Ohne `--land` und `--photos` fehlen die echten Ränder und die meisten Markierungen, und niemand warnt davor"
+  },
+  {
+   "id": "things",
+   "group": "Straßen und Wege",
+   "does": "Liest Lampen, Bänke, Schilder und Parkplätze",
+   "run": "npm run things -- places/de/oelde --extract <karten>",
+   "needs": ["osm-beide"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#country", "scene.json", "paving.json", "buses.json", "lamp-heights.json"],
+   "writes": ["street-things.json", "parking.json"],
+   "keeps": {"street-things.json": "`skip` und `usual`", "parking.json": "`rows` und `whole`"}
+  },
+  {
+   "id": "rails",
+   "group": "Straßen und Wege",
+   "does": "Zeichnet Gleise, Bahnsteige und Züge mit Fahrplan",
+   "run": "node site/scripts/art/oelde-rails.mjs",
+   "needs": ["osm-oelde", "osm-beide", "mapterhorn"],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#decks", "site/scripts/art/oelde-trains.json"],
+   "writes": ["rails.json"]
+  },
+  {
+   "id": "street",
+   "group": "Häuser",
+   "does": "Liest Geschäfte und erhöhte Häuser",
+   "run": "npm run street -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#private", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["street.json"]
+  },
+  {
+   "id": "oelde",
+   "group": "Häuser",
+   "does": "Zeichnet die Häuser aus Abschnitten, etwa 100 in den alten Straßen",
+   "run": "node site/scripts/art/oelde.mjs [namen]",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart"],
+   "writes": ["buildings/"]
+  },
+  {
+   "id": "stall",
+   "group": "Modelle",
+   "does": "Zeichnet den Stall am Bergelerweg",
+   "run": "node site/scripts/art/oelde-stall.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "place.json#reach"],
+   "writes": ["models/stall-bergelerweg.json", "models/stall-bergelerweg-hof.json", "models/stall-bergelerweg-lager.json", "models/stall-bergelerweg-silos.json", "near/stall-bergelerweg*.bin", "near/stall-bergelerweg-hof*.bin", "near/stall-bergelerweg-lager*.bin", "near/stall-bergelerweg-silos*.bin"]
+  },
+  {
+   "id": "weitkampweg",
+   "group": "Modelle",
+   "does": "Zeichnet Brücke, Ortsschild und zwei Häuser am Weitkampweg",
+   "run": "node site/scripts/art/oelde-weitkampweg.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/bruecke-weitkampweg.json", "models/flachbau-weitkampweg.json", "models/haus-dunkelrotes-dach.json", "models/ortsschild-weitkampweg.json", "near/bruecke-weitkampweg*.bin", "near/flachbau-weitkampweg*.bin", "near/haus-dunkelrotes-dach*.bin", "near/ortsschild-weitkampweg*.bin"]
+  },
+  {
+   "id": "wegweiser",
+   "group": "Modelle",
+   "does": "Zeichnet den Wegweiser an der A2",
+   "run": "node site/scripts/art/oelde-wegweiser.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/wegweiser-a2-abfahrt.json", "near/wegweiser-a2-abfahrt*.bin"]
+  },
+  {
+   "id": "wehr",
+   "group": "Modelle",
+   "does": "Zeichnet das Wehr an der Küttelbecke",
+   "run": "node site/scripts/art/oelde-wehr.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/wehr-kuettelbecke.json", "near/wehr-kuettelbecke*.bin"]
+  },
+  {
+   "id": "park",
+   "group": "Modelle",
+   "does": "Zeichnet den Bewegungspark",
+   "run": "node site/scripts/art/oelde-park.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach", "site/scripts/art/oelde-park.json", "site/scripts/art/oelde-pump.json"],
+   "writes": ["models/bewegungspark-oelde.json", "models/bewegungspark-oelde-bolzplatz.json", "models/bewegungspark-oelde-kletterfelsen.json", "models/bewegungspark-oelde-streetball.json", "models/pumptrack-oelde.json", "near/bewegungspark-oelde*.bin", "near/bewegungspark-oelde-bolzplatz*.bin", "near/bewegungspark-oelde-kletterfelsen*.bin", "near/bewegungspark-oelde-streetball*.bin", "near/pumptrack-oelde*.bin"],
+   "runs": ["bumps"]
+  },
+  {
+   "id": "brennerei",
+   "group": "Modelle",
+   "does": "Zeichnet die Brennerei Schwarze",
+   "run": "node site/scripts/art/oelde-brennerei.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach", "site/scripts/art/oelde-brennerei-letters.json"],
+   "writes": ["models/brennerei-brauhaus.json", "models/brennerei-eckhaus.json", "models/brennerei-hof.json", "models/brennerei-schwarze.json", "models/brennerei-villa.json", "near/brennerei-brauhaus*.bin", "near/brennerei-eckhaus*.bin", "near/brennerei-hof*.bin", "near/brennerei-schwarze*.bin", "near/brennerei-villa*.bin"]
+  },
+  {
+   "id": "buecherei",
+   "group": "Modelle",
+   "does": "Zeichnet die Stadtbücherei",
+   "run": "node site/scripts/art/oelde-buecherei.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/stadtbuecherei-oelde.json", "near/stadtbuecherei-oelde*.bin"]
+  },
+  {
+   "id": "buecherei-platz",
+   "group": "Modelle",
+   "does": "Zeichnet den Platz vor der Bücherei",
+   "run": "node site/scripts/art/oelde-buecherei-platz.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach", "scene.json#green", "scene.json#roads", "scene.json#water"],
+   "writes": ["models/stadtbuecherei-platz.json", "near/stadtbuecherei-platz*.bin"]
+  },
+  {
+   "id": "burgmauer",
+   "group": "Modelle",
+   "does": "Zeichnet die Burgmauer in Stromberg",
+   "run": "node site/scripts/art/oelde-burgmauer.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/burgmauer-stromberg.json", "near/burgmauer-stromberg*.bin"]
+  },
+  {
+   "id": "carporthaus",
+   "group": "Modelle",
+   "does": "Zeichnet ein Haus mit Carport und Garten",
+   "run": "node site/scripts/art/oelde-carporthaus.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach", "site/scripts/art/oelde-rathaus-letters.json"],
+   "writes": ["models/garten-mit-carport.json", "models/haus-mit-carport.json", "near/garten-mit-carport*.bin", "near/haus-mit-carport*.bin"]
+  },
+  {
+   "id": "haus-geist",
+   "group": "Modelle",
+   "does": "Zeichnet Haus Geist",
+   "run": "node site/scripts/art/oelde-haus-geist.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/haus-geist.json", "models/haus-geist-bruecke.json", "models/haus-geist-mauer.json", "near/haus-geist*.bin", "near/haus-geist-bruecke*.bin", "near/haus-geist-mauer*.bin"]
+  },
+  {
+   "id": "johannes",
+   "group": "Modelle",
+   "does": "Zeichnet die Kirche St. Johannes",
+   "run": "node site/scripts/art/oelde-johannes.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/st-johannes.json", "near/st-johannes*.bin"]
+  },
+  {
+   "id": "kapelle-georg",
+   "group": "Modelle",
+   "does": "Zeichnet die Kapelle St. Georg",
+   "run": "node site/scripts/art/oelde-kapelle-georg.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/kapelle-st-georg-stromberg.json", "near/kapelle-st-georg-stromberg*.bin"]
+  },
+  {
+   "id": "kita-langstruempfe",
+   "group": "Modelle",
+   "does": "Zeichnet die Kita Die Langstrümpfe",
+   "run": "node site/scripts/art/oelde-kita-langstruempfe.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/garten-kita-langstruempfe.json", "models/kita-langstruempfe.json", "near/garten-kita-langstruempfe*.bin", "near/kita-langstruempfe*.bin"]
+  },
+  {
+   "id": "lambertus",
+   "group": "Modelle",
+   "does": "Zeichnet die Kirche St. Lambertus",
+   "run": "node site/scripts/art/oelde-lambertus.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/st-lambertus-stromberg.json", "near/st-lambertus-stromberg*.bin"]
+  },
+  {
+   "id": "marienhospital",
+   "group": "Modelle",
+   "does": "Zeichnet das Marienhospital",
+   "run": "node site/scripts/art/oelde-marienhospital.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/marienhospital-oelde.json", "models/marienhospital-platz.json", "near/marienhospital-oelde*.bin", "near/marienhospital-platz*.bin"]
+  },
+  {
+   "id": "padelhalle",
+   "group": "Modelle",
+   "does": "Zeichnet die Padelhalle",
+   "run": "node site/scripts/art/oelde-padelhalle.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/padelhalle-hof.json", "models/padelhalle-oelde.json", "models/padelhalle-plaetze.json", "near/padelhalle-hof*.bin", "near/padelhalle-oelde*.bin", "near/padelhalle-plaetze*.bin"]
+  },
+  {
+   "id": "polterkuhle-gaerten",
+   "group": "Modelle",
+   "does": "Zeichnet die Gärten Zur Polterkuhle",
+   "run": "node site/scripts/art/oelde-polterkuhle-gaerten.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/gaerten-otfried-preussler-strasse.json", "models/gaerten-zur-polterkuhle.json", "near/gaerten-otfried-preussler-strasse*.bin", "near/gaerten-zur-polterkuhle*.bin"]
+  },
+  {
+   "id": "rathaus",
+   "group": "Modelle",
+   "does": "Zeichnet das Rathaus",
+   "run": "node site/scripts/art/oelde-rathaus.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach", "site/scripts/art/oelde-rathaus-letters.json"],
+   "writes": ["models/rathaus-altbau.json", "models/rathaus-hof.json", "models/rathaus-neubau.json", "near/rathaus-altbau*.bin", "near/rathaus-hof*.bin", "near/rathaus-neubau*.bin"]
+  },
+  {
+   "id": "schulhoefe",
+   "group": "Modelle",
+   "does": "Zeichnet die Schulhöfe",
+   "run": "node site/scripts/art/oelde-schulhoefe.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/garten-kita-sproesslinge.json", "models/schulgelaende-bultstrasse.json", "models/schulhof-albert-schweitzer-schule.json", "models/schulhof-bultstrasse-ganztag.json", "models/schulhof-edith-stein-schule.json", "models/schulhof-gesamtschule.json", "models/schulhof-lambertus-schule.json", "models/schulhof-overbergschule.json", "models/schulhof-thomas-morus-gymnasium.json", "models/schulhof-von-ketteler-schule.json", "near/garten-kita-sproesslinge*.bin", "near/schulgelaende-bultstrasse*.bin", "near/schulhof-albert-schweitzer-schule*.bin", "near/schulhof-bultstrasse-ganztag*.bin", "near/schulhof-edith-stein-schule*.bin", "near/schulhof-gesamtschule*.bin", "near/schulhof-lambertus-schule*.bin", "near/schulhof-overbergschule*.bin", "near/schulhof-thomas-morus-gymnasium*.bin", "near/schulhof-von-ketteler-schule*.bin"]
+  },
+  {
+   "id": "sportpark-platz",
+   "group": "Modelle",
+   "does": "Zeichnet den Sportplatz in Lette",
+   "run": "node site/scripts/art/oelde-sportpark-platz.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/sportpark-lette-grillhuette.json", "models/sportpark-lette-platz.json", "models/sportpark-lette-tennis.json", "models/sportpark-lette-terrasse.json", "near/sportpark-lette-grillhuette*.bin", "near/sportpark-lette-platz*.bin", "near/sportpark-lette-tennis*.bin", "near/sportpark-lette-terrasse*.bin"]
+  },
+  {
+   "id": "stadtwerke",
+   "group": "Modelle",
+   "does": "Zeichnet die Stadtwerke",
+   "run": "node site/scripts/art/oelde-stadtwerke.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/stadtwerke-hof.json", "models/stadtwerke-oelde.json", "near/stadtwerke-hof*.bin", "near/stadtwerke-oelde*.bin"]
+  },
+  {
+   "id": "vitus-lette",
+   "group": "Modelle",
+   "does": "Zeichnet die Kirche St. Vitus in Lette",
+   "run": "node site/scripts/art/oelde-vitus-lette.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/st-vitus-lette.json", "near/st-vitus-lette*.bin"]
+  },
+  {
+   "id": "vitus-suenninghausen",
+   "group": "Modelle",
+   "does": "Zeichnet die Kirche St. Vitus in Sünninghausen",
+   "run": "node site/scripts/art/oelde-vitus-suenninghausen.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/st-vitus-suenninghausen.json", "near/st-vitus-suenninghausen*.bin"]
+  },
+  {
+   "id": "windmuehle-lette",
+   "group": "Modelle",
+   "does": "Zeichnet die Windmühle in Lette",
+   "run": "node site/scripts/art/oelde-windmuehle-lette.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/windmuehle-lette.json", "near/windmuehle-lette*.bin"]
+  },
+  {
+   "id": "workout",
+   "group": "Modelle",
+   "does": "Zeichnet Workout Fitness",
+   "run": "node site/scripts/art/oelde-workout.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/workout-fitness-hof.json", "models/workout-fitness-oelde.json", "near/workout-fitness-hof*.bin", "near/workout-fitness-oelde*.bin", "extras/workout-fitness-parkplatz.json"]
+  },
+  {
+   "id": "denkmaeler",
+   "group": "Modelle",
+   "does": "Stellt die Bildstöcke, Wegekreuze und anderen kleinen Denkmäler auf",
+   "run": "node site/scripts/art/oelde-denkmaeler.mjs <ordner mit .glb>",
+   "needs": ["blender"],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "scene.json#buildings", "scene.json#parts", "scene.json#reach"],
+   "writes": ["models/bildstock-b-61.json", "models/bildstock-overbergstrasse.json", "models/bildstock-stromberger-strasse.json", "models/burgbrunnen-stromberg.json", "models/doppelbildstock-ernstingweg.json", "models/doppelbildstock-suenninghausen.json", "models/gedaechtniskapelle-lueringsweg.json", "models/hoehenmarke-kreuzkirche.json", "models/hofkreuz-zum-himmelreich.json", "models/hohes-wegekreuz-forthbachweg.json", "models/kreuzweg-1.json", "models/kreuzweg-10.json", "models/kreuzweg-11.json", "models/kreuzweg-12.json", "models/kreuzweg-13.json", "models/kreuzweg-14.json", "models/kreuzweg-2.json", "models/kreuzweg-3.json", "models/kreuzweg-4.json", "models/kreuzweg-5.json", "models/kreuzweg-6.json", "models/kreuzweg-7.json", "models/kreuzweg-8.json", "models/kreuzweg-9.json", "models/kriegerehrenmal-oelde.json", "models/kruzifix-haus-geist-weg.json", "models/marienstatue-lette.json", "models/strassenpumpe-estinghauserhof.json", "models/strassenpumpe-muensterstrasse.json", "models/wegekapelle-suenninghausen.json", "models/wegekapelle-zum-maibach.json", "models/wegekreuz-bergelerweg.json", "models/wegekreuz-ennigerloher-strasse.json", "models/wegekreuz-forthbachweg.json", "models/wegekreuz-gresshoffweg.json", "models/wegekreuz-rhedaer-strasse.json", "models/wegekreuz-stromberger-strasse.json", "models/wegekreuz-wiedenbruecker-strasse.json", "near/bildstock-b-61*.bin", "near/bildstock-overbergstrasse*.bin", "near/bildstock-stromberger-strasse*.bin", "near/burgbrunnen-stromberg*.bin", "near/doppelbildstock-ernstingweg*.bin", "near/doppelbildstock-suenninghausen*.bin", "near/gedaechtniskapelle-lueringsweg*.bin", "near/hoehenmarke-kreuzkirche*.bin", "near/hofkreuz-zum-himmelreich*.bin", "near/hohes-wegekreuz-forthbachweg*.bin", "near/kreuzweg-1*.bin", "near/kreuzweg-10*.bin", "near/kreuzweg-11*.bin", "near/kreuzweg-12*.bin", "near/kreuzweg-13*.bin", "near/kreuzweg-14*.bin", "near/kreuzweg-2*.bin", "near/kreuzweg-3*.bin", "near/kreuzweg-4*.bin", "near/kreuzweg-5*.bin", "near/kreuzweg-6*.bin", "near/kreuzweg-7*.bin", "near/kreuzweg-8*.bin", "near/kreuzweg-9*.bin", "near/kriegerehrenmal-oelde*.bin", "near/kruzifix-haus-geist-weg*.bin", "near/marienstatue-lette*.bin", "near/strassenpumpe-estinghauserhof*.bin", "near/strassenpumpe-muensterstrasse*.bin", "near/wegekapelle-suenninghausen*.bin", "near/wegekapelle-zum-maibach*.bin", "near/wegekreuz-bergelerweg*.bin", "near/wegekreuz-ennigerloher-strasse*.bin", "near/wegekreuz-forthbachweg*.bin", "near/wegekreuz-gresshoffweg*.bin", "near/wegekreuz-rhedaer-strasse*.bin", "near/wegekreuz-stromberger-strasse*.bin", "near/wegekreuz-wiedenbruecker-strasse*.bin"]
+  },
+  {
+   "id": "bumps",
+   "group": "Modelle",
+   "does": "Notiert Wellen und Kanten des Bewegungsparks für Füße und kleine Räder",
+   "run": "node site/scripts/art/oelde-bumps.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "site/scripts/art/oelde-park.json", "site/scripts/art/oelde-pump.json"],
+   "writes": ["bumps.json", "extras/bewegungspark-oelde-zaeune.json"],
+   "note": "`park` ruft den Schritt am Ende selbst auf"
+  },
+  {
+   "id": "pack",
+   "group": "Modelle",
+   "does": "Packt die Bilder der Modelle für Handys",
+   "run": "npm run pack -- places/de/oelde",
+   "needs": ["astcenc"],
+   "reads": ["near/*.bin"],
+   "writes": ["near/*.ktx2"]
+  },
+  {
+   "id": "about",
+   "group": "Häuser",
+   "does": "Liest Anschrift, Öffnungszeiten und Websites der Häuser",
+   "run": "npm run about -- places/de/oelde --extract <eine karte>",
+   "needs": ["osm-eine", "wikidata"],
+   "reads": ["place.json#center", "place.json#apart", "place.json#private", "scene.json#hills", "scene.json#buildings", "scene.json#parts", "scene.json#reach", "facts.json", "extras/", "models/"],
+   "writes": ["about.json"]
+  },
+  {
+   "id": "solar",
+   "group": "Häuser",
+   "does": "Legt Solarmodule auf Dächer und Felder, nimmt Bäume unter Hallen weg",
+   "run": "npm run solar -- places/de/oelde",
+   "needs": ["mastr"],
+   "reads": ["solar-areas.json", "place.json#country", "place.json#reach", "place.json#style", "scene.json", "buildings/", "models/", "scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "extras/"],
+   "writes": ["solar.json"],
+   "changes": ["trees.bin"],
+   "credits": true
+  },
+  {
+   "id": "lines",
+   "group": "Auf der fertigen Karte",
+   "does": "Liest Zäune, Mauern, Hecken und Treppen",
+   "run": "npm run lines -- places/de/oelde --extract <karten>",
+   "needs": ["osm-beide"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json"],
+   "writes": ["lines.json"],
+   "keeps": {"lines.json": "`skip`"}
+  },
+  {
+   "id": "strolls",
+   "group": "Auf der fertigen Karte",
+   "does": "Findet Wege für Passanten in der Fußgängerzone",
+   "run": "npm run strolls -- places/de/oelde --extract <karten>",
+   "needs": ["osm-beide"],
+   "reads": ["scene.json", "place.json#center", "place.json#reach", "place.json#apart", "place.json#pits", "extras/", "models/", "relief.json", "water.json", "fields.json", "trees.bin", "lines.json", "paving.json", "street-things.json", "power.json", "turbines.json", "fronts.json", "street.json"],
+   "writes": ["strolls.json"]
+  },
+  {
+   "id": "fauna",
+   "group": "Auf der fertigen Karte",
+   "does": "Findet Plätze für die Tiere",
+   "run": "npm run fauna -- places/de/oelde",
+   "needs": [],
+   "reads": ["scene.json", "place.json#center", "place.json#reach", "place.json#apart", "place.json#pits", "extras/", "models/", "relief.json", "water.json", "fields.json", "trees.bin", "lines.json", "paving.json", "street-things.json", "power.json", "turbines.json", "fronts.json", "strolls.json", "parking.json", "solar.json", "rails.json", "border.json", "cache:ground"],
+   "writes": ["fauna.json"],
+   "note": "Ohne die Kacheln mit `--plants` stehen Tiere auf Asphalt, und der Befehl meldet es nur in einer Zeile"
+  },
+  {
+   "id": "sport",
+   "group": "Auf der fertigen Karte",
+   "does": "Plant Training und Spiel auf dem Sportplatz in Lette",
+   "run": "node site/scripts/art/oelde-sport.mjs",
+   "needs": [],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "site/scripts/art/people/sports-balls.json"],
+   "writes": ["sports.json"]
+  },
+  {
+   "id": "bore",
+   "group": "Auf der fertigen Karte",
+   "does": "Liest die Schichten der Bohrung für den Fahrstuhl",
+   "run": "node site/scripts/art/oelde-bore.mjs [antwort]",
+   "needs": ["nrw-bohrung"],
+   "reads": [],
+   "writes": ["bore.json"]
+  },
+  {
+   "id": "orte",
+   "group": "Daten der eigenen Seite",
+   "does": "Sammelt alles für die Suche",
+   "run": "node eigene-seite/orte.mjs <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#private", "street.json", "facts.json", "buses.json", "eigene-seite/korrekturen.json"],
+   "writes": ["eigene-seite/orte.json"]
+  },
+  {
+   "id": "baualter",
+   "group": "Daten der eigenen Seite",
+   "does": "Alter der Wohnhäuser je 100 m",
+   "run": "node eigene-seite/baualter.mjs <ordner>",
+   "needs": ["zensus"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json"],
+   "writes": ["eigene-seite/baualter.json"]
+  },
+  {
+   "id": "einwohner",
+   "group": "Daten der eigenen Seite",
+   "does": "Einwohner je 100 m",
+   "run": "node eigene-seite/einwohner.mjs <ordner>",
+   "needs": ["zensus"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json"],
+   "writes": ["eigene-seite/einwohner.json"]
+  },
+  {
+   "id": "wege",
+   "group": "Daten der eigenen Seite",
+   "does": "Wege zu Supermarkt, Arzt und Haltestelle",
+   "run": "node eigene-seite/wege.mjs <ordner>",
+   "needs": ["zensus", "nrw"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json"],
+   "writes": ["eigene-seite/wege.json"]
+  },
+  {
+   "id": "pendler",
+   "group": "Daten der eigenen Seite",
+   "does": "Wer wohin zur Arbeit fährt",
+   "run": "node eigene-seite/pendler.mjs <eine karte>",
+   "needs": ["pendleratlas", "osm-eine"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "eigene-seite/einwohner.json"],
+   "writes": ["eigene-seite/pendler.json"]
+  },
+  {
+   "id": "pendlerwege",
+   "group": "Daten der eigenen Seite",
+   "does": "Die Straßen der Pendler",
+   "run": "node eigene-seite/pendlerwege.mjs <eine karte>",
+   "needs": ["osm-eine", "osm-dienst"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "eigene-seite/pendler.json"],
+   "writes": ["eigene-seite/pendlerwege.json"]
+  },
+  {
+   "id": "muell-lesen",
+   "group": "Daten der eigenen Seite",
+   "does": "Liest den Müllkalender aus dem PDF der Stadt",
+   "run": "node eigene-seite/muell-lesen.mjs <kalender.pdf> <adresse> <tag>",
+   "needs": ["stadt"],
+   "reads": [],
+   "writes": ["eigene-seite/muell-kalender.json"]
+  },
+  {
+   "id": "muell",
+   "group": "Daten der eigenen Seite",
+   "does": "Plant die Touren der Müllwagen",
+   "run": "node eigene-seite/muell.mjs <eine karte>",
+   "needs": ["osm-eine"],
+   "reads": ["place.json#center", "border.json", "eigene-seite/muell-kalender.json"],
+   "writes": ["eigene-seite/muell.json", "eigene-seite/muell-fahrten.json"]
+  },
+  {
+   "id": "plaene",
+   "group": "Daten der eigenen Seite",
+   "does": "Bebauungspläne der Stadt",
+   "run": "node eigene-seite/plaene.mjs",
+   "needs": ["osp"],
+   "reads": ["place.json#center"],
+   "writes": ["eigene-seite/plaene.json"]
+  },
+  {
+   "id": "bauland",
+   "group": "Daten der eigenen Seite",
+   "does": "Musterhäuser auf den Grundstücken der Neubaugebiete",
+   "run": "node eigene-seite/bauland.mjs",
+   "needs": ["nrw"],
+   "reads": ["place.json#center", "eigene-seite/plaene.json", "eigene-seite/bauland-plan.json", "eigene-seite/bauland-strassen.json", "eigene-seite/hammelmann-plan.json", "eigene-seite/hammelmann-strassen.json"],
+   "writes": ["eigene-seite/bauland.json", "eigene-seite/bauland-haeuser.json", "eigene-seite/hammelmann.json", "eigene-seite/hammelmann-haeuser.json"]
+  },
+  {
+   "id": "denkmale",
+   "group": "Daten der eigenen Seite",
+   "does": "Die Denkmäler mit unseren Texten",
+   "run": "node eigene-seite/denkmale.mjs",
+   "needs": ["nrw"],
+   "reads": ["place.json#center", "models/", "eigene-seite/denkmal-texte.json", "eigene-seite/rundum.json"],
+   "writes": ["eigene-seite/denkmale.json"]
+  },
+  {
+   "id": "dachsonne",
+   "group": "Daten der eigenen Seite",
+   "does": "Solarertrag der Dächer",
+   "run": "node eigene-seite/dachsonne.mjs <ordner>",
+   "needs": ["nrw"],
+   "reads": ["place.json#center"],
+   "writes": ["eigene-seite/dachsonne.json"]
+  },
+  {
+   "id": "hitze",
+   "group": "Daten der eigenen Seite",
+   "does": "Wie heiß ein Sommertag wird",
+   "run": "node eigene-seite/hitze.mjs <datei aus hitze-lesen.js> <tag>",
+   "needs": ["nrw"],
+   "reads": ["place.json#center", "place.json#reach"],
+   "writes": ["eigene-seite/hitze.json"]
+  },
+  {
+   "id": "laerm",
+   "group": "Daten der eigenen Seite",
+   "does": "Lärm von Straßen und Bahn",
+   "run": "node eigene-seite/laerm.mjs <straßen> <bahn> <tag>",
+   "needs": ["nrw", "eba"],
+   "reads": ["scene.json#hills", "water.json", "relief.json", "extras/*#ground", "place.json#center", "place.json#apart", "place.json#reach", "scene.json#buildings", "scene.json#parts", "extras/", "models/"],
+   "writes": ["eigene-seite/laerm.json"]
+  },
+  {
+   "id": "klima",
+   "group": "Daten der eigenen Seite",
+   "does": "Wetter seit 1881",
+   "run": "node eigene-seite/klima.mjs",
+   "needs": ["dwd"],
+   "reads": ["border.json"],
+   "writes": ["eigene-seite/klima.json"]
+  },
+  {
+   "id": "naturkalender",
+   "group": "Daten der eigenen Seite",
+   "does": "Wann es blüht und grünt",
+   "run": "node eigene-seite/naturkalender.mjs",
+   "needs": ["dwd"],
+   "reads": ["place.json#center"],
+   "writes": ["eigene-seite/naturkalender.json"]
+  },
+  {
+   "id": "tiermeldungen",
+   "group": "Daten der eigenen Seite",
+   "does": "Gemeldete Tiere",
+   "run": "node eigene-seite/tiermeldungen.mjs",
+   "needs": ["gbif"],
+   "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "eigene-seite/tiere.json"],
+   "writes": ["eigene-seite/tiermeldungen.json"]
+  },
+  {
+   "id": "schulen",
+   "group": "Daten der eigenen Seite",
+   "does": "Schülerzahlen",
+   "run": "node eigene-seite/schulen.mjs",
+   "needs": ["nrw"],
+   "reads": [],
+   "writes": ["eigene-seite/schulen.json"]
+  },
+  {
+   "id": "sterne",
+   "group": "Daten der eigenen Seite",
+   "does": "Sterne, Sternbilder und Mond",
+   "run": "node eigene-seite/sterne.mjs",
+   "needs": ["wikidata", "nasa"],
+   "reads": [],
+   "writes": ["eigene-seite/sterne.json", "eigene-seite/seite/mond.webp"]
+  },
+  {
+   "id": "fluglinien",
+   "group": "Daten der eigenen Seite",
+   "does": "Namen der Fluglinien",
+   "run": "node eigene-seite/fluglinien.mjs",
+   "needs": ["vrs"],
+   "reads": [],
+   "writes": ["eigene-seite/live/fluglinien.json"]
+  },
+  {
+   "id": "erdzeit",
+   "group": "Daten der eigenen Seite",
+   "does": "Wo Oelde in der Erdgeschichte lag",
+   "run": "python3 -I eigene-seite/erdzeit.py <ordner> <way.json>",
+   "needs": ["paleomap"],
+   "reads": [],
+   "writes": ["eigene-seite/erdzeit.json", "eigene-seite/seite/erdzeit.webp"]
+  }
+ ]
+}
