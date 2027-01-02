@@ -3338,6 +3338,7 @@ if (what === "pegel") {
   await says("Amtliche Pegel und Warnungen", "After a tap on the mark of another sensor");
   await named("Zum Sensor");
   await page.waitForFunction(([lat, lon]) => { const { at, distance } = window.oelde.gaze().goal; return Math.hypot(at[0] - lat, at[1] - lon) < 0.0001 && distance < 40; }, other.at, { timeout: 30_000 }).catch(() => wrong.push("The card of another sensor doesn't lead there"));
+  await page.waitForFunction(() => !/Heranzoomen|Zum Sensor/.test(document.querySelector("#page").innerText), null, { timeout: 15_000 }).catch(() => wrong.push("After the way to another sensor its card still wants to lead there"));
   await arrived(); await press("#back"); await named("Zum Sensor"); await arrived();
   data = exampleAt(Date.now() - 5 * HOUR);
   await says(`${new Date(data[id].at(-1)[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`, "With a value of five hours ago");

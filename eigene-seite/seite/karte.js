@@ -215,7 +215,7 @@ const goTo = ({ pose, choose, landed: then }) => {
   // Up close it counts how high the ground is right there.
   const aimed = (pose) => raised({ ground: city.knoll(pose.at), ...pose }), drives = typeof pose === "function", free = drives ? null : city.clear(pose);
   // Houses and trees around a far spot only load on the way there. So a moment later the view may have to go around them, unless people have moved it by then.
-  glide(drives ? pose : aimed(free), then ? () => then(true) : () => { const turn = flight, landed = heading(); setTimeout(() => {
+  glide(drives ? pose : aimed(free), then ? () => then(true) : () => { /* A card that offers the way there doesn't need to any more. */ sheet.fresh("card"); const turn = flight, landed = heading(); setTimeout(() => {
     if (turn !== flight || me || heading() !== landed) return;
     const { facing, rise } = city.clear(pose);
     if (facing !== free.facing || rise !== free.rise) glide(aimed({ ...pose, facing, rise }));
