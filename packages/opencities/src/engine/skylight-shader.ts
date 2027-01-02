@@ -69,6 +69,8 @@ export const skylight = /* glsl */ `
   float footed(float guess) { return mix(guess, 1.0, 0.8 * hereKnown); }
   /** How much of the sky the leaves of a tree see. */
   float crowned() { return mix(1.0, uGain.x * mix(0.45, 1.08, rising(1.0)), hereKnown); }
+  /** How much hides the sky right over the ground, such as the crown of a tree. Even in a lane between houses more of it is open. */
+  float covered() { return hereKnown * (1.0 - smoothstep(0.2, 0.42, overhead())); }
   /** How much of the sun gets past the trees. A fifth of it does, or a roof beside a lit one would look black. Right above the ground it is 1, because trees lay their shadows there themselves. */
   float leafy() {
     float top = hereBeside.a * ${num(SHADE)};
@@ -82,6 +84,7 @@ export const skylight = /* glsl */ `
   vec3 grounded(float sunny) { return vec3(1.0); }
   float footed(float guess) { return guess; }
   float crowned() { return 1.0; }
+  float covered() { return 0.0; }
   float leafy() { return 1.0; }
   #endif
   /** Lights what lies on the ground and may lie on a bridge instead. Call \`lookAround\` first. */

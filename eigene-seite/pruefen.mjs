@@ -158,6 +158,8 @@ page.on("console", (m) => { if (m.type() === "error" && !/gibt-es-nicht|404/.tes
 page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
 // Playwright gives up after 30 seconds. The computers of GitHub have no graphics card and can be busy for longer while the map opens.
 page.setDefaultTimeout(120_000);
+// On a phone the map rests after five minutes without a touch, and a slow computer needs longer than that for some steps. So someone seems to touch the page now and then. Only "schonen" looks at the rest itself.
+if (what !== "schonen") await page.addInitScript(() => { setInterval(() => dispatchEvent(new PointerEvent("pointercancel", { pointerId: -1 })), 30_000); });
 // Waiting longer costs nothing when all is well, and some computers of GitHub are half as fast as the others. So here the patience counts twice.
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
@@ -228,7 +230,9 @@ const windPlan = async () => {
   await shot("windring"); await press("#back");
   await page.waitForFunction(() => document.querySelector("#title").textContent === "Windräder" && document.querySelector("#sheet input[type=range]"), null, { timeout: 30_000 });
   await step(0); expect(!(await planned()).length, "Planned wind turbines stay after the slider went back to today");
-  // From so high over the city nobody sees a bus, so a tap where one drives doesn't open its card.
+  // From so high over the city nobody sees a bus, so a tap where one drives doesn't open its card. GitHub needs two hours to get here, so the busy hour begins again. The page asks for it within a minute, and nobody rides along right now.
+  trips = busyHour(Date.now());
+  await page.waitForFunction(() => window.oelde.buses().buses.length, null, { timeout: 90_000 }).catch(() => {});
   const { buses, lines } = await page.evaluate(async () => {
     const { oelde } = window, [lat, lon] = oelde.place.center, card = document.querySelector("#city [role=dialog]"), { angle, ...was } = oelde.gaze().goal, lines = [];
     oelde.buses(Date.now() / 1000, 0); for (let i = 0; i < 3 || (!oelde.buses().buses.length && i < 60); i++) await new Promise(requestAnimationFrame);
@@ -344,8 +348,8 @@ const AIR = { at: Date.now() - 900_000, temperature: 7.4, humidity: 78, clouds: 
 let air = ["baeume", "zoom", "messen", "tempo", "vorschau", "blick"].includes(what) ? null : AIR;
 // A weather retry every two to five seconds would restart the three seconds of network quiet that messen waits for.
 await page.route("**/live/wetter", (r) => (air === "jetzt" ? r.continue() : air ? r.fulfill({ json: { at: Date.now(), now: Date.now(), next: what === "wetter" ? 1 : 600, keep: 2700, failed: false, data: air } }) : r.fulfill({ status: 200, json: { at: Date.now() - 9e6, now: Date.now(), next: what === "messen" ? 600 : 1, keep: 2700, failed: true, data: AIR } })));
-/** Trains and buses of a busy hour, whenever a check runs. */
-const trips = busyHour(Date.now());
+/** Trains and buses of a busy hour, whenever a check runs. After two hours hardly a bus is left. */
+let trips = busyHour(Date.now());
 await page.route("**/live/fahrplan", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 240, failed: false, data: trips } }));
 /** The warnings of the weather service. No other run has any, and none asks for real ones. */
 let warns = { data: [] };
@@ -867,8 +871,10 @@ if (what === "tastatur") {
   await is("map", "Closing the card of a stop");
   // Two villages have a stop of this name, and each opens its own card.
   await find("Haltestelle Schule", "Haltestelle, Samtholzstraße");
-  await page.waitForFunction(() => /276/.test(document.querySelector("#city [role=dialog]")?.textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The search opens the stop of this name in another village"));
+  // The keyboard comes to the card with the next picture of the map, and only then does Escape close it.
+  await page.waitForFunction(() => document.activeElement.getAttribute("role") === "dialog" && /276/.test(document.activeElement.textContent), null, { timeout: 30_000 }).catch(() => wrong.push("The search opens the stop of this name in another village"));
   await key("Escape");
+  await is("map", "Closing the card of a stop found by its street");
   // Enter opens what stands in the ring in the middle of the map.
   await page.evaluate(() => window.oelde.setCamera({ at: [51.82193, 8.14285], facing: 0, distance: 200, rise: 1.4, lift: 0 }));
   await wait(2500);

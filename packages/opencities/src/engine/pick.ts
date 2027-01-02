@@ -3,9 +3,10 @@ import type { SceneData } from "./build.ts";
 import { pairs } from "./facades.ts";
 import type { Landmark } from "./data.ts";
 import { footing, type Ground } from "./hills.ts";
+import type { Model } from "./models.ts";
 
 /** An upright solid standing in for a building, for finding what someone tapped. */
-export type Solid = { id: string; ring: THREE.Vector2[]; low: number; high: number; box: THREE.Box3; /** The outline is only roughly right, so there may be gaps inside it. */ rough?: boolean; /** How much higher its tile roof reaches than its walls, which are all that `high` counts, in meters. */ ridge?: number; /** People can be inside it, such as on a bridge's road, and look out. */ open?: boolean; /** Ways through it at street level. */ gates?: Gate[]; /** The corners of its triangles, when only the shape itself can be tapped. */ shape?: Float32Array };
+export type Solid = { id: string; ring: THREE.Vector2[]; low: number; high: number; box: THREE.Box3; /** The outline is only roughly right, so there may be gaps inside it. */ rough?: boolean; /** How much higher its tile roof reaches than its walls, which are all that `high` counts, in meters. */ ridge?: number; /** People can be inside it, such as on a bridge's road, and look out. */ open?: boolean; /** Ways through it at street level. */ gates?: Gate[]; /** The corners of its triangles, when only the shape itself can be tapped. */ shape?: Float32Array; /** The model it stands for. */ model?: Model };
 /** A straight way through a building, in meters: from a to b, half its width, and the height of its ceiling. */
 export type Gate = { ax: number; az: number; bx: number; bz: number; half: number; top: number };
 
@@ -29,6 +30,13 @@ const hull = (points: THREE.Vector2[]) => {
   return [...half(p).slice(0, -1), ...half([...p].reverse()).slice(0, -1)];
 };
 
+/** Where each corner of a model is on the ground, and how high, in meters. */
+export function cornersOf(m: Pick<Model, "corners">) {
+  const sum = [0, 0, 0], points: THREE.Vector2[] = [], ups: number[] = [];
+  for (let i = 0; i < m.corners.length; i += 3) { for (const j of [0, 1, 2]) sum[j] += m.corners[i + j]; points.push(new THREE.Vector2(sum[0] / 10, sum[2] / 10)); ups.push(sum[1] / 10); }
+  return { points, ups };
+}
+
 /** How high the tile roof of each building in the list is, in meters, or 0 without one. */
 export type Ridges = { ridges?: number[] };
 /** Only buildings with a map id can be tapped. `all` adds the others, which still stop people who walk. */
@@ -46,11 +54,12 @@ export function solidsOf(data: SceneData & Ridges, ground: Ground, all = false):
   for (const m of data.models ?? []) {
     // People walk along the road of a bridge, through its towers.
     if (all ? m.open : !m.id) continue;
-    const sum = [0, 0, 0], points: THREE.Vector2[] = [], ups: number[] = [];
+    const { points, ups } = cornersOf(m);
     let high = 0, low = m.foot / 10;
-    for (let i = 0; i < m.corners.length; i += 3) { for (const j of [0, 1, 2]) sum[j] += m.corners[i + j]; points.push(new THREE.Vector2(sum[0] / 10, sum[2] / 10)); ups.push(sum[1] / 10); high = Math.max(high, sum[1] / 10); low = Math.min(low, sum[1] / 10); }
+    for (const up of ups) { high = Math.max(high, up); low = Math.min(low, up); }
     add(m.id ?? 0, hull(points), low, high, {
       rough: true,
+      model: m,
       ...(m.gates && { gates: m.gates.map(([w, h, ax, ay, bx, by]) => ({ ax: ax / 10, az: -ay / 10, bx: bx / 10, bz: -by / 10, half: w / 20, top: (m.foot + h) / 10 })) }),
       ...(m.hollow && !all && { shape: new Float32Array(m.faces.flatMap(([, , ...c]) => c.flatMap((v) => [points[v].x, ups[v], -points[v].y]))) }),
     });

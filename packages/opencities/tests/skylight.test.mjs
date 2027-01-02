@@ -30,7 +30,7 @@ test("the light between the houses is worked out around the spot people look at"
 test("a shader can call the same functions with and without the light between the houses", () => {
   const [on, off] = skylight.split("#endif")[0].split("#else"), names = (part) => [...new Set([...part.matchAll(/^ {2}(?:float|vec3|void) (\w+)\((.*?)\) \{/gm)].map(([, name, given]) => `${name} ${given.split(",").map((g) => g.trim().split(" ").slice(0, -1).join(" ")).join(",")}`))].sort();
   const plain = names(off), all = names(on);
-  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["crowned", "footed", "grounded", "leafy", "lookAround", "lookAround", "skylit", "skylit"]);
+  assert.deepEqual(plain.map((n) => n.split(" ")[0]), ["covered", "crowned", "footed", "grounded", "leafy", "lookAround", "lookAround", "skylit", "skylit"]);
   for (const name of plain) assert.ok(all.includes(name), `${name} is missing with SKYLIGHT`);
 });
 
