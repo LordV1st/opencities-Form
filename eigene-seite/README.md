@@ -168,6 +168,33 @@ Fehlt der Speicher oder das Passwort, sagt das Formular, dass es Pause macht, un
 
 Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, das Passwort steht oben in der Datei. `node eigene-seite/pruefen.mjs post` geht den Weg einer Nachricht durch, vom Foto bis zum Löschen im Eingang, und `eingang` in wenigen Sekunden die Mitteilungen.
 
+## Das Gedächtnis der Sensoren
+
+`sammler/` ist ein eigenes kleines Programm bei Cloudflare. Es hebt auf Dauer auf, was unsere eigenen Sensoren über [The Things Network](https://www.thethingsnetwork.org/) (TTN) senden. Mit der Seite hat es nichts zu tun: Sie fragt es nicht, und kein Besucher erreicht es. Deshalb ändert es auch nichts am Datenschutzhinweis. Soll die Karte einmal etwas aus dem Verlauf zeigen, gehört das dort hinein.
+
+**Was bleibt:** je Nachricht der Name des Geräts bei TTN, die Uhrzeit, die laufende Nummer, die Rohdaten und was das Leseprogramm bei TTN daraus gemacht hat. Die Rohdaten zählen. War eine Umrechnung falsch, lässt sich damit auch alles Frühere richtigstellen. Wer die Nachricht empfangen hat und wo, legt das Programm nicht ab.
+
+**Jedes Gerät zählt,** das in einer Application mit diesem Webhook sendet, auch ein neues. Steht ein Sensor an einem Wohnhaus oder gehört er jemand anderem, vorher fragen.
+
+**Einrichten,** einmal:
+
+1. **Datenbank:** `oelde-verlauf` in D1 gibt es seit dem 2. Januar 2027, festgelegt auf die EU. Das geht nur beim Anlegen. Für eine neue: `npx wrangler d1 create oelde-verlauf --jurisdiction=eu`, die Nummer in `sammler/wrangler.jsonc` eintragen und `npx wrangler d1 execute oelde-verlauf --remote --file eigene-seite/sammler/schema.sql`.
+2. **Programm hochladen:** `npx wrangler deploy --config eigene-seite/sammler/wrangler.jsonc`. Am Ende nennt der Befehl die Adresse, `https://oelde-sammler.NAME.workers.dev`.
+3. **Passwort:** bei Cloudflare unter „Workers & Pages“, `oelde-sammler`, „Settings“, „Variables and Secrets“ ein Secret mit dem Namen **`SAMMLER_PASSWORT`** anlegen, zufällig und mindestens 20 Zeichen lang. Es steht nie in git. Ohne Passwort nimmt das Programm nichts an.
+4. **In der TTN Console** in jeder Application „Integrations“, „Webhooks“, „Add webhook“, „Custom webhook“. Format `JSON`, als Base URL die Adresse aus Schritt 2, bei „Request authentication“ der Name `sammler` und das Passwort. Unter „Enabled event types“ nur „Uplink message“ einschalten und den Pfad dahinter leer lassen. Andere Webhooks derselben Application laufen daneben weiter.
+
+**Nachsehen,** ob alles ankommt: bei Cloudflare unter „Storage & databases“, „D1“, `oelde-verlauf`, „Console“.
+
+```sql
+SELECT sensor, count(*) AS nachrichten, datetime(max(zeit) / 1000, 'unixepoch') AS zuletzt_utc FROM messung GROUP BY sensor;
+```
+
+Fehlt eine laufende Nummer in `zaehler`, ging die Nachricht verloren, meist schon im Funk. Nach einem Neustart zählt ein Sensor wieder von vorn. Warum das Programm etwas nicht abgelegt hat, steht in seiner Antwort (`why`) und im Protokoll bei Cloudflare. TTN bekommt trotzdem 200, denn nach mehreren Fehlern schickt es eine Zeit lang nichts mehr.
+
+**Sichern:** D1 lässt sich im kostenlosen Tarif [7 Tage zurückdrehen](https://developers.cloudflare.com/d1/platform/limits/) (gelesen am 1. Januar 2027). Gegen alles andere hilft nur eine Kopie an einem anderen Ort: `npx wrangler d1 export oelde-verlauf --remote --output verlauf.sql`. Von selbst macht das noch niemand.
+
+**Grenzen im kostenlosen Tarif:** [100.000 neue Zeilen am Tag](https://developers.cloudflare.com/d1/platform/pricing/) und 500 MB je Datenbank. Ist eine davon erreicht, gehen neue Messungen verloren, und es kostet nichts.
+
 ## Was wo steht
 
 | Datei | Inhalt |
@@ -252,6 +279,7 @@ Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, d
 | `seite/wetterknopf.js` | Der Knopf unten links auf der Karte und sein Blatt: oben der Regler für die Tageszeit, darunter die Messwerte |
 | `seite/warnung.js` | Wie lange eine Wetterwarnung gilt, in Worten, und welche Böen sie ankündigt |
 | `seite/warnstreifen.js` | Der Streifen unter der Karte und das Blatt mit dem Wortlaut der Warnungen. Ohne Warnung gibt es keinen Streifen |
+| `sammler/` | Hebt die Messungen eigener Sensoren auf Dauer auf, als eigenes Programm bei Cloudflare. Siehe „Das Gedächtnis der Sensoren“ |
 | `seite/foto.js` | Der Fotomodus: Rahmen über der Karte, Format, Licht, Auslöser und das fertige Bild. Er lädt erst, wenn ihn jemand öffnet |
 | `seite/tv.js`, `programm.js` | Der TV-Modus: Die Karte fliegt von selbst von Halt zu Halt. `programm.js` ist die Liste der Halte mit Blick, Dauer, Thema und Licht. Siehe „TV-Modus“ |
 | `seite/fahrten.js` | Womit man mitfahren kann, also die nächsten Züge und Busse ab Bahnhof und Autos auf der A2, und wie die Seite sie nennt. Das Thema „Mitfahren“ und der TV-Modus nehmen dieselbe Liste |

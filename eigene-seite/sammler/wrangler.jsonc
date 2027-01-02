@@ -1,0 +1,10 @@
+{
+  // The program that keeps what our sensors measure. README.md says how to set it up. The password SAMMLER_PASSWORT is a secret at Cloudflare and never stands here.
+  "name": "oelde-sammler",
+  "main": "sammler.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "VERLAUF", "database_name": "oelde-verlauf", "database_id": "abfd9a38-66d4-4d80-a2f8-5919131fe787" }]
+}
