@@ -147,6 +147,22 @@ test("the light of a moment goes from one named light to the next without a jump
   assert.ok(hourOf({ up: 5, toward: 90 }).disc[0] > 0.99 && hourOf({ up: 5, toward: 180 }).disc[2] > 0.99);
 });
 
+/** How high a direction points, in degrees. */
+const heightOf = ([, high]) => Math.asin(high) * 180 / Math.PI;
+test("the sun is drawn where people see it, a little higher near the horizon than it stands", () => {
+  // Two afternoons over Oelde, a low sun and a high one, from the ephemeris of PyEphem: where it stands, and how high it seems to.
+  for (const [up, toward, seen] of [[61.61, 179.403, 61.618], [6.791, 217.641, 6.915], [0.74, 229.284, 1.127]]) {
+    const { disc } = hourOf({ up, toward }), [east, , south] = disc;
+    assert.ok(Math.abs(heightOf(disc) - seen) < 0.02, `${up}`);
+    assert.ok(Math.abs((Math.atan2(east, -south) * 180 / Math.PI + 360) % 360 - toward) < 0.01, `${toward}`);
+  }
+  // As calendars count it, the sun sets when its middle is 0.83 degrees below the horizon. Its upper edge, a quarter of a degree above that, then just touches it.
+  const edge = heightOf(hourOf({ up: -0.833, toward: 230 }).disc) + 0.267;
+  assert.ok(Math.abs(edge) < 0.12, `${edge}`);
+  // Shadows that are exact keep to where it really stands.
+  assert.ok(Math.abs(hourOf({ up: 10, toward: 180, exact: true }).sun[1] - Math.sin(10 * Math.PI / 180)) < 1e-9);
+});
+
 test("shadows go along with a sun that someone pulls, and fade when it jumps", () => {
   const { uniforms: u, set, settle } = buildLight();
   let turns = 0;

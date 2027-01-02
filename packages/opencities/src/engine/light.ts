@@ -75,6 +75,10 @@ const CLEAR = [1.2, 1.7] as const;
 const seenAs = (up: number) => (up < 0 ? BLUE + (up / BLUE - 1) * (BLUE - 3) : Math.max(up, Math.min(12, 3 + 1.8 * up)));
 /** How much brighter the shade is then too, because nearly everything lies in it. */
 const USED = 1.35;
+/** How much higher the sun seems to stand than it does, in degrees, because the air bends its light: half a degree at the horizon, which is why it still shows for a few minutes after it has set. After Saemundsson. Nobody sees it farther down, so there it is where it is. */
+const lifted = (up: number) => { const h = Math.max(up, -1); return (smoothstep(up, -3, -1) * 1.02) / 60 / Math.tan(degToRad(h + 10.3 / (h + 5.11))); };
+/** The direction in which people see a sun that stands there. */
+export const seenAt = (up: number, toward: number) => directionOf(up + lifted(up), toward);
 /** The light of a moment, between the two lights above whose sun is a little lower and a little higher. */
 export function hourOf(time: Daylight): Hour {
   if (typeof time === "string") return HOURS[time];
@@ -85,7 +89,7 @@ export function hourOf(time: Daylight): Hour {
   return {
     height: Math.max(NIGHT, up), morning, moon, exact, used, straight: lerp(from.straight, to.straight, k), pale: spot(from.pale, to.pale), clouds: [lerp(from.clouds[0], to.clouds[0], k), lerp(from.clouds[1], to.clouds[1], k)],
     sky: hue(from.sky, to.sky), mid: hue(from.mid, to.mid), horizon: hue(from.horizon, to.horizon), storm: hue(from.storm, to.storm),
-    sun: moon ? night.sun : exact ? directionOf(Math.max(up, LOWEST), toward) : over(up, toward), disc: moon ? night.disc : directionOf(up, toward),
+    sun: moon ? night.sun : exact ? directionOf(Math.max(up, LOWEST), toward) : over(up, toward), disc: moon ? night.disc : seenAt(up, toward),
     beam: spot(from.beam, to.beam), shade: lit(spot(from.shade, to.shade)), ground: lit(spot(from.ground, to.ground)), glare: spot(from.glare, to.glare),
     dark: lerp(from.dark, to.dark, k) * (exact ? lerp(1, lerp(...CLEAR, smoothstep(up, 5, 20)), smoothstep(up, BLUE, 3)) : 1), night: lerp(from.night, to.night, k),
   };

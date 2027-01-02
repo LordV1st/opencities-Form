@@ -33,12 +33,6 @@ export const dome = /* glsl */ `
   vec3 drawnSky(vec3 d, vec3 gradient, vec3 stars, float sun, float dusk) {
     vec4 sky = painted(d);
     float veil = sky.a;
-    if (sun > .9) {
-      float a = degrees(acos(min(sun, 1.)));
-      float disc = 1. - smoothstep(.34, .42, a);
-      float halo = .04 / (a * a + .5) * (1. - smoothstep(5., 30., a));
-      sky.rgb += uGlare * (1. - uNight) * 100. * veil * (disc + halo);
-    }
     vec3 c = mix(gradient, film(sky.rgb * .74), .84);
     if (dusk > 0.) {
       vec3 p = uEquator * d;
