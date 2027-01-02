@@ -4,7 +4,7 @@ import test from "node:test";
 import * as gauge from "./live/pegel.js";
 import program, { answer } from "./live/worker.js";
 import { keyOf, take } from "./sammler/sammler.js";
-import { exampleAt, GAUGES, briefly, readingOf, sensorsOf, shortly, SPAN, trendOf, valuesOf, windIn } from "./seite/pegel.js";
+import { exampleAt, GAUGES, briefly, readingOf, sensorsOf, shortly, SPAN, trendOf, valuesOf, windFrom } from "./seite/pegel.js";
 import { box, cache, ledger } from "./zeigen.mjs";
 
 const { DEVICES, measured, pegel } = gauge;
@@ -91,6 +91,24 @@ test("a sensor that hangs over the water says how much it rose, and how high it 
   GAUGES.wehr.hangs = 137; assert.equal(said().low, 0, "nothing stands below the bed");
 });
 
+test("one echo from something else is no water, but a quick rise is", () => {
+  const list = (...all) => all.map((n, i) => [NOW - (all.length - 1 - i) * 30 * MINUTE, n]), said = (...all) => readingOf("wehr", { wehr: list(...all) }, NOW), { low, high, level } = said(142.1, 141.9, 148.6, 140.9, 140.5);
+  // The real numbers of 2 January 2027, in the middle of the day and as its first.
+  assert.deepEqual([low, high, level], [0, 1.6, 1.6]); assert.deepEqual([said(148.6, 140.9, 140.5).level, said(148.6, 140.9, 140.5).day.length], [0.4, 2]);
+  // The newest number stays, and so do water that keeps rising, two numbers alone, and one with a long silence beside it.
+  assert.equal(said(141, 141, 130).level, 11); assert.equal(said(141, 135, 129, 123).day.length, 4); assert.equal(said(148.6, 140.9).day.length, 2);
+  assert.equal(readingOf("wehr", { wehr: [[NOW - 300 * MINUTE, 141], [NOW - 150 * MINUTE, 130], [NOW, 141]] }, NOW).high, 11);
+  assert.equal(readingOf(ID, { [ID]: list(50, 60, 50) }, NOW).high, 60, "a probe in the water hears no echo");
+});
+
+test("a number from a while ago and a day that isn't whole say so", () => {
+  const at = (hours) => NOW - hours * 60 * MINUTE, tank = (...all) => readingOf(ID, { [ID]: all.map((h) => [at(h), 100]) }, NOW);
+  assert.deepEqual([tank(23, 3).late, tank(23, 3).old, tank(23, 2).late], [true, false, false]);
+  assert.deepEqual([tank(23, 1).since, tank(9, 1).since], [null, at(9)]);
+  const [id, { air, wind }] = Object.entries(GAUGES).find(([, g]) => g.kind === "weather"), it = readingOf(id, { [air]: [[at(9), [3, 90, 988, 0]], [NOW, [3, 90, 988, 0]]], [wind]: [[at(23), [2, 4, 268]], [NOW, [2, 4, 268]]] }, NOW);
+  assert.deepEqual([it.air.since, it.wind.since], [at(9), null]);
+});
+
 test("the real messages of 31 December say how deep the probe lies, and one that lies dry says nothing", async () => {
   const { send, list } = service(), real = (hour, cm, mA) => ({ end_device_ids: { device_id: "oelde-dragino-ps-01" }, received_at: `2026-12-31T${hour}:03:04.595749606Z`, uplink_message: { f_port: 2, decoded_payload: { Bat_V: 3.54, IDC_intput_mA: mA, Node_type: "PS-LB", Probe_range_m: 5, Water_deep_cm: cm, Water_deep_m: cm / 100 }, received_at: `2026-12-31T${hour}:03:04.379527977Z` } });
   const at = (hour) => Date.parse(`2026-12-31T${hour}:03:05Z`), said = async (hour, ...more) => (await send(real(hour, ...more), at(hour))).taken, now = async (hour) => { const { level, old, gaps, low } = readingOf(ID, { [ID]: await list(at(hour)) }, at(hour)); return [level, old, gaps, low]; };
@@ -158,7 +176,7 @@ test("the soil sensor of a tree says how wet its ground is", () => {
   assert.equal(gauge.soil(up(2, "05dc")), 15); assert.equal(gauge.soil(up(2, "0000")), null);
   // Real ones of 31 December 2026. The last sensor has lost its probe.
   for (const [raw, wet] of [["EDIMzAvNAuEAUBA=", 30.2], ["ECwMzBQXAvMA7hA=", 51.4], ["EFAMzBHkAxcAjxA=", 45.8], ["DiJ//wAAAP////8=", null]]) assert.equal(gauge.soil({ f_port: 2, frm_payload: raw }), wet);
-  assert.equal(briefly(readingOf("moorwiese", { moorwiese: [[NOW - 300 * MINUTE, 45.8]] }, NOW)), "46 % feucht");
+  assert.equal(briefly(readingOf("moorwiese", { moorwiese: [[NOW - 300 * MINUTE, 45.8]] }, NOW)), "46 % Wasser im Boden");
   for (const bad of [up(5, "05dc"), up(2, "ffff"), { f_port: 2, frm_payload: "ERHO" }, {}]) assert.equal(gauge.soil(bad), undefined);
 });
 
@@ -174,7 +192,7 @@ test("the page counts rain by its tips and says how the wind blows", () => {
   const [id, { rain, wind, tip }] = Object.entries(GAUGES).find(([, g]) => g.kind === "weather"), at = (minutes) => NOW + minutes * MINUTE;
   const lists = { [rain]: [[at(-120), 4090], [at(-70), 4095], [at(-40), 4], [at(-1), 9]], [wind]: [[at(-120), [5, 12, 90]], [at(-1), [2, 4, 268]]] }, it = readingOf(id, lists, NOW);
   assert.deepEqual([it.rain.hour, it.rain.day, it.rain.since, it.old], [Math.round(10 * tip * 10) / 10, Math.round(15 * tip * 10) / 10, at(-120), false]);
-  assert.deepEqual([windIn(it.wind), it.wind.gust, it.wind.most], ["7 km/h aus West", 14, 43]);
+  assert.deepEqual([`${it.wind.speed} km/h ${windFrom(it.wind)}`, it.wind.gust, it.wind.most], ["7 km/h aus West", 14, 43]);
   assert.equal(briefly(it), "2 mm/h · 7 km/h"); assert.equal(valuesOf(it).at(-1).heading, 88, "the arrow points to where the wind blows");
   // Each hour of the clock has its rain, and together they are the rain of the day.
   assert.equal(Math.round(it.rain.hours.reduce((all, [, mm]) => all + mm, 0) * 10) / 10, it.rain.day); assert.ok(it.rain.hours.every(([t]) => t % 3_600_000 === 1_800_000));

@@ -3218,7 +3218,7 @@ if (what === "pegel") {
   await press("#sensors");
   await page.waitForFunction((n) => window.oelde.readings().length === n, Object.keys(GAUGES).length, { timeout: 30_000 }).catch(async () => wrong.push(`Beside the places only ${await page.evaluate(() => window.oelde.readings())} show`));
   await shot(`${device}-rand`);
-  await page.waitForFunction((said) => [...document.querySelectorAll("#city button")].some((b) => b.textContent === said), `${full(43)} voll`, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of ${full(43)} voll`));
+  await page.waitForFunction((said) => [...document.querySelectorAll("#city button")].some((b) => b.textContent.startsWith(said)), `${gauge.short} ${full(43)}`, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of ${gauge.short} ${full(43)}`));
   expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The button doesn't say that it is on");
   await wait(1500);
   await shot(`${device}-schalter`);
@@ -3242,7 +3242,7 @@ if (what === "pegel") {
   // Beside one sensor, the signs of all others make room for what is written there.
   await page.waitForFunction(([name, others]) => { const all = [...document.querySelectorAll("#city button[aria-label]")].filter((b) => b.style.visibility === "visible" && !b.getAttribute("aria-label").startsWith(name)); return all.length === others && all.every((b) => b.offsetWidth < 40); }, [gauge.name, Object.keys(GAUGES).length - 1], { timeout: 30_000 }).catch(() => wrong.push("Beside a sensor, the signs of others still show their numbers"));
   // Without the theme and the button, nothing would keep the card up to date, so it closes.
-  await page.evaluate(() => document.querySelector("#chips [aria-label='Messstellen ausschalten']")?.click());
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Sensoren ausschalten']")?.click());
   // On a phone, whoever leaves from the page of the theme is back at the list of all themes. It covers the whole map, and no sign shows there.
   await page.evaluate(() => { if (document.body.classList.contains("reads")) document.querySelector("#t-themen").click(); }); await lookFrom(2000, 0.6);
   await tapSign(); await says("Niedrigster", "After a tap without the theme");
@@ -3250,7 +3250,7 @@ if (what === "pegel") {
   await signed(false, "After the button was pressed again");
   // A sheet that was put away keeps its last words out of sight, so only an open one counts.
   expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#sheet:not([hidden]) #page")?.innerText ?? ""))), "The card of the sensor stays open although nothing updates it any more");
-  await theme("Messstellen");
+  await theme("Sensoren");
   await says(full(43), "After the first message");
   expect(!/Beispiel/.test(await words()), "A real value is called an example");
   expect((await page.evaluate(() => document.querySelectorAll("#page .curve").length)) === 1, "The page has no line for the last day");
@@ -3262,6 +3262,13 @@ if (what === "pegel") {
   await says(last, "With a whole day");
   await says("In den letzten 24 Stunden", "With a whole day");
   expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
+  // The theme puts up the small signs too, so its button is on, and it takes them off and brings them back.
+  expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The theme shows the signs, but their button is off");
+  for (const on of [false, true]) {
+    await page.evaluate(() => document.querySelector("#sensors").click());
+    await signed(on, `With the theme and the button ${on ? "on" : "off"}`);
+    expect((await page.getAttribute("#sensors", "aria-pressed")) === String(on), `With the theme, the button for the signs isn't ${on ? "on" : "off"}`);
+  }
   // The list leads to a place with rain and wind, and back.
   const open = (kind) => page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), Object.values(GAUGES).find((g) => g.kind === kind).name);
   await open("stream");
@@ -3287,6 +3294,13 @@ if (what === "pegel") {
   const small = device === "handy" && (await page.evaluate(() => document.querySelector("#sheet").classList.contains("low")));
   const look = async (name, said) => { await page.evaluate((name) => [...document.querySelectorAll("#page .values button")].find((b) => b.textContent.startsWith(name)).click(), name); await says(said, `After a tap on ${name}`); expect((await page.evaluate(() => [...document.querySelectorAll("#page .values [aria-pressed=true]")].map((b) => b.querySelector("span").textContent).join())) === name, `${name} isn't the one that is chosen`); };
   await look("Wind", "stärkste des Tages"); if (small) await page.waitForFunction(() => !document.querySelector("#sheet").classList.contains("low"), null, { timeout: 10_000 }).catch(() => wrong.push("The low sheet hides the line of what people chose")); await shot(`${device}-wind`); await look("Luftdruck", "auf dieser Höhe"); await look("Regen", "in 24 Stunden"); await shot(`${device}-regen`); await look("Temperatur", "°C in 24 Stunden");
+  // Every number fits into its tile with the unit, also where the sheet is narrow.
+  const was = page.viewportSize();
+  for (const [width, height] of [[320, 568], [844, 390], [was.width, was.height]]) {
+    await page.setViewportSize({ width, height }); await wait(1000);
+    const cut = await page.evaluate(() => [...document.querySelectorAll("#page .values button")].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
+    expect(!cut.length, `At ${width} × ${height} these don't fit: ${cut}`);
+  }
   await shot(`${device}-wetter`);
   await press("#back");
   await says(last, "After the way back");
@@ -3302,7 +3316,7 @@ if (what === "pegel") {
   await shot(`${device}-linie`);
   await page.mouse.move(5, 5);
   await reads(true, "Beside the line");
-  await named("Zur Messstelle");
+  await named("Zum Sensor");
   await says("Niedrigster", "On the card"); await says(`rund ${readingOf(id, data, Date.now()).liters.toLocaleString("de-DE")} Liter`, "On the card");
   await arrived();
   await calm();
@@ -3345,7 +3359,7 @@ if (what === "pegel") {
   await wait(4000);
   await shot(`${device}-zu-fuss`);
   await press("#away");
-  await press("#chips [aria-label='Messstellen ausschalten']");
+  await press("#chips [aria-label='Sensoren ausschalten']");
   await wait(1500);
   const count = asked.length;
   await wait(4000);

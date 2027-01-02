@@ -60,7 +60,6 @@ const tiles = json(join(here, "kacheln.json"));
 if (final) for (const kind of ["ground", "past"]) if (place[kind].made !== tiles[kind]) fail(`The tiles in .cache/${kind} are ${place[kind].made}, but kacheln.json names ${tiles[kind]}. If yours are newer, write their name there`);
 // Nothing goes public that its owner may not have licensed.
 if (final) for (const { name, unconfirmed } of place.sources) if (unconfirmed) fail(`"${name}" can't go public yet. ${unconfirmed}. Once it is confirmed, take "unconfirmed" out of that source in place.json. SOURCES.md says what was made from it`);
-if (final) for (const [id, { unconfirmed }] of Object.entries(SOURCES)) if (unconfirmed && !without.includes(id)) fail(`"${id}" can't go public yet. ${unconfirmed}. Build with --ohne=${id}, or take "unconfirmed" out of live/${id}.js once it is settled`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });

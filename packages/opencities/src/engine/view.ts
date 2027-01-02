@@ -543,13 +543,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   city.scene.add(glow);
   // They belong to a building, so they show wherever it does.
   edge.userData.house = glow.userData.house = true;
-  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** What a tap on it does, when it is neither of those. */ tap?: () => void; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks, rides or looks through a phone. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
+  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** What a tap on it does, when it is neither of those. */ tap?: () => void; /** What the browser tells beside the mouse, for one without words. */ tip?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks, rides or looks through a phone. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
   /** The rank of a sign of `readings`. */
   const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14, /** How many seconds a sign takes to grow under the mouse. */ GROWS = 0.35;
   /** Behind the names that the page puts on the map. */
   const GOLD = "#f5c044";
   let pointed: Tag | null = null, /** What stands over the marked pillar. */ title: Tag | null = null;
-  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement; /** Where it stood in the last picture: `fromX` and `fromY` from its place or, for a round mark, from the corner of the map, and how far it still has to glide. */ last?: { x: number; y: number; fromX: number; fromY: number; small: boolean; slipX: number; slipY: number }; /** What it says while the mouse is on it, how wide it is then, how far it has grown to that from 0 to 1, and the mark that says that there is more. */ more: HTMLElement; long?: number; open?: number; hint: HTMLElement; /** The icons that point somewhere on the map, in degrees. */ turns: [icon: Element, turn: number][]; /** What it said last. */ said?: string }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
+  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement; /** Where it stood in the last picture: `fromX` and `fromY` from its place or, for a round mark, from the corner of the map, and how far it still has to glide. */ last?: { x: number; y: number; fromX: number; fromY: number; small: boolean; slipX: number; slipY: number }; /** What it says while the mouse is on it, how wide it is then, how far it has grown to that from 0 to 1, and the mark that says that there is more. */ more: HTMLElement; long?: number; open?: number; hint: HTMLElement; /** The icons that point somewhere on the map, in degrees. */ turns: [icon: Element, turn: number][]; /** What it said last. */ said?: string; /** How it looks: whether it is a round mark, and how far it has grown. */ dressed?: string }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
     const node = document.createElement(tap ? "button" : "span");
     node.textContent = text;
     node.style.cssText = `position:absolute;left:0;top:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:8px;padding:5px 10px;background:${color};color:#102638;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);${tap ? "cursor:pointer" : "pointer-events:none"}`;
@@ -912,9 +912,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows && !aboard, true); };
   let marks: Landmark[] = [], seenMarks = new Set<string>(), aimed: string | null = null, /** How far over the ground the pins of a page's own spots stand, or null for a tour. */ own: number | null = null;
   const pins = new Map<string, Tag>();
-  /** Puts a pin over each stop of the tour. A peak or a waterfall already has its name on the map, so its number joins that. */
   /** A round sign with a white edge. The map itself hears the tap on it, so a drag that starts there still moves the map. */
   const PILL = { pointerEvents: "none", borderRadius: "999px", minHeight: "0", border: "2px solid #fff", boxSizing: "content-box" };
+  /** Puts a pin over each stop of the tour. A peak or a waterfall already has its name on the map, so its number joins that. */
   const pinTour = () => {
     marks.forEach((m, i) => {
       let tag = pins.get(m.id);
@@ -1135,7 +1135,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; for (const { line } of meters.values()) line.style.visibility = "hidden"; };
   /** The sign that the mouse or the keyboard is on. */
   let pointedAt: Tag | null = null;
-  const pointAt = (tag: Tag | null) => { if (tag === pointedAt) return; pointedAt = tag; nudge(); };
+  const pointAt = (tag: Tag | null) => {
+    if (view.title !== (tag?.tip ?? "")) view.title = tag?.tip ?? "";
+    if (tag === pointedAt) return;
+    pointedAt = tag; nudge();
+  };
   /** Gives a sign its words, or only its icon in a round mark with an arrow. `open` says how far it has grown to say all that it can, from 0 to 1, and `wide` how wide it is on the way there: its edge uncovers the rest, and takes along the mark that says that there is more, which fades. */
   const worded = ({ node, says, more, hint, arrow }: { node: HTMLElement; says: HTMLElement; more: HTMLElement; hint: HTMLElement; arrow: HTMLElement }, on: boolean, open = 0, wide = 0) => {
     const moves = open > 0 && open < 1;
@@ -1150,7 +1154,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     const list = [...meters.values()], v = new THREE.Vector3(), away = Boolean(olden?.year) || inside(), beside = list.map((m) => camera.position.distanceTo(m.at) < BESIDE), one = beside.includes(true);
     const seen = away ? [] : list.map((m, i) => {
       // One with its icon alone keeps the width that it had with its words.
-      if (m.wide === undefined) { worded(m, true); m.wide = m.node.getBoundingClientRect().width; m.long = undefined; if (m.more.firstChild) { worded(m, true, 1); m.long = m.node.getBoundingClientRect().width; } }
+      if (m.wide === undefined) { m.dressed = undefined; worded(m, true); m.wide = m.node.getBoundingClientRect().width; m.long = undefined; if (m.more.firstChild) { worded(m, true, 1); m.long = m.node.getBoundingClientRect().width; } }
       const wide = m.wide, { x, y, z } = v.copy(m.at).applyMatrix4(camera.matrixWorldInverse);
       if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK, aside: one && !beside[i] }; }
       const far = (width + height) / Math.max(1e-6, Math.hypot(x, y)); return { x: width / 2 + x * far, y: height / 2 - y * far, wide, tall: MARK };
@@ -1170,7 +1174,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       const slipX = (jumps ? last.x - put.x : last?.slipX ?? 0) * stays, slipY = (jumps ? last.y - put.y : last?.slipY ?? 0) * stays, at = put.x + slipX, y = put.y + slipY, x = grown ? at + (widened({ x: at, y, wide, tall: MARK }, m.long!, room, panels) - at) * grown : at, long = small ? 0 : Math.hypot(toX - x, toY - y);
       m.last = { x: at, y, fromX, fromY, small, slipX, slipY };
       node.style.visibility = "visible"; line.style.visibility = long > 3 ? "visible" : "hidden";
-      worded(m, !small, grown, wide + ((m.long ?? wide) - wide) * grown); node.style.zIndex = grown ? "1" : "";
+      // Most of the time nothing about it changes from one picture to the next.
+      if (m.dressed !== `${small} ${grown}`) { m.dressed = `${small} ${grown}`; worded(m, !small, grown, wide + ((m.long ?? wide) - wide) * grown); node.style.zIndex = grown ? "1" : ""; m.tip = small ? node.getAttribute("aria-label") ?? "" : undefined; }
       for (const [icon, to] of m.turns) (icon as SVGElement).style.transform = `rotate(${to - facing}deg)`;
       if (small) arrow.style.transform = `rotate(${turn}deg) translateY(-22px)`;
       node.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;

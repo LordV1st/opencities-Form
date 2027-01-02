@@ -21,11 +21,15 @@ function nearest(x: number, y: number, wide: number, tall: number, room: Box, ta
   for (const b of taken) { xs.push(b.left - wide / 2 - GAP, b.right + wide / 2 + GAP); ys.push(b.top - GAP, b.bottom + tall + GAP); }
   let best: [number, number] | null = null, least = Infinity;
   for (const cx of xs) for (const cy of ys) {
-    const far = Math.hypot(cx - x, cy - y), b = boxAt(cx, cy, wide, tall);
-    if (far >= least || b.left < room.left - 0.01 || b.right > room.right + 0.01 || b.top < room.top - 0.01 || b.bottom > room.bottom + 0.01) continue;
+    const far = Math.hypot(cx - x, cy - y);
+    if (far >= least) continue;
+    const b = boxAt(cx, cy, wide, tall);
+    if (b.left < room.left - 0.01 || b.right > room.right + 0.01 || b.top < room.top - 0.01 || b.bottom > room.bottom + 0.01) continue;
     // Half a pixel less than the gap, or a sign would be in the way of the one that it touches.
     if (taken.some((t) => b.left < t.right + GAP - 0.5 && b.right > t.left - GAP + 0.5 && b.top < t.bottom + GAP - 0.5 && b.bottom > t.top - GAP + 0.5)) continue;
     best = [cx, cy]; least = far;
+    // The first one is the spot itself, and nothing can be nearer.
+    if (cx === xs[0] && cy === ys[0]) return best;
   }
   return best;
 }

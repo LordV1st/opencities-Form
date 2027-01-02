@@ -144,6 +144,7 @@ export function pillarsOf(host: Host) {
     say(next: Pillar[]) {
       const stands = (all: Pillar[]) => JSON.stringify(all.map(({ id, at, facing, up, tall, wide }) => [id, at, facing, up, tall, wide]));
       if (!up || stands(next) !== stands(list)) return false;
+      if (JSON.stringify(next) === JSON.stringify(list)) return true;
       list = next;
       picture.texture.dispose(); layers.texture.dispose();
       ({ layers, picture } = written());

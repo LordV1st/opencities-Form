@@ -64,6 +64,7 @@ export const helix = (up) => {
 export const soil = (up) => { const bytes = up?.f_port === 2 ? bytesOf(up, 11) : null, wet = bytes && (bytes[4] * 256 + bytes[5]) / 100; return !bytes || wet > 100 ? undefined : wet ? tenth(wet) : null; };
 
 const tenth = (n) => Math.round(n * 10) / 10;
+const VARIES = 60, steady = (from, gust, varied) => (varied > VARIES ? gust : from) % 360;
 /**
  * The wind of a MeteoWind of Barani over ten minutes: how fast on average, its strongest gust of three seconds, both in meters a second, and
  * from which direction in degrees. The first kind sends 10 bytes with speeds: https://www.baranidesign.com/iot-wind-open-message-format.
@@ -74,7 +75,6 @@ const tenth = (n) => Math.round(n * 10) / 10;
  * Between buildings the wind can turn so much that its mean direction says nothing. Each message also says by how many degrees it varied, and
  * from where the strongest gust came, which stays much the same. So beyond `VARIES` degrees that one counts.
  */
-const VARIES = 60, steady = (from, gust, varied) => (varied > VARIES ? gust : from) % 360;
 export const meteowind = (up) => {
   const bytes = bytesOf(up, 10);
   if (bytes?.length === 10) { const [mean, more, ...ways] = bitsOf(bytes, [-11, 9, 9, -17, 9, 9, 7]); return [tenth(mean / 10), tenth((mean + more) / 10), steady(...ways)]; }
@@ -133,7 +133,7 @@ function seriesOf(device, lines) {
 
 export const pegel = {
   every: 300, keep: 900, optional: true,
-  about: `Messstellen: eigene Sensoren für Wasserstand, Wetter und Bodenfeuchte in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a>, und ein eigenes Programm hebt ihre Messungen in einer Datenbank bei Cloudflare in der EU auf. Darin steht nichts über Besucher. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
+  about: `Sensoren: eigene Messgeräte für Wasserstand, Wetter und Bodenfeuchte in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a>, und ein eigenes Programm hebt ihre Messungen in einer Datenbank bei Cloudflare in der EU auf. Darin steht nichts über Besucher. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
   /** The last day of each sensor by its id: `[time, what it measured]`, the oldest first, with null from when on it could not measure. */
   async load(get, now, notes, env) {
     if (!env?.VERLAUF) throw new Error("The database VERLAUF isn't connected");

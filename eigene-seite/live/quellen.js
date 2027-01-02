@@ -4,7 +4,6 @@
 //   about  what the privacy page says about it, in German and as HTML
 //   local  whether only the preview on one's own computer asks for it, so that the public page never names it
 //   optional  whether `bauen.mjs --ohne` may leave it out, because nothing else needs it
-//   unconfirmed  why it can't go public yet. As long as that is there, `bauen.mjs --fertig` only builds the page without it
 //   credit what the page of sources says about it, unless places/de/oelde/place.json does: name, url, license and what it is used for
 //   load   (get, now, notes, env) => the few things the page needs, as plain data. It runs at Cloudflare, with 10 ms of computing time and
 //          at most 40 questions. `get(url)` gives JSON, and `get(url, { as: "text" })` text. When it throws, the source has failed.

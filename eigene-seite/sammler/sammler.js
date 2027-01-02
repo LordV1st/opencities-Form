@@ -5,7 +5,7 @@
 // It keeps the bytes of a sensor as they came and doesn't read them. So a mistake in reading them can be put right later, for all
 // the time before. Who received a message and where is left out, and so are the keys of the device.
 import { reply } from "../live/antwort.js";
-import { digest } from "../live/merken.js";
+import { same } from "../live/merken.js";
 
 /** What The Things Network calls itself here. The password is stored as SAMMLER_PASSWORT at Cloudflare. It has at least so many signs, because nothing else stops someone who tries many. */
 const NAME = "sammler", LONG = 20;
@@ -16,11 +16,6 @@ const AGAIN = 500;
 
 /** What the network has to say with each message. A header takes no umlauts, so it goes as plain signs. */
 export const keyOf = (password) => `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${NAME}:${password}`)))}`;
-/** Whether two texts are the same, in the same time wherever they differ. */
-async function same(a, b) {
-  const [x, y] = await Promise.all([digest(a), digest(b)]);
-  return x.reduce((off, n, i) => off | (n ^ y[i]), 0) === 0;
-}
 const SIGNS = /^Basic ((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)$/;
 /** The name and password of a header as text. Some programs write signs such as ä with one byte each (Latin-1) instead of two (UTF-8), so both are read. */
 function saidIn(header) {

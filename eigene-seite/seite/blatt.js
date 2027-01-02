@@ -7,7 +7,7 @@
 // opens only as high as its first lines, and `tall` is true once someone pulled it up. A list to choose from is `full`: it
 // takes all the room below the search. `shows` names other pages whose news
 // belong on it too.
-import { $, badge, calm, focusOn, icon, link, make, number, refill } from "./bau.js";
+import { $, badge, calm, focusOn, icon, link, make, number, refill, signed } from "./bau.js";
 import { age, clock } from "./laden.js";
 import { EASING, heightFor, REACH, restOf, ROLLS, SLOPS, speedOf, stepAt, timeFor } from "./ziehen.js";
 
@@ -362,10 +362,10 @@ export const table = ({ caption, head, lines }) => {
 };
 /** What stands behind the numbers, folded away: the words of some templates of the page. */
 export const details = (...templates) => { const box = make("details"); box.append(make("summary", "Daten und Genauigkeit"), ...templates.map((t) => t.content.cloneNode(true))); return box; };
-/** What one place measures, as numbers beside each other, each with its `name`, its `value` and a `note`. The one that is `pressed` shows more below them, so on a phone the low sheet opens for that. With `heading`, an arrow points there, on a page whose top is north. */
+/** What one place measures, as numbers beside each other, each with its `name`, its `value`, maybe a `unit` and a `note`. The one that is `pressed` shows more below them, so on a phone the low sheet opens for that. With `heading`, an arrow points there, on a page whose top is north. */
 export const values = (list) => {
   const box = make("ul", "", { className: "values" });
-  for (const { name, value, note, heading, pressed, press } of list) { const li = make("li"), b = make("button", "", { onclick: () => { press(); pull(true); } }), said = make("span", name); b.setAttribute("aria-pressed", pressed); if (heading !== undefined) { const arrow = icon("i-flow"); arrow.style.transform = `rotate(${heading}deg)`; said.append(arrow); } b.append(said, make("strong", value), ...(note ? [make("small", note)] : [])); li.append(b); box.append(li); }
+  for (const { name, value, unit, note, heading, pressed, press } of list) { const li = make("li"), b = make("button", "", { onclick: () => { press(); pull(true); } }), said = make("span", name); b.setAttribute("aria-pressed", pressed); if (heading !== undefined) { const arrow = icon("i-flow"); arrow.style.transform = `rotate(${heading}deg)`; said.append(arrow); } const big = make("strong", value); if (unit) big.append(" ", make("small", unit)); b.append(said, big, ...(note ? [make("small", note)] : [])); li.append(b); box.append(li); }
   return box;
 };
 /** So many milliseconds the number under a finger stays after a tap, long enough to read it. */
@@ -380,15 +380,15 @@ export const curve = ({ title, shown, unit, points, now, to, span, gap, color, s
   line.setAttribute("viewBox", "0 0 100 100"); line.setAttribute("preserveAspectRatio", "none"); line.append(path);
   box.style.setProperty("--tint", color); box.classList.toggle("fills", Boolean(broad));
   const mark = ([t, n]) => { plot.style.setProperty("--at", `${flat(t)}%`); dot.style.top = `${y(n)}%`; };
-  plot.setAttribute("role", "img"); plot.setAttribute("aria-label", `Verlauf der letzten ${span / 3_600_000} Stunden, zwischen ${number(low, digits)} und ${number(high, digits)} ${unit}`);
-  for (const n of [most, (most + least) / 2, least]) { const level = make("small", number(n)); level.style.top = `${y(n)}%`; plot.append(level); }
+  plot.setAttribute("role", "img"); plot.setAttribute("aria-label", `Verlauf seit ${clock(Math.max(from, known[0][0] - (broad ?? 0) / 2))} Uhr, zwischen ${signed(low, digits)} und ${signed(high, digits)} ${unit}`);
+  for (const n of [most, (most + least) / 2, least]) { const level = make("small", signed(n)); level.style.top = `${y(n)}%`; plot.append(level); }
   plot.append(line, dot);
   let leaves = 0;
   const rest = () => { big.textContent = shown; small.textContent = title; box.classList.remove("asked"); mark(known.at(-1)); };
   const ask = (e) => {
     clearTimeout(leaves);
     const { left, width } = line.getBoundingClientRect(), t = from + ((e.clientX - left) / width) * span, near = known.reduce((a, b) => (Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a));
-    big.textContent = `${number(near[1], digits)} ${unit}`; small.textContent = broad ? `${clock(near[0] - broad / 2)} bis ${clock(near[0] + broad / 2)} Uhr` : age(near[0], now); box.classList.add("asked"); mark(near);
+    big.textContent = `${signed(near[1], digits)} ${unit}`; small.textContent = broad ? `${clock(near[0] - broad / 2)} bis ${clock(near[0] + broad / 2)} Uhr` : age(near[0], now); box.classList.add("asked"); mark(near);
   };
   plot.addEventListener("pointerdown", ask); plot.addEventListener("pointermove", ask);
   for (const kind of ["pointerleave", "pointercancel"]) plot.addEventListener(kind, (e) => { clearTimeout(leaves); leaves = setTimeout(rest, e.pointerType === "mouse" ? 0 : LINGERS); });
