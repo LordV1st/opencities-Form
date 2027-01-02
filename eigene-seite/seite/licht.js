@@ -15,6 +15,9 @@ export function sunAt([lat, lon], when) {
   };
 }
 
+/** The sun shines while its middle is above this, in degrees. Its upper edge counts, and the air lifts it a little. */
+export const EDGE = -0.833;
+
 /** The word for the light under this sun. */
 export const wordOf = ({ up, toward }) => (up > 6 ? "Tag" : up < -5 ? "Nacht" : toward < 180 ? "Morgen" : "Abend");
 
@@ -34,8 +37,7 @@ export function dayOver(at, now) {
   const midnight = momentOf(0, now), high = Array.from({ length: 1440 }, (_, m) => sunAt(at, midnight + m * MINUTE).up), noon = high.indexOf(Math.max(...high));
   /** The first stop of the slider after noon where the sun is this low. */
   const low = (limit) => high.findIndex((up, m) => m > noon && m % STEP === 0 && up < limit);
-  // The upper edge of the sun counts, and the air lifts it a little.
-  const shines = high.map((up) => up > -0.833);
+  const shines = high.map((up) => up > EDGE);
   // Some time after noon, shadows show the shapes of houses better than at noon.
   return { rise: shines.indexOf(true), set: shines.lastIndexOf(true), Tag: Math.round((noon + 90) / STEP) * STEP, Abend: low(4), Nacht: low(-9) };
 }

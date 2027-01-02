@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { lineFragment, lineVertex, moonFragment, moonVertex, nameFragment, nameVertex, starFragment, starVertex } from "./firmament-shaders.ts";
 import { later } from "./later.ts";
 import type { Arrow } from "./pane.ts";
+import { WIDE as SUN } from "./sun-shader.ts";
 import type { skyUniforms } from "./sky.ts";
 
 /** What stays the same for years. Directions count in hundredths of a degree along and beside the sky's equator, as it was in the year 2000. */
@@ -18,13 +19,17 @@ export type Chart = {
   /** What the page calls the moon and the space station, and the address of a picture of the moon's near side, with its north up. */
   moon: { id: string; name: string; face: string };
   station: { id: string; name: string };
+  /** The sky draws the sun by itself, so this only gives it a name. */
+  sun?: { id: string; name: string };
 };
 /** Where everything stands at a moment. */
 export type Heavens = {
-  /** Whether it is dark enough for stars. Before that, only the moon and the space station have their names. */
+  /** Whether it is dark enough for stars. Before that, only the sun, the moon and the space station have their names. */
   dark: boolean;
   /** East, north and up at the place, as arrows among the stars of the year 2000. */
   frame: readonly Arrow[];
+  /** The way to the sun, for its name. */
+  sun?: Arrow;
   /** The way to the moon, and from the moon to the sun and to the north. */
   moon: { at: Arrow; sun: Arrow; pole: Arrow };
   /** Each with a color and with its brightness in magnitudes. */
@@ -47,7 +52,7 @@ const COLORS = ["#9dbcff", "#b4ccff", "#dfe8ff", "#fbf9ff", "#fff0d2", "#ffd2a0"
 const BLUE = [0.6, 0.72, 1, 0.34], WHITE = [0.95, 0.97, 1], WARM = [1, 0.9, 0.72], PALE = [0.68, 0.79, 1], GOLD = [1, 0.79, 0.3];
 /** Half the width of the moon in degrees. It is six times as wide as in the real sky, or a phone would show no more of it than a dot. */
 const MOON = 1.6;
-/** Names have this many pixels of the page for each line, their picture is so many pixels wide, and that of the moon stands so far below its edge. */
+/** Names have this many pixels of the page for each line, their picture is so many pixels wide, and those of the sun and the moon stand so far below their edges. */
 const LINE = 24, WIDE = 1024, BELOW = 18;
 /** Below this, night hasn't come far enough for a single star. See `starVertex`. */
 const EARLY = 0.25;
@@ -62,7 +67,7 @@ const among = (along: number, beside: number) => { const [a, b] = [along, beside
 export async function firmamentOf({ chart, renderer, camera, scene, sky, uniforms, scale, dense, still, wake }: Host) {
   const group = new THREE.Group(), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(o: T) => { trash.push(o); return o; };
   group.userData.stays = true;
-  const uDense = { value: 1 }, /** How far the lines and names have come in, and how far one constellation stands out. */ uNames = { value: 0 }, uMarked = { value: -1 }, uStrong = { value: 0 }, turned = { value: new THREE.Matrix3() }, straight = { value: new THREE.Matrix3() }, shared = { ...uniforms, ...sky, uScale: scale, uDense, uNames };
+  const uDense = { value: 1 }, /** How far the lines and names have come in. */ { uNames } = sky, /** How far one constellation stands out. */ uMarked = { value: -1 }, uStrong = { value: 0 }, turned = { value: new THREE.Matrix3() }, straight = { value: new THREE.Matrix3() }, shared = { ...uniforms, ...sky, uScale: scale, uDense };
   /** Light only adds to the sky. Not being `transparent` puts it among what is drawn first, in the order of `renderOrder`. */
   const paint = (vertexShader: string, fragmentShader: string, own: Record<string, THREE.IUniform>) => keep(new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...shared, ...own }, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
   const add = <T extends THREE.Object3D>(o: T, order: number) => { o.frustumCulled = false; o.renderOrder = ORDER + order; o.userData.stays = true; group.add(o); return o; };
@@ -103,8 +108,8 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
   const painting = later(async () => { const next = await new THREE.TextureLoader().loadAsync(chart.moon.face); Object.assign(next, { minFilter: THREE.LinearFilter, generateMipmaps: false }); uFace.value = next; return next; }, wake);
 
   // ---- Names. All of them are in one picture, and each has a row that says where it is right now.
-  type Name = { id: string; text: string; at: THREE.Vector3; /** A star or the middle of a constellation, which turn with the sky. */ from?: number[]; ink: number[]; size: number; weight: number; wide: number; /** How far it stands from its thing: 0 for right on it, and otherwise the pixels to its left edge. */ beside: number; /** Whether it stands below the moon. */ below: boolean; /** From how high up it shows. */ least: number; always: boolean; much: number };
-  const nameOf = (id: string, text: string, more: Partial<Name>): Name => ({ id, text, at: new THREE.Vector3(0, -1, 0), ink: WHITE, size: 13, weight: 600, wide: 0, beside: 9, below: false, least: 0.05, always: false, much: 0, ...more });
+  type Name = { id: string; text: string; at: THREE.Vector3; /** A star or the middle of a constellation, which turn with the sky. */ from?: number[]; ink: number[]; size: number; weight: number; wide: number; /** How far it stands from its thing: 0 for right on it, and otherwise the pixels to its left edge. */ beside: number; /** Half the width in degrees of what it stands below, or 0. */ below: number; /** From how high up it shows. */ least: number; always: boolean; much: number };
+  const nameOf = (id: string, text: string, more: Partial<Name>): Name => ({ id, text, at: new THREE.Vector3(0, -1, 0), ink: WHITE, size: 13, weight: 600, wide: 0, beside: 9, below: 0, least: 0.05, always: false, much: 0, ...more });
   let names: Name[] = [];
   const picture = keep(new THREE.CanvasTexture(document.createElement("canvas"))), rows = keep(new THREE.InstancedBufferGeometry()), lettered = add(new THREE.Mesh(rows, paint(nameVertex, nameFragment, { uSheet: { value: picture } })), 0.6);
   Object.assign(picture, { generateMipmaps: false, minFilter: THREE.LinearFilter });
@@ -113,7 +118,8 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
   /** Writes the names into the picture. The first ones win where there isn't room for all. */
   const write = (planets: Heavens["planets"]) => {
     names = [
-      nameOf(chart.moon.id, chart.moon.name, { size: 14, weight: 700, beside: 0, below: true, always: true }), nameOf(chart.station.id, chart.station.name, { size: 14, weight: 700, beside: 13, always: true }),
+      ...(chart.sun ? [nameOf(chart.sun.id, chart.sun.name, { ink: WARM, size: 14, weight: 700, beside: 0, below: SUN, always: true })] : []),
+      nameOf(chart.moon.id, chart.moon.name, { size: 14, weight: 700, beside: 0, below: MOON, always: true }), nameOf(chart.station.id, chart.station.name, { size: 14, weight: 700, beside: 13, always: true }),
       ...planets.map(({ id, name }) => nameOf(id, name, { ink: WARM, size: 14 })),
       ...chart.figures.flatMap(({ id, name, at }) => (name && at ? [nameOf(id, name, { from: among(at[0], at[1]), ink: PALE, size: 12, beside: 0, least: 0.1 })] : [])),
       ...chart.named.map(([name, , star]) => nameOf(name, name, { from: among(chart.stars[star][0], chart.stars[star][1]), size: 12.5, weight: 500, least: 0.08 })),
@@ -146,14 +152,14 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
     lettered.visible = dress.names || names.some((n) => n.much > 0);
     if (!lettered.visible) return false;
     view.setFromMatrix4(camera.matrixWorldInverse);
-    const e = camera.projectionMatrix.elements, all = (2 * scale.value) / uDense.value, half = [all / e[0] / 2, all / e[5] / 2], taken: number[][] = [], below = Math.tan(MOON * RAD) * e[5] * half[1] + BELOW, by = still ? 1 : Math.min(1, dt * 5), order = names.map((_, i) => i);
+    const e = camera.projectionMatrix.elements, all = (2 * scale.value) / uDense.value, half = [all / e[0] / 2, all / e[5] / 2], taken: number[][] = [], by = still ? 1 : Math.min(1, dt * 5), order = names.map((_, i) => i);
     // Whatever someone aims at has its name, even where another one would be in the way.
     if (dress.mark) order.sort((a, b) => Number(names[b].id === dress.mark) - Number(names[a].id === dress.mark));
     let moves = false;
     for (const i of order) {
       const n = names[i], aimed = n.id === dress.mark;
       seen.copy(n.at).applyMatrix3(view);
-      const x = (seen.x / -seen.z) * e[0] * half[0], y = (seen.y / -seen.z) * e[5] * half[1], left = x + (n.beside || -n.wide / 2), low = y - (n.below ? below : 0) - LINE / 2;
+      const x = (seen.x / -seen.z) * e[0] * half[0], y = (seen.y / -seen.z) * e[5] * half[1], left = x + (n.beside || -n.wide / 2), low = y - (n.below && Math.tan(n.below * RAD) * e[5] * half[1] + BELOW) - LINE / 2;
       let shows = dress.names && seen.z < 0 && n.at.y > n.least && (now!.dark || n.always) && Math.abs(x) < half[0] + 60 && Math.abs(y) < half[1] + 30;
       if (shows) {
         const box = [left, low + 4, left + n.wide, low + LINE - 4];
@@ -176,7 +182,7 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
     if (!names.length) write(now.planets);
     for (const n of names) {
       if (n.from) n.at.fromArray(n.from).applyMatrix3(turned.value);
-      else { const thing = n.id === chart.moon.id ? now.moon : n.id === chart.station.id ? now.station : now.planets.find((p) => p.id === n.id); if (thing) into(thing.at, n.at); else n.at.set(0, -1, 0); }
+      else { const at = n.id === chart.sun?.id ? now.sun : (n.id === chart.moon.id ? now.moon : n.id === chart.station.id ? now.station : now.planets.find((p) => p.id === n.id))?.at; if (at) into(at, n.at); else n.at.set(0, -1, 0); }
     }
   };
   lettered.visible = lines.visible = way.visible = false;
@@ -226,6 +232,6 @@ export async function firmamentOf({ chart, renderer, camera, scene, sky, uniform
       lines.visible = uNames.value > 0; way.visible = lines.visible && Boolean(drawn); stars.visible = uniforms.uNight.value > EARLY;
       return [comes, lights || waits, settle(dt, camera)].some(Boolean);
     },
-    dispose() { gone = true; painting.dispose(); group.removeFromParent(); for (const o of trash) o.dispose(); if (now) sky.uReal.value = 0; wake(); },
+    dispose() { gone = true; painting.dispose(); group.removeFromParent(); for (const o of trash) o.dispose(); if (now) sky.uReal.value = 0; uNames.value = 0; wake(); },
   };
 }

@@ -14,6 +14,14 @@ test("a time on another day of the year is the one that the clocks in Oelde show
   assert.equal(onDay([3, 21], 30, NOW), Date.parse("2026-03-21T00:30:00+01:00"));
 });
 
+test("the sun stands where an ephemeris says, in winter and in summer", () => {
+  // From PyEphem, without the air that lifts it a little.
+  for (const [when, up, toward] of [["2026-12-30T14:15Z", 6.791, 217.641], ["2026-03-21T06:45Z", 10.974, 103.835], ["2026-06-21T11:28Z", 61.61, 179.403], ["2026-06-21T19:30Z", 1.584, 307.487]]) {
+    const sun = sunAt(OELDE, Date.parse(when));
+    assert.ok(Math.abs(sun.up - up) < 0.05 && Math.abs(sun.toward - toward) < 0.05, `${when}: ${sun.up}, ${sun.toward}`);
+  }
+});
+
 test("the way of a day goes from rise to set, between those of the longest and the shortest day", () => {
   const noon = onDay([9, 21], 720, NOW), { path, hours, year: [longest, shortest], winds } = wayOver(OELDE, noon, dayOver(OELDE, noon));
   assert.equal(path.length, longest.length); assert.equal(path.length, shortest.length);

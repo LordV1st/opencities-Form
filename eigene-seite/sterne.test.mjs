@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { trackOf } from "./live/iss.js";
 import { arrowOf, heavenAt, passesOver, phaseOf, spotOf, stationAt, wayOver } from "./seite/gestirne.js";
+import { dayOver, momentOf, sunAt } from "./seite/licht.js";
 import { skyOf } from "./seite/sternkunde.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")), chart = read("./sterne.json"), track = read("./iss-probe.json");
@@ -77,15 +78,32 @@ test("the list of stars is whole, and the best known ones stand where people kno
 
 test("the buttons say what shows now, and when the rest does", () => {
   const finds = sky.finds(NIGHT, track), one = (id, all = finds) => all.find((f) => f.id === id);
-  assert.deepEqual(finds.slice(0, 2).map((f) => f.id), ["mond", "iss"]);
+  assert.deepEqual(finds.slice(0, 3).map((f) => f.id), ["sonne", "mond", "iss"]);
   assert.ok(!one("mond").now && one("iss").now && one("jupiter").now && !one("venus").now && one("venus").when > NIGHT);
   assert.ok(!one("iss", sky.finds(NIGHT)), "without its way there is no button for the station");
   // What stopped showing a moment ago isn't offered for that time.
   for (let when = Date.parse("2027-01-20T06:00:00Z"); when < Date.parse("2027-01-20T07:30:00Z"); when += 60_000) for (const f of sky.finds(when)) assert.ok(f.when >= when, `${f.name} for ${new Date(f.when).toISOString()} at ${new Date(when).toISOString()}`);
-  // By day only the moon shows, and stars have to wait for the evening.
+  // By day only the sun and the moon show, and stars have to wait for the evening.
   const day = sky.finds(MORNING, track);
-  assert.ok(one("mond", day).now && day.filter((f) => f.now).every((f) => f.id === "mond" || f.id === "iss"));
-  assert.deepEqual(sky.things(sky.at(MORNING)).map((t) => t.id), ["mond"]);
+  assert.ok(one("mond", day).now && day.filter((f) => f.now).every((f) => ["sonne", "mond", "iss"].includes(f.id)));
+  assert.deepEqual(sky.things(sky.at(MORNING)).map((t) => t.id), ["sonne", "mond"]);
+});
+
+test("the sun can be found from its rise to its setting", () => {
+  const noon = Date.parse("2027-01-02T11:33:00Z"), is = sky.at(noon), { to } = sky.things(is).find((t) => t.id === "sonne"), real = sunAt(OELDE, noon), at = spotOf(to);
+  assert.ok(Math.abs(at.up - real.up) < 0.5 && Math.abs(at.toward - real.toward) < 0.5, "it stands where the light of the map comes from");
+  assert.deepEqual(sky.tell("sonne", is), ["Sonne", ["15 Grad hoch im Süden", "Nie ohne Schutz in die echte Sonne schauen"], "Nie ohne Schutz in die echte Sonne schauen"]);
+  assert.ok(sky.finds(noon)[0].id === "sonne" && sky.finds(noon)[0].now);
+  // It rises and sets when the slider for the time of day says so.
+  const { rise, set } = dayOver(OELDE, noon), up = (minutes) => sky.things(sky.at(momentOf(minutes, noon))).some((t) => t.id === "sonne");
+  assert.ok(!up(rise - 3) && up(rise + 3) && up(set - 3) && !up(set + 3));
+  const night = momentOf(rise - 120, noon), next = sky.later("sonne", night), said = next.title.match(/^Die Sonne geht um (\d\d):(\d\d) Uhr auf$/);
+  assert.ok(said && Math.abs(said[1] * 60 + Number(said[2]) - rise) <= 3, next.title); assert.match(next.text, /^Im Südosten\. Ab \d\d:\d\d Uhr steht sie hoch genug über den Häusern\.$/);
+  // Its button names the rise too, because from then on it says that the sun is there.
+  assert.ok(Math.abs(sky.finds(night)[0].when - momentOf(rise, noon)) <= 180_000);
+  assert.ok(spotOf(sky.at(next.when).sun).up >= 6 && !sky.finds(night)[0].now);
+  // On every evening of a year there is a next time.
+  for (let day = 0; day < 365; day += 7) assert.ok(sky.later("sonne", Date.parse("2027-01-01T22:30:00Z") + day * 86_400_000).when);
 });
 
 test("the words fit what is there", () => {
@@ -103,7 +121,7 @@ test("the words fit what is there", () => {
   // Around new moon there is nothing to see, but people still ask for it.
   const thin = Date.parse("2027-01-07T20:00:00Z"), none = sky.finds(thin).find((f) => f.id === "mond");
   assert.ok(none && !none.when && !none.now); assert.equal(sky.later("mond", thin).title, "Heute ist Neumond"); assert.equal(sky.later("mond", Date.parse("2027-02-04T14:00:00Z")).title, "Der Mond ist heute nicht zu sehen");
-  assert.equal(sky.later("mond", Date.parse("2027-05-07T10:00:00Z")).text, "Zunehmende Sichel.", "no rise that comes later than the moon itself"); assert.ok(!sky.things(sky.at(Date.parse("2027-01-08T10:00:00Z"))).length);
+  assert.equal(sky.later("mond", Date.parse("2027-05-07T10:00:00Z")).text, "Zunehmende Sichel.", "no rise that comes later than the moon itself"); assert.deepEqual(sky.things(sky.at(Date.parse("2027-01-08T10:00:00Z"))).map((t) => t.id), ["sonne"]);
   // In the evening the same pass is called visible in the plan and in the sky, also before the first stars.
   const shift = Date.parse("2027-03-07T17:57:00Z") - next.top.when, dusk = { ...track, from: track.from + shift };
   for (let when = NIGHT + shift; when < NIGHT + shift + 7_200_000; when += 60_000) { const is = sky.at(when, dusk); if (is.station?.lit) assert.equal(/blinkt/.test(sky.tell("iss", is)[1][1]), !is.station.day); }

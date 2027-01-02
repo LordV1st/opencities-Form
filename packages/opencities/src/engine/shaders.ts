@@ -6,6 +6,7 @@ import { heaven } from "./heaven-shader.ts";
 import { lamplight } from "./lamplight.ts";
 import { sharpShader } from "./sharp-shader.ts";
 import { dome } from "./sky.ts";
+import { sunDisc } from "./sun-shader.ts";
 import { skylight } from "./skylight-shader.ts";
 
 /** Late afternoon light, shared by every city. */
@@ -837,6 +838,7 @@ export const skyVertex = /* glsl */ `
 export const skyFragment = /* glsl */ `
   ${day}
   ${dome}
+  ${sunDisc}
   uniform vec3 uSky; uniform vec3 uMid; uniform vec3 uHorizon; uniform float uStorm;
   varying vec3 vDir;
   void main() {
@@ -858,6 +860,7 @@ export const skyFragment = /* glsl */ `
       c = mix(c, vec3(0.93, 0.94, 0.90), smoothstep(0.99972, 0.9998, sun) * dusk);
     }
     c = clouded(c, d, gradient, stars, sun, dusk, uStorm);
+    c = sunlit(c, d, 1.0 - uStorm);
     // A little noise hides the bands a slow gradient would show.
     c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
     gl_FragColor = vec4(c, 1.0);

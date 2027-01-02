@@ -42,9 +42,9 @@ test("for whoever walks it is at the sky around them, behind the houses", () => 
   sun.show(DAY, { up: 30, toward: 180 });
   sun.step(0.02, camera, look, { ...SCREEN, roams: true });
   assert.deepEqual(sun.status().at, camera.position.toArray()); assert.ok(sun.status().far > 1000);
-  // South is where z grows.
+  // South is where z grows. The air lifts the sun by less than two minutes of arc here, which is 0.0005 of its way.
   const [x, y, z] = sun.status().sun;
-  assert.ok(Math.abs(x) < 1e-9 && Math.abs(y - 0.5) < 1e-9 && z > 0.86);
+  assert.ok(Math.abs(x) < 1e-9 && y > 0.5 && y - 0.5 < 5e-4 && z > 0.86);
   sun.dispose();
 });
 
