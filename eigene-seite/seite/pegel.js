@@ -1,6 +1,8 @@
 // What our own sensors measure: where they are, and what their numbers say in words. Works without the page, so it can be tested.
 import { number, signed, wayOf } from "./bau.js";
 
+/** Where the numbers come from. Whatever shows real ones names it. */
+export const SOURCE = "Quelle: Mit freundlicher Genehmigung der Stadt Oelde";
 const HOUR = 3_600_000;
 /** How far back the numbers go, in milliseconds. */
 export const SPAN = 24 * HOUR;

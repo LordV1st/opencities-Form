@@ -3253,6 +3253,7 @@ if (what === "pegel") {
   await theme("Sensoren");
   await says(full(43), "After the first message");
   expect(!/Beispiel/.test(await words()), "A real value is called an example");
+  await says("Mit freundlicher Genehmigung der Stadt Oelde", "Under real values");
   expect((await page.evaluate(() => document.querySelectorAll("#page .curve").length)) === 1, "The page has no line for the last day");
   // From here on the answers are made up: a whole day, an old one, an empty one and none.
   let data = null;

@@ -1,10 +1,11 @@
 // node --test eigene-seite/pegel.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as gauge from "./live/pegel.js";
 import program, { answer } from "./live/worker.js";
 import { keyOf, take } from "./sammler/sammler.js";
-import { exampleAt, GAUGES, briefly, readingOf, sensorsOf, shortly, SPAN, trendOf, valuesOf, windFrom } from "./seite/pegel.js";
+import { exampleAt, GAUGES, briefly, readingOf, sensorsOf, shortly, SOURCE, SPAN, trendOf, valuesOf, windFrom } from "./seite/pegel.js";
 import { box, cache, ledger } from "./zeigen.mjs";
 
 const { DEVICES, measured, pegel } = gauge;
@@ -226,4 +227,9 @@ test("the made-up numbers of a draft fill a day", () => {
   const all = exampleAt(NOW), it = readingOf(ID, all, NOW), weather = readingOf(Object.keys(GAUGES).find((id) => GAUGES[id].kind === "weather"), all, NOW);
   assert.equal(it.day.length, 144); assert.ok(it.low > 100 && it.high === GAUGES[ID].full && !it.old);
   assert.equal(weather.rain.day, 8); assert.ok(weather.wind.most < 60 && !weather.old);
+});
+
+test("the page, a photo and the list of sources thank the city in the same words", () => {
+  assert.equal(SOURCE, `Quelle: ${gauge.pegel.credit.courtesy}`);
+  assert.ok(readFileSync(new URL("seite/index.html", import.meta.url), "utf8").includes(`${SOURCE}.`));
 });

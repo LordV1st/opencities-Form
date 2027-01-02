@@ -131,8 +131,12 @@ function seriesOf(device, lines) {
   return list;
 }
 
+/** Whom the page thanks for the numbers. seite/pegel.js says the same. */
+const COURTESY = "Mit freundlicher Genehmigung der Stadt Oelde";
+
 export const pegel = {
   every: 300, keep: 900, optional: true,
+  credit: { name: "Sensoren in Oelde", url: "https://www.oelde.de/", courtesy: COURTESY, used: "Messwerte für Wasserstand, Wetter und Bodenfeuchte" },
   about: `Sensoren: eigene Messgeräte für Wasserstand, Wetter und Bodenfeuchte in Oelde. Sie senden über das Funknetz <a href="https://www.thethingsnetwork.org/" rel="noopener">The Things Network</a>, und ein eigenes Programm hebt ihre Messungen in einer Datenbank bei Cloudflare in der EU auf. Darin steht nichts über Besucher. Ihr Browser fragt nur diese Seite, das Funknetz erfährt nichts von Ihnen`,
   /** The last day of each sensor by its id: `[time, what it measured]`, the oldest first, with null from when on it could not measure. */
   async load(get, now, notes, env) {
