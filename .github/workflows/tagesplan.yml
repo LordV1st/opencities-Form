@@ -3,8 +3,8 @@
 name: Tagesplan
 on:
   schedule:
-    # Every night at 3:20 or 4:20 in Germany. When nothing is new, it stops after a few seconds.
-    - cron: "20 2 * * *"
+    # Every night at 4:20 or 5:20 in Germany, an hour after gtfs.de publishes a new timetable, as it did at 2:20 UTC on 2 January 2027. When nothing is new, it stops after a few seconds.
+    - cron: "20 3 * * *"
   workflow_dispatch:
 permissions:
   contents: write
