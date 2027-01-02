@@ -3,7 +3,7 @@
 //   node eigene-seite/bauen.mjs --fertig   for the public page. It stops when a detail is missing
 //   node eigene-seite/bauen.mjs --vorschau for a preview, which names no address. Goes together with the others
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
-//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung" and "flug". Goes together with the others
+//   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung", "pegel" and "flug". Goes together with the others
 //   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
@@ -220,7 +220,7 @@ const USED = {
 };
 const LICENSES = { "Copernicus Sentinel data terms (free, full and open)": link("https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice", "Nutzungsbedingungen für Copernicus-Sentinel-Daten"), "ODbL-1.0": link("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0"), "Datenlizenz Deutschland Namensnennung 2.0": link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0"), "Datenlizenz Deutschland Namensnennung 2.0, as the terms of the portal say": `${link("https://www.govdata.de/dl-de/by-2-0", "Datenlizenz Deutschland Namensnennung 2.0")} nach den ${link("https://geoportal.kreis-warendorf.de/extra/nutzungsbedingungen", "Nutzungsbedingungen des Geoportals")}`, "Datenlizenz Deutschland Zero 2.0": link("https://www.govdata.de/dl-de/zero-2-0", "Datenlizenz Deutschland Zero 2.0"), "CC-BY-4.0": link("https://creativecommons.org/licenses/by/4.0/deed.de", "CC BY 4.0"), "CC-BY-SA-4.0": link("https://creativecommons.org/licenses/by-sa/4.0/deed.de", "CC BY-SA 4.0"), "CC-BY-SA-3.0": link("https://creativecommons.org/licenses/by-sa/3.0/deed.de", "CC BY-SA 3.0"), "CC-BY-3.0": link("https://creativecommons.org/licenses/by/3.0/deed.de", "CC BY 3.0"), "CC0-1.0": link("https://creativecommons.org/publicdomain/zero/1.0/deed.de", "CC0 1.0"), "BSD-3-Clause": link("https://opensource.org/license/bsd-3-clause", "BSD-3-Clause"), "LAL-1.3": link("https://artlibre.org/licence/lal/de/", "Lizenz Freie Kunst"), "GeoNutzV": link("https://www.gesetze-im-internet.de/geonutzv/", "GeoNutzV, laut Eintrag in der Mobilithek"), "Public domain": "gemeinfrei", "Various open licenses": "verschiedene offene Lizenzen" };
 const termsOf = (license) => LICENSES[license] ?? fail(`Describe this license in LICENSES: ${license}`), licensed = (license) => `Lizenz: ${termsOf(license)}`;
-const credit = ({ name, url, used, license }) => `<li>${link(url, name)}: ${used}. ${licensed(license)}</li>`;
+const credit = ({ name, url, used, license, courtesy }) => `<li>${link(url, name)}: ${used}. ${courtesy ?? licensed(license)}</li>`;
 // Who made the scans that the page shows. It writes their licenses in words that everybody understands.
 const PLAIN = { "CC BY 4.0": "CC-BY-4.0", CC0: "CC0-1.0", gemeinfrei: "CC0-1.0" }, scanned = ({ name, by, license, link: from }) => `<li>${link(from, name)}: ${safe(by)}. ${licensed(PLAIN[license] ?? license)}</li>`;
 const finds = Object.values(FINDS).map(scanned), animals = json(join(here, "tiere.json")).all, shaped = animals.filter((a) => a.scan).map(({ name, scan }) => scanned({ ...scan, name, by: scan.name }));

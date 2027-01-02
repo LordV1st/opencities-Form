@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { CAPITAL, DEEP, FONT, LID, LINE, NOMINAL, PART, PLATE, PLINTH } from "./pillar-shapes.ts";
 import { fog, sunlight } from "./shaders.ts";
 import { nearer } from "./solar-shaders.ts";
@@ -6,8 +7,33 @@ const f = (n: number) => n.toFixed(4), is = (part: keyof typeof PART, from = "vP
 /** How far the frame reaches in from the sides, how much of it is left between two layers, and the middle line of each thing on the plate. */
 const FRAME = 0.017, SEAM = 0.009, NUMBER = 0.385, TEXT = 0.283, DOTS = 0.222, BELOW = 0.138;
 
+/** How clean things look that people put up, such as pillars and instruments. It needs `fog` and `sunlight`. */
+export const mirrors = /* glsl */ `
+  uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid;
+  /** What a clean surface mirrors: the sky, the houses around as a dark band, and the ground. */
+  vec3 around(vec3 r, float rough) {
+    vec3 sky = mix(mix(uHorizon, uMid, smoothstep(0.0, 0.35, r.y)), uSky, smoothstep(0.25, 0.85, r.y) * (1.0 - uStorm));
+    float a = atan(r.x, r.z) * 6.0, roofs = 0.16 + 0.07 * sin(a) + 0.05 * sin(a * 2.7 + 1.3);
+    return mix(uShade * 0.3, mix(uShade * vec3(0.42, 0.42, 0.40), sky, smoothstep(roofs - 0.03 - rough, roofs + 0.03 + rough, r.y)), smoothstep(-0.05 - rough, 0.02 + rough, r.y));
+  }
+  /** A spot in the light of the day: its color, the way it looks, where the eye is from there, its place, how high above the ground it is, and how much it is metal, mirrors and is rough. */
+  vec3 lit(vec3 c, vec3 n, vec3 eye, vec3 at, float high, float metal, float coat, float rough, vec3 glow) {
+    float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
+    #ifdef PHOTO
+    if (sun > 0.0) { lookAround(at, n); sun *= reached(at, n); }
+    #endif
+    vec3 light = uShade * overcast(mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y), uStorm) + uBeam * sun * 0.6;
+    // Close to the ground less of the sky gets there.
+    light *= mix(0.62, 1.0, smoothstep(0.0, 0.5, high));
+    vec3 r = reflect(-eye, n); float graze = pow(1.0 - max(dot(n, eye), 0.0), 5.0), spark = pow(max(dot(r, normalize(uDisc)), 0.0), mix(260.0, 40.0, rough)) * step(0.001, sun), much = coat + (coat > 0.0 ? 0.55 : 0.0) * graze;
+    vec3 mirror = around(r, rough), dull = c * light * (1.0 - much) + mirror * much, shiny = c * light * 0.5 + mirror * c * 0.75;
+    vec3 seen = mix(dull, shiny, metal) + uGlare * spark * mix(vec3(0.5), c, metal) + glow;
+    seen = mix(seen, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.8 * smoothstep(0.6, 0.9, n.y));
+    return seen;
+  }`;
+
 /** Letters with a sharp edge, however close people come. `many` says how many spots of the picture lie in one of the screen. */
-const cut = "float cut(float ink, float many) { return clamp((ink - 0.5) / clamp(many, 0.16, 1.0) + 0.5, 0.0, 1.0); }";
+export const cut = "float cut(float ink, float many) { return clamp((ink - 0.5) / clamp(many, 0.16, 1.0) + 0.5, 0.0, 1.0); }";
 
 /** A pillar. `aSeat` is its foot, `aTurn` the sine and the cosine of the way it looks, and how much larger than usual its plate and its frame are. `aSize` is how much wider than usual it is, how tall, how far it is out of the ground from 0 to 1, and 1 when it is marked. `aSays` is its number, the cells of its text and its last line, and its dots, and `aMore` the water, the snow, 1 for brass, and its line in the table of layers. */
 export const pillarVertex = /* glsl */ `
@@ -37,17 +63,12 @@ export const pillarVertex = /* glsl */ `
 export const pillarFragment = /* glsl */ `
   ${fog}
   ${sunlight}
-  uniform float uStorm; uniform vec3 uSky; uniform vec3 uMid; uniform sampler2D uDigits; uniform sampler2D uWords; uniform vec3 uGrid; uniform vec2 uWidest; uniform sampler2D uLayers; uniform float uMany;
+  uniform sampler2D uDigits; uniform sampler2D uWords; uniform vec3 uGrid; uniform vec2 uWidest; uniform sampler2D uLayers; uniform float uMany;
   varying vec3 vOut; varying vec3 vIn; varying vec3 vWorld; varying vec3 vAt; varying float vDist;
   flat varying float vPart; flat varying vec3 vColor; flat varying vec4 vSays; flat varying vec4 vMore; flat varying float vTop; flat varying float vMarked; flat varying float vBroad;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-  /** What a clean surface mirrors: the sky, the houses around as a dark band, and the ground. */
-  vec3 around(vec3 r, float rough) {
-    vec3 sky = mix(mix(uHorizon, uMid, smoothstep(0.0, 0.35, r.y)), uSky, smoothstep(0.25, 0.85, r.y) * (1.0 - uStorm));
-    float a = atan(r.x, r.z) * 6.0, roofs = 0.16 + 0.07 * sin(a) + 0.05 * sin(a * 2.7 + 1.3);
-    return mix(uShade * 0.3, mix(uShade * vec3(0.42, 0.42, 0.40), sky, smoothstep(roofs - 0.03 - rough, roofs + 0.03 + rough, r.y)), smoothstep(-0.05 - rough, 0.02 + rough, r.y));
-  }
+  ${mirrors}
   ${cut}
   /** How much of a spot a cell of the words covers. \`at\` runs from 0 to 1 over the cell, and \`dx\` and \`dy\` say how fast. */
   float word(float cell, vec2 at, vec2 dx, vec2 dy) {
@@ -127,31 +148,25 @@ export const pillarFragment = /* glsl */ `
       // All that tilts is upright, so this points to its right.
       n = normalize(n + (cross(vec3(0.0, 1.0, 0.0), n) * lean.x + vec3(0.0, lean.y, 0.0)) * tilt);
     }
-    float sun = max(dot(n, uSun), 0.0) * (1.0 - uStorm * 0.75);
-    #ifdef PHOTO
-    if (sun > 0.0) { lookAround(vWorld, n); sun *= reached(vWorld, n); }
-    #endif
-    vec3 light = uShade * overcast(mix(vec3(0.52, 0.53, 0.55), vec3(0.78, 0.81, 0.86), 0.5 + 0.5 * n.y), uStorm) + uBeam * sun * 0.6;
-    // Close to the ground less of the sky gets there.
-    light *= mix(0.62, 1.0, smoothstep(0.0, 0.5, vAt.y + ${f(PLINTH)}));
-    vec3 r = reflect(-eye, n); float graze = pow(1.0 - max(dot(n, eye), 0.0), 5.0), spark = pow(max(dot(r, normalize(uDisc)), 0.0), mix(260.0, 40.0, rough)) * step(0.001, sun), much = coat + (coat > 0.0 ? 0.55 : 0.0) * graze;
-    vec3 mirror = around(r, rough), dull = c * light * (1.0 - much) + mirror * much, shiny = c * light * 0.5 + mirror * c * 0.75;
-    vec3 seen = mix(dull, shiny, metal) + uGlare * spark * mix(vec3(0.5), c, metal) + glow;
-    seen = mix(seen, vec3(0.90, 0.92, 0.95) * light, uSnow * 0.8 * smoothstep(0.6, 0.9, n.y));
-    gl_FragColor = vec4(haze(seen, vDist), 1.0);
+    gl_FragColor = vec4(haze(lit(c, n, eye, vWorld, vAt.y + ${f(PLINTH)}, metal, coat, rough, glow), vDist), 1.0);
   }`;
 /** Its shadow on the ground, which counts as flat there. */
-export const pillarShadowVertex = /* glsl */ `
+const pillarShadowVertex = /* glsl */ `
   uniform vec3 uSun; varying float vDist;
   ${nearer}
   void main() {
-    vec3 p = (instanceMatrix * vec4(position, 1.0)).xyz, foot = instanceMatrix[3].xyz;
+    #ifdef USE_INSTANCING
+    mat4 place = instanceMatrix;
+    #else
+    mat4 place = modelMatrix;
+    #endif
+    vec3 p = (place * vec4(position, 1.0)).xyz, foot = place[3].xyz;
     p -= uSun * (max(0.0, p.y - foot.y) / max(0.12, uSun.y)); p.y = foot.y + 0.03;
     vec4 mv = viewMatrix * vec4(p, 1.0);
     // No bump of the ground may cut holes into it.
     vDist = -mv.z; pull(mv, 0.35);
   }`;
-export const pillarShadowFragment = /* glsl */ `
+const pillarShadowFragment = /* glsl */ `
   uniform float uStorm, uDark; uniform vec3 uGround; varying float vDist;
   void main() { gl_FragColor = vec4(vec3(0.13, 0.16, 0.24) * uGround, uDark * (1.0 - uStorm * 0.8) * (1.0 - smoothstep(120.0, 300.0, vDist))); }`;
 /** Large words that lie on the ground, such as the name of a decade, inlaid in brass. */
@@ -178,3 +193,5 @@ export const inlayFragment = /* glsl */ `
     vec3 c = vec3(0.98, 0.83, 0.50) * (uShade * 0.85 + uBeam * sun * 0.6 + uNight * 0.5);
     gl_FragColor = vec4(haze(c, vDist), ink * 0.92 * uShown * (1.0 - 0.8 * uSnow));
   }`;
+/** Draws the shadows. The stencil is the one of the other shadows, so ground that lies in two of them isn't darker. */
+export const shadowPaint = (uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });

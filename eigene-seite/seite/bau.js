@@ -25,6 +25,8 @@ export const badge = (theme) => { const b = make("i", "", { className: "badge" }
 /** To make a formatter takes longer than to write hundreds of numbers with it. */
 const FORMATS = [];
 export const number = (n, digits = 0) => (FORMATS[digits] ??= new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits })).format(n);
+/** The same for what can lie below 0, with a real minus sign and without "-0". */
+export const signed = (n, digits) => number(n, digits).replace(/^-/, "−").replace(/^−0$/, "0");
 /** Several things in one breath, such as "Oelde, Lette und Stromberg". */
 export const together = (list) => new Intl.ListFormat("de-DE").format(list);
 export const monthOf = (day) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));

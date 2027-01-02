@@ -1,8 +1,7 @@
 // Turns the last measured weather into what the map shows, and into words.
-import { number as plain, wayOf } from "./bau.js";
+import { signed as number, wayOf } from "./bau.js";
 import { clock } from "./laden.js";
 
-const number = (n, digits) => plain(n, digits).replace(/^-/, "−").replace(/^−0$/, "0");
 /** Snow settles when it is about this cold, in degrees. In between, rain and snow fall together. */
 const COLD = 0.5, MILD = 2;
 

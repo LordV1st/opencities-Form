@@ -11,6 +11,7 @@ import { zeroOf } from "./sea.mjs";
 import { onPhone } from "./detail.ts";
 import { readsAstc } from "./ktx2.ts";
 import { type Packed, squaresFrom, unpack, withHeights } from "./pack.ts";
+import { MARK, spread, widened } from "./spread.ts";
 import { bringIn, cut, listed, turnOf, type Rows, type Spot, type Squares } from "./squares.ts";
 import type { Ask } from "./helper.ts";
 import type { Part } from "./parts.ts";
@@ -118,7 +119,7 @@ export type Options = {
   onFind?: (find: string) => void;
   /** Someone tapped a spot, on the ground or on a house, while `wash` lays colors over the land, or null when that is let go. */
   onWash?: (at: [lat: number, lon: number] | null) => void;
-  /** Someone tapped one of the pillars that the page put up, by its id, or null when it is let go. */
+  /** Someone tapped one of the pillars or instruments that the page put up, by its id, or null when it is let go. */
   onPillar?: (id: string | null) => void;
   /** Someone tapped one of the aircraft that the page shows, or its name, by its id, or null when it is let go. */
   onPlane?: (id: string | null) => void;
@@ -128,6 +129,8 @@ export type Options = {
   onAnimal?: (animal: AnimalFacts | null) => void;
   /** Someone clicked a building while the page has colors on the roofs, or null when it is no longer chosen. `roof` is the number of the one they meant, or null where the building has none. */
   onRoof?: (tap: { roof: number | null; building: { id: string; facts: Facts; edit?: Edits["buildings"][string] } | null } | null) => void;
+  /** Someone tapped one of the signs that the page put up with `readings`, by its id. */
+  onReading?: (id: string) => void;
   /** Someone clicked a route for cycling or walking, or one of its numbered junctions, or null when it is no longer chosen. Only places with routes call it. */
   onTrail?: (trail: import("./trails.ts").TrailFacts | import("./trails.ts").Junction | null) => void;
   /** Someone clicked a charging station, or null when it is no longer chosen. Only places with charging stations call it. */
@@ -255,7 +258,7 @@ export function landingChecks(resolve: () => void) {
   };
 }
 
-async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, sharpest = 2, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
+async function start(el: HTMLElement, { place: id, base = "https://opencities.dev/places", prepareTransit, groundAction, label, onPick, onStop, onTileError, streamBuildings, requireSquares, camera: initialPose, closest, gentle, skylight, sharpest = 2, onEdge, onBuses, onLayer, onField, onTurbine, onPylon, onSolar, onStreet, onArea, onThing, onFlood, onShaft, onFind, onWash, onPillar, onReading, onPlane, onStream, onAnimal, onRoof, onTrail, onRound, onCharging, onRoad, onTap, season, stopsWithLines, time, busNote, busClose, busRide, ownCredit, preloaded }: Options, life: AbortController) {
   const gone = () => life.signal.aborted;
   const folder = `${base}/${id}`;
   const get = async <T>(name: string, fallback?: T, request?: RequestInit, at = folder, read = (r: Response): Promise<T> => r.json()): Promise<T> => {
@@ -275,8 +278,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
   let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null, /** Whether its bricks and tiles come from a picture. */ pictured = false;
   const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
-  /** The pillars that the page wants to see, also while their code still loads. */
-  let wanting: import("./pillars.ts").Pillar[] | null = null;
+  /** The pillars or the instruments that the page wants to see, also while their code still loads. */
+  let wanting: import("./pillars.ts").Pillar[] | import("./instruments.ts").Instrument[] | null = null;
   /** The way of the sun, and the day of it that the page wants to see, also while its code still loads. */
   let sunPath: import("./sunpath.ts").SunPath | null = null, sunDay: import("./sunpath.ts").SunDay | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
@@ -293,7 +296,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let grown = season === undefined ? "summer" as const : season;
   /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
   let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, sports: import("./sports.ts").Sports | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | import("./instruments.ts").Instruments | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, sports: import("./sports.ts").Sports | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -540,11 +543,13 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   city.scene.add(glow);
   // They belong to a building, so they show wherever it does.
   edge.userData.house = glow.userData.house = true;
-  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
+  type Tag = { node: HTMLElement; at: THREE.Vector3; /** A stop on the tour, by its number. */ pin?: string; /** How wide it is with what it says, in pixels, and how high. */ wide?: number; tall?: number; /** The moving ring around the stop someone is on the way to. */ ring?: Animation; /** A peak or a waterfall, named from this many meters away unless a hill is in front. */ from?: number; fame?: number; /** The page behind it. */ sight?: string; /** What a tap on it does, when it is neither of those. */ tap?: () => void; /** What the browser tells beside the mouse, for one without words. */ tip?: string; /** Down in a valley or on a slope, not up on a summit. */ low?: boolean; /** Named only on a view from farther away than so many meters, and never for someone who walks, rides or looks through a phone. */ beyond?: number; /** Moves aside at the edge of the map and beside what `covered` told, so that all of it can be read. */ whole?: boolean };
+  /** The rank of a sign of `readings`. */
+  const METER = 100, /** Whoever is this close to a sensor, in meters, looks at that one. */ BESIDE = 60, /** A sign that would jump farther than this from one picture to the next glides there, in pixels. */ JUMP = 14, /** How many seconds a sign takes to grow under the mouse. */ GROWS = 0.35;
   /** Behind the names that the page puts on the map. */
   const GOLD = "#f5c044";
   let pointed: Tag | null = null, /** What stands over the marked pillar. */ title: Tag | null = null;
-  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
+  const tags: Tag[] = [], /** The names of the parts of a city. */ districts: Tag[] = [], /** What sensors say, by their id, with the line from each sign to its place and the arrow of one that waits at the edge. */ meters = new Map<string, Tag & { says: HTMLElement; line: HTMLElement; arrow: HTMLElement; /** Where it stood in the last picture: `fromX` and `fromY` from its place or, for a round mark, from the corner of the map, and how far it still has to glide. */ last?: { x: number; y: number; fromX: number; fromY: number; small: boolean; slipX: number; slipY: number }; /** What it says while the mouse is on it, how wide it is then, how far it has grown to that from 0 to 1, and the mark that says that there is more. */ more: HTMLElement; long?: number; open?: number; hint: HTMLElement; /** The icons that point somewhere on the map, in degrees. */ turns: [icon: Element, turn: number][]; /** What it said last. */ said?: string; /** How it looks: whether it is a round mark, and how far it has grown. */ dressed?: string }>(), tagAt = (text: string, at: THREE.Vector3, color: string, tap?: () => void) => {
     const node = document.createElement(tap ? "button" : "span");
     node.textContent = text;
     node.style.cssText = `position:absolute;left:0;top:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:8px;padding:5px 10px;background:${color};color:#102638;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);${tap ? "cursor:pointer" : "pointer-events:none"}`;
@@ -579,8 +584,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     return true;
   };
   /** The named sight under a tap or the mouse, with some room around it for fingers. */
-  const nameUnder = (e: { clientX: number; clientY: number }, room: number) => tags.find((t) => { if (!(t.sight ?? t.pin) || t.node.style.visibility === "hidden") return false; const r = t.node.getBoundingClientRect(); return e.clientX > r.left - room && e.clientX < r.right + room && e.clientY > r.top - room && e.clientY < r.bottom + room; });
-  const idUnder = (e: { clientX: number; clientY: number }, room: number) => { const t = nameUnder(e, room); return t?.sight ?? t?.pin; };
+  const nameUnder = (e: { clientX: number; clientY: number }, room: number) => [...(pointedAt ? [pointedAt] : []), ...tags].find((t) => { if (!(t.sight ?? t.pin ?? t.tap) || t.node.style.visibility === "hidden") return false; const r = t.node.getBoundingClientRect(); return e.clientX > r.left - room && e.clientX < r.right + room && e.clientY > r.top - room && e.clientY < r.bottom + room; });
+  /** What a tap on such a name does. */
+  const tapUnder = (e: { clientX: number; clientY: number }, room: number) => { const t = nameUnder(e, room); return t && (t.tap ?? (() => choose((t.sight ?? t.pin)!))); };
   /** What the page asked to see of the past last. */
   const wish = { year: null as string | null, houses: false };
   /** Whether an old map or photo shows, without anything of today that a tap could choose. */
@@ -906,6 +912,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const choose = (id: string | null) => { const stop = id && marks.find((m) => m.id === id || m.also?.includes(id)); if (!stop || !onStop?.(stop)) select(id, !person && !follows && !aboard, true); };
   let marks: Landmark[] = [], seenMarks = new Set<string>(), aimed: string | null = null, /** How far over the ground the pins of a page's own spots stand, or null for a tour. */ own: number | null = null;
   const pins = new Map<string, Tag>();
+  /** A round sign with a white edge. The map itself hears the tap on it, so a drag that starts there still moves the map. */
+  const PILL = { pointerEvents: "none", borderRadius: "999px", minHeight: "0", border: "2px solid #fff", boxSizing: "content-box" };
   /** Puts a pin over each stop of the tour. A peak or a waterfall already has its name on the map, so its number joins that. */
   const pinTour = () => {
     marks.forEach((m, i) => {
@@ -917,8 +925,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         const [x, y] = flat(where);
         tag = tagAt("", new THREE.Vector3(x / 2, city.ground(x / 2, -y / 2) + (own ?? (s ? 12 : 40)), -y / 2), "", () => choose(m.id));
         tag.pin = m.id;
-        // The map itself hears the tap, so a drag that starts on a pin still moves the map.
-        Object.assign(tag.node.style, { pointerEvents: "none", borderRadius: "999px", padding: "0", minWidth: "30px", height: "30px", minHeight: "0", font: "700 15px/30px system-ui,sans-serif", textAlign: "center", border: "2px solid #fff", boxSizing: "content-box" });
+        Object.assign(tag.node.style, PILL, { padding: "0", minWidth: "30px", height: "30px", font: "700 15px/30px system-ui,sans-serif", textAlign: "center" });
         pins.set(m.id, tag);
       }
       const mine = s || own !== null ? [] : solids().filter((o) => o.id === m.id);
@@ -1107,10 +1114,12 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     city.far.value = Math.max(air, distance * 1.65, 16_000);
     city.follow(camera.position, look, distance);
   };
+  /** What of the page lies over the map, in pixels. */
+  const coverBoxes = () => covers.map((c) => ({ left: (c.left + 1) / 2 * width, right: (c.right + 1) / 2 * width, top: (1 - c.top) / 2 * height, bottom: (1 - c.bottom) / 2 * height }));
   /** The spot nearest to this one where a tag of this width can be read as a whole. It moves down from under a bar at the top, such as a search, up from the edge of a sheet at the bottom, and beside anything else at its height. */
   const clearSpot = (x: number, y: number, wide: number, tall: number): [x: number, y: number] => {
     const GAP = 8, half = wide / 2 + GAP;
-    const over = covers.map((c) => ({ left: (c.left + 1) / 2 * width, right: (c.right + 1) / 2 * width, top: (1 - c.top) / 2 * height, bottom: (1 - c.bottom) / 2 * height })), bar = (c: typeof over[number]) => c.bottom < height / 2 && c.right - c.left > c.bottom - c.top;
+    const over = coverBoxes(), bar = (c: typeof over[number]) => c.bottom < height / 2 && c.right - c.left > c.bottom - c.top;
     const aside = (at: number) => {
       let from = half, to = width - half;
       for (const c of over) if (!bar(c) && at > c.top && at - tall < c.bottom) { if (c.left > width / 2) to = Math.min(to, c.left - half); else if (c.right < width / 2) from = Math.max(from, c.right + half); }
@@ -1123,15 +1132,69 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Two tags away from its place it would name something else, so it doesn't show at all.
     return [aside(at), at - y > 2 * tall ? 0 : at];
   };
-  const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; };
-  const placeTags = () => {
-    let named = 0;
+  const hideTags = () => { for (const t of tags) t.node.style.visibility = "hidden"; for (const { line } of meters.values()) line.style.visibility = "hidden"; };
+  /** The sign that the mouse or the keyboard is on. */
+  let pointedAt: Tag | null = null;
+  const pointAt = (tag: Tag | null) => {
+    if (view.title !== (tag?.tip ?? "")) view.title = tag?.tip ?? "";
+    if (tag === pointedAt) return;
+    pointedAt = tag; nudge();
+  };
+  /** Gives a sign its words, or only its icon in a round mark with an arrow. `open` says how far it has grown to say all that it can, from 0 to 1, and `wide` how wide it is on the way there: its edge uncovers the rest, and takes along the mark that says that there is more, which fades. */
+  const worded = ({ node, says, more, hint, arrow }: { node: HTMLElement; says: HTMLElement; more: HTMLElement; hint: HTMLElement; arrow: HTMLElement }, on: boolean, open = 0, wide = 0) => {
+    const moves = open > 0 && open < 1;
+    says.style.display = on ? "" : "none"; arrow.style.display = on ? "none" : "";
+    Object.assign(more.style, { display: on && open ? "flex" : "none", opacity: moves ? `${Math.max(0, open * 1.4 - 0.4)}` : "" });
+    Object.assign(hint.style, { display: on && open < 1 && more.firstChild ? "" : "none", opacity: moves ? `${Math.max(0, 1 - open * 3)}` : "", position: moves ? "absolute" : "", right: moves ? "11px" : "" });
+    Object.assign(node.style, on ? { width: moves ? `${wide - 23}px` : "", padding: "0 11px 0 8px" } : { width: `${MARK - 4}px`, padding: "0" }, { overflow: moves ? "hidden" : "visible", justifyContent: moves ? "flex-start" : "center" });
+  };
+  /** Puts up the signs of `readings`, so that all of them show from any height: beside each other where their places lie close together, and as a round mark at the edge while a place is out of the picture. Beside a sensor, all others wait at the edge, so that none covers what is written there. */
+  const placeMeters = (used: [x: number, y: number, wide: number, tall: number][], dt: number) => {
+    if (!meters.size) return;
+    const list = [...meters.values()], ids = [...meters.keys()], told = pillars?.chosen, v = new THREE.Vector3(), away = Boolean(olden?.year) || inside(), beside = list.map((m) => camera.position.distanceTo(m.at) < BESIDE), one = beside.includes(true);
+    const seen = away ? [] : list.map((m, i) => {
+      // One with its icon alone keeps the width that it had with its words.
+      if (m.wide === undefined) { m.dressed = undefined; worded(m, true); m.wide = m.node.getBoundingClientRect().width; m.long = undefined; if (m.more.firstChild) { worded(m, true, 1); m.long = m.node.getBoundingClientRect().width; } }
+      const wide = m.wide, { x, y, z } = v.copy(m.at).applyMatrix4(camera.matrixWorldInverse);
+      if (z < 0) { v.applyMatrix4(camera.projectionMatrix); return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, wide, tall: MARK, aside: one && !beside[i] }; }
+      const far = (width + height) / Math.max(1e-6, Math.hypot(x, y)); return { x: width / 2 + x * far, y: height / 2 - y * far, wide, tall: MARK };
+    });
+    const room = { left: 8, right: width - 8, top: 8, bottom: height - 8 }, panels = coverBoxes(), puts = spread(seen, room, [...panels, ...used.map(([x, y, w, h]) => ({ left: x - w / 2, right: x + w / 2, top: y - h, bottom: y }))]);
+    // The arrow of the wind turns with the map. The right side of the picture is always level, also straight from above.
+    const facing = (Math.atan2(camera.matrixWorld.elements[2], camera.matrixWorld.elements[0]) * 180) / Math.PI;
+    for (const [i, m] of list.entries()) {
+      // Whoever stands right beside a sensor needs no mark for it, and no sign above a device that says the same.
+      const { node, line, arrow, last } = m, put = puts[i];
+      if (!put || (beside[i] && (put.small || told === ids[i]))) { node.style.visibility = line.style.visibility = "hidden"; m.last = undefined; m.open = 0; continue; }
+      const { small, turn } = put, { x: toX, y: toY, wide } = seen[i], tells = m === pointedAt && !small && Boolean(m.long), fromX = small ? put.x : put.x - toX, fromY = small ? put.y : put.y - toY;
+      // It grows softly, and shrinks the same way.
+      const goal = Number(tells), step = dt / GROWS, open = m.open = small || !m.long ? 0 : still ? goal : tells ? Math.min(1, (m.open ?? 0) + step) : Math.max(0, (m.open ?? 0) - step), grown = open * open * (3 - 2 * open);
+      // It moves along with the map at once. Only where it has to make room, or turns into a round mark and back, it glides.
+      const jumps = last && !still && (last.small !== small || Math.hypot(last.fromX - fromX, last.fromY - fromY) > JUMP), stays = Math.exp(-dt * 14);
+      const slipX = (jumps ? last.x - put.x : last?.slipX ?? 0) * stays, slipY = (jumps ? last.y - put.y : last?.slipY ?? 0) * stays, at = put.x + slipX, y = put.y + slipY, x = grown ? at + (widened({ x: at, y, wide, tall: MARK }, m.long!, room, panels) - at) * grown : at, long = small ? 0 : Math.hypot(toX - x, toY - y);
+      m.last = { x: at, y, fromX, fromY, small, slipX, slipY };
+      node.style.visibility = "visible"; line.style.visibility = long > 3 ? "visible" : "hidden";
+      // Most of the time nothing about it changes from one picture to the next.
+      if (m.dressed !== `${small} ${grown}`) { m.dressed = `${small} ${grown}`; worded(m, !small, grown, wide + ((m.long ?? wide) - wide) * grown); node.style.zIndex = grown ? "1" : ""; m.tip = small ? node.getAttribute("aria-label") ?? "" : undefined; }
+      for (const [icon, to] of m.turns) (icon as SVGElement).style.transform = `rotate(${to - facing}deg)`;
+      if (small) arrow.style.transform = `rotate(${turn}deg) translateY(-22px)`;
+      node.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+      used.push([put.x, put.y, small ? MARK : wide, MARK]);
+      // It begins in the middle of the sign, which covers that end.
+      if (long > 3) { const midY = y - MARK / 2; Object.assign(line.style, { width: `${Math.hypot(toX - x, toY - midY)}px`, transform: `translate(${x}px, ${midY}px) rotate(${Math.atan2(toY - midY, toX - x)}rad)` }); }
+    }
+  };
+  const placeTags = (dt: number) => {
+    let named = 0, metered = false;
     // A chosen building shows its name where its pin was.
     const hidden = chosen || lit ? wanted : null;
     const v = new THREE.Vector3(), used: [x: number, y: number, wide: number, tall: number][] = [], /** What is in front of the camera but farther away than it draws has less than this, and what is behind it more. */ behind = (camera.far + camera.near) / (camera.far - camera.near);
     for (const t of [...tags].sort((a, b) => Number(b === chosen || b === lit) - Number(a === chosen || a === lit) || Number(b.pin === aimed && Boolean(aimed)) - Number(a.pin === aimed && Boolean(aimed)) || Number(Boolean(b.pin)) - Number(Boolean(a.pin)) || (b.fame ?? 99) - (a.fame ?? 99))) {
+      // After what people chose and the stops of a tour, and before all names.
+      if (!metered && t !== chosen && t !== lit && t.pin === undefined) { metered = true; placeMeters(used, dt); }
+      if (t.fame === METER) continue;
       // The names of villages are there all the time, but nobody sees them from close by. Asking how wide they are would make the browser lay out the page.
-      if (t.beyond && (person || cam.distance <= t.beyond)) { t.node.style.visibility = "hidden"; continue; }
+      if (t.beyond && (inside() || cam.distance <= t.beyond)) { t.node.style.visibility = "hidden"; continue; }
       v.copy(t.at).project(camera);
       const across = (v.x * 0.5 + 0.5) * width, above = (-v.y * 0.5 + 0.5) * height, w = (t.wide ||= t.node.offsetWidth), h = t.whole ? (t.tall ||= t.node.offsetHeight) + 6 : 34;
       // From the street, or beside a tower, the top is out of view, so the pin of a tour waits at the edge, below the buttons and the small map.
@@ -1290,7 +1353,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
     if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
-    if (pillars && !pillars.step(dt, camera.position)) { pillars.dispose(); pillars = null; }
+    if (pillars && !pillars.step(dt, camera.position, flow)) { pillars.dispose(); pillars = null; }
     const top = pillars?.title ?? null;
     if (title && title.node.textContent !== top?.name) { untag(title); title = null; }
     if (top) { title ??= Object.assign(tagAt(top.name, new THREE.Vector3(), GOLD), { from: 1400 }); title.at.copy(top.at); }
@@ -1338,7 +1401,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     }
     picture();
     olden?.step(camera.position, cam.distance);
-    if (framing || shaft?.inside || (outlook && "id" in outlook)) hideTags(); else placeTags();
+    if (framing || shaft?.inside || (outlook && "id" in outlook)) hideTags(); else placeTags(dt);
     again();
   };
   /** How many pictures a second the page wants at most, or 0 for none, and when the last one was drawn. */
@@ -1583,7 +1646,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const probe = closest ? probeOf() : null;
   /** The closest spot that people see at a pixel of the view, or null for the sky. They see through the columns on areas and come closer to what is behind them. */
   const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; const look = () => inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); if (overlay) overlay.without(look); else look(); return seen; };
-  /** The middle of what someone chose: a pillar, the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
+  /** The middle of what someone chose: a pillar, an instrument, the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
   const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : pillars?.middle ?? turbines?.middle(camera.position) ?? power?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
   const dotAt = (px: number, py: number) => olden?.year ? null : [overlay?.under(px, py, camera, width, height), charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), power?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
@@ -1620,8 +1683,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const meantBy = (e: PointerEvent): (() => void) | null => {
     if (deaf()) return null;
     if (shaft?.inside) { const find = findUnder(e); return find ? () => onFind?.(find) : null; }
-    const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = idUnder(e, slackOf(2, 9));
-    if (name) return () => { busInfo?.close(); choose(name); };
+    const slackOf = (mouse: number, finger: number) => (e.pointerType === "mouse" ? mouse : finger), name = tapUnder(e, slackOf(2, 9));
+    if (name) return () => { busInfo?.close(); name(); };
     if (bare()) return () => choose(null);
     const r = view.getBoundingClientRect(), small = chooseSmall(e.clientX - r.left, e.clientY - r.top, slackOf);
     if (small) return small;
@@ -1639,10 +1702,11 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** A finger that stays down after a tilt doesn't drag the map. */
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); began = [...fingers.values()]; if (!fingers.size || doing !== "tilt") doing = null; };
   const on = {
+    pointerleave: () => pointAt(null),
     pointerdown: (e: PointerEvent) => { if (steered() || outlook) return; if (!fingers.size) walked = 0; else walked = 99; fingers.set(e.pointerId, [e.clientX, e.clientY]); began = [...fingers.values()]; doing = fingers.size === 1 && e.pointerType === "touch" && taps?.second([e.clientX, e.clientY]) ? "tap" : null; if (doing) closer?.begin(); view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; },
     pointermove: (e: PointerEvent) => {
       const was = fingers.get(e.pointerId);
-      if (!was) { if (e.pointerType === "mouse") view.style.cursor = (shaft?.inside ? findUnder(e) : nameUnder(e, 2)) ? "pointer" : "grab"; return; }
+      if (!was) { if (e.pointerType === "mouse") { const name = shaft?.inside ? null : nameUnder(e, 2) ?? null; pointAt(name); view.style.cursor = name ?? (shaft?.inside && findUnder(e)) ? "pointer" : "grab"; } return; }
       const dx = e.clientX - was[0], dy = e.clientY - was[1];
       walked += Math.abs(dx) + Math.abs(dy);
       if (fingers.size === 2) {
@@ -2035,8 +2099,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     tap(x = 0, y = -0.2) {
       if (framing || shaft?.inside) return false;
       const px = ((x + 1) / 2) * width, py = ((1 - y) / 2) * height, r = box.getBoundingClientRect();
-      const name = idUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
-      if (name) { choose(name); return true; }
+      const name = tapUnder({ clientX: r.left + px, clientY: r.top + py }, 6);
+      if (name) { name(); return true; }
       // Under colors over the whole land a tap always asks for theirs, also where there are none. Only an animal comes before them.
       const does = chooseSmall(px, py, () => 6);
       if (does) { does(); const over = [overlay, wash].find((l) => l?.on); return !over || over.chosen !== null || Boolean(fauna?.chosen); }
@@ -2090,6 +2154,45 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
         tag.beyond = FAR_NAMES; districts.push(tag);
       }
       wake();
+    },
+    /** Shows what sensors measure, each on a sign that keeps its size, so that people see it from far away too. All of them always show: signs that would hide each other move apart, with a line to their place, and one whose place is out of the picture waits at the edge as a round mark with an arrow, as all others do for whoever is right beside a sensor. `covered` says where nothing may stand. Each has its `name` for screen readers, a short `text` such as "33 cm", a `color` behind white letters and an `icon`. `more` lists what else is measured there, each with a `text` and an `icon`: a mark on the sign says that there is more, and it grows to show that while the mouse or the keyboard is on it. An icon with a `turn` points in that compass direction, however the map is turned. `up` is how many meters above the ground it is, for one on a roof. A tap on one goes to `onReading`. A new list takes the place of the last one, and an empty one takes them away. It gives the ids of those that show. */
+    readings(list?: { id: string; name: string; at: [lat: number, lon: number]; up?: number; text: string; color: string; icon?: Element; turn?: number; more?: { text: string; icon?: Element; turn?: number }[] }[]): string[] {
+      if (list && !gone()) {
+        for (const [id, tag] of meters) if (!list.some((r) => r.id === id)) { untag(tag); tag.line.remove(); meters.delete(id); }
+        for (const { id, name, at, up = 0, text, color, icon, turn, more = [] } of list) {
+          const [x, z] = spotOf(at), spot = new THREE.Vector3(x, groundAt(x, z) + up + 5, z);
+          let tag = meters.get(id);
+          if (!tag) {
+            const tap = () => { select(null); onReading?.(id); };
+            const says = document.createElement("span"), line = document.createElement("span"), arrow = document.createElement("span"), rest = document.createElement("span"), hint = document.createElement("span");
+            // While the sign grows, its edge cuts them off, and nothing is squeezed.
+            says.style.flex = "none";
+            rest.style.cssText = "display:none;flex:none;align-items:center;gap:5px";
+            // A small arrow to the right, behind a thin line.
+            hint.style.cssText = "display:none;height:16px;margin-left:3px;padding-left:6px;border-left:1px solid rgba(255,255,255,.6)";
+            hint.append(document.createElement("i")); (hint.firstChild as HTMLElement).style.cssText = "display:block;width:6px;height:6px;margin:4px 2px 0 0;border:solid #fff;border-width:2px 2px 0 0;transform:rotate(45deg)";
+            // A line that ends in a dot on the place.
+            line.style.cssText = "position:absolute;left:0;top:0;height:2px;margin-top:-1px;transform-origin:0 50%;pointer-events:none;visibility:hidden;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.85)";
+            line.append(document.createElement("i")); (line.firstChild as HTMLElement).style.cssText = "position:absolute;right:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:inherit;box-shadow:0 0 0 2px #fff";
+            arrow.style.cssText = "position:absolute;left:50%;top:50%;margin:-5px 0 0 -7px;border:7px solid transparent;border-top:0;border-bottom:9px solid #fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5));display:none";
+            const [other] = meters.values();
+            // All lines lie below all signs.
+            if (other) other.line.before(line); else box.append(line);
+            meters.set(id, tag = Object.assign(tagAt("", spot, color, tap), { tap, fame: METER, says, line, arrow, more: rest, hint, turns: [] }));
+            const own = tag; own.node.addEventListener("focus", () => pointAt(own)); own.node.addEventListener("blur", () => pointAt(null));
+            Object.assign(tag.node.style, { overflow: "visible", maxWidth: "none" }, PILL, { display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", minWidth: "0", height: `${MARK - 4}px`, color: "#fff", font: `700 15px/${MARK - 4}px system-ui,sans-serif` });
+          }
+          tag.at.copy(spot); tag.node.style.background = tag.line.style.background = color;
+          // Measuring a tag again takes time.
+          const said = JSON.stringify([text, turn, ...more.flatMap((m) => [m.text, m.turn])]);
+          if (tag.said === said) continue;
+          tag.said = said; tag.turns = [{ icon, turn }, ...more].flatMap((m) => (m.icon && m.turn !== undefined ? [[m.icon, m.turn] as [Element, number]] : []));
+          tag.more.replaceChildren(...more.flatMap((m) => { const words = document.createElement("span"); words.textContent = m.text; if (m.icon) (m.icon as SVGElement).style.marginLeft = "6px"; return [...(m.icon ? [m.icon] : []), words]; }));
+          tag.says.textContent = text; tag.node.replaceChildren(...(icon ? [icon] : []), tag.says, tag.more, tag.hint, tag.arrow); tag.node.setAttribute("aria-label", `${name}: ${[text, ...more.map((m) => m.text)].join(", ")}`); tag.wide = undefined;
+        }
+        wake();
+      }
+      return [...meters].filter(([, { node }]) => node.style.visibility === "visible").map(([id]) => id);
     },
     /** Marks where the person with the phone is, which way they look and how sure that is. With `follow`, the view stays with them and turns so that they look up the screen. Without a spot, the mark goes away. */
     here(spot: Here | null, follow = false) {
@@ -2391,17 +2494,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!gone()) wallsChanged();
     },
     draftStatus: () => drafted?.status() ?? null,
-    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
-    async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
-      if (next.list !== undefined) {
-        wanting = next.list;
-        if (pillars?.chosen) { pillars.choose(null); onPillar?.(null); }
-        if (!wanting) pillars?.sink();
-        else {
-          const { pillarsOf } = await import("./pillars.ts");
-          if (gone() || wanting !== next.list) return;
+    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. A new list of the same ones changes what they say, and the chosen one stays chosen. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. With `instruments` instead of a `list` they are devices that measure something, such as a weather station, each with a plate for its number. */
+    async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; instruments?: import("./instruments.ts").Instrument[]; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
+      if (next.list !== undefined || next.instruments) {
+        const { instruments, list = null, inlays } = next, asked = instruments ?? list;
+        wanting = asked;
+        // The same ones that only say something else stay up.
+        const told = instruments ? pillars?.kind === "instruments" && pillars.say(instruments) : list && !inlays && pillars?.kind === "pillars" && pillars.say(list);
+        if (pillars?.chosen && !told) { pillars.choose(null); onPillar?.(null); }
+        if (!asked) pillars?.sink();
+        else if (!told) {
+          const host = { ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, spot: spotOf, still, wake };
+          const make = instruments ? await import("./instruments.ts").then((m) => () => m.instrumentsOf({ ...host, list: instruments })) : await import("./pillars.ts").then((m) => () => m.pillarsOf({ ...host, list: list!, inlays }));
+          if (gone() || wanting !== asked) return;
           pillars?.dispose();
-          pillars = pillarsOf({ list: wanting, inlays: next.inlays, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, spot: spotOf, still, wake });
+          pillars = make();
           wake();
         }
       }
