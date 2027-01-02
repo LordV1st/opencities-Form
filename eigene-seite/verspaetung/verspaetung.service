@@ -1,0 +1,21 @@
+# Keeps the collector of delays running on a server with systemd. README.md says how to set it up.
+[Unit]
+Description=Verspaetungen von Oelde sammeln
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/oelde/eigene-seite/verspaetung/sammeln.mjs /var/lib/oelde-verspaetung
+Restart=always
+RestartSec=30
+# A user of its own that exists only while it runs and can write nowhere but in its folder.
+DynamicUser=yes
+StateDirectory=oelde-verspaetung
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

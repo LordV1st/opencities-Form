@@ -195,6 +195,47 @@ Fehlt eine laufende Nummer in `zaehler`, ging die Nachricht verloren, meist scho
 
 **Grenzen im kostenlosen Tarif:** [100.000 neue Zeilen am Tag](https://developers.cloudflare.com/d1/platform/pricing/) und 500 MB je Datenbank. Ist eine davon erreicht, gehen neue Messungen verloren, und es kostet nichts.
 
+## Das Gedächtnis der Verspätungen
+
+`verspaetung/` hält fest, wie pünktlich die Züge und Busse in Oelde waren. Es läuft auf einem eigenen kleinen Server und nicht bei Cloudflare, braucht nur Node und schreibt in eine einzige Datei (SQLite). Die Karte fragt es noch nicht, und es öffnet keinen Zugang nach außen. **Eingerichtet ist es noch nirgends,** der Server ist noch nicht bestellt (Stand 2. Januar 2027).
+
+**Wie es arbeitet:** Alle fünf Minuten fragt es dieselben Dateien wie `live/gtfs.js`. In der Tabelle `halt` steht für jeden Halt der Plan und was zuletzt über ihn gemeldet wurde. Öfter zu fragen bringt nichts: gtfs.de nennt auch Halte, an denen der Zug schon war, am 2. Januar 2027 noch sechs Stunden später. Deshalb schließen sich auch Lücken von einigen Stunden meist von selbst.
+
+**Was die Zahlen sagen und was nicht:**
+
+- Es ist der letzte gemeldete Wert und keine eigene Messung. gtfs.de gibt keine Gewähr.
+- Leer heißt „unbekannt“ und nie „pünktlich“. Über viele Busse meldet niemand etwas. Ein Anteil pünktlicher Fahrten zählt deshalb nur die Halte, bei denen `genau` nicht leer ist.
+- `genau` 1 gilt für diesen Halt, 0 ist von einem früheren Halt derselben Fahrt übernommen.
+- Von einem Bus gibt es nur einen Halt und von Zügen, die in Oelde nicht halten, nur Hamm, Gütersloh und Bielefeld, so wie im Tagesplan.
+- Zwei Teile eines ICE stehen als zwei Fahrten da (`nr`).
+
+**Lizenz:** CC BY-SA 4.0, siehe „Fahrplan und Echtzeit“. [gtfs.de](https://gtfs.de/de/realtime/) nennt für einzelne Zulieferer andere oder unbekannte Lizenzen. Das ist zu klären, bevor die Karte etwas aus diesem Verlauf zeigt.
+
+**Einrichten,** auf einem Server mit Debian oder Ubuntu und IPv4:
+
+1. **Node 24** nach der [Anleitung von NodeSource](https://github.com/nodesource/distributions) installieren, denn die Fassungen von Debian und Ubuntu können zu alt sein. `node --version` muss mindestens 22.18 nennen und `which node` `/usr/bin/node`.
+2. **Programm holen,** ohne die große Karte. Weitere Pakete braucht es nicht:
+
+   ```sh
+   sudo git clone --depth 1 --filter=blob:none --sparse https://github.com/LordV1st/opencities-form.git /opt/oelde
+   sudo git -C /opt/oelde sparse-checkout set eigene-seite/live eigene-seite/verspaetung
+   ```
+3. **Ausprobieren:** `node /opt/oelde/eigene-seite/verspaetung/sammeln.mjs /tmp/probe --einmal` nennt, wie viele Fahrten es gefunden hat.
+4. **Dauerhaft starten:**
+
+   ```sh
+   sudo cp /opt/oelde/eigene-seite/verspaetung/verspaetung.service /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now verspaetung
+   ```
+
+**Nachsehen:** `sudo node /opt/oelde/eigene-seite/verspaetung/sammeln.mjs /var/lib/oelde-verspaetung --stand` nennt Lücken und zählt die letzten Tage. Fehler stehen auch unter `journalctl -u verspaetung`. Findet es einen ganzen Tag lang keine Fahrt mit Echtzeit, passen Tagesplan und Echtzeit nicht zusammen, siehe „Ohne neuen Tagesplan fehlen die Verspätungen“.
+
+**Neue Fassung:** `sudo git -C /opt/oelde pull && sudo systemctl restart verspaetung`.
+
+**Sichern:** Jeden Tag entsteht eine Kopie in `/var/lib/oelde-verspaetung/sicherung`, sieben bleiben. Sie liegt auf demselben Server. Gegen dessen Ausfall hilft nur eine Kopie an einem anderen Ort, und die richtet noch niemand ein. **Zurückspielen:** `sudo systemctl stop verspaetung`, in `/var/lib/oelde-verspaetung` die Dateien `verspaetung.db-wal` und `-shm` löschen, falls es sie gibt, die Kopie als `verspaetung.db` darüberlegen und wieder starten.
+
+**Doch lieber Cloudflare?** `verspaetung/abfragen.js` weiß nichts von Datei und Server, und `schema.sql` passt auch zu D1. Neu zu schreiben wäre nur `sammeln.mjs`. Es bräuchte den bezahlten Tarif, weil die Rechenzeit des kostenlosen nicht verlässlich reicht.
+
 ## Was wo steht
 
 | Datei | Inhalt |
@@ -280,6 +321,7 @@ Fehlt eine laufende Nummer in `zaehler`, ging die Nachricht verloren, meist scho
 | `seite/warnung.js` | Wie lange eine Wetterwarnung gilt, in Worten, und welche Böen sie ankündigt |
 | `seite/warnstreifen.js` | Der Streifen unter der Karte und das Blatt mit dem Wortlaut der Warnungen. Ohne Warnung gibt es keinen Streifen |
 | `sammler/` | Hebt die Messungen eigener Sensoren auf Dauer auf, als eigenes Programm bei Cloudflare. Siehe „Das Gedächtnis der Sensoren“ |
+| `verspaetung/` | Hält auf einem eigenen Server fest, wie pünktlich Züge und Busse waren. Siehe „Das Gedächtnis der Verspätungen“ |
 | `seite/foto.js` | Der Fotomodus: Rahmen über der Karte, Format, Licht, Auslöser und das fertige Bild. Er lädt erst, wenn ihn jemand öffnet |
 | `seite/tv.js`, `programm.js` | Der TV-Modus: Die Karte fliegt von selbst von Halt zu Halt. `programm.js` ist die Liste der Halte mit Blick, Dauer, Thema und Licht. Siehe „TV-Modus“ |
 | `seite/fahrten.js` | Womit man mitfahren kann, also die nächsten Züge und Busse ab Bahnhof und Autos auf der A2, und wie die Seite sie nennt. Das Thema „Mitfahren“ und der TV-Modus nehmen dieselbe Liste |
