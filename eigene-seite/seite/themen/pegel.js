@@ -1,7 +1,7 @@
 // What our own sensors measure right now: how high the water stands, what the weather is like and how wet the soil is. The numbers come only
 // while someone looks at the theme.
 import { link, number, signed } from "../bau.js";
-import { standing } from "../blick.js";
+import { apart, standing } from "../blick.js";
 import { age, clock } from "../laden.js";
 import { centimeters, degreesIn, fromWhen, GAUGES, mainIn, millimeters, percentOf, signOf, SOURCE, SPAN, STALE, trendOf, valuesOf, windFrom } from "../pegel.js";
 import { BLUE, iconOf, sensors, valueOf } from "../sensoren.js";
@@ -101,11 +101,12 @@ export const pegel = {
   },
   card(id, city, { visit, refresh }) {
     const one = readings().find((r) => r.id === id), { name, place, reading, example, now } = one, all = reading && reading.level === undefined ? measured(one) : [], shown = all.find((it) => it.id === looked) ?? all[0];
+    const { at, distance } = city.gaze().goal, leads = distance > 40 ? "Heranzoomen" : apart(at, one.at) > 20 ? "Zum Sensor" : null;
     return {
       name, icon: iconOf(one), low: true, note: reading ? "" : silent(one), values: all.map((it) => ({ ...it, pressed: it === shown, press: () => { looked = it.id; refresh(); } })), curve: shown?.curve ?? (reading?.level === undefined ? undefined : curve(one)),
       rows: [["Ort", place], ...(reading ? [["Messung", example ? "erfunden, nur als Beispiel" : age(reading.at, now)], ...rowsOf(one)] : [])],
-      // Whoever tapped the sign over the map may still be far away.
-      more: city.gaze().goal.distance > 40 ? [{ name: "Heranzoomen", press: () => visit(id) }] : [],
+      // Whoever tapped the sign over the map may still be far away, or close to another sensor.
+      more: leads ? [{ name: leads, press: () => visit(id) }] : [],
       foot: ["Das Gerät ist für die Karte nachgebaut und etwas größer als in echt. ", ...warning(one), sourced(one)],
     };
   },

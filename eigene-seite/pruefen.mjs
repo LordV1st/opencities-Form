@@ -3331,6 +3331,14 @@ if (what === "pegel") {
   await press("#back");
   await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all[0], spot = window.oelde.inFront(x, z, tall * 0.7); window.oelde.tap(spot.x, spot.y); });
   await says("Niedrigster", "After a tap on the sign");
+  // From beside one sensor, the card of another leads there.
+  expect(!/Heranzoomen|Zum Sensor/.test(await words()), "Beside a sensor its card still wants to lead there");
+  const other = Object.values(GAUGES).find((g) => g.kind === "stream");
+  await page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, other.name);
+  await says("Amtliche Pegel und Warnungen", "After a tap on the mark of another sensor");
+  await named("Zum Sensor");
+  await page.waitForFunction(([lat, lon]) => { const { at, distance } = window.oelde.gaze().goal; return Math.hypot(at[0] - lat, at[1] - lon) < 0.0001 && distance < 40; }, other.at, { timeout: 30_000 }).catch(() => wrong.push("The card of another sensor doesn't lead there"));
+  await arrived(); await press("#back"); await named("Zum Sensor"); await arrived();
   data = exampleAt(Date.now() - 5 * HOUR);
   await says(`${new Date(data[id].at(-1)[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`, "With a value of five hours ago");
   expect(!/Kein aktueller Wert/.test(await words()), "A value of five hours ago doesn't count any more");

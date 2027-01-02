@@ -1,6 +1,8 @@
 // Where a view looks from, so that people see what they asked for. Works without the page, so it can be tested.
 
 const METERS = 111320;
+/** How far two spots lie from each other, in meters. */
+export const apart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos((a[0] * Math.PI) / 180)) * METERS;
 /** How far down a view from above looks, in radians. Flatter than that, houses and trees hide the ground behind them. */
 const DOWN = 0.95;
 /** Which way a camera looks, as a compass direction in degrees. */
