@@ -13,9 +13,9 @@ let tell = () => {};
 
 /** How tall the device of each kind is on the map, in meters. Most are a little larger than in reality, so that people can tell what they are. On a roof the mast is shorter. The one in the pond stands on its bed. */
 const TALL = { tank: 2.1, stream: 2.7, weather: 2.9, soil: 1.9 }, tallOf = ({ kind, up }) => (up > 0 ? 2.2 : TALL[kind]);
-/** What stands on the plate of a device: the number that matters most there, below it what it is, or the wind at a weather station, and from when it is once that was a while ago. */
+/** What stands on the plate of a device: the number that matters most there, below it what it is, or the wind at a weather station, and from when it is once that was a while ago. The plate has room for one time only, so a wind from another time stays off it. */
 const onPlate = ({ reading, example }) => {
-  const [first, ...more] = reading && !reading.old ? valuesOf(reading) : [], wind = more.find(({ what }) => what === "Wind");
+  const [first, ...more] = reading && !reading.old ? valuesOf(reading) : [], wind = more.find(({ what, from }) => what === "Wind" && from === first.from);
   if (!first) return { text: "–", below: "kein Wert" };
   return { text: reading.level === undefined ? first.text : mainIn(reading), below: reading.level === undefined ? (wind ? `Wind ${wind.text}` : first.what) : reading.word, note: example ? "Beispiel" : first.from };
 };

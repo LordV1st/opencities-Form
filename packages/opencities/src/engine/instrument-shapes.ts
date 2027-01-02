@@ -61,10 +61,11 @@ function weather(tall: number): Device {
   k.round([[0, 0], [0.083, 0], [0.09, 0.09], [0.128, 0.3], [0.15, 0.36], [0.15, 0.45], [0.14, 0.45], [0.135, 0.375], [0.015, 0.255]], WHITE, [0.5, arm + 0.01, 0], "gloss").pipe(0.152, 0.152, 0.018, DARK, [0.5, arm + 0.378, 0]);
   k.pipe(0.031, 0.043, 0.25, DARK, [0, post + 0.02, 0]).plate(0, tall * 0.5);
   const cups = kit().pipe(0.05, 0.05, 0.08, DARK, [0, 0.17, 0]);
+  // Each arm points away from the middle. Its cup is open toward where it comes from, so the wind pushes the round side ahead.
   for (let i = 0; i < 3; i++) {
     const a = (i * Math.PI * 2) / 3, c = Math.cos(a), d = Math.sin(a);
-    cups.pipe(0.009, 0.009, 0.2, STEEL, [c * 0.116, 0.178, d * 0.116], "dull", [0, 0, Math.PI / 2]);
-    cups.put(new THREE.SphereGeometry(0.065, 14, 8, 0, Math.PI), WHITE, [c * 0.232, 0.178, d * 0.232], "gloss", [0, -a + Math.PI / 2, 0]);
+    cups.pipe(0.009, 0.009, 0.2, STEEL, [c * 0.116, 0.178, d * 0.116], "dull", [Math.PI / 2, Math.PI / 2 - a, 0]);
+    cups.put(new THREE.SphereGeometry(0.065, 14, 8, 0, Math.PI), WHITE, [c * 0.232, 0.178, d * 0.232], "gloss", [0, -a, 0]);
   }
   const vane = kit().pipe(0.012, 0.012, 0.6, STEEL, [0, 0, 0], "dull", [0, 0, Math.PI / 2]).put(new THREE.ConeGeometry(0.037, 0.12, 14), RED, [0.34, 0, 0], "gloss", [0, 0, -Math.PI / 2]).box(0.2, 0.17, 0.01, WHITE, [-0.29, 0.034, 0]);
   return { body: k.done(), cups: cups.done(), vane: vane.done(), top: [0, post, 0] };
@@ -108,8 +109,8 @@ function soil(tall: number): Device {
 
 /** A device of one kind, so many meters tall. Only its post changes with that, and what it carries keeps its size. */
 export const deviceOf = (kind: Kind, tall: number): Device => ({ weather, stream, tank, soil })[kind](tall);
-/** How far a tap may be from the foot, in meters. */
-export const REACH: Record<Kind, number> = { weather: 0.65, stream: 0.7, tank: 0.9, soil: 0.5 };
+/** How far a tap may be from the foot, in meters: as far as its plate or anything else reaches. */
+export const REACH: Record<Kind, number> = { weather: 0.67, stream: 0.7, tank: 1.03, soil: 0.64 };
 
 /** How far the vane turns around its post, for wind from a compass direction in degrees, where the whole device is turned by `turn` already. Its arrow points into the wind. */
 export const vaneTurn = (from: number, turn: number) => Math.PI / 2 - (from * Math.PI) / 180 - turn;

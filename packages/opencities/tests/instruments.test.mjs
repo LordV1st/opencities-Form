@@ -20,6 +20,8 @@ test("each device is as tall as it should be and stands in the ground", () => {
     const { min, max } = body.boundingBox;
     assert.ok(max.y > tall - 0.4 && max.y < tall + 0.2, `${kind} of ${tall} m ends at ${max.y}`);
     assert.ok(min.y < 0 && min.y > -1, `${kind} starts at ${min.y}`);
+    const { array } = body.getAttribute("position"); let wide = 0; for (let i = 0; i < array.length; i += 3) wide = Math.max(wide, Math.hypot(array[i], array[i + 2]));
+    assert.ok(wide < REACH[kind] + 0.03, `a tap misses what reaches ${wide} m from the foot of ${kind}`);
     assert.ok(body.getAttribute("position").count / 3 < 9000, `${kind} has too many triangles`);
     assert.ok([...body.getAttribute("position").array, ...body.getAttribute("normal").array].every(Number.isFinite));
     assert.deepEqual([Boolean(cups && vane), Boolean(water && glass)], [kind === "weather", kind === "tank"]);
@@ -31,6 +33,20 @@ test("the arrow of the vane points to where the wind comes from, whichever way t
   for (const facing of [180, 195, 20]) for (const [from, x, z] of [[0, 0, -1], [90, 1, 0], [180, 0, 1], [270, -1, 0]]) {
     const turn = Math.PI - (facing * Math.PI) / 180, tip = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), vaneTurn(from, turn) + turn);
     near(tip.x, x, `east, for wind from ${from}`); near(tip.z, z, `south, for wind from ${from}`);
+  }
+});
+
+test("the arms of the cups reach from the middle to their cups, and the round sides go ahead", () => {
+  const { cups } = deviceOf("weather", 2.9), { array } = cups.getAttribute("position"), part = cups.getAttribute("aColor"), spots = Array.from({ length: part.count }, (_, i) => ({ x: array[i * 3], z: array[i * 3 + 2], red: part.getX(i) }));
+  const steel = new THREE.Color().setStyle("#b3b9bc", THREE.LinearSRGBColorSpace).r, white = new THREE.Color().setStyle("#f1f3f1", THREE.LinearSRGBColorSpace).r;
+  const arms = spots.filter(({ red }) => Math.abs(red - steel) < 0.001), bowls = spots.filter(({ red }) => Math.abs(red - white) < 0.001);
+  assert.ok(arms.length && bowls.length);
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3, out = ({ x, z }) => x * Math.cos(a) + z * Math.sin(a), ahead = ({ x, z }) => z * Math.cos(a) - x * Math.sin(a), mine = (all) => all.filter((p) => out(p) > 0.5 * Math.hypot(p.x, p.z));
+    near(Math.min(...mine(arms).map(out)), 0.016, "where an arm begins"); near(Math.max(...mine(arms).map(out)), 0.216, "where an arm ends");
+    for (const p of mine(arms)) assert.ok(Math.abs(ahead(p)) < 0.01, "an arm is straight");
+    // They turn from east to south, which is the way that `ahead` counts.
+    near(Math.min(...mine(bowls).map(ahead)), 0, "the open side"); near(Math.max(...mine(bowls).map(ahead)), 0.065, "the round side");
   }
 });
 
