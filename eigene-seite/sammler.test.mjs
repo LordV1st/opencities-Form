@@ -56,13 +56,29 @@ test("a time that is missing or lies in the future becomes the time of now", asy
   assert.deepEqual(all().map(({ zeit }) => zeit), [NOW, NOW]);
 });
 
-test("only the network with its password may send, and only once everything is set up", async () => {
+test("only the network with its password may send, and only once everything is set up", async (t) => {
+  quiet(t);
   const { send, all } = service();
   assert.equal((await send(message(), { password: "falsch" })).status, 401);
   assert.equal((await send(message(), { headers: { Authorization: "" } })).status, 401);
   assert.equal((await send(null, { method: "GET" })).status, 405);
   assert.deepEqual(all(), []);
   for (const env of [{ SAMMLER_PASSWORT: undefined }, { SAMMLER_PASSWORT: "zu kurz" }, { VERLAUF: undefined }]) assert.equal((await service(env).send(message(), { password: env.SAMMLER_PASSWORT })).status, 503);
+});
+
+test("a password with umlauts counts in both ways that programs write them", async () => {
+  const { send } = service();
+  assert.equal((await send(message(), { headers: { Authorization: `Basic ${Buffer.from(`sammler:${PASSWORD}`, "latin1").toString("base64")}` } })).taken, true);
+});
+
+test("the log says what is wrong with a password, and never holds it", async (t) => {
+  const log = quiet(t), { send } = service(), basic = (text) => `Basic ${Buffer.from(text).toString("base64")}`;
+  for (const [key, why] of [["", /no name and password/], ["Basic abcde", /no name and password/], [basic(`Sammler:${PASSWORD}`), /right but for spaces or capitals, the password right/], [basic(`pegel:${PASSWORD}`), /name is wrong, the password right$/], [basic(`sammler:${PASSWORD} `), /name is right, the password right but for spaces/], [basic("sammler:"), /password empty/], [basic("sammler:geheimes Wort"), /not as long/], [basic(`sammler:${"x".repeat(PASSWORD.length)}`), /only one sign/], [basic(`sammler:${PASSWORD.toUpperCase()}`), /but for capitals/], [basic(`sammler:${PASSWORD.replace("langes", "kurzes")}`), /with 4 of 35 signs different/]]) {
+    const { status, error } = await send(message(), { headers: { Authorization: key } });
+    assert.deepEqual([status, error], [401, "Wrong password"]);
+    const said = log.mock.calls.at(-1).arguments[0];
+    assert.match(said, why); assert.doesNotMatch(said, /geheimes|langes|kurzes/);
+  }
 });
 
 test("what holds no measurement is left out without an error, or the network would stop sending", async (t) => {

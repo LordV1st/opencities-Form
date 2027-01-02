@@ -21,6 +21,23 @@ async function same(a, b) {
   const [x, y] = await Promise.all([digest(a), digest(b)]);
   return x.reduce((off, n, i) => off | (n ^ y[i]), 0) === 0;
 }
+const SIGNS = /^Basic ((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)$/;
+/** The name and password of a header as text. Some programs write signs such as ä with one byte each (Latin-1) instead of two (UTF-8), so both are read. */
+function saidIn(header) {
+  const [, signs] = SIGNS.exec(header) ?? [];
+  if (!signs) return "";
+  const plain = atob(signs);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(plain, (c) => c.charCodeAt(0))); } catch { return plain; }
+}
+/** What is wrong with a name and password, for Cloudflare's log. It never holds either of them, and the answer doesn't say any of this. */
+function wrongIn(said, password) {
+  const at = said.indexOf(":"), name = said.slice(0, at), sent = said.slice(at + 1);
+  if (at < 0) return "no name and password came along";
+  const off = [...sent].filter((c, i) => c !== [...password][i]).length, alike = sent === password ? "right" : !sent ? "empty"
+    : sent.trim() === password.trim() ? "right but for spaces around it" : new Set(sent).size === 1 ? "only one sign again and again, as a hidden field shows it"
+    : sent.length !== password.length ? "wrong, and not as long as the stored one" : sent.toLowerCase() === password.toLowerCase() ? "right but for capitals" : `wrong, as long as the stored one, with ${off} of ${sent.length} signs different`;
+  return `the name is ${name === NAME ? "right" : name.trim().toLowerCase() === NAME ? "right but for spaces or capitals" : "wrong"}, the password ${alike}`;
+}
 const whole = (n) => (Number.isSafeInteger(n) ? n : null);
 
 /** The line of the table `messung` for a message, or nothing when it holds no measurement. `now` is the latest time it can have. */
@@ -44,7 +61,8 @@ const PUT = "INSERT INTO messung (sensor, zeit, zaehler, port, roh, gelesen) VAL
 export async function take(request, env, { now = Date.now(), wait = (ms) => new Promise((done) => setTimeout(done, ms)) } = {}) {
   if (request.method !== "POST") return reply({ error: "Only POST" }, 405);
   if (!env.VERLAUF || !(env.SAMMLER_PASSWORT?.length >= LONG)) return reply({ error: "Not set up" }, 503);
-  if (!(await same(request.headers.get("Authorization") ?? "", keyOf(env.SAMMLER_PASSWORT)))) return reply({ error: "Wrong password" }, 401);
+  const key = saidIn(request.headers.get("Authorization") ?? "");
+  if (!(await same(key, `${NAME}:${env.SAMMLER_PASSWORT}`))) { console.warn(`sammler: refused, ${wrongIn(key, env.SAMMLER_PASSWORT)}`); return reply({ error: "Wrong password" }, 401); }
   const left = (why) => { console.warn(`sammler: ${why}`); return reply({ taken: false, why }); };
   if (Number(request.headers.get("Content-Length")) > MOST) return left("too large");
   const text = await request.text();
