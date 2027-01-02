@@ -4,7 +4,7 @@ import { grid, pavers, pen, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs"
 import { clear, cloud, EMPTY, fromSvg, hash, painted } from "./oelde-park-kit.mjs";
 import { long } from "./oelde-marienhospital-kit.mjs";
 import { around, edging, gully, pave, pieces } from "./oelde-rathaus-things.mjs";
-import { plain, S, STEP, wilson, ZERO } from "./oelde-padelhalle-kit.mjs";
+import { padel, plain, S, STEP, ZERO } from "./oelde-padelhalle-kit.mjs";
 import { rect } from "./oelde-tools.mjs";
 
 const { abs, atan2, floor, hypot, max, min, PI } = Math;
@@ -46,8 +46,8 @@ const turf = () => { const fine = grid(256, (u, v) => cloud(u, v, 110, 5, 2)), w
 const wires = (across, up, thin) => { const on = (t, n) => abs(((t * n) % 1) - 0.5) / n > 0.5 / n - thin; return Object.assign(painted(256, 256, (u, v) => [255, 255, 255, on(u, across) || on(v, up) ? 255 : EMPTY]), { cutout: true }); };
 /** A tall sheet of glass: only its edges and a few reflections show. */
 const glass = () => clear(192, 288, "#aebcc4", `<g transform="scale(.75)"><path d="M0 0H256V384H0Z" fill="none" stroke="#9fb1ba" stroke-width="7"/>${[[96, 170], [112, 180]].map(([a, b]) => `<path d="M${a} 330L${b} 60" stroke="#c3d0d6" stroke-width="2"/>`).join("")}<path d="M10 14h12M234 14h12M10 370h12M234 370h12M10 192h12M234 192h12" stroke="#17191b" stroke-width="12"/></g>`);
-/** The name of a maker of rackets on dark cloth. */
-const cloth = () => fromSvg(512, 256, `<rect width="512" height="256" fill="#1b1c1f"/>${wilson(96, 158, 320)}`);
+/** The name of the game on dark cloth. */
+const cloth = () => fromSvg(512, 256, `<rect width="512" height="256" fill="#1b1c1f"/>${padel(96, 158, 320)}`);
 /** The net of a court. */
 const net = () => clear(256, 128, "#24262a", `<path d="${Array.from({ length: 32 }, (_, i) => `M${i * 8 + 4} 0V128`).join("")}${Array.from({ length: 16 }, (_, i) => `M0 ${i * 8 + 4}H256`).join("")}" stroke="#1c1e21" stroke-width="1.7"/>`);
 

@@ -1,12 +1,12 @@
 // What lies around the gym "Workout Fitness, Wellness & Spa" in Oelde: the terrace before the entrance with its concrete wall and railing, the stairs down to the parking lot, the bays, the lamps, a sign of wood and light, and a conifer.
 // Everything is on the grid of oelde-workout-kit.mjs. Spots come from the state's aerial photo of March 2026 and from photos of December 2026 whose cameras were worked out.
 import { boards, chances, grid, pavers, pen, relief, rgb, smooth, tone } from "./oelde-rathaus-kit.mjs";
-import { clear, cloud } from "./oelde-park-kit.mjs";
+import { clear, cloud, fromSvg, word } from "./oelde-park-kit.mjs";
 import { long, painting } from "./oelde-marienhospital-kit.mjs";
 import { edging, hoop, pave, pieces, twigs } from "./oelde-rathaus-things.mjs";
 import { rect } from "./oelde-tools.mjs";
 import { steps } from "./oelde-stadtwerke-kit.mjs";
-import { BAND, EAST, L as BASE, lot, MAST, MASTS, NORTH, S, SPLIT, STEPS, treads, WEST, ZERO } from "./oelde-workout-kit.mjs";
+import { BOLD, EAST, L as BASE, lot, MAST, MASTS, NORTH, S, SPLIT, STEPS, treads, WEST, ZERO } from "./oelde-workout-kit.mjs";
 
 const { cos, floor, max, min, sin } = Math;
 
@@ -19,8 +19,8 @@ const cast = () => { const fine = grid(256, (u, v) => cloud(u, v, 90, 19, 2)), w
 }); };
 /** Pale stones between the dark ones, which mark where one bay ends. */
 const dashes = () => clear(128, 16, "#cfc9ba", '<rect x="4" width="82" height="16" fill="#cfc9ba"/>');
-/** The logo on the wooden sign: a disc whose upper and lower part are dark, with the band before a pale field. */
-const emblem = () => clear(256, 256, "#cfc8ba", `<g transform="translate(118 128) scale(1.9)"><clipPath id="c"><circle r="57"/></clipPath><circle r="57" fill="#d8d2c5"/><g clip-path="url(#c)"><path d="M-60 -14C-40 -30 -30 -8 -8 -22C10 -34 30 -28 60 -24V-60H-60Z" fill="#433a34"/><path d="M-60 26C-30 34 20 22 60 24V60H-60Z" fill="#433a34"/></g><path d="${BAND}" fill="#4a423c" stroke="#e4dfd4" stroke-width="3"/></g>`);
+/** The dark plate on the wooden sign. */
+const plate = () => fromSvg(256, 64, `<rect width="256" height="64" fill="#433a34"/>${word("FITNESS", 449, 22, 45, 212, 27, `${BOLD} fill="#e4dfd4"`)}`);
 /** One feathery branch of a cypress, from its foot at the lower edge to its tip. */
 const frond = () => { const c = chances(5), lines = [], line = (x, y, a, long, wide, bright) => { const [x1, y1] = [x + long * sin(a), y - long * cos(a)]; lines.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${tone(["#62713a", "#747f3f", "#56653a", "#848a48"][floor(c() * 4)], bright)}" stroke-width="${wide.toFixed(1)}"/>`); return [x1, y1]; };
   for (let i = 0; i < 26; i++) { const t = i / 26, y = 500 - 420 * t, side = i % 2 ? 1 : -1, a = side * (0.42 + 0.3 * c()), long = (150 * (1 - t) ** 0.8 + 22) * (0.55 + 0.6 * c()) * min(1, 0.4 + t * 3); for (let k = 0; k < 11; k++) { const at = ((k + 0.5) / 11) * long; line(128 + at * sin(a), y - at * cos(a), a + (k % 2 ? 0.45 : -0.45) + (c() - 0.5) * 0.5, (20 + 16 * c()) * (1.1 - k / 16), 4.6, 0.55 + 0.75 * (k / 11) + 0.2 * t); } line(128, y, a, long, 4, 0.7); }
@@ -28,13 +28,13 @@ const frond = () => { const c = chances(5), lines = [], line = (x, y, a, long, w
 
 export const OUTSIDE = [
   painting(), cast(), pavers({ colors: ["#908b83", "#989289", "#88847e", "#9c958b", "#8e877e"], joint: "#57534d", across: 5, rows: 10, k: 17, gap: 0.05 }), pavers({ colors: ["#a29c92", "#aba499", "#989389"], joint: "#6b665d", across: 5, rows: 10, k: 27, gap: 0.05 }),
-  steps({ base: "#6f685d", green: 0.3 }), boards({ colors: ["#5a4d41", "#3f352d", "#332a24"], n: 1, k: 3, groove: 0.002 }), dashes(), emblem(), pieces({ colors: ["#a6a8a6", "#c0c1bc", "#888c8f", "#d3d2cc", "#72777b"], dark: "#4a4d4f", n: 12, gap: 0.18, k: 15 }), pieces({ colors: ["#6a6f72", "#7f8385", "#565b5f", "#92948f"], dark: "#1b1d1f", n: 6, gap: 0.3, k: 45 }),
+  steps({ base: "#6f685d", green: 0.3 }), boards({ colors: ["#5a4d41", "#3f352d", "#332a24"], n: 1, k: 3, groove: 0.002 }), dashes(), plate(), pieces({ colors: ["#a6a8a6", "#c0c1bc", "#888c8f", "#d3d2cc", "#72777b"], dark: "#4a4d4f", n: 12, gap: 0.18, k: 15 }), pieces({ colors: ["#6a6f72", "#7f8385", "#565b5f", "#92948f"], dark: "#1b1d1f", n: 6, gap: 0.3, k: 45 }),
   frond(), twigs({ tones: ["#7f8c45", "#8d964b", "#6c7b3c", "#99a058", "#5f7038"], dark: "#3d4a25", count: 210, long: 34, thin: 0.34, k: 9 }),
 ];
 const textured = (picture, size, flat, under = 7) => ({ kind: 12, color: "#ffffff", picture, size, flat, under }), shown = (picture, flat, under = 4) => ({ kind: 11, color: "#ffffff", picture, flat, under }), strip = (color, under = 4) => long(color, under, 0);
 const L = {
   wall: textured(1, [3.2, 5.2], "#9f9786", 1), block: { ...textured(1, [2, 5.2], "#a19f98", 1), color: "#dcdde2" }, lot: textured(2, [1, 1], "#8a857d", 1), path: textured(3, [1, 1], "#9e988e", 1), steps: textured(4, [1.6, 1.6], "#645d54", 1), wood: textured(5, [0.8, 1.6], "#463c33"),
-  dash: { ...shown(6, "#a19d92", 7), size: [0.62, 0.1] }, emblem: shown(7, "#8d867b"), gravel: textured(8, [0.42, 0.42], "#a0a2a1"), cage: textured(9, [0.8, 0.8], "#64686b", 1), frond: shown(10, "#56693a", 7), laurel: shown(11, "#74823f", 7),
+  dash: { ...shown(6, "#a19d92", 7), size: [0.62, 0.1] }, plate: shown(7, "#6b625a"), gravel: textured(8, [0.42, 0.42], "#a0a2a1"), cage: textured(9, [0.8, 0.8], "#64686b", 1), frond: shown(10, "#56693a", 7), laurel: shown(11, "#74823f", 7),
   curb: strip("#4d4e4f", 1), slab: strip("#9c9a94", 1), coping: strip("#3a3f43"), mast: { kind: 5, color: "#a2a7a9" }, light: { kind: 9, color: "#fff1d8" }, blue: { kind: 4, color: "#2467a8" }, night: { kind: 7, color: "#1b1d1f" },
   dark: strip("#33393e"), black: BASE.black, steel: BASE.steel, glow: BASE.glow, gray: BASE.gray,
 };
@@ -79,10 +79,10 @@ function lamp(P, [x, y]) {
   const z = S.ground([x, y]), top = z + MAST; P.rod(S, L.mast, [[x, y, z - 0.1], [x, y, z + 1.2], [x, y, top]], P.light ? 0.06 : [0.075, 0.07, 0.038], { sides: P.light ? 3 : P.phone ? 6 : 12 });
   P.block(S, L.gray, x - 0.05, x + 0.62, y - 0.13, y + 0.13, top - 0.02, top + 0.06, { under: L.gray }); if (P.light) return; P.plate(S, L.glow, rect(x + 0.15, x + 0.56, y - 0.1, y + 0.1), top - 0.025, { down: true }); if (!P.phone) P.wall(S, [x - 0.08, y - 0.06], [x - 0.08, y + 0.06]).pane(L.night, 0, 0.1, z + 0.6, z + 0.95, 0.01);
 }
-/** The sign beside the way in: dark boards with three strips of light, and the logo on them. */
+/** The sign beside the way in: dark boards with three strips of light, and a plate on them. */
 function stele(P) {
   const [x, y, w] = [-4.35, -8.25, 0.5], z = S.ground([x, y]) - 0.1, top = 5.33; P.block(S, L.wood, x - w / 2, x + w / 2, y, y + 0.14, z, top); if (P.light) return;
-  const f = P.wall(S, [x - w / 2, y], [x + w / 2, y]); for (const u of [0.07, 0.25, 0.43]) f.box(L.light, u - 0.009, u + 0.009, z + 0.12, top - 0.08, 0, 0.008, { skip: "lrtb" }); for (const d of P.phone ? [0.05] : [0.025, 0.035]) f.pane(L.emblem, -0.05, 0.63, 4.56, 5.24, d, { part: [0, 0, 1, 1] });
+  const f = P.wall(S, [x - w / 2, y], [x + w / 2, y]); for (const u of [0.07, 0.25, 0.43]) f.box(L.light, u - 0.009, u + 0.009, z + 0.12, top - 0.08, 0, 0.008, { skip: "lrtb" }); f.pane(L.plate, 0.02, 0.48, 4.85, 4.965, P.phone ? 0.05 : 0.03, { part: [0, 0, 1, 1] });
 }
 /** A small black spotlight on a spike in the gravel. */
 const spotlight = (P, x, y) => { const z = S.ground([x, y]); P.block(S, L.black, x - 0.012, x + 0.012, y - 0.012, y + 0.012, z, z + 0.16); P.rod(S, L.black, [[x - 0.07, y, z + 0.14], [x + 0.06, y, z + 0.21]], 0.045, { sides: P.phone ? 5 : 10 }); P.rod(S, L.glow, [[x + 0.06, y, z + 0.21], [x + 0.062, y, z + 0.211]], 0.036, { sides: P.phone ? 5 : 10 }); };
