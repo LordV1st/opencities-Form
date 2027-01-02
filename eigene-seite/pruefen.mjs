@@ -3359,7 +3359,10 @@ if (what === "pegel") {
   await wait(4000);
   await shot(`${device}-zu-fuss`);
   await press("#away");
+  // The button was pressed above, so it keeps the signs beyond the theme until it is pressed again.
   await press("#chips [aria-label='Sensoren ausschalten']");
+  await signed(true, "After the theme, with the button on");
+  await page.evaluate(() => document.querySelector("#sensors").click());
   await wait(1500);
   const count = asked.length;
   await wait(4000);

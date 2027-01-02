@@ -167,7 +167,7 @@ test("the MeteoHelix says what the air is like", () => {
   assert.deepEqual(gauge.helix({ frm_payload: inBase64(`7f${"ff".repeat(10)}`) }), [null, null, null, null]);
   for (const bad of [undefined, "bwrA", inBase64("ff".repeat(11))]) assert.equal(gauge.helix({ frm_payload: bad }), undefined);
   const [id, { air, wind }] = Object.entries(GAUGES).find(([, g]) => g.kind === "weather"), now = (degrees, ago = 1) => briefly(readingOf(id, { [air]: [[NOW - ago * MINUTE, [degrees, 90, 988, 0]]], [wind]: [[NOW, [2, 4, 268]]] }, NOW));
-  assert.deepEqual([now(6.7), now(-0.4), now(null), now(6.7, 200)], ["6,7 °C · 7 km/h", "-0,4 °C · 7 km/h", "7 km/h", "7 km/h"]);
+  assert.deepEqual([now(6.7), now(-0.4), now(null), now(6.7, 200)], ["6,7 °C · 7 km/h", "−0,4 °C · 7 km/h", "7 km/h", "7 km/h"]);
 });
 
 test("the soil sensor of a tree says how wet its ground is", () => {
@@ -206,6 +206,9 @@ test("the page counts rain by its tips and says how the wind blows", () => {
   assert.deepEqual([late.hour, late.day], [null, Math.round(50 * tip * 10) / 10]);
   // A counter that begins again after a new battery is no cloudburst, and one of the two may be silent.
   assert.equal(readingOf(id, { [rain]: [[at(-20), 1500], [at(-1), 3]] }, NOW).rain.day, 0);
+  // Nor is one that stood high before, while one that came around in the rain still counts.
+  const high = readingOf(id, { [rain]: [[at(-30), 3800], [at(-1), 0]] }, NOW).rain; assert.deepEqual([high.hour, high.day], [null, 0]);
+  assert.equal(readingOf(id, { [rain]: [[at(-30), 4050], [at(-1), 20]] }, NOW).rain.day, Math.round(66 * tip * 10) / 10);
   assert.equal(briefly(readingOf(id, { ...lists, [rain]: [] }, NOW)), "7 km/h"); assert.equal(readingOf(id, {}, NOW), null); assert.equal(shortly(it), "2 mm/h"); assert.equal(shortly(readingOf(id, { [rain]: [[at(-400), 10], [at(-1), 60]] }, NOW)), "");
   assert.equal(readingOf(id, lists, at(180)).old, true);
 });

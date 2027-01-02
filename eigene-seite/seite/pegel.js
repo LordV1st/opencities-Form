@@ -12,8 +12,8 @@ const CALM = 2;
 const SPIKE = 5;
 /** A number older than this still counts where a gauge has a `stale` of its own, but whatever shows it says from when it is. */
 const LATE = 2.5 * HOUR;
-/** A rain gauge counts up to 4095 and begins again. More than `JUMP` between two messages is no rain, but a new battery or a new device. */
-const ROUND = 4096, JUMP = 500;
+/** A rain gauge counts up to 4095 and begins again. More than `JUMP` between two messages is no rain, but a new battery or a new device. Where the count went down, more than `TURN` is enough for that, because a counter that stood high looks the same after a new battery as one that came around. */
+const ROUND = 4096, JUMP = 500, TURN = 100;
 
 /**
  * Each place where something is measured, by its id. The page of the theme lists all, and shows the last day of the first one, which holds water. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `up` is how many meters above the ground it stands, on a roof.
@@ -71,7 +71,7 @@ const HUSH = HOUR + 600_000;
 function rainOf(list, now, tip) {
   const { day, old } = lastDay(list, now);
   if (day.length < 2) return null;
-  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND; return { t, before: day[i][0], lost: more > JUMP, mm: more > JUMP ? 0 : more * tip }; }), sum = (some) => tenth(some.reduce((all, { mm }) => all + mm, 0));
+  const fell = day.slice(1).map(([t, n], i) => { const more = (n - day[i][1] + ROUND) % ROUND, lost = more > (n < day[i][1] ? TURN : JUMP); return { t, before: day[i][0], lost, mm: lost ? 0 : more * tip }; }), sum = (some) => tenth(some.reduce((all, { mm }) => all + mm, 0));
   const lately = fell.filter(({ t }) => t > now - HOUR), last = sum(lately), known = lately.length && !lately.some(({ lost }) => lost) && (!last || lately[0].t - lately[0].before <= HUSH), first = day[0][0], hours = new Map();
   // What fell between two messages counts for the hour that lies in the middle of them.
   for (const { t, before, mm } of fell) { const middle = (Math.floor((before + t) / 2 / HOUR) + 0.5) * HOUR; hours.set(middle, tenth((hours.get(middle) ?? 0) + mm)); }
