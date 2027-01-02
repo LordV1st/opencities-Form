@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { directionOf, type Sun } from "./light.ts";
+import { directionOf, seenAt, type Sun } from "./light.ts";
 import type { Ground } from "./hills.ts";
 
 /** Where the sun stands at a moment, with what to write beside it, such as "15" for three o'clock. */
@@ -98,7 +98,7 @@ function wordPicture(words: string[]) {
 }
 
 type Corner = readonly [x: number, y: number, z: number, kind: number];
-const fixed = (at: Sun): Corner => [...directionOf(at.up, at.toward), 0], flat = (toward: number): Corner => fixed({ up: 0, toward });
+const fixed = (at: Sun): Corner => [...seenAt(at.up, at.toward), 0], flat = (toward: number): Corner => [...directionOf(0, toward), 0];
 /** Collects corners for one shape, with a few numbers for each. */
 function shapeOf(names: Record<string, number>) {
   const lists = Object.fromEntries(Object.keys(names).map((name) => [name, [] as number[]])), index: number[] = [];
@@ -175,7 +175,7 @@ export function sunPathOf({ scene, ground, still, wake, scale, dense }: Host) {
   return {
     /** Shows this day with the sun of a moment, and the ring in the free part of the map. */
     show(next: SunDay, sun: Sun, free?: { middle: number; room: number }) {
-      shared.uSunAt.value.set(...directionOf(sun.up, sun.toward));
+      shared.uSunAt.value.set(...seenAt(sun.up, sun.toward));
       if (free) { Object.assign(goal, free); if (!day) Object.assign(now, goal); }
       if (next !== day) {
         clear(); day = next; shapes = drawn(next); picture = wordPicture(shapes.words);

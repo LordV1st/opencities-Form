@@ -1,4 +1,4 @@
-// The real sky over the map: the stars, the planets, the moon and the space station where they stand over Oelde at the time that the
+// The real sky over the map: the stars, the planets, the sun, the moon and the space station where they stand over Oelde at the time that the
 // map shows. „Umsehen“ leads people to them, see himmel.js. Everything is worked out right here, and the way of the station comes from
 // this page's own address, so nobody hears who looks at what. This file, its list of stars and its picture of the moon load with the
 // first night on the map or the first look around. sterne.mjs makes both.
@@ -32,7 +32,7 @@ const go = () => { next = requestAnimationFrame(go); if (runs || is.station || p
 
 export const starSky = {
   /** The map is there. */
-  async mount(city) { drawn = await city.firmament({ ...chart, moon: { id: "mond", name: "Mond", face: new URL(face, import.meta.url).href }, station: { id: "iss", name: "ISS" } }); place(); },
+  async mount(city) { drawn = await city.firmament({ ...chart, sun: { id: "sonne", name: "Sonne" }, moon: { id: "mond", name: "Mond", face: new URL(face, import.meta.url).href }, station: { id: "iss", name: "ISS" } }); place(); },
   /** The map shows another time. */
   fresh: place,
   /** Someone looks around with the phone, or not any more. For them the sky has its names, everything moves on by itself, and the page asks where the station is. */

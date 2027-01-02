@@ -1,11 +1,12 @@
-import { painted } from "./sky.ts";
+import { painted, through } from "./sky.ts";
 
 /** What everything in the sky shares. It is as far away as can be, so it only has a direction, and houses and hills are drawn over it. */
 const sky = /* glsl */ `
   ${painted}
-  uniform float uStorm, uNight, uNames;
+  ${through}
+  uniform float uStorm, uNight;
   /** How much of what is up there people see. Clouds hide it, but whoever looks for something, with its name, sees what is behind them. */
-  float seen(vec3 d) { return mix(mix(1., painted(d).a, uDrawn) * (1. - uStorm), 1., .8 * uNames); }`;
+  float seen(vec3 d) { return through(d, 1. - uStorm); }`;
 const place = /* glsl */ `
   uniform float uScale, uDense;
   /** The size of the picture in pixels of the page. */

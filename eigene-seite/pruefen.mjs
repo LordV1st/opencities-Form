@@ -3639,7 +3639,7 @@ if (what === "nachthimmel") {
   await saysThere("^Orion \\| Sternbild \\| 4\\d Grad hoch im Süden", "Pointing at Orion");
   await page.waitForFunction(() => [...document.querySelectorAll("#finds button")].some((b) => b.textContent.startsWith("ISS")), null, { timeout: 30_000 }).catch(() => wrong.push("The station never gets a button"));
   const first = await finds();
-  expect(/^Mond ab 02:50 Uhr,ISS jetzt,/.test(first.join()) && ["Jupiter jetzt", "Großer Wagen jetzt", "Orion jetzt", "Venus ab 06:10 Uhr"].every((f) => first.includes(f)), `The sky offers ${first.join(", ")}`);
+  expect(/^Sonne ab \d\d:\d\d Uhr,Mond ab 02:50 Uhr,ISS jetzt,/.test(first.join()) && ["Jupiter jetzt", "Großer Wagen jetzt", "Orion jetzt", "Venus ab 06:10 Uhr"].every((f) => first.includes(f)), `The sky offers ${first.join(", ")}`);
   expect((await ring()) === "", "A ring lies over a whole constellation");
   await wait(1500); await shot("orion");
   // The arrow leads to a planet.
@@ -3700,6 +3700,12 @@ if (what === "nachthimmel") {
   await saysThere("^Mond", "Pointing at the moon by day");
   expect(!(await finds()).some((f) => /^(Orion|Jupiter) jetzt/.test(f)), `By day the sky offers ${(await finds()).join(", ")}`);
   await wait(2500); await shot("tag");
+  // The sun stands there too, and the arrow says to take care before anyone looks up at it.
+  await find("Sonne");
+  await saysThere("drehen.* \\| Dort: Sonne \\| Nie ohne Schutz", "On the way to the sun");
+  await point(...where("sonne", MORNING));
+  await saysThere("^Sonne \\| \\d+ Grad hoch im Südosten \\| Nie ohne Schutz", "Pointing at the sun");
+  await wait(2500); await shot("sonne");
   await press("#land");
   // Whoever chose the night by day looks at the sky of that evening. The buttons say which time that is, and one leads back to now.
   await page.evaluate(() => { const light = document.querySelector("#light"); for (let i = 0; i < 3 && light.textContent.trim() !== "Nacht"; i++) light.click(); });
