@@ -80,6 +80,12 @@ test("it reads the real form of both files, and asks for a timetable once an hou
   assert.equal(later.fahrten, 1);
 });
 
+test("a new timetable without yesterday doesn't stop it in the morning, but one without today does", async () => {
+  const now = START + 9 * HOUR, only = (day) => async (url) => (url.endsWith(".pb") || url.includes(day) ? web({ stand: now })(url) : new Response("", { status: 404 }));
+  assert.equal((await ask({ plans: new Map(), now, fetch: only(DAY) })).gemeldet, 1);
+  await assert.rejects(ask({ plans: new Map(), now, fetch: only("20270103") }), /No timetable for 20270104/);
+});
+
 test("a failure is written down and costs nothing that is there already", async (t) => {
   t.mock.method(console, "error", () => {});
   const { db, calls } = folder(t), plans = new Map();

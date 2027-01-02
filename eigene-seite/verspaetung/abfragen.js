@@ -63,7 +63,12 @@ export async function ask({ plans, now = Date.now(), fetch: get = fetch }) {
       const trips = await (await load(`${PLANS}${day}.json`, 15_000)).json();
       plans.set(day, { trips, until: now + HOUR });
       return trips;
-    } catch (error) { if (kept) return kept.trips; throw new Error(`No timetable for ${day}: ${error.message}`); }
+    } catch (error) {
+      if (kept) return kept.trips;
+      // A new timetable begins with its own day, so yesterday is gone from then on. Only today has to be there.
+      if (day !== dayOf(now)) return [];
+      throw new Error(`No timetable for ${day}: ${error.message}`);
+    }
   };
   const names = [...new Set([dayOf(now - 12 * HOUR), dayOf(now), dayOf(now + SOON)])];
   for (const day of plans.keys()) if (!names.includes(day)) plans.delete(day);
