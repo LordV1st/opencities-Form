@@ -5,13 +5,11 @@ import { $, make } from "./bau.js";
 import { buttons, details, legend, sheet } from "./blatt.js";
 import { dateOf } from "./laden.js";
 import { dayOver, momentOf, STEP, sunAt, timeOf } from "./licht.js";
-import { onDay, wayOver, wordsOn } from "./sonnenbahn.js";
+import { DAYS, noonOn, wayOver, wordsOn } from "./sonnenbahn.js";
 import { daytime } from "./tageszeit.js";
 import { hours } from "./wetterknopf.js";
 
-const { center: CENTER } = KARTE, noonOn = ({ on: day }) => (day ? onDay(day, 720, Date.now()) : momentOf(720, Date.now()));
-/** The days to choose from: today, and those on which a season begins. */
-const DAYS = [{ name: "Heute" }, ...[["März", 3], ["Juni", 6], ["Sept.", 9], ["Dez.", 12]].map(([name, month]) => ({ name, on: [month, 21] }))];
+const { center: CENTER } = KARTE;
 /** What the page lends once the map is there, and whether people see the sun. */
 let page = null, on = false, /** An evening in summer, when most people sit outside, until they choose something else. The time is in minutes since midnight. */ chosen = DAYS[2], wished = 17 * 60, /** The chosen day with the way of its sun. The map draws each new way from scratch, so it stays the same one while the time changes. */ seen = null, /** The time of it that the map shows, and the moment. */ minutes = wished, when = 0;
 const dayNow = () => { const noon = noonOn(chosen); if (seen?.noon !== noon) { const day = dayOver(CENTER, noon); seen = { noon, day, way: wayOver(CENTER, noon, day) }; } return seen; };

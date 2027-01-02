@@ -41,3 +41,9 @@ export function dayOver(at, now) {
   // Some time after noon, shadows show the shapes of houses better than at noon.
   return { rise: shines.indexOf(true), set: shines.lastIndexOf(true), Tag: Math.round((noon + 90) / STEP) * STEP, Abend: low(4), Nacht: low(-9) };
 }
+
+const STEPS = Array.from({ length: 1440 / STEP }, (_, i) => ({ name: `${timeOf(i * STEP)} Uhr` }));
+/** The colors of the sky below the slider, from midnight to midnight, so that people see where the day is. */
+const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", bright = "#8cc3ea"; return [[dark, rise - 60], [low, rise], [bright, rise + 75], [bright, set - 75], [low, set], [dark, set + 60]].map(([color, minutes]) => ({ color, at: minutes / STEP })); };
+/** What a slider over a day needs, whose sun rises and sets at `day`. */
+export const hoursOf = ({ day, minutes, change }) => ({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => change(to * STEP), marks: [{ at: (day.rise + day.set) / 2 / STEP, name: `Sonne von ${timeOf(day.rise)} bis ${timeOf(day.set)} Uhr` }], track: skyOf(day) });

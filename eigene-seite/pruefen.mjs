@@ -42,6 +42,7 @@
 //                                           FAHRT=1 lets it move instead of jump, which takes longer
 //   node eigene-seite/pruefen.mjs laerm     the noise of the roads and the railway by day and at night, a tap, the sound on the map and on foot. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs hitze     a hot summer day at both times of the day, taps on the map and a cool place. GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs sonnenplaetze which squares have sun on a day in June, the playgrounds, and a tap on a square. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs einwohner the columns that say how many people live where, and taps on them. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs titel     long titles stay clear of the bar that a finger pulls: two real cards, and then the names of all plans and monuments
 //   node eigene-seite/pruefen.mjs ziehen    the sheet of a phone under a finger: it follows, glides to the next stop, stays or goes away. It takes a minute
@@ -133,9 +134,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = joi
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { schonen: 10600 + (process.pid % 90), falten: 10500 + (process.pid % 90), ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { sonnenplaetze: 10700 + (process.pid % 90), schonen: 10600 + (process.pid % 90), falten: 10500 + (process.pid % 90), ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { schonen: { ...PHONE, viewport: { width: 320, height: 568 } }, ortsteile: PHONE, sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { sonnenplaetze: PHONE, schonen: { ...PHONE, viewport: { width: 320, height: 568 } }, ortsteile: PHONE, sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -144,7 +145,7 @@ const browser = await chromium.launch({ ...(channel && { channel }), args: proce
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (["zoom", "schonen"].includes(what) ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   // The map also rests as soon as nothing changes. Someone who holds up the phone would otherwise have it drawn without a pause, and the computers of GitHub then never get to a picture of the night sky.
-  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "falten", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel", "nachthimmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "falten", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "sonnenplaetze", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel", "nachthimmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -196,7 +197,7 @@ const rests = () => page.waitForFunction(() => !document.querySelector("#sheet")
 /** Presses the button of the sheet that has this name. */
 const named = (name) => page.evaluate((n) => [...document.querySelectorAll("#page button")].find((b) => b.textContent === n).click(), name);
 /** Whether a list and the two buttons beside it fit in one row, and whether six colors do. */
-const picksFit = () => page.evaluate(() => { const page = document.querySelector("#page"), right = page.getBoundingClientRect().right, all = [...page.querySelectorAll(".picks :is(select, button)")]; return all.length === 3 && all.every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= right); });
+const picksFit = (many = 3) => page.evaluate((many) => { const page = document.querySelector("#page"), right = page.getBoundingClientRect().right, all = [...page.querySelectorAll(".picks :is(select, button)")]; return all.length === many && all.every((b) => b.offsetHeight >= 44 && b.scrollWidth <= b.offsetWidth && b.getBoundingClientRect().right <= right); }, many);
 const swatchesFit = () => page.evaluate(() => { const all = [...document.querySelectorAll("#page .swatches > *")]; return all.length === 6 && all.every((b) => b.scrollWidth <= b.offsetWidth); });
 /** Presses the first button of the sheet whose words begin like this. */
 const begins = (text) => page.evaluate((t) => [...document.querySelectorAll("#page button")].find((b) => b.textContent.startsWith(t)).click(), text);
@@ -3012,6 +3013,52 @@ if (what === "schulen") {
   expect(await page.textContent("#title") === "Erich Kästner-Schule", `The school without a name on the map is called ${await page.textContent("#title")}`);
   await page.goto(`${home}/quellen`);
   expect(/IT\.NRW\), Schulkarte: Wie viele Kinder/.test(await page.evaluate(() => document.body.innerText)), "The page of sources doesn't name where the numbers of the schools come from");
+  await finish();
+}
+if (what === "sonnenplaetze") {
+  const device = process.env.GERAET ?? "handy", asked = [], { spots } = JSON.parse(readFileSync(join(root, "eigene-seite/sonnenplaetze.json"), "utf8")), many = (kind) => spots.filter((s) => s.kind === kind).length;
+  page.on("request", (r) => { if (/\/sonnenplaetze-[^/]*\.js$/.test(r.url())) asked.push(r.url()); });
+  const settled = async (count) => { let now; for (let i = 0; i < 150; i++) { now = await page.evaluate(() => window.oelde.areaStatus()); if (count ? now?.areas === count && now.on === 1 : !now?.on) return; await wait(200); } wrong.push(`The areas stay at ${JSON.stringify(now)}, although there should be ${count}`); };
+  const at = (minutes) => page.evaluate((to) => { const input = document.querySelector("#page .slider input"); input.value = to / 15; input.dispatchEvent(new Event("input", { bubbles: true })); }, minutes);
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await wait(1500);
+  expect(!asked.length, `The sunny squares load before anybody asks for them: ${asked}`);
+  await theme("Sonnenplätze");
+  await says("Heute um", "With the theme on");
+  await settled(many("platz"));
+  expect(asked.length, "The file with the squares has another name now, so nothing says any more that it loads too early");
+  expect(await picksFit(4), "The day and the three kinds don't fit beside each other");
+  await wait(1500);
+  await shot(`${device}-heute`);
+  await page.selectOption("#page select", "21. Juni");
+  await at(15 * 60);
+  await says("Am 21. Juni um 15:00 Uhr", "In June");
+  expect((await sky()) === "21. Juni · 15:00 Uhr", `In June the button of the weather says ${await sky()}`);
+  await wait(2500);
+  await shot(`${device}-juni`);
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.825697, 8.14329], facing: 0, distance: 170, rise: 1.2, lift: 0 }));
+  await wait(3500);
+  await shot(`${device}-platz`);
+  await page.evaluate(() => window.oelde.tap(0, 0));
+  await says("Stunden mit Sonne am 21.", "After a tap on the market square");
+  expect(/Marktplatz\n/.test(await words()), `A tap on the market square opens ${JSON.stringify(await words())}`);
+  await wait(800);
+  await shot(`${device}-tipp`);
+  await press("#back");
+  await named("Spielen");
+  await says("Spielplätzen", "With the playgrounds");
+  await settled(many("spiel"));
+  await at(3 * 60);
+  await says("um 03:00 Uhr liegt keiner der Spielplätze in der Sonne", "At night");
+  await at(12 * 60);
+  await named("Nächster Sonnenplatz");
+  await says("liegt in der Sonne", "At the next sunny playground");
+  await wait(2500);
+  await shot(`${device}-spielplatz`);
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Sonnenplätze ausschalten']").click());
+  await settled(0);
+  expect(!/Juni/.test(await sky()), `With the theme off, the button of the weather says ${await sky()}`);
   await finish();
 }
 if (what === "einwohner") {
