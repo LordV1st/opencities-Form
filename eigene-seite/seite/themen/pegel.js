@@ -1,6 +1,6 @@
 // What our own sensors measure right now: how high the water stands, what the weather is like and how wet the soil is. The numbers come only
 // while someone looks at the theme.
-import { link, number, signed } from "../bau.js";
+import { link, make, number, signed } from "../bau.js";
 import { apart, standing } from "../blick.js";
 import { age, clock } from "../laden.js";
 import { centimeters, degreesIn, fromWhen, GAUGES, mainIn, millimeters, percentOf, signOf, SOURCE, SPAN, STALE, trendOf, valuesOf, windFrom } from "../pegel.js";
@@ -68,8 +68,8 @@ const warning = ({ kind }) => ({
   soil: () => ["Der Wert gilt nur für den Boden an diesem Sensor. Geprüft hat ihn niemand."],
   weather: () => ["Die Werte gelten nur für diese Stelle und sind keine Wetterwarnung. Geprüft hat sie niemand."],
 })[kind]();
-/** Who is to be thanked for the numbers, unless they are made up. */
-const sourced = ({ example }) => (example ? "" : ` ${SOURCE}.`);
+/** Who is to be thanked for the numbers, on a line of its own, unless they are made up. */
+const sourced = ({ example }) => (example ? [] : [make("br"), `${SOURCE}.`]);
 /** The numbers of a place in rows, for its card. */
 function rowsOf({ reading }) {
   const inUnit = (n) => `${number(n)} ${reading.unit}`, gaps = reading.gaps ? [["Lücken", GAPS]] : [];
@@ -89,7 +89,7 @@ export const pegel = {
   over: ({ near }) => ({ ...near([Object.values(GAUGES)[0].at], 45, 1, 0.5), lift: 2 }),
   panel(city, { visit }) {
     const all = readings(), [one] = all, { name, reading, example, now } = one, { loading, failed } = sensors.state;
-    const rest = { items: [{ head: "Alle Sensoren" }, ...all.map((o) => ({ color: BLUE, name: o.name, line: o.never ? "Noch kein Messwert" : valueOf(o), press: () => visit(o.id) }))], note: [`Jeder Wert gilt nur für seine Stelle. Geprüft hat ihn niemand.${sourced(one)}`] };
+    const rest = { items: [{ head: "Alle Sensoren" }, ...all.map((o) => ({ color: BLUE, name: o.name, line: o.never ? "Noch kein Messwert" : valueOf(o), press: () => visit(o.id) }))], note: ["Jeder Wert gilt nur für seine Stelle. Geprüft hat ihn niemand.", ...sourced(one)] };
     // The list says by itself which place has no number.
     if (!reading) return { text: loading || failed ? silent(one) : "", ...rest };
     return {
@@ -107,7 +107,7 @@ export const pegel = {
       rows: [["Ort", place], ...(reading ? [["Messung", example ? "erfunden, nur als Beispiel" : age(reading.at, now)], ...rowsOf(one)] : [])],
       // Whoever tapped the sign over the map may still be far away, or close to another sensor.
       more: leads ? [{ name: leads, press: () => visit(id) }] : [],
-      foot: ["Das Gerät ist für die Karte nachgebaut und etwas größer als in echt. ", ...warning(one), sourced(one)],
+      foot: ["Das Gerät ist für die Karte nachgebaut und etwas größer als in echt. ", ...warning(one), ...sourced(one)],
     };
   },
   entries: () => Object.entries(GAUGES).map(([id, { name, kind, at: [lat, lon] }]) => ({ name: kind === "stream" ? `Pegel ${name}` : name, kind: "Sensor", inside: id, lat, lon })),
