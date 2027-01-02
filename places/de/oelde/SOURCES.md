@@ -169,7 +169,7 @@ The gym at Albert-Einstein-Straße 1 with its terrace, stairs and parking lot is
 - **Outline:** [OpenStreetMap](https://www.openstreetmap.org/way/884651787), ODbL 1.0, with walls set straight after the aerial photo.
 - **The plan, the roof, and where things stand and grow:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot. The parking lot was still being paved then, so its edges and bays also follow the photos.
 - **Heights:** the height models of Geobasis NRW, and photos whose cameras were worked out.
-- **Walls, windows, signs, the railing, lamps and shrubs:** ten photos that LordV1st took in December 2026. They were only looked at and measured. None of them is in this repository, and every surface and sign is drawn by the scripts. The signs carry neutral words such as "FITNESSSTUDIO" instead of the real names and logos.
+- **Walls, windows, signs, the railing, lamps and shrubs:** ten photos that LordV1st took in December 2026. They were only looked at and measured. None of them is in this repository, and every surface and sign is drawn by the scripts. Signs carry neutral words, no real names.
 
 Estimates are the rooms behind the windows, the first window of the hall behind the conifer, how far the solar panels are tilted, which signs shine at night, some of the bays, and the kinds of the shrubs. The `notes` of both models and of `extras/workout-fitness-oelde.json` name them.
 
@@ -180,7 +180,7 @@ The hall at Albert-Einstein-Straße 4 and its yard are drawn by `site/scripts/ar
 - **Outline:** [OpenStreetMap](https://www.openstreetmap.org/way/1110220707), ODbL 1.0, with walls set straight after the aerial photo.
 - **The roof, its 722 solar modules, the retaining wall and the hedges:** the aerial photo of Geobasis NRW, March 2026, 10 cm to a dot. The register of power plants counts 722 modules too.
 - **Heights:** the [surface model bDOM50](https://www.opengeodata.nrw.de/produkte/geobasis/hm/bdom50_las/bdom50_las/) of the same flight, the height model of the ground and the 3D mesh of Geobasis NRW.
-- **The north and west side, signs, gates, windows, wall, fence, lamps, stands for bicycles and containers:** four photos that LordV1st took in December 2026, whose cameras were worked out. They were only looked at and measured. None of them is in this repository, cars and number plates were left out, and every surface and sign is drawn by the scripts. The signs carry neutral words such as "PADELHALLE" instead of the real names and logos.
+- **The north and west side, signs, gates, windows, wall, fence, lamps, stands for bicycles and containers:** four photos that LordV1st took in December 2026, whose cameras were worked out. They were only looked at and measured. None of them is in this repository, cars and number plates were left out, and every surface and sign is drawn by the scripts. Signs carry neutral words, no real names.
 - **Name, address, and how many courts there are:** the [club's own page](https://motions-racket.club/padel-courts/oelde), seven inside and two in the open.
 
 Estimates are the south and the east side, which follow the 3D mesh, what shows through the windows, how deep the porch is, the place of the two courts in the open to about a meter, their cages, which follow the usual measures, and the low plants at the corner. The `notes` of the models name them.
