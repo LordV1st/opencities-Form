@@ -179,7 +179,7 @@ Auf dem eigenen Rechner nimmt `zeigen.mjs` Nachrichten in den Arbeitsspeicher, d
 **Einrichten,** einmal:
 
 1. **Datenbank:** `oelde-verlauf` in D1 gibt es seit dem 2. Januar 2027, festgelegt auf die EU. Das geht nur beim Anlegen. Für eine neue: `npx wrangler d1 create oelde-verlauf --jurisdiction=eu`, die Nummer in `sammler/wrangler.jsonc` eintragen und `npx wrangler d1 execute oelde-verlauf --remote --file eigene-seite/sammler/schema.sql`.
-2. **Programm hochladen:** `npx wrangler deploy --config eigene-seite/sammler/wrangler.jsonc`. Am Ende nennt der Befehl die Adresse, `https://oelde-sammler.NAME.workers.dev`.
+2. **Programm hochladen:** `npx wrangler deploy --config eigene-seite/sammler/wrangler.jsonc`. Es läuft dann unter `https://sammler.oelde-in-3d.de`, wie es in `sammler/wrangler.jsonc` steht. Unter workers.dev bleibt es aus, weil dort der Name des Kontos in der Adresse stünde.
 3. **Passwort:** bei Cloudflare unter „Workers & Pages“, `oelde-sammler`, „Settings“, „Variables and Secrets“ ein Secret mit dem Namen **`SAMMLER_PASSWORT`** anlegen, zufällig und mindestens 20 Zeichen lang. Es steht nie in git. Ohne Passwort nimmt das Programm nichts an.
 4. **In der TTN Console** in jeder Application „Integrations“, „Webhooks“, „Add webhook“, „Custom webhook“. Format `JSON`, als Base URL die Adresse aus Schritt 2, bei „Request authentication“ der Name `sammler` und das Passwort. Unter „Enabled event types“ nur „Uplink message“ einschalten und den Pfad dahinter leer lassen. Andere Webhooks derselben Application laufen daneben weiter.
 
