@@ -1,4 +1,4 @@
-// The padel hall of the Motions Racket Club in Oelde: dark sheets on all four sides, a roof that rises to the north and stands out over the entrance, a lime edge around it, tall gates with misted panes, and the club's signs.
+// The padel hall of the Motions Racket Club in Oelde: dark sheets on all four sides, a roof that rises to the north and stands out over the entrance, a lime edge around it, tall gates with misted panes, and its signs.
 // Heights and spots are on the grid of oelde-padelhalle-kit.mjs. The solar panels on the roof aren't drawn here: they come from solar.json.
 import { pen } from "./oelde-rathaus-kit.mjs";
 import { BAY, DEEP, HIGH, L, LIT, LONG, OUT, PRINT, roof, S, SIDE, STEP } from "./oelde-padelhalle-kit.mjs";
@@ -72,8 +72,8 @@ function west(P) {
   // Between the gates stands a dark box with slats.
   if (!P.light) { f.box(L.frame, 14.1, 15.55, DOWN, GATE, -0.55, -0.32, { skip: "tb" }); if (!P.phone) for (let i = 0; i < 26; i++) f.box(L.dark, 14.35, 15.35, 1.75 + i * 0.105, 1.81 + i * 0.105, -0.32, -0.3, { skip: "lr" }); }
   windowIn(P, f, first, { posts: [2.55], part: [0.1, 0.5] }); windowIn(P, f, second, { posts: [27.4], part: [0.55, 0.95] });
-  if (P.light) { f.pane({ kind: 4, color: "#5d555b" }, 3.2, 14.65, 8.05, 11.6, 0.1); f.pane({ kind: 4, color: "#f0f2f0" }, 4.6, 13.2, 9.75, 10.6, 0.16); return f.pane(L.lime, 6.32, 11.48, 8.12, 8.46, 0.16); }
-  f.pane(L.print, 26.1, 27.25, 2.5, 2.5 + 1.15 * (90 / 284), -0.1, { part: PRINT.wilson });
+  if (P.light) { f.pane({ kind: 4, color: "#5d555b" }, 3.2, 14.65, 8.05, 11.6, 0.1); return f.pane({ kind: 4, color: "#f0f2f0" }, 4.4, 13.45, 9.55, 10.35, 0.16); }
+  f.pane(L.print, 26.1, 27.25, 2.5, 2.5 + 1.15 * (90 / 284), -0.1, { part: PRINT.padel });
   // The large sign on its rails, with two lights on long arms.
   f.box(L.white, 3.2, 14.65, 8.05, 11.6, 0.02, 0.075, { skip: "f" }); f.pane(L.sign, 3.2, 14.65, 8.05, 11.6, 0.075, { part: [0, 0, 1, 1] });
   for (const u of [5.97, 11.55]) { P.rod((p) => p, L.frame, [f.at(u, 0, 11.68), f.at(u, 1.2, 11.78)], 0.02, { sides: P.phone ? 4 : 8 }); f.box(L.frame, u - 0.16, u + 0.16, 11.74, 11.8, 1.1, 1.3); f.box(L.frame, u - 0.05, u + 0.05, 11.5, 11.8, 0, 0.03); P.quad(L.night, [[u - 0.14, 1.12], [u + 0.14, 1.12], [u + 0.14, 1.28], [u - 0.14, 1.28]].map(([a, d]) => f.at(a, d, 11.73))); }
@@ -91,11 +91,11 @@ function north(P) {
   foot(P, f, 0, LONG, DOWN, 0, [...gates.map(([a, b]) => [a, b, DOWN, 0]), ...[door, way].map(([a, b]) => [a, b, STEP, 0])].sort((a, b) => a[0] - b[0]));
   for (const [a, b] of gates) { mouth(P, f, a, b, 0.35); gate(P, f, a, b, { cols: 5, d: -0.3 }); }
   windows.forEach((w, i) => windowIn(P, f, w, { posts: [w[0] + (w[1] - w[0]) / 3, w[0] + ((w[1] - w[0]) * 2) / 3], part: i % 2 ? [0.02, 0.98] : [0.98, 0.02] }));
-  if (P.light) { f.pane({ kind: 8, color: "#59646c" }, ...door, 0.05); f.pane({ kind: 4, color: "#f0f2f0" }, at(8), at(2.6), 8.35, 9.0, 0.06); return f.pane(L.lime, at(7), at(3.65), 7.3, 7.54, 0.06); }
+  if (P.light) { f.pane({ kind: 8, color: "#59646c" }, ...door, 0.05); return f.pane({ kind: 4, color: "#f0f2f0" }, at(8.1), at(2.5), 8.8, 9.4, 0.06); }
   // The glass door near the corner, and the one in the porch.
   for (const d of [door, way]) { f.reveal(L.frame, ...d, 0, 0.14); f.pane(L.inside, ...d, -0.12, { part: [0.3, 0.1, 0.48, 1], tint: LIT }); f.ring(L.frame, ...d, 0.1, -0.12, -0.04); f.box(L.steel, d[1] - 0.17, d[1] - 0.14, 0.85, 1.25, -0.04, 0.02); f.box(L.frame, d[0] - 0.03, d[1] + 0.03, STEP, STEP + 0.05, -0.03, 0.09); }
-  const wide = 5.8, z = 9.45, over = P.phone ? 0.03 : 0.014; f.pane(L.logo, at(8.2), at(8.2) + wide, z - wide * HIGH, z, over, { part: [0, 0, 1, 1] });
-  f.pane(L.print, at(11.6), at(10.55), 3.24, 3.24 + 1.05 * (122 / 218), over, { part: PRINT.come }); f.pane(L.print, windows[0][1] - 1.75, windows[0][1] - 0.3, 1.75, 1.75 + 1.45 * (110 / 276), -0.1, { part: PRINT.logo });
+  const wide = 5.8, z = 9.45, over = P.phone ? 0.03 : 0.014; f.pane(L.name, at(8.2), at(8.2) + wide, z - wide * HIGH, z, over, { part: [0, 0, 1, 1] });
+  f.pane(L.print, at(11.6), at(10.55), 3.44, 3.44 + 1.05 * (38 / 218), over, { part: PRINT.welcome }); f.pane(L.name, windows[0][1] - 1.75, windows[0][1] - 0.3, 2.12, 2.12 + 1.45 * HIGH, -0.1, { part: [0, 0, 1, 1] });
   flood(P, f, at(5.4), 5.5, { warm: true }); for (const x of [27.3, 43.8, 45.4, 56.2, 64.3]) flood(P, f, at(x), 5.25); camera(P, f, at(0.44), 7.65); camera(P, f, at(35.4), 7.85);
   if (!P.phone) { f.box(L.dark, at(5.47), at(5.23), 3.14, 3.36, 0, 0.03); for (const k of [0, 1, 2]) f.box(L.frame, at(5.46), at(5.24), 3.17 + k * 0.065, 3.2 + k * 0.065, 0.03, 0.045, { skip: "lr" }); }
   porch(P);
