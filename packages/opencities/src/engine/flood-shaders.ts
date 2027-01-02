@@ -1,7 +1,8 @@
 import { CLASS_STEP, DEPTHS, FLOOD_COLORS, FLOOD_FLOW, FLOOD_SIZE, FLOW_STEP, LIFT_STEP, TYPICAL } from "./flood-format.mjs";
 import { NOISE } from "./noise-picture.ts";
 import { fog, opened, photo, sunlight } from "./shaders.ts";
-import { heaven, noise } from "./water-shaders.ts";
+import { heaven } from "./heaven-shader.ts";
+import { noise } from "./water-shaders.ts";
 
 const color = (hex: string) => `vec3(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(", ")})`;
 const list = (type: string, all: (number | string)[]) => `${type}[${all.length}](${all.map((n) => (typeof n === "number" ? n.toFixed(3) : n)).join(", ")})`;

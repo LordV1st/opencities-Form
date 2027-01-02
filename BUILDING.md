@@ -712,6 +712,18 @@ On Oelde's own page, whoever roams can put a small car on the ground and drive i
 - **Lines that drift show it.** `flood-shaders.ts` draws noise out along the way, as `wash-shaders.ts` does with the wind. Up to 50 m over the water they go as fast as it does. From higher up they go faster by as much, or nobody would see them move. What counts is the height of the eye and not the distance, so for people on foot they are right everywhere. White alone can't be seen on the pale color of shallow streets, so there are dark lines too.
 - Cars, buses and trains don't heed the water.
 
+## Puddles in the rain
+
+Where a place has sharp ground, rain wets what is paved, and puddles stand in its dips. Most of it comes from pull request 396 of the original. `engine/puddles.ts` and `puddle-shader.ts` hold all of it, and other places don't load any of its numbers.
+
+- **Nobody knows where the puddles really are.** Noise lays them, always at the same spots, and only where the ground is level. Lawns stay as they are.
+- **A puddle mirrors the sky, the houses around and the ten nearest lamps.** The houses come from a picture of their heights around the eye, 384 m wide with a height every 3 m. Models such as churches come into it with their own triangles, and tile roofs with their slope. The shader walks through it along the mirrored line of sight, at most 10 m at a time, because longer steps jump over houses. So outlines are right to about 3 m, but walls and windows in a puddle are made up, and trees are missing. Lamps behind such a wall don't shine in the puddle.
+- **The picture is read again after 12 m, or once the map has changed.** The cells of each house are worked out once and kept, so the first look took about 20 ms in the center of Oelde and every later one below 1 ms, in Node.
+- **Farther than the ground that `floors.ts` draws, whatever isn't green in the photo gets wet,** without puddles, and fades out from 120 to 400 m. The paint of the map doesn't help there, because a place with a `paving.json` has hardly any streets in it. Without this, the wet ground ended in a bright edge.
+- **It costs more than our usual 0.5 ms a frame, and that was decided on purpose.** On a Mac with an M4, at the size of a computer's window, a frame in the rain takes 0.3 ms longer from above, 0.7 ms near the ground, 1.3 ms on foot and 1.7 ms close above the ground. At night it is 0.4, 1.3, 1.6 and 2.0 ms. At the size of a phone it was 0.1 to 0.6 ms on the same Mac. In dry weather nothing could be measured.
+- **Trees aren't mirrored, but they hide what is behind them.** Right under a crown, a puddle that someone sees from above shows dark leaves instead of the sky, the lit windows and the lamps. `covered` in `skylight-shader.ts` knows that from the light between the houses, so it costs no look at a picture, and a page without `skylight` goes without it.
+- **Work that nobody would see is left out,** and a change here should keep it that way: no houses where no puddle stands, no raindrops beyond 26 m, and no lamps beyond 90 m.
+
 ## A lift into the ground
 
 `city.shaft({ on: true })` opens the ground over the deepest public borehole of a place, `depth` sends a cabin down into it, and `ride` takes it from stop to stop. It needs a `bore.json`, so far only in Oelde, which `node site/scripts/art/oelde-bore.mjs` makes from the record at the geological survey. What the page tells about each layer is in `eigene-seite/seite/tiefe.js`.

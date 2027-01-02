@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import type { BusFile } from "./bus-times.ts";
 import type { Ground } from "./hills.ts";
+import { clouds, floorFade } from "./floor-shader.ts";
+import { heaven } from "./heaven-shader.ts";
+import { puddleShader } from "./puddle-shader.ts";
 import { sunlight } from "./shaders.ts";
 
 /** How wide a bus lane is where the map doesn't say, and how many pixels a meter of it gets. */
@@ -10,21 +13,31 @@ const vertex = /* glsl */ `
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
   void main() { vUv = uv; vPos = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const fragment = /* glsl */ `
-  uniform vec3 uHorizon, uGround, uShade, uBeam, uSun; uniform float uNight, uDark, uStorm, uSnow, uWet, uFar;
+  uniform vec3 uHorizon, uGround, uShade, uBeam, uSun; uniform float uNight, uDark, uSnow, uWet, uFar;
   ${sunlight}
+  ${heaven}
+  ${clouds}
+  #ifdef SHARP_GROUND
+  ${floorFade}
+  ${puddleShader}
+  #endif
   uniform sampler2D uYard;
   varying vec2 vUv; varying vec3 vPos; varying float vDist;
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
   void main() {
     vec4 own = texture2D(uYard, vUv);
     if (own.a < 0.02) discard;
     float close = 1.0 - smoothstep(25.0, 90.0, vDist);
-    vec3 c = own.rgb * (1.0 + 0.16 * (soft(vPos.xz * 9.0) - 0.5) * close + 0.14 * (soft(vPos.xz * 0.35) - 0.5));
+    vec3 c = own.rgb * (1.0 + 0.16 * (cloud(vPos.xz * 9.0) - 0.5) * close + 0.14 * (cloud(vPos.xz * 0.35) - 0.5));
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.55);
+    #ifndef SHARP_GROUND
     c *= 1.0 - 0.18 * uWet * (1.0 - uSnow);
+    #endif
     // The lamps of the station after dark.
     c = onGround(c, vPos, unblocked(vPos, vec3(0.0, 1.0, 0.0), vDist), uStorm, uNight * vec3(0.24, 0.18, 0.11));
+    #ifdef SHARP_GROUND
+    // As wet as the streets that lead here, except for its lawns.
+    c = rained(c, vPos, vec3(0.0, 1.0, 0.0), 1.0 - smoothstep(0.0, 0.03, own.g - own.r), floorFade(vDist), vDist);
+    #endif
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), own.a);
   }`;
 
