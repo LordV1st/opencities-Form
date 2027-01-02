@@ -1,9 +1,8 @@
 // What our own sensors say right now. Two parts of the page show it: the theme "Sensoren" (themen/pegel.js), and the signs over
 // the map, which show with that theme and with the button "Sensoren" (karte.js). The page asks only as long as one of them wants to know.
 import { icon } from "./bau.js";
-import { clock } from "./laden.js";
 import { follow } from "./live.js";
-import { briefly, exampleAt, GAUGES, readingOf, sensorsOf, shortly, signOf, valuesOf } from "./pegel.js";
+import { briefly, exampleAt, GAUGES, readingOf, sensorsOf, shortly, signOf, timed, valuesOf } from "./pegel.js";
 
 export const BLUE = "#1f5f8b";
 export const iconOf = ({ kind }) => ({ weather: "i-heat", soil: "i-leaf" })[kind] ?? "i-gauge";
@@ -23,7 +22,7 @@ const readings = () => {
 };
 
 /** What one of them says right now, in a few words, after a `name` if there is one, and from when that is unless it is new. A weather station can have spoken a moment ago without saying anything that belongs there. */
-export const valueOf = ({ example, reading }, words = briefly, name = "") => { const said = reading && !reading.old ? words(reading) : ""; return `${said && example ? "Beispiel: " : ""}${name && `${name} `}${said ? `${said}${reading.late ? `, ${clock(reading.at)} Uhr` : ""}` : live().state.loading ? "…" : "kein Wert"}`; };
+export const valueOf = ({ example, reading }, words = briefly, name = "") => { const said = reading && !reading.old ? words(reading) : ""; return `${said && example ? "Beispiel: " : ""}${name && `${name} `}${said ? said : live().state.loading ? "…" : "kein Wert"}`; };
 
 export const sensors = {
   readings,
@@ -42,7 +41,7 @@ export const sensors = {
   draw(city) {
     city.readings(sensors.shown ? readings().map((one) => {
       const [first, ...more] = one.reading && !one.reading.old ? valuesOf(one.reading) : [];
-      return { id: one.id, ...signOf(one), name: one.name, color: BLUE, icon: icon(first?.icon ?? iconOf(one)), text: valueOf(one, shortly, one.short), turn: first?.heading, more: first && one.reading.word ? [{ text: one.reading.word }] : more.map(({ text, heading, ...it }) => ({ text, turn: heading, icon: icon(it.icon) })) };
+      return { id: one.id, ...signOf(one), name: one.name, color: BLUE, icon: icon(first?.icon ?? iconOf(one)), text: valueOf(one, shortly, one.short), turn: first?.heading, more: first && one.reading.word ? [{ text: one.reading.word }] : more.map(({ heading, ...it }) => ({ text: timed(it), turn: heading, icon: icon(it.icon) })) };
     }) : []);
   },
 };

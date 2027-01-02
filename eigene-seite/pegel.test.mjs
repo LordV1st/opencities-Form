@@ -168,7 +168,7 @@ test("the MeteoHelix says what the air is like", () => {
   assert.deepEqual(gauge.helix({ frm_payload: inBase64(`7f${"ff".repeat(10)}`) }), [null, null, null, null]);
   for (const bad of [undefined, "bwrA", inBase64("ff".repeat(11))]) assert.equal(gauge.helix({ frm_payload: bad }), undefined);
   const [id, { air, wind }] = Object.entries(GAUGES).find(([, g]) => g.kind === "weather"), now = (degrees, ago = 1) => briefly(readingOf(id, { [air]: [[NOW - ago * MINUTE, [degrees, 90, 988, 0]]], [wind]: [[NOW, [2, 4, 268]]] }, NOW));
-  assert.deepEqual([now(6.7), now(-0.4), now(null), now(6.7, 200)], ["6,7 °C · 7 km/h", "−0,4 °C · 7 km/h", "7 km/h", "7 km/h"]);
+  assert.deepEqual([now(6.7), now(-0.4), now(null), now(6.7, 200)], ["6,7 °C · 7 km/h", "−0,4 °C · 7 km/h", "7 km/h", "6,7 °C, 07:40 Uhr · 7 km/h"]);
 });
 
 test("the soil sensor of a tree says how wet its ground is", () => {
@@ -177,7 +177,7 @@ test("the soil sensor of a tree says how wet its ground is", () => {
   assert.equal(gauge.soil(up(2, "05dc")), 15); assert.equal(gauge.soil(up(2, "0000")), null);
   // Real ones of 31 December 2026. The last sensor has lost its probe.
   for (const [raw, wet] of [["EDIMzAvNAuEAUBA=", 30.2], ["ECwMzBQXAvMA7hA=", 51.4], ["EFAMzBHkAxcAjxA=", 45.8], ["DiJ//wAAAP////8=", null]]) assert.equal(gauge.soil({ f_port: 2, frm_payload: raw }), wet);
-  assert.equal(briefly(readingOf("moorwiese", { moorwiese: [[NOW - 300 * MINUTE, 45.8]] }, NOW)), "46 % Wasser im Boden");
+  assert.equal(briefly(readingOf("moorwiese", { moorwiese: [[NOW - 300 * MINUTE, 45.8]] }, NOW)), "46 % Wasser im Boden, 06:00 Uhr");
   for (const bad of [up(5, "05dc"), up(2, "ffff"), { f_port: 2, frm_payload: "ERHO" }, {}]) assert.equal(gauge.soil(bad), undefined);
 });
 
@@ -211,7 +211,10 @@ test("the page counts rain by its tips and says how the wind blows", () => {
   const high = readingOf(id, { [rain]: [[at(-30), 3800], [at(-1), 0]] }, NOW).rain; assert.deepEqual([high.hour, high.day], [null, 0]);
   assert.equal(readingOf(id, { [rain]: [[at(-30), 4050], [at(-1), 20]] }, NOW).rain.day, Math.round(66 * tip * 10) / 10);
   assert.equal(briefly(readingOf(id, { ...lists, [rain]: [] }, NOW)), "7 km/h"); assert.equal(readingOf(id, {}, NOW), null); assert.equal(shortly(it), "2 mm/h"); assert.equal(shortly(readingOf(id, { [rain]: [[at(-400), 10], [at(-1), 60]] }, NOW)), "");
-  assert.equal(readingOf(id, lists, at(180)).old, true);
+  // After a silence the last numbers still count for half a day, each with its time.
+  const silent = (minutes) => readingOf(id, lists, at(minutes));
+  assert.deepEqual([silent(180).old, silent(180).wind.late, silent(180).rain.hour, silent(13 * 60).old], [false, true, it.rain.hour, true]);
+  assert.match(briefly(silent(180)), /^2 mm\/h, \d\d:\d\d Uhr · 7 km\/h, \d\d:\d\d Uhr$/); assert.equal(briefly(silent(13 * 60)), "");
 });
 
 test("the page says how the water changes, and when nobody knows it any more", () => {
@@ -219,7 +222,8 @@ test("the page says how the water changes, and when nobody knows it any more", (
   assert.deepEqual([it.level, it.change, it.low, it.high, it.old], [36, 5, 30, 36, false]);
   assert.equal(trendOf(it), "5 cm mehr als vor einer Stunde");
   assert.equal(trendOf({ change: -4 }), "4 cm weniger als vor einer Stunde"); assert.equal(trendOf({ change: 1 }), "etwa gleich seit einer Stunde"); assert.equal(trendOf(readingOf(ID, { [ID]: [[NOW, 3]] }, now)), "");
-  assert.equal(readingOf(ID, { [ID]: list }, NOW + GAUGES[ID].stale + 1).old, true);
+  assert.equal(readingOf(ID, { [ID]: list }, NOW + 12 * 60 * MINUTE + 1).old, true);
+  assert.equal(readingOf(ID, { [ID]: list }, NOW + 11 * 60 * MINUTE).old, false);
   for (const none of [undefined, [], [[NOW - SPAN - 1, 3]]]) assert.equal(readingOf(ID, { [ID]: none }, NOW), null);
 });
 

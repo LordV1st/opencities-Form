@@ -3329,6 +3329,9 @@ if (what === "pegel") {
   await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all[0], spot = window.oelde.inFront(x, z, tall * 0.7); window.oelde.tap(spot.x, spot.y); });
   await says("Niedrigster", "After a tap on the sign");
   data = exampleAt(Date.now() - 5 * HOUR);
+  await says(`${new Date(data[id].at(-1)[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`, "With a value of five hours ago");
+  expect(!/Kein aktueller Wert/.test(await words()), "A value of five hours ago doesn't count any more");
+  data = exampleAt(Date.now() - 13 * HOUR);
   await says("Kein aktueller Wert", "With an old value");
   await shot(`${device}-alt`);
   // A probe that lies dry can't measure, so the number from before no longer holds.

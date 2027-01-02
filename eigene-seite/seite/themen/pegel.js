@@ -3,7 +3,7 @@
 import { link, number, signed } from "../bau.js";
 import { standing } from "../blick.js";
 import { age, clock } from "../laden.js";
-import { centimeters, degreesIn, GAUGES, mainIn, mainOf, millimeters, percentOf, signOf, SOURCE, SPAN, STALE, trendOf, valuesOf, windFrom } from "../pegel.js";
+import { centimeters, degreesIn, fromWhen, GAUGES, mainIn, mainOf, millimeters, percentOf, signOf, SOURCE, SPAN, STALE, trendOf, valuesOf, windFrom } from "../pegel.js";
 import { BLUE, iconOf, sensors, valueOf } from "../sensoren.js";
 
 /** How tall and how wide the sign of a place is, in meters, and how often the end of the line moves on, in milliseconds. */
@@ -13,9 +13,9 @@ let tell = () => {};
 
 /** What stands on a sign: the number that matters most there, and below it the wind at a weather station, or from when or since when the number is. */
 const onSign = ({ kind, reading, example }) => {
-  const main = reading && mainOf(reading), all = reading && !reading.old ? valuesOf(reading) : [], below = reading?.late ? { below: `${clock(reading.at)} Uhr` } : {}, marked = (words) => (example ? `${words}, Beispiel` : words);
+  const main = reading && mainOf(reading), all = reading && !reading.old ? valuesOf(reading) : [], from = all[0]?.from, last = all.at(-1), below = from ? { below: from } : {}, marked = (words) => (example ? `${words}, Beispiel` : words);
   if (!all.length) return { text: "–" };
-  if (reading.level === undefined) return { text: marked(all[0].text), ...(all.length > 1 && { below: all.at(-1).text }) };
+  if (reading.level === undefined) return { text: marked(all[0].text), ...(all.length > 1 && !last.from && { below: last.text }), ...below };
   return reading.rose ? { text: marked(mainIn(reading)), below: reading.word, ...below } : { number: Math.round(main[0]), text: marked(`${main[1]} ${kind === "soil" ? "Wasser" : reading.word}`.trim()), ...below };
 };
 /** The small signs that keep their size, and the ones beside each place with its number while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
@@ -26,12 +26,12 @@ const frameOf = ({ now, stale = STALE }) => ({ now, to: Math.ceil(now / STEP) * 
 /** Over which time the numbers go: a whole day, or since the first of them. */
 const overTime = ({ since }) => (since ? `seit ${clock(since)} Uhr` : "in 24 Stunden");
 /** The words beside the number over a line. */
-const titled = ({ example }, old, words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words);
+const titled = ({ example }, old, ...words) => (example ? EXAMPLE : old ? "Kein aktueller Wert" : words.filter(Boolean).join(", "));
 /** The last day of the water or the soil as a line, for the page and the card. */
 function curve(one) {
   const { kind, reading, full } = one, { unit, old, day } = reading, line = { ...frameOf(one), shown: mainIn(reading) ?? "–" };
-  if (reading.filled !== undefined) return { ...line, title: titled(one, old, reading.word), unit: "%", scale: [0, 100], points: day.map(([t, n]) => [t, n === null ? null : percentOf(n, full)]) };
-  return { ...line, title: titled(one, old, reading.word || trendOf(reading)), unit, points: day };
+  if (reading.filled !== undefined) return { ...line, title: titled(one, old, reading.word, fromWhen(reading)), unit: "%", scale: [0, 100], points: day.map(([t, n]) => [t, n === null ? null : percentOf(n, full)]) };
+  return { ...line, title: titled(one, old, reading.word || trendOf(reading), fromWhen(reading)), unit, points: day };
 }
 /** The ends of a scale around some numbers, for lines that would look flat otherwise. Its middle is a whole number too. */
 const around = (points, step) => { const all = points.map(([, n]) => n), from = Math.floor(Math.min(...all) / step) * step; return [from, from + Math.max(1, Math.ceil((Math.max(...all) - from) / (2 * step))) * 2 * step]; };
@@ -42,12 +42,12 @@ function measured(one) {
   const ofAir = (id, name, place, unit, { digits = 0, where = "", ...line } = {}) => {
     const points = (air?.day ?? []).map(([t, all]) => [t, all[place]]).filter(([, n]) => n !== null), all = points.map(([, n]) => n), last = air?.day.at(-1)[1][place] ?? null, words = (n) => signed(n, digits);
     // One that the last message left out has no number of right now.
-    return points.length ? [it(id, name, { old: air.old || last === null }, words(last), "", { title: `${where}${[...new Set([Math.min(...all), Math.max(...all)].map(words))].join(" bis ")} ${unit} ${overTime(air)}`, unit, digits, points, ...line, ...(line.step && { scale: around(points, line.step) }) })] : [];
+    return points.length ? [it(id, name, { old: air.old || last === null }, words(last), fromWhen(air), { title: `${where}${[...new Set([Math.min(...all), Math.max(...all)].map(words))].join(" bis ")} ${unit} ${overTime(air)}`, unit, digits, points, ...line, ...(line.step && { scale: around(points, line.step) }) })] : [];
   };
   return [
     ...ofAir("temperature", "Temperatur", 0, "°C", { digits: 1, step: 5 }),
-    ...(rain ? [it("rain", "Regen", rain, rain.hour === null ? null : number(rain.hour, 1), "letzte Stunde", { shown: millimeters(rain.day), title: overTime(rain), unit: "mm", digits: 1, bars: 3_600_000, scale: [0, around([[0, 0], ...rain.hours], 1)[1]], points: rain.hours })] : []),
-    ...(wind ? [{ ...it("wind", "Wind", wind, number(wind.speed), windFrom(wind), { title: `Böen bis ${number(wind.gust)}, stärkste ${wind.since ? overTime(wind) : "des Tages"} ${number(wind.most)} km/h`, unit: "km/h", points: wind.day }), ...(!wind.old && wind.speed >= 1 && { heading: wind.from + 180 }) }] : []),
+    ...(rain ? [it("rain", "Regen", rain, rain.hour === null ? null : number(rain.hour, 1), rain.late ? `Stunde bis ${fromWhen(rain)}` : "letzte Stunde", { shown: millimeters(rain.day), title: overTime(rain), unit: "mm", digits: 1, bars: 3_600_000, scale: [0, around([[0, 0], ...rain.hours], 1)[1]], points: rain.hours })] : []),
+    ...(wind ? [{ ...it("wind", "Wind", wind, number(wind.speed), [windFrom(wind), fromWhen(wind)].filter(Boolean).join(", "), { title: `Böen bis ${number(wind.gust)}, stärkste ${wind.since ? overTime(wind) : "des Tages"} ${number(wind.most)} km/h`, unit: "km/h", points: wind.day }), ...(!wind.old && wind.speed >= 1 && { heading: wind.from + 180 }) }] : []),
     ...ofAir("humidity", "Luftfeuchte", 1, "%", { scale: [0, 100] }),
     ...ofAir("pressure", "Luftdruck", 2, "hPa", { where: "auf dieser Höhe, ", step: 5 }),
     ...ofAir("sun", "Sonne", 3, "W/m²"),
