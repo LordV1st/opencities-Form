@@ -5,6 +5,7 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -22,12 +23,22 @@ export const box = () => {
   };
 };
 export const PASSWORD = "nur-zum-Ausprobieren";
-/** Shows a folder at a port. */
+/** Cloudflare's database D1 with the table for our sensors, as far as sammler/sammler.js and live/pegel.js need it. It is empty again when the program ends. */
+export const ledger = () => {
+  const db = new DatabaseSync(":memory:"), ask = (sql, values = []) => ({
+    bind: (...all) => ask(sql, all),
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
+    all: async () => ({ results: db.prepare(sql).all(...values).map((line) => ({ ...line })) }),
+  });
+  db.exec(readFileSync(new URL("sammler/schema.sql", import.meta.url), "utf8"));
+  return { prepare: (sql) => ask(sql) };
+};
+/** Shows a folder at a port. `env` on the server is what its program finds at Cloudflare. */
 export function serve(folder, port) {
   const rules = [], pattern = (path) => new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`);
   // What the operator sets up at Cloudflare, and the files of the page, which the program can read too.
   const ASSETS = { fetch: async (request) => { const f = join(folder, normalize(new URL(request.url).pathname)); return existsSync(f) ? new Response(readFileSync(f)) : new Response(null, { status: 404 }); } };
-  const env = { ASSETS, VRR_TEST: true, BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD };
+  const env = { ASSETS, VRR_TEST: true, BRIEFKASTEN: box(), EINGANG_PASSWORT: PASSWORD, VERLAUF: ledger() };
   for (const line of (existsSync(join(folder, "_headers")) ? readFileSync(join(folder, "_headers"), "utf8") : "").split("\n")) {
     if (/^\S/.test(line)) rules.push([pattern(line.trim()), []]);
     else if (line.trim()) { const [, name, value] = line.match(/^\s+([^:]+):\s*(.*)$/); rules.at(-1)[1].push([name, value]); }
@@ -53,7 +64,7 @@ export function serve(folder, port) {
       const headers = { "Content-Type": type, "Content-Length": body.length, "Cache-Control": "public, max-age=0, must-revalidate", ...(small && { "Content-Encoding": "gzip" }) };
       for (const [rule, set] of rules) if (rule.test(path)) for (const [name, value] of set) headers[name] = value;
       res.writeHead(code, headers).end(body);
-    }).listen(port, () => ready(server));
+    }).listen(port, () => ready(Object.assign(server, { env })));
   });
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

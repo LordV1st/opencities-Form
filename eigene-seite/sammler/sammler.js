@@ -1,6 +1,6 @@
 // Keeps what our own sensors measure, for good. They send over The Things Network, a radio network for sensors, and that hands each
-// message on to this program (a webhook). It runs at Cloudflare on its own, apart from the page: the page doesn't know it, and no
-// visitor ever reaches it. README.md says how to set it up.
+// message on to this program (a webhook). It runs at Cloudflare on its own, apart from the page, and no visitor ever reaches it.
+// The page only reads the last day from the same database, see live/pegel.js. README.md says how to set it up.
 //
 // It keeps the bytes of a sensor as they came and doesn't read them. So a mistake in reading them can be put right later, for all
 // the time before. Who received a message and where is left out, and so are the keys of the device.

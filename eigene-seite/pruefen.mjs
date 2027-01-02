@@ -57,6 +57,8 @@
 //                                           their end. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs klima     the pillars on the market square, one for each year: the slider, a tap, the way to a pillar and a walk along them.
 //                                           GERAET=computer does it on a computer
+//   node eigene-seite/pruefen.mjs pegel     the sign of a gauge beside its stream: a message that the collector keeps, the button "Sensoren", the page, the sign, the card, an old value,
+//                                           none, no answer and a walk to the sign. GERAET=computer does it on a computer
 //   node eigene-seite/pruefen.mjs muell     the tours of the dustcarts: the search, another district, a ride along, and one that is broken off. GERAET=computer
 //                                           does it on a computer
 //   node eigene-seite/pruefen.mjs mitfahren a ride in a train, in a bus and in a car on the motorway, from behind and out of the front, and how each ends.
@@ -127,15 +129,18 @@ import { areasOf, closeOf, squaresOf } from "./seite/tiere.js";
 import { SIGHTS } from "./seite/ziele.js";
 import { stepAt } from "./seite/ziehen.js";
 import { PASSWORD, serve } from "./zeigen.mjs";
+import { DEVICES } from "./live/pegel.js";
+import { keyOf as collectorKey, take as collect } from "./sammler/sammler.js";
+import { exampleAt, GAUGES, percentOf, readingOf, signOf } from "./seite/pegel.js";
 
 const { chromium } = (() => { const need = createRequire(import.meta.url); try { return need("playwright"); } catch { return need("playwright-core"); } })();
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), pictures = join(root, ".cache/eigene-seite/bilder"), what = process.argv[2] ?? "handy";
 const PATIENCE = Number(process.env.GEDULD ?? 1);
 /** Chrome opens no page on these, because other programs use them. */
 const REFUSED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697]);
-const PORTS = { schonen: 10600 + (process.pid % 90), falten: 10500 + (process.pid % 90), ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
+const PORTS = { pegel: 10700 + (process.pid % 90), schonen: 10600 + (process.pid % 90), falten: 10500 + (process.pid % 90), ortsteile: 10400 + (process.pid % 90), nachthimmel: 10300 + (process.pid % 90), ziehen: 10200 + (process.pid % 90), titel: 8510 + (process.pid % 90), bauland: 6700 + (process.pid % 190), schulen: 9000 + (process.pid % 90), eingang: 8600 + (process.pid % 90), post: 8800 + (process.pid % 90), gehen: 8710 + (process.pid % 90), strassen: 8900 + (process.pid % 90), schliessen: 9700 + (process.pid % 90), tiere: 9500 + (process.pid % 90), figur: 9400 + (process.pid % 90), himmel: 9300 + (process.pid % 90), mitfahren: 9100 + (process.pid % 90), tv: 9200 + (process.pid % 90), rundum: 6580 + (process.pid % 20), orte: 6400 + (process.pid % 180), muell: 9900 + (process.pid % 90), flug: 7790 + (process.pid % 90), messen: 8000 + (process.pid % 1900), einwohner: 7600 + (process.pid % 90), klima: 7700 + (process.pid % 90), hitze: 7900 + (process.pid % 90), tiefe: 7500 + (process.pid % 200), foto: 6900 + (process.pid % 100), nah: 7000 + (process.pid % 300), regen: 7300 + (process.pid % 200), tageszeit: 5310 + (process.pid % 200), naeher: 6100 + (process.pid % 400), zeit: 5900 + (process.pid % 200), saeulen: 5600 + (process.pid % 300), wetter: 5510 + (process.pid % 200), warnung: 9810 + (process.pid % 90), strom: 6600 + (process.pid % 200), tastatur: 4116 + (process.env.GERAET ? 1 : 0), standort: 4110, laden: 4109, anhalten: 4108, zoom: 4515 + (process.pid % 200), handy: 4111, quer: 4112, computer: 4113, vorschau: 4114, tempo: 4314, baeume: 4115 + (process.pid % 200), laerm: 6800 + (process.pid % 90), pendler: 10000 + (process.pid % 80), blick: 4800 + (process.pid % 700), sonne: 9600 + (process.pid % 90) }, port = PORTS[what] + (REFUSED.has(PORTS[what]) ? 20 : 0), home = `http://localhost:${port}`;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" };
-const SCREENS = { schonen: { ...PHONE, viewport: { width: 320, height: 568 } }, ortsteile: PHONE, sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
+const SCREENS = { pegel: PHONE, schonen: { ...PHONE, viewport: { width: 320, height: 568 } }, ortsteile: PHONE, sonne: PHONE, nachthimmel: PHONE, ziehen: PHONE, titel: PHONE, bauland: PHONE, schulen: PHONE, eingang: PHONE, post: PHONE, gehen: PHONE, strassen: PHONE, schliessen: PHONE, tiere: PHONE, figur: PHONE, himmel: PHONE, mitfahren: PHONE, tv: { viewport: { width: 800, height: 450 } }, rundum: PHONE, orte: PHONE, muell: PHONE, flug: PHONE, messen: PHONE, einwohner: PHONE, klima: PHONE, hitze: PHONE, laerm: PHONE, foto: { viewport: { width: 1200, height: 750 } }, nah: PHONE, tageszeit: { viewport: { width: 1200, height: 750 } }, naeher: { viewport: { width: 600, height: 450 } }, zeit: PHONE, regen: PHONE, tiefe: PHONE, saeulen: { viewport: { width: 480, height: 560 } }, wetter: { viewport: { width: 1200, height: 750 } }, warnung: PHONE, tastatur: { viewport: { width: 1000, height: 640 } }, standort: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, laden: PHONE, strom: PHONE, anhalten: { viewport: { width: 360, height: 480 }, hasTouch: true, isMobile: true }, zoom: PHONE, handy: PHONE, quer: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, computer: { viewport: { width: 1440, height: 900 } }, vorschau: { viewport: { width: 1600, height: 1000 } }, baeume: { viewport: { width: 1200, height: 750 } }, tempo: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }, blick: { viewport: { width: 1200, height: 750 } }, pendler: PHONE, stelle: { viewport: { width: 480, height: 560 } } };
 mkdirSync(pictures, { recursive: true });
 const server = await serve(join(root, ".cache/eigene-seite", what === "tempo" ? "vergleich" : ["baeume", "zoom", "messen"].includes(what) && process.argv[3] ? process.argv[3] : process.env.SEITE ?? "oelde"), port), wrong = [];
 /** Only the whole Chromium shows notifications. The light one for scripts takes a yes for a no. */
@@ -144,7 +149,7 @@ const browser = await chromium.launch({ ...(channel && { channel }), args: proce
 const context = await browser.newContext({ ...SCREENS[process.env.GERAET ?? what], deviceScaleFactor: Number(process.env.SCHARF ?? (["zoom", "schonen"].includes(what) ? 2 : 1)), locale: "de-DE", timezoneId: "Europe/Berlin",
   // Without movement, a new sky is there at once instead of after minutes, the camera is where it is going, and the keyboard gets its answers in time.
   // The map also rests as soon as nothing changes. Someone who holds up the phone would otherwise have it drawn without a pause, and the computers of GitHub then never get to a picture of the night sky.
-  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "falten", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel", "nachthimmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
+  ...(["wetter", "warnung", "schulen", "tageszeit", "sonne", "tastatur", "falten", "naeher", "nah", "regen", "hitze", "laerm", "einwohner", "pendler", "bauland", "klima", "pegel", "tiere", ...(process.env.FAHRT ? [] : ["tiefe"]), ...(PATIENCE > 1 ? ["himmel", "nachthimmel"] : [])].includes(what) && { reducedMotion: "reduce" }) }), page = await context.newPage();
 let loaded = 0, /** Whether anything asked for the file with the solar power of the roofs. */ roofs = false, /** The same for the ways to the shops. */ ways = false, /** And for the calendar of nature. */ nature = false;
 page.on("request", (r) => { if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(home)) wrong.push(`asks another site: ${r.url()}`); });
 page.on("request", (r) => { roofs ||= /\/daecher[^/]*\.json$/.test(r.url()); ways ||= /\/wege-[^/]*\.js$/.test(r.url()); nature ||= /\/naturkalender-[^/]*\.js$/.test(r.url()); });
@@ -157,8 +162,8 @@ page.setDefaultTimeout(120_000);
 for (const name of ["waitForFunction", "waitForSelector"]) { const plain = page[name].bind(page); page[name] = (...given) => plain(...given.map((g) => (g?.timeout ? { ...g, timeout: g.timeout * PATIENCE ** 2 } : g))); }
 // The map opens in the light that Oelde has right now. In the light of the button's "Tag" the pictures are alike, so every other run goes on in it.
 // The two that hold the clock still have a light of their own. With such a clock, this would also never stop to click.
-// Whoever holds the phone up to the sky sees little of the light between the houses. Without a graphics card, working it out takes up to 20 seconds for each picture of the map, so a slow computer leaves it out there.
-await page.addInitScript(([stay, plain]) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); if (plain) window.oelde.deepen(false); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, [["tageszeit", "nachthimmel", "sonne"].includes(what), PATIENCE > 1 && ["himmel", "nachthimmel"].includes(what)]);
+// Whoever holds the phone up to the sky sees little of the light between the houses, and a gauge needs none. Without a graphics card, working it out takes up to 20 seconds for each picture of the map, so a slow computer leaves it out there.
+await page.addInitScript(([stay, plain]) => { const look = setInterval(() => { const light = document.querySelector("#light span"); if (!window.oelde || !light) return; clearInterval(look); if (plain) window.oelde.deepen(false); window.opened = light.textContent; if (!stay) do light.parentElement.click(); while (light.textContent !== "Tag"); }, 20); }, [["tageszeit", "nachthimmel", "sonne"].includes(what), PATIENCE > 1 && ["himmel", "nachthimmel", "pegel"].includes(what)]);
 // Without a graphics card, a map that moves on leaves no time for a picture. So it holds still for as long as one is taken.
 await page.addInitScript(() => {
   const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), held = new Map(), later = new Map();
@@ -3187,6 +3192,159 @@ if (what === "bauland") {
   await finish();
 }
 
+if (what === "pegel") {
+  const device = process.env.GERAET ?? "handy", id = "arena", gauge = GAUGES[id], full = (cm) => `${percentOf(cm, gauge.full)} %`, sign = signOf(gauge), { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
+  page.on("request", (r) => { if (/\/(live\/pegel|pillars-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
+  // First everything is real: a message goes through the program that keeps them, and the page reads it from the same database.
+  const SECRET = "nur-zum-Ausprobieren-Sammler", send = (level) => collect(new Request("https://example.org/", { method: "POST", headers: { Authorization: collectorKey(SECRET) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { f_port: 2, decoded_payload: { Water_deep_cm: level } } }) }), { ...server.env, SAMMLER_PASSWORT: SECRET });
+  expect((await (await send(43)).json()).taken, "The message of the sensor isn't taken");
+  // The answer stays as it is, but the page asks again soon instead of after some minutes.
+  await page.route("**/live/pegel", async (r) => { const answer = await r.fetch(); await r.fulfill({ json: { ...(await answer.json()), next: 1 } }); });
+  await page.goto(home);
+  await page.waitForFunction(() => window.oelde, null, { timeout: 240_000 });
+  await wait(1500);
+  expect(!asked.length, `The gauge loads before anybody asks for it: ${asked}`);
+  // The button puts signs over the map that show from far away, without a theme.
+  const signed = (there, during) => page.waitForFunction(([id, on]) => window.oelde.readings().includes(id) === on, [id, there], { timeout: 30_000 }).catch(() => wrong.push(`${during}, the sign of the sensor is ${there ? "not " : ""}on the map`)), signText = () => page.evaluate((name) => [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name))?.textContent, gauge.name);
+  if (await page.evaluate(() => Boolean(document.querySelector("#look").getClientRects().length))) await press("#look");
+  // Where no place is in the picture, all of them wait at the edge.
+  await page.evaluate(() => window.oelde.setCamera({ at: [51.8256, 8.12], facing: 270, distance: 300, rise: 0.8, lift: 0 })); await arrived();
+  await press("#sensors");
+  await page.waitForFunction((n) => window.oelde.readings().length === n, Object.keys(GAUGES).length, { timeout: 30_000 }).catch(async () => wrong.push(`Beside the places only ${await page.evaluate(() => window.oelde.readings())} show`));
+  await shot(`${device}-rand`);
+  await page.waitForFunction((said) => [...document.querySelectorAll("#city button")].some((b) => b.textContent === said), `${full(43)} voll`, { timeout: 30_000 }).catch(async () => wrong.push(`The sign of the sensor says ${await signText()} instead of ${full(43)} voll`));
+  expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The button doesn't say that it is on");
+  await wait(1500);
+  await shot(`${device}-schalter`);
+  const lookFrom = async (distance, rise) => { await page.evaluate(([at, distance, rise]) => window.oelde.setCamera({ at, facing: 0, distance, rise, lift: 0 }), [sign.at, distance, rise]); await arrived(); await wait(1500); };
+  await lookFrom(5000, 0.6);
+  await signed(true, "From 5 km away");
+  await shot(`${device}-fern`);
+  if (await page.evaluate(() => document.querySelector("#tools").classList.contains("open"))) await press("#look");
+  // A tap on it opens its card, and the card leads there.
+  // A page that covers the whole map also hides the signs, and then a tap would mean the house below.
+  const tapSign = async () => { await signed(true, "Before a tap on it"); await page.evaluate((name) => { const map = document.querySelector("#city").getBoundingClientRect(), b = [...document.querySelectorAll("#city button")].find((b) => b.getAttribute("aria-label")?.startsWith(name)).getBoundingClientRect(); window.oelde.tap((((b.left + b.right) / 2 - map.left) / map.width) * 2 - 1, 1 - (((b.top + b.bottom) / 2 - map.top) / map.height) * 2); }, gauge.name); };
+  await tapSign();
+  await says("Niedrigster", "After a tap on the sign from far away");
+  await wait(1500);
+  // None of the signs may lie below the card, also on a slow device, where it comes up late.
+  const hides = await page.evaluate(() => { const card = document.querySelector("#sheet").getBoundingClientRect(); return [...document.querySelectorAll("#city button[aria-label]")].filter((b) => { const r = b.getBoundingClientRect(); return b.style.visibility === "visible" && r.bottom > card.top && r.top < card.bottom && r.right > card.left && r.left < card.right; }).map((b) => b.getAttribute("aria-label")); });
+  expect(!hides.length, `The card covers ${hides}`);
+  await shot(`${device}-fern-karte`);
+  await named("Heranzoomen");
+  await page.waitForFunction(() => window.oelde.gaze().goal.distance < 40, null, { timeout: 30_000 }).catch(() => wrong.push("The card of the sensor doesn't lead there"));
+  // Beside one sensor, the signs of all others make room for what is written there.
+  await page.waitForFunction(([name, others]) => { const all = [...document.querySelectorAll("#city button[aria-label]")].filter((b) => b.style.visibility === "visible" && !b.getAttribute("aria-label").startsWith(name)); return all.length === others && all.every((b) => b.offsetWidth < 40); }, [gauge.name, Object.keys(GAUGES).length - 1], { timeout: 30_000 }).catch(() => wrong.push("Beside a sensor, the signs of others still show their numbers"));
+  // Without the theme and the button, nothing would keep the card up to date, so it closes.
+  await page.evaluate(() => document.querySelector("#chips [aria-label='Messstellen ausschalten']")?.click());
+  // On a phone, whoever leaves from the page of the theme is back at the list of all themes. It covers the whole map, and no sign shows there.
+  await page.evaluate(() => { if (document.body.classList.contains("reads")) document.querySelector("#t-themen").click(); }); await lookFrom(2000, 0.6);
+  await tapSign(); await says("Niedrigster", "After a tap without the theme");
+  await page.evaluate(() => document.querySelector("#sensors").click());
+  await signed(false, "After the button was pressed again");
+  expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#page").innerText))), "The card of the sensor stays open although nothing updates it any more");
+  await theme("Messstellen");
+  await says(full(43), "After the first message");
+  expect(!/Beispiel/.test(await words()), "A real value is called an example");
+  expect((await page.evaluate(() => document.querySelectorAll("#page .curve").length)) === 1, "The page has no line for the last day");
+  // From here on the answers are made up: a whole day, an old one, an empty one and none.
+  let data = null;
+  await page.route("**/live/pegel", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 1, keep: data ? 900 : 0, failed: !data, data } }));
+  data = exampleAt(Date.now());
+  const last = full(data[id].at(-1)[1]);
+  await says(last, "With a whole day");
+  await says("In den letzten 24 Stunden", "With a whole day");
+  expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
+  // The list leads to a place with rain and wind, and back.
+  const open = (kind) => page.evaluate((name) => [...document.querySelectorAll("#page .items button")].find((b) => b.textContent.includes(name)).click(), Object.values(GAUGES).find((g) => g.kind === kind).name);
+  await open("stream");
+  await says("Amtliche Pegel und Warnungen", "The card of the water that can rise");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#page a")].some((a) => a.hostname === "www.hochwasserportal.nrw")), "The link to the official gauges is missing");
+  await shot(`${device}-teich`);
+  await press("#back");
+  await says(last, "After the way back from the pond");
+  // Over the map the sign of a station is short, and an arrow says that there is more. The mouse shows it, and a sign with only one number has no arrow.
+  if (device === "computer") {
+    await page.evaluate((at) => window.oelde.setCamera({ at, facing: 0, distance: 1500, rise: 0.8, lift: 0 }), Object.values(GAUGES).find((g) => g.kind === "weather").at); await arrived(); await wait(1500);
+    const chip = () => page.evaluate((name) => { const b = [...document.querySelectorAll("#city button[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)), r = b.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2, wide: r.width, says: b.innerText }; }, Object.values(GAUGES).find((g) => g.kind === "weather").name);
+    const measure = () => page.evaluate((name) => { const b = [...document.querySelectorAll("#city button[aria-label]")].find((b) => b.getAttribute("aria-label").startsWith(name)); window.widths = []; const look = () => { window.widths.push(b.getBoundingClientRect().width); requestAnimationFrame(look); }; look(); }, Object.values(GAUGES).find((g) => g.kind === "weather").name);
+    const short = await chip(), until = (long) => page.waitForFunction(([w, long]) => { const now = window.widths.at(-1); return (long ? now > w + 80 : Math.abs(now - w) < 2) && window.widths.at(-4) === now; }, [short.wide, long], { timeout: 30_000 }).catch(() => wrong.push(`The sign ${long ? "doesn't grow under" : "stays long without"} the mouse`));
+    await measure(); await page.mouse.move(short.x, short.y); await until(true); const long = await chip(); await shot(`${device}-maus`); await page.mouse.move(short.x, short.y + 150); await until(false); const again = await chip();
+    // This check asks for less motion, as some people do on their device. Then the sign doesn't grow softly.
+    expect(await page.evaluate(([a, b]) => !window.widths.some((w) => w > a + 10 && w < b - 10), [short.wide, long.wide]), "The sign moves although the device asks for less motion");
+    expect(!/km\/h/.test(short.says) && /°C[^]*mm\/h[^]*km\/h/.test(long.says) && long.wide > short.wide + 80 && Math.abs(again.wide - short.wide) < 2, `Under the mouse the sign says ${JSON.stringify([short, long, again])}`);
+  }
+  await open("weather");
+  // Each number of a station can be chosen, and then its last day shows below them.
+  for (const said of ["letzte Stunde", "aus ", "Luftfeuchte", "°C in 24 Stunden"]) await says(said, "The card of the weather");
+  const small = device === "handy" && (await page.evaluate(() => document.querySelector("#sheet").classList.contains("low")));
+  const look = async (name, said) => { await page.evaluate((name) => [...document.querySelectorAll("#page .values button")].find((b) => b.textContent.startsWith(name)).click(), name); await says(said, `After a tap on ${name}`); expect((await page.evaluate(() => [...document.querySelectorAll("#page .values [aria-pressed=true]")].map((b) => b.querySelector("span").textContent).join())) === name, `${name} isn't the one that is chosen`); };
+  await look("Wind", "stärkste des Tages"); if (small) await page.waitForFunction(() => !document.querySelector("#sheet").classList.contains("low"), null, { timeout: 10_000 }).catch(() => wrong.push("The low sheet hides the line of what people chose")); await shot(`${device}-wind`); await look("Luftdruck", "auf dieser Höhe"); await look("Regen", "in 24 Stunden"); await shot(`${device}-regen`); await look("Temperatur", "°C in 24 Stunden");
+  await shot(`${device}-wetter`);
+  await press("#back");
+  await says(last, "After the way back");
+  await calm();
+  await shot(device);
+  // A finger on the line tells the value of another time.
+  const reads = (test, during) => page.waitForFunction(([t, big]) => (document.querySelector("#page .curve strong").textContent === big) === t, [test, last], { timeout: 15_000 }).catch(async () => wrong.push(`${during} the page says ${JSON.stringify(await page.textContent("#page .curve figcaption"))}`));
+  // An answer comes every second here, much more often than on the real page, and one that arrives right then draws the line anew under the mouse.
+  // So what counts is that it was there once, and not that it still is a moment later.
+  let there = last;
+  for (let i = 0; i < 20 && there === last; i++) { await page.locator("#page .curve svg").hover({ position: { x: 150 + i, y: 40 } }); there = await page.textContent("#page .curve strong"); }
+  expect(there !== last, `In the middle of the line the page still says ${there}`);
+  await shot(`${device}-linie`);
+  await page.mouse.move(5, 5);
+  await reads(true, "Beside the line");
+  await named("Zur Messstelle");
+  await says("Niedrigster", "On the card"); await says(`rund ${readingOf(id, data, Date.now()).liters.toLocaleString("de-DE")} Liter`, "On the card");
+  await arrived();
+  await calm();
+  await shot(`${device}-karte`);
+  // The sign is in sight, as far as it can be behind itself, and free of the search and the card.
+  const seen = await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all[0], box = (s) => document.querySelector(s).getBoundingClientRect(), map = box("#city"), at = (h) => { const spot = window.oelde.inFront(x, z, h); return { ...spot, y: map.top + (0.5 - spot.y / 2) * map.height }; }; return { head: at(tall), foot: at(0), free: [box("#chips").bottom, innerWidth < 900 ? box("#sheet").top : innerHeight] }; });
+  expect(Math.max(seen.head.hidden, seen.foot.hidden) < 1.5 && seen.head.y > seen.free[0] && seen.foot.y < seen.free[1], `The sign isn't in sight: ${JSON.stringify(seen)}`);
+  await press("#back");
+  await page.evaluate(() => { const { x, z, tall } = window.oelde.pillarStatus().all[0], spot = window.oelde.inFront(x, z, tall * 0.7); window.oelde.tap(spot.x, spot.y); });
+  await says("Niedrigster", "After a tap on the sign");
+  data = exampleAt(Date.now() - 5 * HOUR);
+  await says("Kein aktueller Wert", "With an old value");
+  await shot(`${device}-alt`);
+  // A probe that lies dry can't measure, so the number from before no longer holds.
+  data = exampleAt(Date.now());
+  await says("Liter", "After a new value");
+  data = { [id]: [...exampleAt(Date.now() - 600_000)[id], [Date.now(), null]] };
+  await says("Kein aktueller Wert", "While the sensor can't measure");
+  // Later the line has a gap there, and the page says so.
+  data = { [id]: exampleAt(Date.now())[id].map(([t, n], i) => [t, i > 70 && i < 78 ? null : n]) };
+  await page.waitForFunction(() => document.querySelector("#page .curve path").getAttribute("d").match(/M/g).length === 2, null, { timeout: 60_000 }).catch(() => wrong.push("The line goes on where nobody knows the height"));
+  await says("Zeitweise konnte der Sensor nichts messen", "After a time without a value");
+  await shot(`${device}-luecke`);
+  data = { [id]: [] };
+  // A draft (`bauen.mjs --ausblick`) fills the gap with made-up numbers, and then it has to say so.
+  const EMPTY = "Noch kein Messwert.", EXAMPLE = "Beispielwerte, nicht gemessen.";
+  await page.waitForFunction((all) => all.some((t) => document.querySelector("#sheet").innerText.includes(t)), [EMPTY, EXAMPLE], { timeout: 60_000 }).catch(async () => wrong.push(`Without a value the page says ${JSON.stringify(await words())}`));
+  const draft = (await words()).includes(EXAMPLE);
+  console.log(draft ? "This is a draft with made-up numbers." : "This page shows no made-up numbers.");
+  await shot(`${device}-leer`);
+  data = null;
+  await says(draft ? EXAMPLE : "Die Messwerte lassen sich gerade nicht abrufen.", "Without an answer");
+  data = exampleAt(Date.now());
+  await says("Niedrigster", "After the next answer");
+  await press("#back");
+  await page.evaluate(([at, facing]) => window.oelde.setCamera({ at, facing, distance: 60, rise: 0.8, lift: 0 }), [sign.at, (sign.facing + 180) % 360]);
+  await arrived();
+  await press("#go");
+  await onFoot();
+  await wait(4000);
+  await shot(`${device}-zu-fuss`);
+  await press("#away");
+  await press("#chips [aria-label='Messstellen ausschalten']");
+  await wait(1500);
+  const count = asked.length;
+  await wait(4000);
+  expect(!(await signs())?.length && asked.length === count, "The sign stays or the page still asks after the theme is off");
+  await finish();
+}
 if (what === "klima") {
   const { first, last } = JSON.parse(readFileSync(join(root, "eigene-seite/klima.json"), "utf8")), device = process.env.GERAET ?? "handy", asked = [], ring = () => page.evaluate(() => window.oelde.pillarStatus());
   page.on("request", (r) => { if (/\/(klima|pillars)-[^/]*\.js$/.test(r.url())) asked.push(r.url().match(/(klima|pillars)-/)[1]); });

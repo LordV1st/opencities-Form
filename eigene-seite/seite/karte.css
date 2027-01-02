@@ -500,6 +500,21 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
 .cross th:first-child{padding-left:0;font-weight:400}
 .cross tr+tr{border-top:1px solid #e6d3b4}
 .cross i{display:inline-block;box-sizing:border-box;width:6px;height:14px;margin-right:3px;vertical-align:-2px;border-radius:2px;border:1px solid #6b4a43}
+/* A line of the last day, with the number of right now above it. */
+.curve{margin:0;font-variant-numeric:tabular-nums}
+.curve figcaption{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+.curve strong{font-size:28px;line-height:1.15;color:inherit!important}
+.curve span{font-size:14px;color:#6b4a43}
+.curve>div{position:relative;height:96px;margin:12px 6px 8px 30px;background:linear-gradient(#6b4a4340,#6b4a4340) 0 50%/100% 1px no-repeat;border:solid #6b4a4340;border-width:1px 0;touch-action:pan-y;cursor:crosshair}
+.curve svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.curve path{stroke:var(--tint);stroke-width:2;vector-effect:non-scaling-stroke}
+.curve small{position:absolute;right:calc(100% + 6px);transform:translateY(-50%);font-size:12px;line-height:1;color:#6b4a43}
+.curve.fills path{fill:var(--tint);stroke-width:1}
+.curve.fills:not(.asked) i{display:none}
+.curve i{position:absolute;left:var(--at);width:12px;height:12px;margin:-6px;border:2px solid var(--cream);border-radius:50%;background:var(--tint);pointer-events:none}
+.curve.asked>div::before{content:"";position:absolute;left:var(--at);top:0;bottom:0;border-left:1px solid #6b4a43}
+.curve p{display:flex;justify-content:space-between;margin:0 0 0 30px}
+.curve p span{font-size:12px}
 /* Two glasses for rain, and a line across them at the value to compare them with. */
 .gauge{--high:88px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
 .gauge ul{position:relative;display:flex;gap:6px;margin:0;padding:0;list-style:none}
@@ -524,6 +539,13 @@ body:has(#sheet.low:not([hidden])) #hint{top:calc(118px + env(safe-area-inset-to
   .gauge:has(div>b) p{font-size:12px;white-space:nowrap}
 }
 @media (max-width:359px){.gauge{gap:8px}.gauge li{width:60px;font-size:12px}.gauge div>span{font-size:12px}}
+/* What one place measures. The one whose line shows below is gold, like everything that is chosen. */
+.values{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0}
+.values button{display:grid;align-content:start;gap:1px;width:100%;height:100%;padding:7px 8px 8px;line-height:1.2;text-align:left;color:var(--ink);background:#f3e3cb}
+.values button[aria-pressed=true]{background:var(--gold)}
+.values span,.values small{font-size:13px;font-weight:400;overflow-wrap:anywhere}
+.values strong{font-size:19px;color:inherit!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.values svg{width:14px;height:14px;margin-left:6px;vertical-align:-2px;fill:currentColor}
 .rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;font-size:15px}
 .rows dt{margin:0;font-weight:400;color:#6b4a43}
 .rows dd{font-weight:600}
@@ -657,7 +679,9 @@ dd{margin:0}
 /* A large phone held sideways shows all of them at any time. */
 /* On a low screen, four buttons in a column would reach the small map. */
 @media (max-height:520px){#moves{grid-auto-columns:1fr}#down{grid-area:1/1}#gaze{grid-area:2/1}#hover{grid-area:1/2}#jump{grid-area:2/2}}
-@media (min-width:900px) and (max-height:600px){#tools{grid-template-columns:auto auto}#tools #looks{grid-row:1/5;grid-column:1;grid-template-columns:repeat(3,auto);align-content:end}.shoots #tools~#hint{right:210px;max-width:calc(100% - 220px)}}
+@media (min-width:900px) and (max-height:660px){#tools{grid-template-columns:auto auto}#tools #looks{grid-row:1/5;grid-column:1;grid-template-columns:repeat(3,auto);align-content:end}.shoots #tools~#hint{right:210px;max-width:calc(100% - 220px)}}
+/* The longest word of these buttons. */
+#tools #sensors{font-size:11.5px;letter-spacing:-.02em}
 /* What the hint says is done by whoever opens the buttons, and it would lie over them. */
 @media (orientation:landscape) and (max-height:520px) and (min-width:560px) and (max-width:899px){#tools.open~#hint{visibility:hidden}}
 /* On a small phone held sideways, the lights share their corner with the weather. While they are open, it is theirs. */

@@ -35,6 +35,7 @@
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4L2.800 20h18.400zM12 10v4.500M12 17.200v.01"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500l10.500 6.500L8 18.500z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M8 2.500v19M8 4h5M8 7.500h3M8 11h5M8 14.500h3M2.500 18.500c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/></symbol>
   <symbol id="i-flood" viewBox="0 0 24 24"><path d="M12 2.500c2.400 3 3.700 5 3.700 6.800a3.700 3.700 0 0 1-7.400 0C8.300 7.500 9.600 5.500 12 2.500zM2.500 17c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0M2.500 21c1.600-1.600 3.200-1.600 4.800 0s3.200 1.600 4.700 0 3.200-1.600 4.800 0 3.200 1.600 4.700 0"/></symbol>
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M7 14.500a4 4 0 0 1-.4-8 5.500 5.500 0 0 1 10.600 1.200A3.500 3.500 0 0 1 17 14.500z"/><path d="M8 18.300v.01M12 18.300v.01M16 18.300v.01M10 21.500v.01M14 21.500v.01" stroke-width="2.800"/></symbol>
   <symbol id="i-fog" viewBox="0 0 24 24"><path d="M5 8h14M3.500 12h13M7 16h13.500M5 20h10"/></symbol>
@@ -76,6 +77,7 @@
   <symbol id="i-paw" viewBox="0 0 24 24"><ellipse cx="4.900" cy="11.600" rx="1.700" ry="2.300" transform="rotate(-24 4.900 11.600)"/><ellipse cx="9.300" cy="6.700" rx="1.800" ry="2.600" transform="rotate(-8 9.300 6.700)"/><ellipse cx="14.700" cy="6.700" rx="1.800" ry="2.600" transform="rotate(8 14.700 6.700)"/><ellipse cx="19.100" cy="11.600" rx="1.700" ry="2.300" transform="rotate(24 19.100 11.600)"/><path d="M12 11.800c2.600 0 5 3.200 5 5.700 0 3.300-3.200 2.200-5 2.200s-5 1.100-5-2.200c0-2.500 2.400-5.700 5-5.700z"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.500l4.500 4v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.300a8 8 0 0 1 0 11.400"/></symbol>
   <symbol id="i-heat" viewBox="0 0 24 24"><path d="M7.500 13.800V5a2.300 2.300 0 0 1 4.600 0v8.800a4.300 4.300 0 1 1-4.600 0zM9.800 8.500v8.500M16 5.500h4M16 9.500h2.500M16 13.500h4"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><path d="M12 3l6.500 17.500L12 16.500l-6.500 4z"/></symbol>
   <symbol id="i-stripes" viewBox="0 0 24 24"><path d="M4.500 20v-5.500M8.200 20v-8M12 20v-6.500M15.800 20V8.500M19.500 20V4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.800 14.300A8.300 8.300 0 1 1 9.700 4.200a6.600 6.600 0 0 0 10.100 10.100z"/></symbol>
   <symbol id="i-dustcart" viewBox="0 0 24 24"><path d="M2.500 15.500L4 6h9.500v11M13.500 9.500h4.200L21.500 13v4h-1M2.500 15.500V17h1.300M9 17h6.300M7 6.500L5.800 17"/><path d="M4 17.500a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0M15.500 17.500a2.400 2.400 0 1 0 4.800 0a2.400 2.400 0 1 0-4.800 0"/></symbol>
@@ -133,6 +135,7 @@
       <button id="tilt"><svg><use href="#i-tilt"/></svg>Neigen</button>
       <button id="light"><svg><use href="#i-light"/></svg><span>Tag</span></button>
       <button id="names" aria-label="Straßennamen" aria-pressed="false"><svg><use href="#i-sign"/></svg>Straßen</button>
+      <!--nur pegel--><button id="sensors" aria-label="Sensoren, Sensordaten auf der Karte" aria-pressed="false"><svg><use href="#i-gauge"/></svg>Sensoren</button><!--/nur-->
       <button id="photos" aria-label="Foto machen"><svg><use href="#i-photo"/></svg>Foto</button>
     </div>
   </div>
@@ -240,7 +243,7 @@
   <div class="sheet">
     <button id="shut" class="shut" aria-label="Hilfe schließen">×</button>
     <h2 id="help-h">So geht’s</h2>
-    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte, zeigt am Handy auch die Knöpfe für näher und weiter weg und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. Wo die Sonne an einem anderen Tag steht, zeigt dort „Sonnenstand zeigen“, zum Beispiel für die Terrasse. „Straßen“ schreibt die Straßennamen auf die Fahrbahn, am Handy steht der Knopf unter „Ansicht“. Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
+    <p>Unten im Menü, am Computer links, stehen „Orte“ und „Themen“. Die Suche findet Straßen, Geschäfte, Praxen, Haltestellen und Themen, auch nach Art und Ort, etwa „Zahnarzt Stromberg“ oder „Spielplatz“. „Ansicht“ dreht und neigt die Karte, zeigt am Handy auch die Knöpfe für näher und weiter weg und wechselt zwischen Tag, Abend und Nacht. Jede andere Uhrzeit stellt der Regler ein, den der Knopf unten links auf der Karte öffnet. Wo die Sonne an einem anderen Tag steht, zeigt dort „Sonnenstand zeigen“, zum Beispiel für die Terrasse. „Straßen“ schreibt die Straßennamen auf die Fahrbahn, am Handy steht der Knopf unter „Ansicht“.<!--nur pegel--> „Sensoren“ daneben zeigt, was eigene Sensoren gerade messen, auch von weit weg.<!--/nur--> Unter „Mehr“ lassen sich Autos, Busse, Züge und Wolken anhalten.</p>
     <h3>Rückmeldung und Fotos</h3>
     <p>Unter „Mehr“ steht „Rückmeldung und Fotos“. Dort lassen sich Fehler melden, Ideen schicken und eigene Fotos von Gebäuden einreichen, die danach genauer nachgebaut werden. Eine Nadel auf der Karte zeigt, wo das Gebäude steht, und ein Bild davon geht mit.{{MELDEN}}</p>
     <div class="cols">
@@ -399,6 +402,14 @@
 <!--nur a2--><template id="about-a2">
   <p>Zu sehen ist, was die Autobahn GmbH des Bundes gerade meldet: Baustellen, Sperrungen und Staus auf der Autobahn bei Oelde, dazu Meldungen im Umkreis von etwa 40 Kilometern. Sie sind meist einige Minuten alt. Kommt länger als eine Viertelstunde keine Antwort, verschwinden sie von der Karte.</p>
   <p>Lage, Länge, freie Fahrstreifen, Tempo und Zeitverlust stehen in den Meldungen. Baken, Schilder und gelbe Linien sind so aufgestellt, wie es an Baustellen üblich ist, und nicht vermessen. Die Autos sind ausgedacht, halten sich aber an die Meldungen: Sie bremsen vor Baustellen und Staus und wechseln von gesperrten Fahrstreifen auf freie. Führt eine Baustelle den Verkehr auf die Gegenfahrbahn, zeigt die Karte das nur als Text. Verkehrsfunk und Navigation ersetzt die Karte nicht.</p>
+</template><!--/nur-->
+<!--nur pegel--><template id="about-pegel">
+  <p>Eigene Sensoren schicken ihre Messwerte über das Funknetz <a href="https://www.thethingsnetwork.org/" target="_blank" rel="noopener">The Things Network</a>. Ein eigenes Programm hebt sie auf, und die Karte zeigt davon die letzten 24 Stunden. Geprüft hat die Werte niemand.</p>
+  <p><strong>Zisterne:</strong> Der Sensor liegt im Wasser und misst dessen Druck. Daraus ergibt sich, wie hoch es über ihm steht, auf etwa einen Zentimeter genau. Er meldet sich einmal in der Stunde. Voll sind es 136 Zentimeter und 258.000 Liter. Die Werte dazwischen sind gleichmäßig gerechnet, als hätte sie gerade Wände.</p>
+  <p><strong>Mühlenteich:</strong> Der Sensor hängt an der Brücke zum Axtbach und misst mit Ultraschall alle halbe Stunde, wie weit es bis zur Oberfläche ist, auf ein bis zwei Zentimeter genau. Eis, Laub oder Äste darunter können die Werte verfälschen. Wie hoch er über dem Grund hängt, ist noch nicht gemessen. Deshalb zeigt die Karte keine Tiefe, sondern nur, um wie viel das Wasser gestiegen oder gefallen ist.</p>
+  <p><strong>Wetter:</strong> Der Luftdruck gilt für die Höhe der Station. Im Wetterbericht ist er höher, weil er dort auf Meereshöhe umgerechnet ist. Der Regenmesser zählt, wie oft sich ein kleiner Becher füllt und kippt. Der Windmesser meldet das Mittel über zehn Minuten und die stärkste Bö von drei Sekunden darin. Häuser und Bäume in der Nähe bremsen den Wind.</p>
+  <p><strong>Bodenfeuchte:</strong> Eine Sonde im Boden misst alle zwei Stunden, wie viel Prozent davon Wasser sind, auf etwa drei Prozent genau. Wie viel ein Baum braucht, hängt vom Boden ab. In Sand sind 20 Prozent viel, in Ton wenig.</p>
+  <p>Kommt zu lange kein Wert an oder kann ein Sensor nichts messen, steht statt der Zahl ein Strich. Bei der Zisterne sind das vier Stunden, bei der Bodenfeuchte sieben, sonst anderthalb. Das Wasser auf der Karte steigt und fällt nicht mit, und die Schilder gibt es nur auf der Karte.</p>
 </template><!--/nur-->
 <!--nur flug--><template id="about-flug">
   <p>Flugzeuge senden ständig, wo sie sind und wie hoch sie fliegen. Freiwillige empfangen das mit eigenen Antennen und teilen es im offenen Netz <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol</a>. Die Karte fragt dort etwa jede Minute nach. Dazwischen fliegen die Flugzeuge auf der Karte geradeaus weiter, deshalb rücken sie manchmal ein Stück zur Seite. Wer kein Signal sendet oder von keiner Antenne empfangen wird, fehlt.</p>
