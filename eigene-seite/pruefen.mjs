@@ -3492,14 +3492,18 @@ if (what === "himmel") {
   const sky = [one("tk", over(-14, 18), 11300, "wide", { line: "Turkish Airlines", call: "THY3PJ", type: "Airbus A330-300", from: port("Edinburgh", "EDI"), to: port("Istanbul", "IST") }), one("lg", over(20, 0), 6900, "prop", { line: "Luxair", call: "LGL35EK" }), one("d2", over(2, -2), 900, "helicopter", { name: "Hubschrauber" })];
   await page.route("**/live/flug", (r) => r.fulfill({ json: { at: Date.now(), now: Date.now(), next: 60, keep: 150, failed: !hears, data: hears ? sky : null } }));
   let held = null, hears = false;
+  /** One word from a phone that is held like that. */
+  await page.addInitScript(() => {
+    window.holds = (facing, rise) => { const turn = (d) => ((d % 360) + 360) % 360; dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: turn(77 - facing), beta: 90 + rise, gamma: 0, webkitCompassAccuracy: 10, webkitCompassHeading: turn(facing - 3.7 + (rise > 0 ? 180 : 0)) })); };
+  });
   /** Holds the phone in a direction, so many degrees over the horizon, and goes on telling it for a while, as a phone does. */
   const point = async (facing, rise) => {
     const from = held ?? [facing, -45];
     held = [facing, rise];
     await page.evaluate(async ([[f0, r0], [f1, r1]]) => {
       for (let i = 1; i <= 25; i++) {
-        const k = i / 25, facing = f0 + (f1 - f0) * k, rise = r0 + (r1 - r0) * k, turn = (d) => ((d % 360) + 360) % 360;
-        dispatchEvent(Object.assign(new Event("deviceorientation"), { alpha: turn(77 - facing), beta: 90 + rise, gamma: 0, webkitCompassAccuracy: 10, webkitCompassHeading: turn(facing - 3.7 + (rise > 0 ? 180 : 0)) }));
+        const k = i / 25;
+        window.holds(f0 + (f1 - f0) * k, r0 + (r1 - r0) * k);
         await new Promise((done) => setTimeout(done, 16));
       }
     }, [from, held]);
@@ -3511,6 +3515,17 @@ if (what === "himmel") {
   /** How far the name of an aircraft hangs from the ring, in pixels. */
   const fromRing = (name) => page.evaluate((n) => { const tag = [...document.querySelector("canvas").parentElement.querySelectorAll("button")].find((b) => b.textContent === n)?.getBoundingClientRect(), ring = document.querySelector("#ring").getBoundingClientRect(); return tag?.width ? Math.hypot(tag.left + tag.width / 2 - ring.left - ring.width / 2, tag.bottom - ring.top - ring.height / 2) : null; }, name);
   const hold = () => page.locator("#page button", { hasText: "Himmel" }).click();
+  /** Opens the look at the sky with a phone that points there. The page gives up after five seconds without a word from the phone, and GitHub may need longer for the next step. So the phone answers by itself, as soon as the page waits for it. */
+  const holdAt = async (facing, rise = -45) => {
+    await page.evaluate((way) => {
+      const seen = document.querySelector("#seen");
+      window.asked = false;
+      const look = new MutationObserver(() => { if (seen.textContent !== "Richtung wird gesucht …") return; look.disconnect(); window.asked = true; window.holds(...way); });
+      look.observe(seen, { childList: true });
+    }, [facing, rise]);
+    await hold();
+    await page.waitForFunction(() => window.asked, null, { timeout: 30_000 }).catch(() => wrong.push("The page doesn't say that it waits for the phone to tell where it points"));
+  };
   await page.goto(home);
   await page.waitForFunction(() => window.oelde?.planes, null, { timeout: 240_000 });
   await context.grantPermissions(["geolocation", "accelerometer", "gyroscope", "magnetometer"], { origin: home });
@@ -3518,7 +3533,7 @@ if (what === "himmel") {
   await theme("Flugzeuge");
   // Also without aircraft, someone may look around.
   await says("lassen sich gerade nicht abrufen", "Without an answer");
-  await hold();
+  await holdAt(128);
   await point(128, 27);
   await saysThere("^Blick nach Südosten, 27 Grad hoch \\| Die Flugzeuge lassen sich gerade nicht abrufen", "Without aircraft");
   await shot("leer");
@@ -3527,8 +3542,7 @@ if (what === "himmel") {
   await says("lassen sich gerade nicht abrufen", "After the look at an empty sky");
   await named("Noch einmal versuchen");
   await says("3 Flugzeuge im Umkreis von 60 km", "With the theme on");
-  await hold();
-  await saysThere("Richtung wird gesucht", "Before the phone says where it points");
+  await holdAt(100);
   await point(100, 10);
   const [facing, rise] = await way("tk");
   await point(facing, rise);
@@ -3555,7 +3569,7 @@ if (what === "himmel") {
   expect(looks < 3200, `After the look at the sky, the map looks at a spot ${Math.round(looks)} meters up`);
   await shot("karte");
   // From its card, the phone leads to it, whatever else is on the way.
-  await hold();
+  await holdAt(facing, rise);
   // An iPhone that is held up already can't say yet which way is north.
   await point(facing, rise);
   await saysThere("Handy kurz flach halten", "Opened with the phone held up");
