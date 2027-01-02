@@ -35,3 +35,16 @@ test("no shader names anything with a word that GLSL keeps for itself", () => {
 test("blue light from the sky turns gray with the clouds", () => {
   for (const { name, code } of shaders) assert.doesNotMatch(code, /uShade \* mix\(vec3\(/, `${name} needs overcast() around its two colors`);
 });
+
+test("passing clouds reach flat ground and the crops that stand up close by", async () => {
+  const { flatFragment, beyondFragment } = await import("../src/engine/shaders.ts");
+  const { plantVertex, plantFragment, thingVertex, thingFragment } = await import("../src/engine/field-shaders.ts");
+  // Flat maps have no house shadow map. Check the branch that runs without LEVEL.
+  assert.match(flatFragment, /#else\s+c = inShade\(c, pastClouds\(vPos\)/);
+  assert.match(beyondFragment, /inShade\(c, pastClouds\(vPos\)/);
+  for (const [vertex, fragment] of [[plantVertex, plantFragment], [thingVertex, thingFragment]]) {
+    assert.match(vertex, /float sun = pastClouds\(p\)/);
+    assert.match(vertex, /vAround = lightAtRoot\(aAt.xyz\)/);
+    assert.match(fragment, /inShade\(c, vAround.a, uStorm\)/);
+  }
+});

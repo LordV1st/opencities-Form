@@ -2,9 +2,12 @@
  * Holo sky blending and Milky Way, Copyright (c) 2026 andyszy. MIT, see DATA-LICENSE.md. */
 import * as THREE from "three";
 import { aside } from "./aside.ts";
-import type { Effects } from "./air.ts";
+import { effectsOf, type Effects } from "./air.ts";
 import { type Hour, HOURS, JUMP, NIGHT, wayOf } from "./light.ts";
-import type { skyUniforms } from "./sky.ts";
+import { CLOUD_SPAN, type skyUniforms } from "./sky.ts";
+
+/** Heights in meters in the sky model. Sample the soft base of the low clouds for their shadow. */
+const EYE = 80, BASE = 1100, SLICE = 230;
 
 const NOISE3 = /* glsl */ `
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -16,7 +19,7 @@ varying vec2 vUv; uniform vec3 uSun, uLight, uTop, uLow; uniform vec4 uAir, uClo
 ${NOISE3}
 const float R = 6360e3, TOP = 6440e3;
 /** Height over the ground t metres along d. The way over the middle of the earth would be too coarse for 32 bits. */
-float highAt(float t, vec3 d) { return 80. + t * d.y + t * t * (1. - d.y * d.y) / (2. * R); }
+float highAt(float t, vec3 d) { return ${EYE}. + t * d.y + t * t * (1. - d.y * d.y) / (2. * R); }
 float outOf(vec3 o, vec3 d, float r) { float b = dot(o, d), c = dot(o, o) - r * r, h = b * b - c; return h < 0. ? -1. : -b + sqrt(h); }
 /** How much air, haze and ozone lies at a height. */
 vec3 airAt(float h) { return vec3(exp(-h / 8000.), exp(-h / 1300.) * uAir.y, max(0., 1. - abs(h - 25000.) / 15000.)); }
@@ -29,7 +32,7 @@ vec3 toSun(vec3 p) {
 }
 float hg(float m, float g) { float k = 1. + g * g - 2. * g * m; return (1. - g * g) / (12.566 * k * sqrt(k)); }
 vec3 air(vec3 d) {
-  vec3 o = vec3(0., R + 80., 0.); float L = outOf(o, d, TOP), was = 0., m = dot(d, uSun); vec3 sum = vec3(0.), many = vec3(0.), a = vec3(0.);
+  vec3 o = vec3(0., R + ${EYE}., 0.); float L = outOf(o, d, TOP), was = 0., m = dot(d, uSun); vec3 sum = vec3(0.), many = vec3(0.), a = vec3(0.);
   float ray = .0596831 * (1. + m * m), mie = mix(hg(m, .76), hg(m, -.1), .25);
   for (int i = 0; i < 18; i++) { // short steps near the ground, where most of the air is
     float t = L * pow((float(i) + 1.) / 18., 2.2), s = t - was; vec3 p = o + d * (was + s * .5), q = airAt(length(p) - R) * s; a += q * .5; vec3 sun = toSun(p), here = lost(a); a += q * .5; was = t;
@@ -37,18 +40,32 @@ vec3 air(vec3 d) {
   }
   vec3 c = (sum + many) * uAir.x; return mix(c, vec3(dot(c, vec3(.3, .59, .11))), uAir.z);
 }
+/** Broad shapes shared by the sky and its shadows. */
+float bank(vec2 p) {
+  return f3(vec3(p / 5200., 3.7), 3) * 1.14 + smoothstep(.25, .8, n3(vec3(p / 21000., 9.1))) * (.16 * .82);
+}
+float detailAt(vec3 w, int n) { return (f3(w / vec3(900., 700., 900.) + 5., n) - .47) * .5; }
+/** One soft slice above the base. Blend across the last kilometer to join opposite edges. */
+float sliceAt(vec2 p) { return bank(p) + detailAt(vec3(p.x, ${SLICE}., p.y), 3); }
+const float SPAN = ${CLOUD_SPAN}.;
+float rowAt(vec2 p, float f) { return f == 0. ? sliceAt(p) : mix(sliceAt(p), sliceAt(p - vec2(SPAN, 0.)), f); }
+float density(vec2 p) {
+  vec2 f = smoothstep(vec2(SPAN * .5 - 1000.), vec2(SPAN * .5), p);
+  return f.y == 0. ? rowAt(p, f.x) : mix(rowAt(p, f.x), rowAt(p - vec2(0., SPAN), f.x), f.y);
+}
 /** How thick the cloud is at a point. h: height in the layer from 0 to 1. */
 float cloud(vec3 p, float h, int detail) {
-  vec3 w = p + vec3(uMoved.x, 0., uMoved.y); float big = f3(vec3(w.xz / 5200., 3.7), 3) * 1.14, field = smoothstep(.25, .8, n3(vec3(w.xz / 21000., 9.1))) * .16;
+  vec3 w = p + vec3(uMoved.x, 0., uMoved.y);
   // Flat below, heaped above: the higher up, the more is needed to be cloud.
-  float need = 1. - uCloud.x - field + h * h * .3 * (1. - uCloud.x * .6), d = big - need * .82; if (d < -.12) return 0.;
-  d += (f3(w / vec3(900., 700., 900.) + 5., detail > 3 ? 4 : 3) - .47) * .5; if (d <= 0.) return 0.;
+  float need = 1. - uCloud.x + h * h * .3 * (1. - uCloud.x * .6), d = bank(w.xz) - need * .82; if (d < -.12) return 0.;
+  d += detailAt(w, detail > 3 ? 4 : 3); if (d <= 0.) return 0.;
   if (detail > 3) { float puff = 1. - abs(2. * f3(w / 230. + 2., 4) * 1.07 - 1.); d -= puff * puff * .2 * (1. - smoothstep(.08, .4, d)); }
   return smoothstep(0., uMore.z, d) * smoothstep(0., .09, h) * (1. - smoothstep(.82, 1., h));
 }
 void main() {
+  if (uFine < 0) { gl_FragColor = vec4(density((vUv - .5) * SPAN)); return; }
   float up = vUv.y * vUv.y * 1.5707963, a = (vUv.x - .5) * 6.2831853; vec3 d = vec3(cos(a) * cos(up), sin(up), sin(a) * cos(up));
-  vec3 sky = air(d), o = vec3(0., R + 80., 0.); float m = dot(d, uSun), veil = 1.; vec3 c = sky, above = air(normalize(vec3(.2, 1., .1))) * 3.;
+  vec3 sky = air(d), o = vec3(0., R + ${EYE}., 0.); float m = dot(d, uSun), veil = 1.; vec3 c = sky, above = air(normalize(vec3(.2, 1., .1))) * 3.;
   // Keep the low sun's colour in the air and in the light bounced onto the cloud bases.
   vec3 tint = mix(uTop, uLow, exp(-up * 6.));
   sky = mix(sky, tint, uMore.w);
@@ -128,12 +145,19 @@ const QUICK = .12;
 /** Without motion, a new sun gets a fine picture at once, unless the last one came less than this long ago, in milliseconds. */
 const CALM = 400;
 
+/** Each dome keeps its own shadow until the next picture has fully replaced it. */
+function shadeOf({ clouds, storm }: Effects) {
+  const { smoothstep } = THREE.MathUtils, amount = clouds ?? 0;
+  const strength = .55 * smoothstep(amount, .03, .4) * (1 - smoothstep(amount, .62, .96)) * (1 - smoothstep(storm, .4, .9));
+  return { strength, threshold: (1 - shareOf(amount, false)) * .82 + .04 };
+}
+
 export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof skyUniforms>, still: boolean, wake: () => void) {
   const width = matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
   const target = () => new THREE.WebGLRenderTarget(512, 128, {
     type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping,
   });
-  let front = target(), back = target();
+  let front = target(), back = target(), shade: THREE.WebGLRenderTarget | undefined;
   const u = {
     uSun: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() },
     uTop: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector3() },
@@ -174,9 +198,34 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
   let hour = HOURS.afternoon, started = false, piece = 0, rest = 0, fade = .6, since = 0;
   /** How far the clouds have come, in meters, and how much of the sky they cover in the pictures. */
   const moved = u.uMoved.value.clone();
-  let cover: Effects["clouds"] = null, glow = 0;
+  let weather = effectsOf(null), visible = shadeOf(weather), upcoming = visible;
+  const projection = new THREE.Vector2();
+  /** Draw the density once. Follow a ray from the ground to the slice, then slide it with the very same wind as the sky. */
+  function shadows(dt: number) {
+    const { smoothstep, lerp } = THREE.MathUtils, at = sky.uCloudShade.value, blend = sky.uBlend.value;
+    // A clear picture has no threshold to contribute. In particular, clear turning to overcast never passes through scattered clouds.
+    const from = (1 - blend) * visible.strength, to = blend * upcoming.strength;
+    const strength = (from + to) * smoothstep(hour.height, 3, 14) * sky.uDrawn.value;
+    if (!strength) { at.w = 0; return; }
+    if (!shade) {
+      shade = new THREE.WebGLRenderTarget(256, 256, { format: THREE.RedFormat, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+      const fine = u.uFine.value;
+      u.uFine.value = -1;
+      paint(shade);
+      u.uFine.value = fine;
+      sky.uCloudMap.value = shade.texture;
+    }
+    const [east, up, south] = hour.disc, distance = (BASE + SLICE - EYE) / Math.max(.05, up);
+    // Ease only the sun's offset between clock ticks. Wind and pause must take effect at once.
+    const step = still || !at.w ? 1 : 1 - Math.exp(-dt * 2);
+    projection.x = lerp(projection.x, east * distance, step);
+    projection.y = lerp(projection.y, south * distance, step);
+    at.set(moved.x + projection.x, moved.y + projection.y, lerp(visible.threshold, upcoming.threshold, to / (from + to)), strength);
+  }
   /** Sets the light and the clouds for the next pictures. */
   function fill() {
+    const { clouds: cover, glow } = weather;
+    upcoming = shadeOf(weather);
     const { height, morning, moon, pale, clouds, disc } = hour, bright = .4 + .6 * glow, { smoothstep, lerp } = THREE.MathUtils;
     const night = 1 - smoothstep(height, NIGHT, 3), [top, low, beam] = skyLight(Math.min(height, 2 + (height - 2) * AFTERGLOW), morning);
     u.uSun.value.set(...disc).normalize();
@@ -186,7 +235,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     u.uAir.value.set(moon ? .16 : 13, lerp(1, 1.2, night), .03, .018 * night);
     u.uPale.value.set(pale[0] * bright, pale[1] * bright, pale[2] * bright, smoothstep(cover ?? 0, .8, 1));
     u.uCloud.value.set(shareOf(cover, moon), lerp(1100, 900, night), .016, lerp(.45, .25, night) * (cover === null ? 1 : Math.min(1, cover * 3)));
-    u.uMore.value.set(clouds[0], 1100, .2, clouds[1]);
+    u.uMore.value.set(clouds[0], BASE, .2, clouds[1]);
   }
   /** Shows a new picture at once, a quick or a fine one. */
   function show(quick: boolean) {
@@ -197,6 +246,7 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     front.setSize(size, size / 4);
     front.scissorTest = false;
     paint(front);
+    visible = upcoming;
     sky.uDome.value = sky.uNextDome.value = front.texture;
     sky.uBlend.value = piece = since = 0;
     // Someone who still pulls the sun along never sees a fine picture, so it waits.
@@ -212,8 +262,35 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
     clearTimeout(calm);
     if (still && quick) calm = setTimeout(() => { show(false); wake(); }, CALM);
   }
+  /** Prepare the back picture in tiles, then blend it over the front one. */
+  function advance(dt: number) {
+    if (rest > 0) { rest -= dt; return; }
+    const columns = width / 64, count = columns * columns / 4;
+    if (piece < count) {
+      if (!piece) {
+        back.setSize(width, width / 4);
+        back.scissorTest = true;
+        u.uMoved.value.copy(moved);
+        u.uFine.value = 1;
+      }
+      const tiles = fade < 1 ? 4 : 1;
+      back.scissor.set(piece % columns * 64, Math.floor(piece / columns) * 64, tiles * 64, 64);
+      paint(back);
+      piece += tiles;
+      return;
+    }
+    sky.uNextDome.value = back.texture;
+    sky.uBlend.value = Math.min(1, sky.uBlend.value + dt / fade);
+    if (sky.uBlend.value < 1) return;
+    visible = upcoming;
+    [front, back] = [back, front];
+    sky.uDome.value = sky.uNextDome.value = front.texture;
+    sky.uBlend.value = piece = 0;
+    rest = 40;
+    fade = DRIFT;
+  }
   return {
-    update(next: Hour = HOURS.afternoon, dt: number, latitude: number, air: Pick<Effects, "clouds" | "glow" | "wind"> = { clouds: null, glow: 0, wind: null }, flow = dt) {
+    update(next: Hour = HOURS.afternoon, dt: number, latitude: number, air: Effects = effectsOf(null), flow = dt) {
       if (!ready) return;
       if (!sky.uReal.value) equator(latitude, sky.uEquator.value);
       since += dt;
@@ -225,54 +302,43 @@ export function heaven(renderer: THREE.WebGLRenderer, sky: ReturnType<typeof sky
       else if (far || (!little && since >= QUICK)) {
         // Hide the old disc and its cloud lighting before the shadows turn.
         if (far) sky.uDrawn.value = still ? 0 : Math.max(0, sky.uDrawn.value - dt * 3);
-        if (far && sky.uDrawn.value > 0) return;
+        if (far && sky.uDrawn.value > 0) {
+          sky.uCloudShade.value.w = Math.min(sky.uCloudShade.value.w, sky.uDrawn.value);
+          return;
+        }
+        if (far) sky.uCloudShade.value.w = 0;
         hour = next; started = true;
-        ({ clouds: cover, glow } = air);
+        weather = air;
         first();
       }
-      const moves = little && hour !== next, changed = moves || air.clouds !== cover || air.glow !== glow;
+      const moves = little && hour !== next, newWeather = air.clouds !== weather.clouds || air.glow !== weather.glow || air.storm !== weather.storm;
+      const changed = moves || newWeather;
+      // Finish a slow drift promptly when new weather is waiting.
+      if (newWeather && sky.uBlend.value && fade === DRIFT) fade = .6;
       // Nobody sees the picture that is on its way, so it can start again with the new sun or the new clouds.
       if (changed && !sky.uBlend.value) {
         if (moves) hour = next;
-        ({ clouds: cover, glow } = air);
+        weather = air;
         if (still) first();
         else { fill(); rest = piece = 0; fade = 3; }
       }
       sky.uDrawn.value = still ? 1 : Math.min(1, sky.uDrawn.value + dt * 2);
-      // Held still, only the first picture and new weather finish. The next one would just show the clouds farther on.
-      if (still || (!flow && fade === DRIFT && !changed)) return;
-      // Up there the wind is faster than at the ground.
+      // Up there the wind is faster than at the ground. Finishing a picture during pause must not move its shadow.
       const { wind } = air;
-      if (wind) { moved.x -= wind[0] * 1.6 * dt; moved.y -= wind[1] * 1.6 * dt; } else { moved.x += 9 * dt; moved.y += 4 * dt; }
-      if (rest > 0) { rest -= dt; return; }
-      const columns = width / 64, count = columns * columns / 4;
-      if (piece < count) {
-        if (!piece) {
-          back.setSize(width, width / 4);
-          back.scissorTest = true;
-          u.uMoved.value.copy(moved);
-          u.uFine.value = 1;
-        }
-        const tiles = fade < 1 ? 4 : 1;
-        back.scissor.set(piece % columns * 64, Math.floor(piece / columns) * 64, tiles * 64, 64);
-        paint(back);
-        piece += tiles;
-        return;
+      if (!still) {
+        moved.x += (wind ? -wind[0] * 1.6 : 9) * flow;
+        moved.y += (wind ? -wind[1] * 1.6 : 4) * flow;
       }
-      sky.uNextDome.value = back.texture;
-      sky.uBlend.value = Math.min(1, sky.uBlend.value + dt / fade);
-      if (sky.uBlend.value < 1) return;
-      [front, back] = [back, front];
-      sky.uDome.value = sky.uNextDome.value = front.texture;
-      sky.uBlend.value = piece = 0;
-      rest = 40;
-      fade = DRIFT;
+      // Held still, only the first picture and new weather finish. The next one would just show the clouds farther on.
+      if (!still && (flow || fade !== DRIFT || changed)) advance(dt);
+      shadows(dt);
     },
     dispose() {
       closed = true;
       clearTimeout(calm);
       front.dispose();
       back.dispose();
+      shade?.dispose();
       quad.geometry.dispose();
       quad.material.dispose();
     },

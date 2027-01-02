@@ -5,8 +5,8 @@ import { stoneOf, stones } from "./laid-shader.ts";
 import { heaven } from "./heaven-shader.ts";
 import { lamplight } from "./lamplight.ts";
 import { sharpShader } from "./sharp-shader.ts";
-import { dome } from "./sky.ts";
-import { skylight } from "./skylight-shader.ts";
+import { CLOUD_SPAN, dome } from "./sky.ts";
+import { shadedPaint, skylight } from "./skylight-shader.ts";
 
 /** Late afternoon light, shared by every city. */
 export const LIGHT = { sky: "#4a80b4", mid: "#9dbfd6", horizon: "#ecdcc6", storm: "#a3abb4", water: "#3d6278", sand: "#e0d3b5" };
@@ -85,6 +85,18 @@ export const sunOn = /* glsl */ `
     return (a.y * (a.x * texture(map, vec3(low, s.z)) + b.x * texture(map, vec3(high.x, low.y, s.z))) + b.y * (a.x * texture(map, vec3(low.x, high.y, s.z)) + b.x * texture(map, vec3(high, s.z)))) / 9.0;
   }
 `;
+/** Light getting through the moving clouds, also on surfaces without a house shadow map. */
+export const cloudShade = /* glsl */ `
+  uniform sampler2D uCloudMap;
+  uniform vec4 uCloudShade;
+  float pastClouds(vec3 p) {
+    if (uCloudShade.w <= 0.0) return 1.0;
+    vec2 at = (p.xz + uCloudShade.xy) / ${CLOUD_SPAN}.0 + 0.5;
+    float d = textureLod(uCloudMap, at, 0.0).r - uCloudShade.z;
+    return 1.0 - uCloudShade.w * smoothstep(-0.09, 0.09, d);
+  }
+`;
+
 /** Whether the sun reaches a spot, or another building is in the way. */
 export const sunlight = /* glsl */ `
   ${skylight}
@@ -100,7 +112,7 @@ export const sunlight = /* glsl */ `
     return max(abs(s.x - 0.5), abs(s.y - 0.5)) > 0.495 ? 1.0 : texture(uWideMap, vec3(s.xy, min(s.z, 1.0) - 0.0002));
   }
   #endif
-  float unblocked(vec3 p, vec3 n) {
+  float pastHouses(vec3 p, vec3 n) {
     vec3 s = (uSunView * vec4(p + n * uSunLift, 1.0)).xyz * 0.5 + 0.5;
     float edge = max(abs(s.x - 0.5), abs(s.y - 0.5));
     #ifdef HILLS
@@ -113,8 +125,13 @@ export const sunlight = /* glsl */ `
     #endif
     return mix(sunOn(uSunMap, vec3(s.xy, min(s.z, 1.0) - uSlack)), past, smoothstep(0.42, 0.495, edge));
   }
-  /** The same for the ground \`away\` meters off. From 1,600 m on nobody sees a shadow there. */
-  float unblocked(vec3 p, vec3 n, float away) { return away < 1600.0 ? mix(unblocked(p, n), 1.0, smoothstep(1200.0, 1600.0, away)) : 1.0; }
+  ${cloudShade}
+  float unblocked(vec3 p, vec3 n) { return pastHouses(p, n) * pastClouds(p); }
+  /** Only house shadows fade with distance. A passing cloud still shades the far fields. */
+  float unblocked(vec3 p, vec3 n, float away) {
+    float sun = away < 1600.0 ? mix(pastHouses(p, n), 1.0, smoothstep(1200.0, 1600.0, away)) : 1.0;
+    return sun * pastClouds(p);
+  }
   /** The same with the shadows of trees. Call \`lookAround\` first. */
   float reached(vec3 p, vec3 n) { return unblocked(p, n) * leafy(); }
   #endif
@@ -522,8 +539,11 @@ export const flatFragment = /* glsl */ `
   ${photo}
   #ifdef LEVEL
   ${sunlight}
-  uniform float uStorm;
+  #else
+  ${cloudShade}
+  ${shadedPaint}
   #endif
+  uniform float uStorm;
   uniform vec3 uColor; uniform float uWater; uniform float uLamp; uniform float uTime;
   varying vec3 vPos; varying float vDist;
   #ifdef SHORE
@@ -568,7 +588,7 @@ export const flatFragment = /* glsl */ `
       // The same shade as on the slopes beside it.
       c = onGround(c, vPos, unblocked(vPos, vec3(0.0, 1.0, 0.0)), uStorm, lamplight(vPos));
       #else
-      c *= uGround + lamplight(vPos);
+      c = inShade(c, pastClouds(vPos), uStorm) * (uGround + lamplight(vPos));
       #endif
       c += uLamp * uNight * vec3(0.30, 0.17, 0.07);
     } else {
@@ -812,6 +832,8 @@ export const terrainFragment = /* glsl */ `
 /** The country beyond a mountain map's edge, seen only from far away. */
 export const beyondFragment = /* glsl */ `
   ${fog}
+  ${cloudShade}
+  ${shadedPaint}
   uniform sampler2D uBeyond; uniform float uSeen; uniform vec3 uWild; uniform float uHalf; uniform float uStorm;
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist;
   void main() {
@@ -820,6 +842,7 @@ export const beyondFragment = /* glsl */ `
     #endif
     vec3 c = mix(uWild, texture2D(uBeyond, vec2(vPos.x, -vPos.z) / (2.0 * uHalf) + 0.5).rgb, uSeen);
     c = mix(c, vec3(0.90, 0.92, 0.95), uSnow * 0.8);
+    c = inShade(c, pastClouds(vPos), uStorm);
     c *= mix(1.0, clamp(dot(normalize(vNormal2), uSun) / uSun.y, 0.45, 1.4), 0.55 * (1.0 - uStorm * 0.6)) * uGround;
     #ifdef EDGE
     // In clear air the far edge would show, so it fades into the sky.

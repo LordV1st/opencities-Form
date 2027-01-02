@@ -10,6 +10,11 @@ export const SHADE = 40;
 
 const num = (n: number) => n.toFixed(1), [LOW, MIDDLE, HIGH] = HEIGHTS;
 
+/** The same cast of shade on the ground and on what grows there. */
+export const shadedPaint = /* glsl */ `
+  vec3 inShade(vec3 c, float sunny, float storm) { return mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)); }
+`;
+
 /**
  * Light that doesn't come straight from the sun, and the shadows of trees. `lookAround` finds out what is known about a spot, once for each pixel or corner, and the others only work with that. Without
  * `SKYLIGHT`, everything gets the light of an open field. `skylit` takes the even light that a surface would get there, and gives what is left of it between houses and trees,
@@ -87,8 +92,9 @@ export const skylight = /* glsl */ `
   float covered() { return 0.0; }
   float leafy() { return 1.0; }
   #endif
+  ${shadedPaint}
   /** Lights what lies on the ground and may lie on a bridge instead. Call \`lookAround\` first. */
-  vec3 lying(vec3 c, float sunny, float storm, vec3 lamps) { return mix(c, vec3(0.13, 0.16, 0.24), uDark * (1.0 - storm * 0.8) * (1.0 - sunny)) * (uGround * grounded(sunny * (1.0 - storm)) + lamps); }
+  vec3 lying(vec3 c, float sunny, float storm, vec3 lamps) { return inShade(c, sunny, storm) * (uGround * grounded(sunny * (1.0 - storm)) + lamps); }
   /** Lights the ground itself. */
   vec3 onGround(vec3 c, vec3 p, float sunny, float storm, vec3 lamps) { lookAround(p, p, 0.0); return lying(c, sunny, storm, lamps); }
 `;
