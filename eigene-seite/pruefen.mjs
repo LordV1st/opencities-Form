@@ -3242,7 +3242,8 @@ if (what === "pegel") {
   await tapSign(); await says("Niedrigster", "After a tap without the theme");
   await page.evaluate(() => document.querySelector("#sensors").click());
   await signed(false, "After the button was pressed again");
-  expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#page").innerText))), "The card of the sensor stays open although nothing updates it any more");
+  // A sheet that was put away keeps its last words out of sight, so only an open one counts.
+  expect(!(await page.evaluate(() => /Niedrigster/.test(document.querySelector("#sheet:not([hidden]) #page")?.innerText ?? ""))), "The card of the sensor stays open although nothing updates it any more");
   await theme("Messstellen");
   await says(full(43), "After the first message");
   expect(!/Beispiel/.test(await words()), "A real value is called an example");
