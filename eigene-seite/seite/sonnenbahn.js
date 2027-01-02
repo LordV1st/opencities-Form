@@ -28,3 +28,8 @@ export function wordsOn(at, when, { rise, set }) {
   const { up } = sunAt(at, when), long = HOUSE / Math.tan((up * Math.PI) / 180);
   return `${day} um ${timeOf(minutes)} Uhr steht die Sonne ${side(when)}, ${up < 1 ? "knapp über dem Horizont" : `${Math.round(up)} Grad hoch`}. Ein ${HOUSE}\u00a0m hohes Haus wirft einen ${up <= 0 || long > 100 ? "über 100" : Math.round(long)}\u00a0m langen Schatten.`;
 }
+
+/** The days to choose from: today, and those on which a season begins. */
+export const DAYS = [{ name: "Heute" }, ...[["März", 3], ["Juni", 6], ["Sept.", 9], ["Dez.", 12]].map(([name, month]) => ({ name, on: [month, 21] }))];
+/** Noon on one of them, as a moment. */
+export const noonOn = ({ on: day }, now = Date.now()) => (day ? onDay(day, 720, now) : momentOf(720, now));

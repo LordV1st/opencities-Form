@@ -2,7 +2,7 @@
 // measured last, which the map follows. It is no theme, because it is always on and leaves the colors of the themes alone.
 import { $, make } from "./bau.js";
 import { buttons, details, rows, sheet, slider } from "./blatt.js";
-import { STEP, timeOf } from "./licht.js";
+import { hoursOf, timeOf } from "./licht.js";
 import { follow } from "./live.js";
 import { daytime } from "./tageszeit.js";
 import { warning } from "./warnstreifen.js";
@@ -12,11 +12,8 @@ let city = null, /** Opens the page about where the sun stands. */ sunlight = nu
 /** A page can be built without the weather. The time of day stays. */
 const SOURCES = [$("about-time"), $("about-weather")].filter(Boolean), MEASURED = SOURCES.length > 1, live = follow("wetter", () => blow()), now = () => (live.state.fresh ? live.state.data : null);
 
-const STEPS = Array.from({ length: 1440 / STEP }, (_, i) => ({ name: `${timeOf(i * STEP)} Uhr` }));
-/** The colors of the sky below the slider, from midnight to midnight, so that people see where the day is. */
-const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", bright = "#8cc3ea"; return [[dark, rise - 60], [low, rise], [bright, rise + 75], [bright, set - 75], [low, set], [dark, set + 60]].map(([color, minutes]) => ({ color, at: minutes / STEP })); };
 /** A slider over a day, whose sun rises and sets at `day`. */
-export const hours = ({ day, minutes, change }) => slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => change(to * STEP), marks: [{ at: (day.rise + day.set) / 2 / STEP, name: `Sonne von ${timeOf(day.rise)} bis ${timeOf(day.set)} Uhr` }], track: skyOf(day) });
+export const hours = (about) => slider(hoursOf(about));
 /** The slider, and the choices for the light below it. Another day can bring its own. */
 const light = () => daytime.lent?.light?.() ?? [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken?.(); fair = !fair; blow(); } }] : [])])];
 const measured = (data) => {
