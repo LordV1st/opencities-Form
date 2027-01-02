@@ -4,6 +4,7 @@
 //   node eigene-seite/bauen.mjs --vorschau for a preview, which names no address. Goes together with the others
 //   node eigene-seite/bauen.mjs --ausblick a preview that also lists the themes that are still being made
 //   node eigene-seite/bauen.mjs --ohne=a2  leaves out live data and what shows it, here the A2. Also "wetter", "warnung" and "flug". Goes together with the others
+//   node eigene-seite/bauen.mjs --vorschau --wolken=50  a preview that opens with half the sky in clouds whatever the weather is, to look at their shadows
 //   node eigene-seite/bauen.mjs --ordner   only the folder and no zip, which is faster. Goes together with the others
 // Run `npm run prepare-data -w site` first, whenever something in places/de/oelde changed.
 import { execFileSync } from "node:child_process";
@@ -46,6 +47,9 @@ function markOf() {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   try { return git("rev-parse", "--short=8", "HEAD") + (git("status", "--porcelain", "--untracked-files=no") && "+"); } catch { return "ohne Git"; }
 }
+/** How much of the sky is cloud in a preview that shows their shadows, from 0 to 1. */
+const wolken = process.argv.find((a) => a.startsWith("--wolken="))?.slice(9), trial = wolken === undefined ? null : Number(wolken) / 100;
+if (trial !== null && !(trial > 0 && trial <= 1 && process.argv.includes("--vorschau"))) fail("--wolken needs a number from 1 to 100, and --vorschau, as in --vorschau --wolken=50");
 for (const id of without) if (!SOURCES[id]?.optional) fail(`--ohne=${id} doesn't work. The page can do without ${Object.keys(SOURCES).filter((k) => SOURCES[k].optional).join(" or ")}, as in --ohne=a2`);
 if (!existsSync(join(from, "place.json"))) fail("Oelde is not prepared yet. Run: npm run prepare-data -w site");
 /** What the page says below "Mehr", so that a preview and the public page can be told apart. version.json counts up with every version that is meant for the public. */
@@ -130,7 +134,7 @@ const loud = json(join(here, "laerm.json"));
 // The viewer and the page, in files that are named after what is in them.
 const { metafile } = await build({
   entryPoints: { karte: join(here, "seite/karte.js") }, bundle: true, splitting: true, loader: { ".glb": "file", ".webp": "file" }, minify: true, format: "esm", target: "es2022", metafile: true, logLevel: "warning",
-  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without) },
+  define: { KARTE: JSON.stringify({ id: place.id, center: place.center, box: drawnIn(source, place)?.box ?? [-place.reach, -place.reach, place.reach, place.reach] }), AUSBLICK: String(process.argv.includes("--ausblick")), OHNE: JSON.stringify(without), WOLKEN: JSON.stringify(trial) },
   outdir: out, entryNames: "app/[name]-[hash]", chunkNames: "app/[name]-[hash]", assetNames: "app/[name]-[hash]", absWorkingDir: root,
   plugins: [helperBundle, { name: "oelde", setup(b) {
     b.onResolve({ filter: /^oelde:/ }, (a) => ({ path: `${a.path.slice(6)}.json`, namespace: "oelde" }));

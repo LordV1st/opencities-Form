@@ -9,6 +9,9 @@ import { warning } from "./warnstreifen.js";
 import { airOf, gusty, symbolOf, wordsOf } from "./wetter.js";
 
 let city = null, /** Opens the page about where the sun stands. */ sunlight = null, walks = false, /** Whether someone would rather see the sun. */ fair = false;
+/** Only a preview built with `--wolken` has this: how much of the sky is cloud whatever was measured, so that the shadows of clouds can be seen on a gray day too. */
+const TRIAL = typeof WOLKEN === "undefined" ? null : WOLKEN;
+let trial = TRIAL !== null;
 /** A page can be built without the weather. The time of day stays. */
 const SOURCES = [$("about-time"), $("about-weather")].filter(Boolean), MEASURED = SOURCES.length > 1, live = follow("wetter", () => blow()), now = () => (live.state.fresh ? live.state.data : null);
 
@@ -18,7 +21,7 @@ const skyOf = ({ rise, set }) => { const dark = "#1d2b4a", low = "#e08a4a", brig
 /** A slider over a day, whose sun rises and sets at `day`. */
 export const hours = ({ day, minutes, change }) => slider({ label: "Uhrzeit", steps: STEPS, at: minutes / STEP, shown: `${timeOf(minutes)} Uhr`, change: (to) => change(to * STEP), marks: [{ at: (day.rise + day.set) / 2 / STEP, name: `Sonne von ${timeOf(day.rise)} bis ${timeOf(day.set)} Uhr` }], track: skyOf(day) });
 /** The slider, and the choices for the light below it. Another day can bring its own. */
-const light = () => daytime.lent?.light?.() ?? [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken?.(); fair = !fair; blow(); } }] : [])])];
+const light = () => daytime.lent?.light?.() ?? [...hours({ day: daytime.day, minutes: daytime.minutes, change: (to) => daytime.choose(to) }), buttons([{ name: "Jetzt", pressed: daytime.live, press: () => daytime.choose(null) }, ...(now() || warning.gusts ? [{ name: "Schönes Wetter", pressed: fair, press: () => { daytime.lent?.taken?.(); fair = !fair; if (fair) trial = false; blow(); } }] : []), ...(TRIAL !== null ? [{ name: "Probe: Wolken", pressed: trial, press: () => { daytime.lent?.taken?.(); trial = !trial; if (trial) fair = false; blow(); } }] : [])])];
 const measured = (data) => {
   const { title, rows: list, stations } = wordsOf(data), note = make("p", `${stations} Quelle: `, { className: "note" });
   note.append(make("a", "Deutscher Wetterdienst", { href: "https://www.dwd.de/", target: "_blank", rel: "noopener" }), ", bearbeitet.");
@@ -36,7 +39,7 @@ const show = () => {
   if (!city) return;
   const data = now(), { lent } = daytime, button = $("weather"), air = data ? wordsOf(data).short : live.state.failed && "Keine aktuellen Wetterdaten";
   // Another time than now belongs on the button, or nobody would know why it is dark at noon. Until there is weather, the time is all there is to say.
-  const words = lent?.name ?? [air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
+  const words = lent?.name ?? [trial && "Probe: Wolken", air, !(air && daytime.live) && `${timeOf(daytime.minutes)} Uhr`].filter(Boolean).join(" · ");
   button.hidden = walks;
   button.querySelector("use").setAttribute("href", `#${lent ? lent.icon : data ? symbolOf(data) : air ? "i-cloud" : "i-light"}`);
   button.querySelector("span").textContent = words;
@@ -44,7 +47,7 @@ const show = () => {
   sheet.fresh("weather");
 };
 /** Brings the weather to the map. The answer may come before the map. */
-const blow = () => { if (!city) return; const data = now(), { lent } = daytime; city.weather(lent ? lent.air : fair ? null : gusty(data && airOf(data), warning.gusts)); show(); };
+const blow = () => { if (!city) return; const data = now(), { lent } = daytime; city.weather(lent ? lent.air : fair ? null : gusty(trial ? { ...(data && airOf(data)), clouds: TRIAL } : data && airOf(data), warning.gusts)); show(); };
 
 export const weather = {
   /** Asks while the map still loads, so that it opens in the right weather, and for warnings too. */
