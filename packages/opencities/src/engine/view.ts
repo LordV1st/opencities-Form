@@ -119,7 +119,7 @@ export type Options = {
   onFind?: (find: string) => void;
   /** Someone tapped a spot, on the ground or on a house, while `wash` lays colors over the land, or null when that is let go. */
   onWash?: (at: [lat: number, lon: number] | null) => void;
-  /** Someone tapped one of the pillars that the page put up, by its id, or null when it is let go. */
+  /** Someone tapped one of the pillars or instruments that the page put up, by its id, or null when it is let go. */
   onPillar?: (id: string | null) => void;
   /** Someone tapped one of the aircraft that the page shows, or its name, by its id, or null when it is let go. */
   onPlane?: (id: string | null) => void;
@@ -278,8 +278,8 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Houses that the page wants to see although nobody has built them, also while their code still loads. */
   let drafting: import("./draft-shapes.ts").Draft | null = null, /** The houses that should stand on it. */ drafts: import("./draft-shapes.ts").DraftHouse[] = [], drafted: import("./draft.ts").Drafted | null = null, /** The one before, which stays until the new one is there, so that no street of both goes away in between. */ outgoing: import("./draft.ts").Drafted | null = null, /** Whether its bricks and tiles come from a picture. */ pictured = false;
   const clearDraft = () => { outgoing?.dispose(); outgoing = null; };
-  /** The pillars that the page wants to see, also while their code still loads. */
-  let wanting: import("./pillars.ts").Pillar[] | null = null;
+  /** The pillars or the instruments that the page wants to see, also while their code still loads. */
+  let wanting: import("./pillars.ts").Pillar[] | import("./instruments.ts").Instrument[] | null = null;
   /** The way of the sun, and the day of it that the page wants to see, also while its code still loads. */
   let sunPath: import("./sunpath.ts").SunPath | null = null, sunDay: import("./sunpath.ts").SunDay | null = null;
   /** The aircraft that the page wants to see, also while their code still loads. */
@@ -296,7 +296,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   let grown = season === undefined ? "summer" as const : season;
   /** The day of the year that the page wants to see instead, also while its code still loads, and what the fields look like then. */
   let calendar: import("./seasons.ts").Calendar | null = null, seasons: ReturnType<typeof import("./seasons.ts").seasonsOf> | null = null, ofDay: import("./fields.ts").Dress | null = null;
-  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, sports: import("./sports.ts").Sports | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
+  let fields: import("./fields.ts").Fields | null = null, turbines: import("./turbines.ts").Turbines | null = null, power: import("./power.ts").Power | null = null, solar: import("./solar.ts").Solar | null = null, borderLine: ReturnType<typeof import("./border-line.ts").borderLine> | null = null, streets: import("./counted.ts").Counted | null = null, overlay: import("./overlay.ts").Overlay | null = null, flood: import("./flood.ts").Flood | null = null, flooding: Promise<import("./flood.ts").Flood | null> | null = null, shaft: import("./shaft.ts").Shaft | null = null, digging: Promise<import("./shaft.ts").Shaft | null> | null = null, wash: import("./wash.ts").Washed | null = null, pillars: import("./pillars.ts").Pillars | import("./instruments.ts").Instruments | null = null, planes: import("./planes.ts").Planes | null = null, streams: import("./streams.ts").Streams | null = null, fauna: import("./fauna.ts").Fauna | null = null, olden: ReturnType<typeof import("./past.ts").pastOf> | null = null, roofPaint: import("./roof-paint.ts").RoofPaint | null = null, trails: import("./trails.ts").Trails | null = null, rounds: import("./rounds.ts").RoundsShown | null = null, charging: import("./charging.ts").Charging | null = null, road: import("./road.ts").RoadNews | null = null, roadNews: import("./road-events.ts").RoadEvent[] = [], roadPick: string | null = null, buses: import("./buses.ts").Buses | null = null, things: import("./street-things.ts").StreetThings | null = null, parked: import("./parked-cars.ts").ParkedCars | null = null, passers: import("./passers.ts").Passers | null = null, sports: import("./sports.ts").Sports | null = null, busInfo: ReturnType<typeof import("./bus-card.ts").busCard> | null = null, /** The bus, dustcart or anything else that the view stays with, until someone moves the map. */ ride: Followed | null = null, /** Whether the view turns with the chosen aircraft, also until then. */ watches = false;
   /** The spot of the person with the phone, and whether the view stays there and turns with them. */
   let mark: HereMark | null = null, follows = false;
   /** What contributors wrote, with every shape. Only cutting the whole map needs the shapes, and the squares already hold them. */
@@ -1151,7 +1151,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   /** Puts up the signs of `readings`, so that all of them show from any height: beside each other where their places lie close together, and as a round mark at the edge while a place is out of the picture. Beside a sensor, all others wait at the edge, so that none covers what is written there. */
   const placeMeters = (used: [x: number, y: number, wide: number, tall: number][], dt: number) => {
     if (!meters.size) return;
-    const list = [...meters.values()], v = new THREE.Vector3(), away = Boolean(olden?.year) || inside(), beside = list.map((m) => camera.position.distanceTo(m.at) < BESIDE), one = beside.includes(true);
+    const list = [...meters.values()], ids = [...meters.keys()], told = pillars?.chosen, v = new THREE.Vector3(), away = Boolean(olden?.year) || inside(), beside = list.map((m) => camera.position.distanceTo(m.at) < BESIDE), one = beside.includes(true);
     const seen = away ? [] : list.map((m, i) => {
       // One with its icon alone keeps the width that it had with its words.
       if (m.wide === undefined) { m.dressed = undefined; worded(m, true); m.wide = m.node.getBoundingClientRect().width; m.long = undefined; if (m.more.firstChild) { worded(m, true, 1); m.long = m.node.getBoundingClientRect().width; } }
@@ -1163,9 +1163,9 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // The arrow of the wind turns with the map. The right side of the picture is always level, also straight from above.
     const facing = (Math.atan2(camera.matrixWorld.elements[2], camera.matrixWorld.elements[0]) * 180) / Math.PI;
     for (const [i, m] of list.entries()) {
-      // Whoever stands right beside a sensor needs no mark for it.
+      // Whoever stands right beside a sensor needs no mark for it, and no sign above a device that says the same.
       const { node, line, arrow, last } = m, put = puts[i];
-      if (!put || (put.small && beside[i])) { node.style.visibility = line.style.visibility = "hidden"; m.last = undefined; m.open = 0; continue; }
+      if (!put || (beside[i] && (put.small || told === ids[i]))) { node.style.visibility = line.style.visibility = "hidden"; m.last = undefined; m.open = 0; continue; }
       const { small, turn } = put, { x: toX, y: toY, wide } = seen[i], tells = m === pointedAt && !small && Boolean(m.long), fromX = small ? put.x : put.x - toX, fromY = small ? put.y : put.y - toY;
       // It grows softly, and shrinks the same way.
       const goal = Number(tells), step = dt / GROWS, open = m.open = small || !m.long ? 0 : still ? goal : tells ? Math.min(1, (m.open ?? 0) + step) : Math.max(0, (m.open ?? 0) - step), grown = open * open * (3 - 2 * open);
@@ -1353,7 +1353,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
     // Its pictures take a lot of memory, so they go once the ground is dry. The browser still has the files.
     if (flood && !flood.step(dt, flow, ...spotNear(0.3, 1200))) { flood.dispose(); flood = flooding = null; }
     if (wash && !wash.step(dt, flow, away)) { wash.dispose(); wash = null; }
-    if (pillars && !pillars.step(dt, camera.position)) { pillars.dispose(); pillars = null; }
+    if (pillars && !pillars.step(dt, camera.position, flow)) { pillars.dispose(); pillars = null; }
     const top = pillars?.title ?? null;
     if (title && title.node.textContent !== top?.name) { untag(title); title = null; }
     if (top) { title ??= Object.assign(tagAt(top.name, new THREE.Vector3(), GOLD), { from: 1400 }); title.at.copy(top.at); }
@@ -1646,7 +1646,7 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
   const probe = closest ? probeOf() : null;
   /** The closest spot that people see at a pixel of the view, or null for the sky. They see through the columns on areas and come closer to what is behind them. */
   const seenAt = (px: number, py: number) => { let seen = null as THREE.Vector3 | null; const look = () => inYear(() => { seen = probe!.at(renderer, city.scene, camera, px, py, width, height); }); if (overlay) overlay.without(look); else look(); return seen; };
-  /** The middle of what someone chose: a pillar, the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
+  /** The middle of what someone chose: a pillar, an instrument, the post of a charging station, the house of a wind turbine, the arms of a pylon or some modules of a solar plant. */
   const chosenSpot = () => (charging?.chosen ? charging.middle(charging.chosen, look) : pillars?.middle ?? turbines?.middle(camera.position) ?? power?.middle(camera.position) ?? solar?.middle ?? null);
   /** What the dot at a spot on the screen stands for. It lies over everything else, so people mean that and not what is behind it. */
   const dotAt = (px: number, py: number) => olden?.year ? null : [overlay?.under(px, py, camera, width, height), charging?.under(px, py, camera, width, height, 0), turbines?.under(px, py, camera, width, height, 0), power?.under(px, py, camera, width, height, 0), solar?.under(rayAt((px / width) * 2 - 1, 1 - (py / height) * 2), 0, camera, [px, py, width, height])].find((what) => what?.dot)?.dot ?? null;
@@ -2494,19 +2494,21 @@ async function start(el: HTMLElement, { place: id, base = "https://opencities.de
       if (!gone()) wallsChanged();
     },
     draftStatus: () => drafted?.status() ?? null,
-    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. A new list of the same ones changes what they say, and the chosen one stays chosen. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. */
-    async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
-      if (next.list !== undefined) {
-        wanting = next.list;
+    /** Puts up pillars that say something by their height and color, such as how warm each year was, or lets them sink into the ground again with null. A new list of the same ones changes what they say, and the chosen one stays chosen. `inlays` are words on the ground beside them. `mark` makes one stand out, by its id, with its name over it, or none with null. A tap on one marks it too and goes to `onPillar`, and `choose` does the same as a tap. With `instruments` instead of a `list` they are devices that measure something, such as a weather station, each with a plate for its number. */
+    async pillars(next: { list?: import("./pillars.ts").Pillar[] | null; instruments?: import("./instruments.ts").Instrument[]; inlays?: import("./pillars.ts").Inlay[]; mark?: string | null; choose?: string }) {
+      if (next.list !== undefined || next.instruments) {
+        const { instruments, list = null, inlays } = next, asked = instruments ?? list;
+        wanting = asked;
         // The same ones that only say something else stay up.
-        const told = wanting && !next.inlays && pillars?.say(wanting);
+        const told = instruments ? pillars?.kind === "instruments" && pillars.say(instruments) : list && !inlays && pillars?.kind === "pillars" && pillars.say(list);
         if (pillars?.chosen && !told) { pillars.choose(null); onPillar?.(null); }
-        if (!wanting) pillars?.sink();
+        if (!asked) pillars?.sink();
         else if (!told) {
-          const { pillarsOf } = await import("./pillars.ts");
-          if (gone() || wanting !== next.list) return;
+          const host = { ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, spot: spotOf, still, wake };
+          const make = instruments ? await import("./instruments.ts").then((m) => () => m.instrumentsOf({ ...host, list: instruments })) : await import("./pillars.ts").then((m) => () => m.pillarsOf({ ...host, list: list!, inlays }));
+          if (gone() || wanting !== asked) return;
           pillars?.dispose();
-          pillars = pillarsOf({ list: wanting, inlays: next.inlays, ground: city.surface, scene: city.scene, uniforms: { ...city.skin.uniforms, ...city.light }, defines: city.skin.defines, spot: spotOf, still, wake });
+          pillars = make();
           wake();
         }
       }

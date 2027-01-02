@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
-import { inlayFragment, inlayVertex, pillarFragment, pillarShadowFragment, pillarShadowVertex, pillarVertex } from "./pillar-shaders.ts";
+import { inlayFragment, inlayVertex, pillarFragment, shadowPaint, pillarVertex } from "./pillar-shaders.ts";
 import { CAPITAL, DEEP, FONT, NOMINAL, pillarShape, wordsOf } from "./pillar-shapes.ts";
 
 /** A plate of colored glass on the front and the back of a pillar, with a few letters at its left end and a few at its right. */
@@ -93,8 +93,7 @@ export function pillarsOf(host: Host) {
   let { layers, picture } = written();
   const lettered = () => ({ uWords: { value: picture.texture }, uGrid: { value: new THREE.Vector3(picture.grid.x, picture.grid.y, picture.aspect) }, uWidest: { value: picture.widest }, uLayers: { value: layers.texture }, uMany: { value: layers.many } });
   const solid = new THREE.ShaderMaterial({ defines, vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms: { ...uniforms, uDigits: { value: number }, ...lettered() } });
-  // The stencil is the one of the other shadows, so ground that lies in two of them isn't darker.
-  const dark = new THREE.ShaderMaterial({ vertexShader: pillarShadowVertex, fragmentShader: pillarShadowFragment, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  const dark = shadowPaint(uniforms);
   // Plain blocks of the same size cast the shadows, and a tap finds them.
   const mesh = new THREE.Mesh(shape, solid), plain = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), blocks = new THREE.InstancedMesh(plain, dark, many), seat = new THREE.Object3D();
   mesh.renderOrder = 11; blocks.renderOrder = 6.1;
@@ -129,6 +128,7 @@ export function pillarsOf(host: Host) {
   place();
   const v = new THREE.Vector3(), mark = (id: string | null) => { marked = list.findIndex((p) => p.id === id); wake(); };
   return {
+    kind: "pillars" as const,
     /** Where they stand, in the scene's meters. */
     feet,
     get chosen() { return chosen; },

@@ -3200,7 +3200,7 @@ if (what === "bauland") {
 
 if (what === "pegel") {
   const device = process.env.GERAET ?? "handy", id = "arena", gauge = GAUGES[id], full = (cm) => `${percentOf(cm, gauge.full)} %`, sign = signOf(gauge), { device: name } = DEVICES[id], HOUR = 3_600_000, asked = [], signs = () => page.evaluate(() => window.oelde.pillarStatus()?.all ?? null);
-  page.on("request", (r) => { if (/\/(live\/pegel|pillars-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
+  page.on("request", (r) => { if (/\/(live\/pegel|instruments-[^/]*\.js)$/.test(r.url())) asked.push(r.url()); });
   // First everything is real: a message goes through the program that keeps them, and the page reads it from the same database.
   const SECRET = "nur-zum-Ausprobieren-Sammler", send = (level) => collect(new Request("https://example.org/", { method: "POST", headers: { Authorization: collectorKey(SECRET) }, body: JSON.stringify({ end_device_ids: { device_id: name }, uplink_message: { f_port: 2, decoded_payload: { Water_deep_cm: level } } }) }), { ...server.env, SAMMLER_PASSWORT: SECRET });
   expect((await (await send(43)).json()).taken, "The message of the sensor isn't taken");
@@ -3262,7 +3262,7 @@ if (what === "pegel") {
   const last = full(data[id].at(-1)[1]);
   await says(last, "With a whole day");
   await says("In den letzten 24 Stunden", "With a whole day");
-  expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} signs instead of one for each gauge`);
+  expect((await signs())?.length === Object.keys(GAUGES).length, `The map has ${(await signs())?.length ?? "no"} devices instead of one for each gauge`);
   // The theme puts up the small signs too, so its button is on, and it takes them off and brings them back.
   expect((await page.getAttribute("#sensors", "aria-pressed")) === "true", "The theme shows the signs, but their button is off");
   for (const on of [false, true]) {
@@ -3290,6 +3290,9 @@ if (what === "pegel") {
     expect(!/km\/h/.test(short.says) && /°C[^]*mm\/h[^]*km\/h/.test(long.says) && long.wide > short.wide + 80 && Math.abs(again.wide - short.wide) < 2, `Under the mouse the sign says ${JSON.stringify([short, long, again])}`);
   }
   await open("weather");
+  // The cups turn in the wind, and the vane points into it. This check asks for less motion, so the cups hold still here.
+  const mast = await page.evaluate((id) => window.oelde.pillarStatus().all.find((it) => it.id === id), Object.entries(GAUGES).find(([, g]) => g.kind === "weather")[0]);
+  expect(Number.isFinite(mast?.cups) && Number.isFinite(mast?.vane) && Math.abs(mast.vane) > 0.001, `The weather mast has no wind: ${JSON.stringify(mast)}`);
   // Each number of a station can be chosen, and then its last day shows below them.
   for (const said of ["letzte Stunde", "aus ", "Luftfeuchte", "°C in 24 Stunden"]) await says(said, "The card of the weather");
   const small = device === "handy" && (await page.evaluate(() => document.querySelector("#sheet").classList.contains("low")));

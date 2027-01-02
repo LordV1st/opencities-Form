@@ -21,17 +21,18 @@ const LATE = 2.5 * HOUR;
 const ROUND = 4096, JUMP = 500, TURN = 100;
 
 /**
- * Each place where something is measured, by its id. The page of the theme lists all, and shows the last day of the first one, which holds water. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `up` is how many meters above the ground it stands, on a roof.
+ * Each place where something is measured, by its id. The page of the theme lists all, and shows the last day of the first one, which holds water. `at` is where that is and where the map puts up its sign, which looks in the direction `facing`. `up` is how many meters above the ground it stands, on a roof, or below the edge of the water, on the bed.
  *   short  what the small signs over the map call it, in one word
  *   kind   "tank", "stream" for water that can rise and flood something, "soil" for how much of the ground around the roots of trees is water, or "weather". Then `air`, `rain` and `wind` are the ids of its three sensors, and `tip` is how many millimeters of rain one tip of the bucket stands for
  *   full   only for a tank: how high the water stands in centimeters when it is full, and `liters` how much it holds then. Between that the page counts evenly, as for a tank with upright walls
  *   hangs  only for a sensor over the water that measures down to it: how many centimeters it hangs over the bed. Null while nobody has measured that. Then the page can only say how much the water has risen or fallen
  *   stale  how long a silence of it is no gap. The one in the cistern speaks once an hour, those in the soil every two hours, and many of their messages get lost on the way
+ * The sensor at the Mühlenteich hangs on the bridge. On the map it stands in the water, right beside it.
  * Where the cistern lies comes from an arrow that its operator drew on a picture of the map, so it is by some 3 m wrong.
  */
 export const GAUGES = {
   arena: { short: "Arena", kind: "tank", stale: 4 * HOUR, name: "Zisterne an der Axtbach-Arena", place: "Unter der Erde vor der Halle", full: 136.3, liters: 258_000, at: [51.82753, 8.15605], facing: 165 },
-  wehr: { short: "Mühlenteich", kind: "stream", hangs: null, name: "Mühlenteich am Klipp Klapp", place: "An der Brücke zum Axtbach, Vier-Jahreszeiten-Park", at: [51.81834, 8.14334], facing: 180 },
+  wehr: { short: "Mühlenteich", kind: "stream", hangs: null, name: "Mühlenteich am Klipp Klapp", place: "An der Brücke zum Axtbach, Vier-Jahreszeiten-Park", at: [51.81832, 8.143382], up: -1.1, facing: 195 },
   "wetter-1": { short: "Feuerwehr", kind: "weather", air: "luft-1", rain: "regen-1", wind: "wind-1", tip: 0.2, name: "Wetterstation Feuerwehr", place: "Auf dem Dach der Feuer- und Rettungswache", at: [51.82872, 8.16019], up: 11, facing: 180 },
   "wetter-2": { short: "Park", kind: "weather", air: "luft-2", rain: "regen-2", wind: "wind-2", tip: 0.2, name: "Wetterstation im Park", place: "Vier-Jahreszeiten-Park, Standort auf der Karte vorläufig", at: [51.81727, 8.14125], facing: 180 },
   eiswiese: { short: "Eiswiese", kind: "soil", stale: 7 * HOUR, name: "Eiswiese am Rathausbach", place: "Wiese am Weg, westlich der Von-Galen-Straße", at: [51.82383, 8.13788], facing: 180 },
@@ -105,16 +106,16 @@ export function readingOf(id, lists, now) {
 export const windFrom = ({ speed, from }) => (speed < 1 ? "windstill" : `aus ${wayOf(from)}`);
 export const degreesIn = ({ degrees }) => `${signed(degrees, 1)} °C`;
 /** The one number that matters most right now, with its unit, for the sign on the map and the large number over the line. Nothing when it is too old. */
-export const mainOf = ({ old, level, unit, filled, wind }) => (level === undefined ? (wind && !wind.old ? [wind.speed, "km/h"] : null) : old ? null : filled === undefined ? [level, unit] : [filled, "%"]);
+const mainOf = ({ old, level, unit, filled, wind }) => (level === undefined ? (wind && !wind.old ? [wind.speed, "km/h"] : null) : old ? null : filled === undefined ? [level, unit] : [filled, "%"]);
 /** The same as words, such as "82 %", or "+3 cm" for a change. */
 export const mainIn = (it) => { const main = mainOf(it), n = main && Math.round(main[0]); return main && `${it.rose && n > 0 ? "+" : ""}${signed(n)} ${main[1]}`; };
 /** From when a number is, in words, or nothing while it is new. */
 export const fromWhen = ({ late, at }) => (late ? `${clock(at)} Uhr` : "");
-/** What a place says right now, what matters most first, with the time in `from` for what is late. Where it measures several things, each has an `icon`, and that of the wind points to where it blows, in the compass direction `heading`. */
+/** What a place says right now, what matters most first, with the time in `from` for what is late. Where it measures several things, each has a name in `what` and an `icon`, and that of the wind points to where it blows, in the compass direction `heading`. */
 export const valuesOf = (it) => {
   const main = mainIn(it), { level, air, rain, wind } = it;
   if (level !== undefined) return main ? [{ text: [main, it.word].filter(Boolean).join(" "), from: fromWhen(it) }] : [];
-  return [air && !air.old && air.degrees !== null && { icon: "i-heat", text: degreesIn(air), from: fromWhen(air) }, rain && !rain.old && rain.hour !== null && { icon: "i-rain", text: `${number(rain.hour, 1)} mm/h`, from: fromWhen(rain) }, main && { icon: "i-flow", text: main, from: fromWhen(wind), heading: (wind.from + 180) % 360 }].filter(Boolean);
+  return [air && !air.old && air.degrees !== null && { what: "Temperatur", icon: "i-heat", text: degreesIn(air), from: fromWhen(air) }, rain && !rain.old && rain.hour !== null && { what: "Regen", icon: "i-rain", text: `${number(rain.hour, 1)} mm/h`, from: fromWhen(rain) }, main && { what: "Wind", icon: "i-flow", text: main, from: fromWhen(wind), heading: (wind.from + 180) % 360 }].filter(Boolean);
 };
 /** One of them with its time, if it has one. */
 export const timed = ({ text, from }) => [text, from].filter(Boolean).join(", ");

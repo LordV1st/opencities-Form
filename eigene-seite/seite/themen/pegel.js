@@ -3,23 +3,26 @@
 import { link, number, signed } from "../bau.js";
 import { standing } from "../blick.js";
 import { age, clock } from "../laden.js";
-import { centimeters, degreesIn, fromWhen, GAUGES, mainIn, mainOf, millimeters, percentOf, signOf, SOURCE, SPAN, STALE, trendOf, valuesOf, windFrom } from "../pegel.js";
+import { centimeters, degreesIn, fromWhen, GAUGES, mainIn, millimeters, percentOf, signOf, SOURCE, SPAN, STALE, trendOf, valuesOf, windFrom } from "../pegel.js";
 import { BLUE, iconOf, sensors, valueOf } from "../sensoren.js";
 
-/** How tall and how wide the sign of a place is, in meters, and how often the end of the line moves on, in milliseconds. */
-const TALL = 2.2, WIDE = 0.8, STEP = 300_000, EXAMPLE = "Beispielwerte, nicht gemessen.", GAPS = "Zeitweise konnte der Sensor nichts messen.", { readings } = sensors;
+/** How often the end of the line moves on, in milliseconds. */
+const STEP = 300_000, EXAMPLE = "Beispielwerte, nicht gemessen.", GAPS = "Zeitweise konnte der Sensor nichts messen.", { readings } = sensors;
 /** Hears new numbers while the theme is on. */
 let tell = () => {};
 
-/** What stands on a sign: the number that matters most there, and below it the wind at a weather station, or from when or since when the number is. */
-const onSign = ({ kind, reading, example }) => {
-  const main = reading && mainOf(reading), all = reading && !reading.old ? valuesOf(reading) : [], from = all[0]?.from, last = all.at(-1), below = from ? { below: from } : {}, marked = (words) => (example ? `${words}, Beispiel` : words);
-  if (!all.length) return { text: "–" };
-  if (reading.level === undefined) return { text: marked(all[0].text), ...(all.length > 1 && !last.from && { below: last.text }), ...below };
-  return reading.rose ? { text: marked(mainIn(reading)), below: reading.word, ...below } : { number: Math.round(main[0]), text: marked(`${main[1]} ${kind === "soil" ? "Wasser" : reading.word}`.trim()), ...below };
+/** How tall the device of each kind is on the map, in meters. Most are a little larger than in reality, so that people can tell what they are. On a roof the mast is shorter. The one in the pond stands on its bed. */
+const TALL = { tank: 2.1, stream: 2.7, weather: 2.9, soil: 1.9 }, tallOf = ({ kind, up }) => (up > 0 ? 2.2 : TALL[kind]);
+/** What stands on the plate of a device: the number that matters most there, below it what it is, or the wind at a weather station, and from when it is once that was a while ago. */
+const onPlate = ({ reading, example }) => {
+  const [first, ...more] = reading && !reading.old ? valuesOf(reading) : [], wind = more.find(({ what }) => what === "Wind");
+  if (!first) return { text: "–", below: "kein Wert" };
+  return { text: reading.level === undefined ? first.text : mainIn(reading), below: reading.level === undefined ? (wind ? `Wind ${wind.text}` : first.what) : reading.word, note: example ? "Beispiel" : first.from };
 };
-/** The small signs that keep their size, and the ones beside each place with its number while it is a current one. They stand there before the first answer, so that whoever comes to one can open its card. */
-const paint = (city) => { sensors.draw(city); return city.pillars({ list: readings().map((one) => ({ id: one.id, ...signOf(one), tall: TALL, wide: WIDE, color: BLUE, name: one.name, ...onSign(one) })) }); };
+/** What moves on a device: the cups and the vane with the wind, and the water in the glass over the cistern. */
+const moved = ({ reading }) => (reading?.wind && !reading.wind.old ? { wind: reading.wind } : reading?.filled !== undefined && !reading.old ? { filled: reading.filled / 100 } : {});
+/** The small signs that keep their size, and the device at each place with its number. They stand there before the first answer, so that whoever comes to one can open its card. */
+const paint = (city) => { sensors.draw(city); return city.pillars({ instruments: readings().map((one) => ({ id: one.id, kind: one.kind, ...signOf(one), tall: tallOf(one), name: one.name, ...onPlate(one), ...moved(one) })) }); };
 
 /** What every line of a place has: its end, how far it goes back and over which silence it goes on. */
 const frameOf = ({ now, stale = STALE }) => ({ now, to: Math.ceil(now / STEP) * STEP, span: SPAN, gap: stale, color: BLUE });
@@ -103,10 +106,11 @@ export const pegel = {
       rows: [["Ort", place], ...(reading ? [["Messung", example ? "erfunden, nur als Beispiel" : age(reading.at, now)], ...rowsOf(one)] : [])],
       // Whoever tapped the sign over the map may still be far away.
       more: city.gaze().goal.distance > 40 ? [{ name: "Heranzoomen", press: () => visit(id) }] : [],
-      foot: ["Das Schild steht nur auf der Karte. ", ...warning(one), sourced(one)],
+      foot: ["Das Gerät ist für die Karte nachgebaut und etwas größer als in echt. ", ...warning(one), sourced(one)],
     };
   },
   entries: () => Object.entries(GAUGES).map(([id, { name, kind, at: [lat, lon] }]) => ({ name: kind === "stream" ? `Pegel ${name}` : name, kind: "Sensor", inside: id, lat, lon })),
-  visit: (city, id, room) => { const sign = signOf(GAUGES[id]); return { pose: standing({ ...sign, facing: (sign.facing + 180) % 360, high: TALL, ground: city.knoll(sign.at) + sign.up }, room(), 9), choose: () => city.pillars({ choose: id }) }; },
+  // Of the one in the pond, people look at what is above the edge of the water. They look down a little more, because from close above the water the map cuts off what is nearest.
+  visit: (city, id, room) => { const sign = signOf(GAUGES[id]); return { pose: { ...standing({ ...sign, facing: (sign.facing + 180) % 360, high: tallOf(GAUGES[id]) + Math.min(0, sign.up), ground: city.knoll(sign.at) + Math.max(0, sign.up) }, room(), 9), ...(sign.up < 0 && { rise: 0.3 }) }, choose: () => city.pillars({ choose: id }) }; },
   onPhoto: () => ({ theme: "Sensoren", credit: readings()[0].example ? EXAMPLE : SOURCE }),
 };
