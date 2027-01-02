@@ -1,12 +1,12 @@
-// What the gym "Workout Fitness, Wellness & Spa" in Oelde and the ground around it are drawn with: their grid, the shape of the ground, the surfaces and their pictures, and the gym's logo.
+// What the gym "Workout Fitness, Wellness & Spa" in Oelde and the ground around it are drawn with: their grid, the shape of the ground, the surfaces and their pictures, and the words on the signs. Those are neutral instead of the real names and logos.
 // The grid starts close to the southwestern corner of the hall. x runs along the front with the large sign, from left to right for whoever stands before it, y runs back into the house, and heights are meters above ZERO.
 // The plan comes from the state's aerial photo. Heights, windows and small parts come from photos whose cameras were worked out from the corners of the house. They were only looked at and measured: every picture is drawn by the code below.
 import { frameAt, grid, relief, rgb, smooth } from "./oelde-rathaus-kit.mjs";
-import { clear, cloud, fromSvg, painted, shines } from "./oelde-park-kit.mjs";
+import { clear, cloud, fromSvg, painted, shines, word } from "./oelde-park-kit.mjs";
 import { CENTER, KX, KY } from "./oelde-park-data.mjs";
 import { long, painting } from "./oelde-marienhospital-kit.mjs";
 import { rect } from "./oelde-tools.mjs";
-import { module, spell } from "./oelde-stadtwerke-kit.mjs";
+import { module } from "./oelde-stadtwerke-kit.mjs";
 import { sunk } from "../../../packages/opencities/src/engine/pit.ts";
 
 const { max, min, PI, sin } = Math, mix = (a, b, t) => a + (b - a) * t;
@@ -76,16 +76,9 @@ export const LIGHTS = [...MASTS.map(([x, y]) => ({ at: [x + 0.36, y], up: S.grou
 
 // ---- Pictures ----
 
-/** The gym's logo with its middle at 0, 0, in centimeters on the front of the hall: a disc, and before it a band that hangs down twice like a W and then sweeps up to the right. */
-export const BAND = "M-58 -18C-58 -21 -48 -21 -46 -18C-44 -14 -45 -4 -42 2C-40 6.5 -36 6 -32 4C-26 0 -21 -4 -16 -4C-9 -4 -7 6.5 5 6.8C18 7 34 -4 45 -13L61 -26C65 -28.5 66 -26 64 -23L49 -8C38 2 22 14 8 18.5C-6 22 -9 8 -16 8C-22 8 -30 15.5 -41 16C-54 16 -60 2 -60 -8Z";
-const logo = (color, disc = color) => `<mask id="band" maskUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160"><rect x="-80" y="-80" width="160" height="160" fill="#fff"/><path d="${BAND}" fill="#000" stroke="#000" stroke-width="5.5"/></mask><circle r="47.7" fill="${disc}" mask="url(#band)"/><path d="${BAND}" fill="${color}"/>`;
-/** The line below it, in slim letters far apart, from `x` on and `wide` across. */
-const small = (x, y, wide, size, color) => {
-  const letters = [["W", 1.1], ["e", 0.68], ["l", 0.34], ["l", 0.34], ["n", 0.71], ["e", 0.68], ["s", 0.6], ["s", 0.6], ["", 0.1], ["&amp;", 0.87], ["", 0.1], ["S", 0.72], ["p", 0.72], ["a", 0.67]], slim = 0.7, gap = (wide - letters.reduce((s, [, w]) => s + w, 0) * size * slim) / (letters.length - 1);
-  let at = x; return letters.map(([c, w]) => { const part = `<text transform="translate(${at} ${y}) scale(${slim} 1)" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="${size}" fill="${color}">${c}</text>`; at += w * size * slim + gap; return part; }).join("");
-};
-/** The name in fat letters, cut off evenly above and below. */
-const fat = (word, x, y, wide, high, color) => `<clipPath id="${word.slice(0, 4)}"><rect x="${x - 9}" y="${y}" width="${wide + 18}" height="${high}"/></clipPath><g clip-path="url(#${word.slice(0, 4)})">${spell(word, x, y, wide, high, color, 27)}</g>`;
+export const BOLD = 'font-family="DejaVu Sans, sans-serif" font-weight="700"';
+/** What the building is, from its left lower end at `x`, `y`. */
+const lettering = (x, y, wide, tall, color) => word("FITNESSSTUDIO", 874, x, y, wide, tall, `${BOLD} fill="${color}"`);
 
 /** The sheets of the hall: dark, with fine ribs that run across and a joint every 1.03 m. Four of them are one picture high. `rain` is how clearly pale streaks run down from the joints. */
 const sheets = (rain, k) => { const run = grid(256, (u, v) => cloud(u, v * 0.03, 60, k, 3)), wide = grid(128, (u, v) => cloud(u, v * 0.3, 7, k + 5, 3)), fine = grid(256, (u, v) => cloud(u, v, 90, k + 9, 2)); return relief(992, 704, (u, v) => {
@@ -94,15 +87,15 @@ const sheets = (rain, k) => { const run = grid(256, (u, v) => cloud(u, v * 0.03,
 }); };
 /** Rough white plaster. `green` is how much of it algae have colored where the sun hardly gets. */
 const plaster = (base, green, k) => { const fine = grid(256, (u, v) => cloud(u, v, 64, k, 2)), wide = grid(128, (u, v) => cloud(u, v, 5, k + 5, 4)), run = grid(256, (u, v) => cloud(u, v * 0.2, 26, k + 9, 3)); return relief(480, 480, (u, v) => { const g = fine((u * 2) % 1, (v * 2) % 1) - 0.5, tint = green * smooth(0.2, 0.9, wide(u, v) * 0.45 + run(u, v) * 0.6); return [...rgb(base).map((c, i) => c * (1 - tint * [0.1, 0.11, 0.26][i]) + g * 24 + (wide(v, u) - 0.5) * 7), 0.5 + g * 0.9]; }); };
-/** The large sign on the hall: the logo over two lines. `disc` is the middle and the radius of the logo. */
-export const SIGN = { x0: 0.69, x1: 4.62, z0: 6.42, z1: 8.16, disc: [2.655, 7.665, 0.47] };
-const sign = () => clear(1024, 454, "#c3cac9", `<g transform="scale(${1024 / (SIGN.x1 - SIGN.x0) / 100})"><g transform="translate(${(SIGN.disc[0] - SIGN.x0) * 100} ${(SIGN.z1 - SIGN.disc[1]) * 100})">${logo("#c9cfce", "#bcc6c4")}</g>${fat("WORKOUT FITNESS", 5, (SIGN.z1 - 7.12) * 100, 383, 38, "#d3d8d6")}${small(77, (SIGN.z1 - 6.487) * 100, 232, 22.5, "#d9dcda")}</g>`);
-/** The box over the entrance with the logo and the name in two lines, which shine at night. */
-const box = () => fromSvg(730, 200, `<rect width="730" height="200" fill="#41474c"/><g transform="translate(142 100) scale(1.72)">${logo("#f4efec")}</g>${fat("WORKOUT", 292, 62, 330, 44, "#f4efec")}${fat("FITNESS", 292, 128, 256, 44, "#f4efec")}`);
+/** The large sign on the hall. */
+export const SIGN = { x0: 0.69, x1: 4.62, z0: 7.04, z1: 7.54 };
+const sign = () => clear(1024, 130, "#c3cac9", lettering(2, 112, 1002, 94, "#d3d8d6"));
+/** The box over the entrance with the same word, which shines at night. */
+const box = () => fromSvg(730, 200, `<rect width="730" height="200" fill="#41474c"/>${lettering(50, 128, 626, 58, "#f4efec")}`);
 /** The word over the entrance. */
-const word = () => clear(256, 64, "#e9ebea", `<text x="128" y="50" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="46" textLength="244" lengthAdjust="spacingAndGlyphs" fill="#e9ebea">EINGANG</text>`);
+const entry = () => clear(256, 64, "#e9ebea", word("EINGANG", 499, 2, 50, 244, 34, `${BOLD} fill="#e9ebea"`));
 
-export const PICTURES = [sheets(0.25, 3), sheets(1, 13), plaster("#f3eedf", 0.05, 23), plaster("#fdf6d6", 0.4, 33), painting(), module(), sign(), shines(box(), 1.5), word(), painted(64, 64, (u, v) => [176, 181, 178, 255].map((c) => c - ((v * 32) % 1 < 0.12 ? 9 : 0)))];
+export const PICTURES = [sheets(0.25, 3), sheets(1, 13), plaster("#f3eedf", 0.05, 23), plaster("#fdf6d6", 0.4, 33), painting(), module(), sign(), shines(box(), 1.5), entry(), painted(64, 64, (u, v) => [176, 181, 178, 255].map((c) => c - ((v * 32) % 1 < 0.12 ? 9 : 0)))];
 /** A plain color for long strips: a plain surface is cut every 5 meters when it is packed, and one with a picture is not. */
 const strip = (color, under = 4) => long(color, under, 4);
 const SHEET = { kind: 12, color: "#ffffff", size: [6, 4.132], flat: "#454b50", under: 4 }, PLASTER = { kind: 12, color: "#ffffff", size: [3, 3], flat: "#e6e3da", under: 1 };

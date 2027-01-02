@@ -1,6 +1,6 @@
 // The gym "Workout Fitness, Wellness & Spa" in Oelde: a long hall of dark sheet metal on a raised terrace, and behind it a white annex that stands one floor lower and has solar panels on its roof.
 // Heights and spots are on the grid of oelde-workout-kit.mjs.
-import { arc, pen } from "./oelde-rathaus-kit.mjs";
+import { pen } from "./oelde-rathaus-kit.mjs";
 import { ledge } from "./oelde-marienhospital-kit.mjs";
 import { glazing } from "./oelde-stadtwerke-haus.mjs";
 import { rect } from "./oelde-tools.mjs";
@@ -51,7 +51,7 @@ const handle = (P, f, u, z0, z1, d) => { P.rod((p) => p, L.steel, [f.at(u, d + 0
 /** The large sign on the front. Several cut-outs one behind the other look as thick as the real letters. */
 function sign(P, f) {
   const [u0, u1] = [SIGN.x0, SIGN.x1].map((x) => x - WEST);
-  if (P.light) { const [x, z, r] = SIGN.disc; f.sheet(L.letters, arc(x - WEST, z, r, 0, 324, 9), 0.09); f.pane(L.gray, 0.75 - WEST, 4.56 - WEST, 6.78, 7.09, 0.09); return; }
+  if (P.light) return f.pane(L.letters, u0, u1, SIGN.z0 + 0.07, SIGN.z1 - 0.07, 0.09);
   for (const d of P.phone ? [0.06] : [0.025, 0.036, 0.047, 0.058]) f.pane(L.sign, u0, u1, SIGN.z0, SIGN.z1, d, { part: [0, 0, 1, 1] });
 }
 
@@ -84,7 +84,7 @@ function roofs(P) {
 
 // ---- The entrance ----
 
-/** Three deep openings with a double door in the middle, and the box with the logo over them. `u` turns a distance from the front into one on the wall. */
+/** Three deep openings with a double door in the middle, and the box with the sign over them. `u` turns a distance from the front into one on the wall. */
 function entrance(P, f, u) {
   const [left, [d1, d0], right] = WAY.map((v) => v.map(u)), head = WAY_HEAD, o = { deep: DEEP, drip: true }, middle = (d0 + d1) / 2, transom = 6.3;
   [left, right].forEach(([b, a], i) => window(P, f, a, b, FLOOR, head, { ...o, seed: 61 + i }));
