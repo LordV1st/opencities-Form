@@ -1,10 +1,12 @@
 // node --test eigene-seite/bauplan.test.mjs
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { covers, differs, dueAfter, plan, problemsOf, programsOf, trace, written } from "./bauplan.mjs";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8"), ids = (due) => due.map(({ step }) => step.id);
+const root = fileURLToPath(new URL("..", import.meta.url)), read = (path) => readFileSync(new URL(path, import.meta.url), "utf8"), ids = (due) => due.map(({ step }) => step.id);
 
 test("Der Plan stimmt in sich: Jeder Schritt liest nur, was vor ihm fertig ist, und jede Datei der Karte hat eine Herkunft", () => assert.deepEqual(problemsOf(), []));
 
@@ -39,6 +41,13 @@ test("Eine kleine Änderung löst wenig aus", () => {
   assert.deepEqual(ids(dueAfter(["site/scripts/art/oelde-wehr.mjs"])).slice(0, 1), ["wehr"]);
 });
 
+test("Auch Handarbeit in einer fertigen Datei und ein Programm der Seite lösen ihren Schritt aus", () => {
+  assert.equal(ids(dueAfter(["places/de/oelde/turbines.json#moved"]))[0], "turbines");
+  assert.ok(!ids(dueAfter(["places/de/oelde/turbines.json#turbines"])).includes("turbines"));
+  assert.deepEqual(ids(dueAfter(["eigene-seite/orte.mjs"])), ["orte"]);
+  assert.ok(ids(dueAfter(["eigene-seite/gitter.mjs"])).includes("einwohner"));
+});
+
 test("Ein Name im Plan meint die Teile, die er nennt", () => {
   assert.ok(covers("scene.json", "places/de/oelde/scene.json#hills") && covers("scene.json#hills", "places/de/oelde/scene.json"));
   assert.ok(!covers("scene.json#hills", "places/de/oelde/scene.json#roads"));
@@ -58,6 +67,21 @@ test("Die Messung findet, was im Plan fehlt", () => {
   const step = { ...plan.steps.find((s) => s.id === "traffic"), reads: ["traffic-counts.json", "fields.json"], writes: [] };
   const wrong = differs(step, { reads: ["places/de/oelde/road-facts.json", "places/de/oelde/traffic-counts.json"], parts: ["places/de/oelde/scene.json#roads"], writes: ["places/de/oelde/traffic.json"] });
   assert.deepEqual(wrong, ["liest road-facts.json, und im Plan fehlt es", "liest scene.json#roads, und im Plan fehlt es", "schreibt traffic.json, und im Plan fehlt es", "liest fields.json nicht, obwohl es im Plan steht"]);
+});
+
+test("Die Messung prüft auch, welcher Teil einer Datei geschrieben wurde, und lässt fertige Kacheln in Ruhe", () => {
+  const step = plan.steps.find((s) => s.id === "park-ground"), tiles = join(root, ".cache/ground/bauplan-test"), change = "const f='places/de/oelde/scene.json',s=JSON.parse(fs.readFileSync(f));s.roads=[];fs.writeFileSync(f,JSON.stringify(s));fs.rmSync('.cache/ground',{recursive:true})";
+  mkdirSync(tiles, { recursive: true });
+  try {
+    const got = trace(`node -e "${change}"`);
+    assert.equal(got.status, 0);
+    assert.deepEqual(differs({ ...step, reads: [] }, got).filter((w) => w.startsWith("schreibt")), ["schreibt scene.json#roads, und im Plan fehlt es"]);
+    assert.ok(existsSync(tiles));
+  } finally {
+    rmSync(tiles, { recursive: true });
+    // Empty only if it came from this test.
+    for (const folder of [".cache/ground", ".cache"]) try { rmdirSync(join(root, folder)); } catch { break; }
+  }
 });
 
 test("BAUPLAN.md zeigt den Plan, wie er ist", () => assert.equal(read("BAUPLAN.md"), written(), "node eigene-seite/bauplan.mjs schreiben"));

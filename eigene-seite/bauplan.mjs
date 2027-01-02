@@ -8,15 +8,15 @@
 // Der Plan steht in bauplan.json, und BAUPLAN.md erklärt ihn. Der Befehl baut nichts an der Karte selbst.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), PLACE = "places/de/oelde/", CACHE = ".cache/";
+const here = dirname(fileURLToPath(import.meta.url)), root = join(here, ".."), PLACE = "places/de/oelde/", CACHE = ".cache/", TILES = ["ground", "past"];
 export const plan = JSON.parse(readFileSync(join(here, "bauplan.json"), "utf8"));
-/** Files whose parts belong to different steps. */
-const PARTED = /^places\/de\/oelde\/((place|scene)\.json|extras\/[^/]+\.json)$/;
+/** Files whose parts belong to different steps, or that hold something written by hand beside what a step makes. */
+const PARTED = /^places\/de\/oelde\/((place|scene|turbines|street-things|parking|lines)\.json|extras\/[^/]+\.json)$/;
 const git = (...args) => { const { status, stdout, stderr } = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 }); if (status) throw new Error(stderr.trim()); return stdout; };
 
 /** The full path of a name in the plan. Names without a folder of their own lie in the folder of the place, and `cache:` is what is too large for git. */
@@ -38,7 +38,7 @@ const anyOf = (names, path) => names.some((name) => covers(name, path));
 /** Everything that a step writes, whole or in part. */
 export const madeBy = (step) => [...step.writes, ...(step.changes ?? [])];
 /** Everything that a step may look at, and why it may: also what it reads in an older state on purpose, what people wrote into its own file by hand, and `loads`, which the shared kit of the drawing scripts opens without most of them using it. */
-const seenBy = (step) => [...step.reads, ...madeBy(step), ...Object.keys(step.early ?? {}), ...Object.keys(step.keeps ?? {}), ...plan.loads, ...(step.credits ? ["place.json#sources"] : [])];
+const seenBy = (step) => [...step.reads, ...madeBy(step), ...Object.keys(step.early ?? {}), ...(step.keeps ?? []), ...plan.loads, ...(step.credits ? ["place.json#sources"] : [])];
 
 /** All files of the map and of the page's data, and the parts of those that several steps share. */
 export function everything() {
@@ -51,7 +51,7 @@ const imports = new Map();
 export function programsOf({ run }) {
   const first = run.match(/\b(site\/scripts\/art|eigene-seite)\/[\w-]+\.(mjs|py)\b/)?.[0], all = new Set(first ? [first] : []);
   for (const file of all) {
-    if (!imports.has(file)) imports.set(file, existsSync(join(root, file)) ? [...readFileSync(join(root, file), "utf8").matchAll(/\bfrom "(\.[^"]+)"/g)].map(([, to]) => join(dirname(file), to)).filter((f) => f.startsWith("site/scripts/art/")) : []);
+    if (!imports.has(file)) imports.set(file, existsSync(join(root, file)) ? [...readFileSync(join(root, file), "utf8").matchAll(/\bfrom "(\.[^"]+)"/g)].map(([, to]) => join(dirname(file), to)).filter((f) => /^(site\/scripts\/art|eigene-seite)\//.test(f)) : []);
     for (const f of imports.get(file)) all.add(f);
   }
   return all;
@@ -61,8 +61,8 @@ export function programsOf({ run }) {
 export function dueAfter(changed, { steps } = plan) {
   const stale = new Map(changed.map((path) => [path, null])), due = [];
   for (const step of steps) {
-    // What a step only adds to, such as the trees, makes it due too: whoever wrote it again has lost that.
-    const because = step.when ? [] : [...stale].filter(([path]) => anyOf([...step.reads, ...(step.changes ?? [])], path) || (path.endsWith(".mjs") && programsOf(step).has(path)));
+    // What a step only adds to, such as the trees, makes it due too: whoever wrote it again has lost that. So does what people wrote by hand into its own file, because the step works it in.
+    const because = step.when ? [] : [...stale].filter(([path]) => anyOf([...step.reads, ...(step.changes ?? []), ...(step.keeps ?? [])], path) || programsOf(step).has(path));
     if (!because.length) continue;
     due.push({ step, because: [...new Set(because.map(([path]) => nameOf(path)))] });
     for (const name of madeBy(step)) for (const path of pathsOf(name)) if (!stale.has(path)) stale.set(path, step.id);
@@ -90,14 +90,20 @@ export function problemsOf({ steps, sources, byHand } = plan, all = everything()
   return [...new Set(bad)];
 }
 
+/** The parts of a JSON file that differ between two texts of it. */
+function partsChanged(before, after) {
+  const parsed = (text) => { try { return JSON.parse(text); } catch { return {}; } }, old = parsed(before), now = parsed(after);
+  return [...new Set([...Object.keys(old), ...Object.keys(now)])].filter((key) => JSON.stringify(old[key]) !== JSON.stringify(now[key]));
+}
 /** The paths that differ between a state in git and the files here. Of files with parts, only the parts that differ. */
 export function changedSince(state) {
-  const files = git("diff", "--name-only", "--no-renames", state, "--", PLACE, "eigene-seite/*.json", "site/scripts/art").split("\n").filter(Boolean);
-  const parsed = (text) => { try { return JSON.parse(text); } catch { return {}; } };
+  // Of the page itself, only what its data is made with counts.
+  const programs = new Set(plan.steps.flatMap((s) => [...programsOf(s)]));
+  const files = git("diff", "--name-only", "--no-renames", state, "--", PLACE, "eigene-seite", "site/scripts/art").split("\n").filter((f) => f && (/^(places|site)\/|^eigene-seite\/[^/]+\.json$/.test(f) || programs.has(f)));
   return files.flatMap((f) => {
     if (!PARTED.test(f)) return [f];
-    const now = existsSync(join(root, f)) ? parsed(readFileSync(join(root, f), "utf8")) : {}, { stdout } = spawnSync("git", ["show", `${state}:${f}`], { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 }), old = parsed(stdout);
-    return [...new Set([...Object.keys(old), ...Object.keys(now)])].filter((key) => JSON.stringify(old[key]) !== JSON.stringify(now[key])).map((key) => `${f}#${key}`);
+    const now = existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : "", { stdout } = spawnSync("git", ["show", `${state}:${f}`], { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 });
+    return partsChanged(stdout, now).map((key) => `${f}#${key}`);
   });
 }
 
@@ -108,13 +114,18 @@ export function trace(command, { say = false } = {}) {
   try {
     for (const name of ["package.json", "packages", "live", "eigene-seite", "site/package.json", "site/scripts", "site/src", "places"]) cpSync(join(root, name), join(copy, name), { recursive: true, filter: (f) => !f.endsWith("/node_modules") });
     symlinkSync(join(root, "node_modules"), join(copy, "node_modules"));
-    mkdirSync(join(root, CACHE), { recursive: true });
-    symlinkSync(join(root, CACHE), join(copy, CACHE.slice(0, -1)));
+    // Downloads are shared. The tiles of the ground and the old maps are not, because `ground` and `past` delete them before they write new ones.
+    mkdirSync(join(copy, CACHE));
+    for (const name of existsSync(join(root, CACHE)) ? readdirSync(join(root, CACHE)) : []) {
+      if (TILES.includes(name)) cpSync(join(root, CACHE, name), join(copy, CACHE, name), { recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE }); else symlinkSync(join(root, CACHE, name), join(copy, CACHE, name));
+    }
     writeFileSync(notes, "");
     const before = sums(join(copy, "places")), { status } = spawnSync(command, { cwd: copy, shell: true, stdio: say ? "inherit" : "ignore", env: { ...process.env, SPUR: notes, SPUR_ORDNER: copy, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${join(here, "bauplan-spur.mjs")}` } });
     const lines = readFileSync(notes, "utf8").trim().split("\n").map((l) => [l.slice(0, l.indexOf(" ")), l.slice(l.indexOf(" ") + 1)]), of = (kind) => lines.filter(([k]) => k === kind).map(([, p]) => p);
     const changed = [...sums(join(copy, "places"))].filter(([f, sum]) => before.get(f) !== sum).map(([f]) => `places/${f}`);
-    return { status, reads: of("liest"), parts: of("teil"), whole: of("ganz"), writes: [...new Set([...of("schreibt"), ...changed])], changed };
+    // Of a file with parts, the parts that are different now say more than its name.
+    const inParts = (f) => { if (!PARTED.test(f) || !changed.includes(f) || !existsSync(join(root, f))) return [f]; const parts = partsChanged(readFileSync(join(root, f), "utf8"), readFileSync(join(copy, f), "utf8")); return parts.length ? parts.map((key) => `${f}#${key}`) : [f]; };
+    return { status, reads: of("liest"), parts: of("teil"), whole: of("ganz"), writes: [...new Set([...of("schreibt"), ...changed].flatMap(inParts))], changed };
   } finally { rmSync(copy, { recursive: true, force: true }); }
 }
 /** Files that count: the map, the data of the page, what the drawing scripts keep as JSON, and the large tiles. Programs, downloads and maps of OpenStreetMap don't. */
@@ -141,7 +152,7 @@ export function tables({ steps, sources, byHand, others } = plan) {
   for (const group of new Set(steps.map((s) => s.group))) {
     out.push(`### ${group}`, "", "| Nr. | Schritt | Liest | Schreibt | Von außen |", "| --- | --- | --- | --- | --- |");
     for (const s of steps.filter((s) => s.group === group)) {
-      const more = [s.when && `Läuft nur ${s.when}.`, ...Object.entries(s.early ?? {}).map(([name, why]) => `\`${name}\` liest er vor dessen letztem Schritt: ${why}.`), ...Object.entries(s.keeps ?? {}).map(([name, what]) => `Behält ${what} aus \`${name}\`, von Hand geschrieben.`), s.runs && `Startet am Ende selbst ${code(s.runs)}.`, s.note && `${s.note}.`].filter(Boolean);
+      const more = [s.when && `Läuft nur ${s.when}.`, ...Object.entries(s.early ?? {}).map(([name, why]) => `\`${name}\` liest er vor dessen letztem Schritt: ${why}.`), s.keeps && `Behält ${code(s.keeps)}, von Hand geschrieben.`, s.runs && `Startet am Ende selbst ${code(s.runs)}.`, s.note && `${s.note}.`].filter(Boolean);
       out.push(`| ${++n} | **${s.id}**: ${cell(s.does)}.<br>\`${cell(s.run)}\`${more.length ? `<br>${cell(more.join(" "))}` : ""} | ${code(s.reads) || "–"} | ${[code(s.writes), s.changes && `ändert ${code(s.changes)}`, s.credits && "ergänzt Quellen"].filter(Boolean).join("; ")} | ${s.needs.map((k) => sources[k].name).join(", ") || "–"} |`);
     }
     out.push("");

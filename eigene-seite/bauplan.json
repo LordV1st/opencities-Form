@@ -278,7 +278,7 @@
    "needs": ["mastr"],
    "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#country", "turbine-permits.json"],
    "writes": ["turbines.json"],
-   "keeps": {"turbines.json": "`moved`"},
+   "keeps": ["turbines.json#moved"],
    "credits": true
   },
   {
@@ -358,7 +358,7 @@
    "needs": ["osm-beide"],
    "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "place.json#country", "scene.json", "paving.json", "buses.json", "lamp-heights.json"],
    "writes": ["street-things.json", "parking.json"],
-   "keeps": {"street-things.json": "`skip` und `usual`", "parking.json": "`rows` und `whole`"}
+   "keeps": ["street-things.json#skip", "street-things.json#usual", "parking.json#rows", "parking.json#whole"]
   },
   {
    "id": "rails",
@@ -678,7 +678,7 @@
    "needs": ["osm-beide"],
    "reads": ["place.json#center", "place.json#reach", "place.json#draws", "border.json", "scene.json"],
    "writes": ["lines.json"],
-   "keeps": {"lines.json": "`skip`"}
+   "keeps": ["lines.json#skip"]
   },
   {
    "id": "strolls",

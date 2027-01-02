@@ -13,11 +13,11 @@ node eigene-seite/bauplan.mjs messen walls                   # führt einen Schr
 ## Was man darüber wissen muss
 
 - **Die Reihenfolge der Liste ist die Reihenfolge des Baus.** Ein Test prüft, dass kein Schritt etwas liest, das erst ein späterer schreibt. Ausnahmen stehen mit ihrem Grund unter `early`.
-- **`scene.json`, `place.json` und `extras/` zählen in Teilen,** etwa `scene.json#roads`, weil mehrere Schritte verschiedene Teile davon schreiben.
+- **`scene.json`, `place.json`, `extras/` und Dateien mit Handarbeit darin zählen in Teilen,** etwa `scene.json#roads`, weil mehrere Schritte verschiedene Teile davon schreiben.
 - **Die Antwort ist vorsichtig.** Ändert sich der Boden an einer Stelle, nennt der Befehl alle Modelle, denn jedes misst seine Höhe am Boden. Meist reicht dann, was in der Nähe steht.
 - **Die zwei Schritte „einmal“** nennt er nie. Sie haben die Karte angelegt, und ein neuer Lauf würde spätere Arbeit überschreiben.
-- **Was er nicht sieht:** Änderungen am Programm des Baus in `packages/opencities/src/builder`. Bei den Skripten, die ein Modell zeichnen, sieht er sie.
-- **`messen`** arbeitet in einer Kopie und lässt die Karte, wie sie ist. Die Downloads in `.cache/` teilt sie mit dem Ordner hier. Bilder, die ein Bildprogramm selbst öffnet, bemerkt die Messung nur, wenn sie danach anders sind.
+- **Was er nicht sieht:** Änderungen am Programm des Baus in `packages/opencities/src/builder`. Bei den Skripten, die ein Modell zeichnen oder Daten der Seite schreiben, sieht er sie.
+- **`messen`** arbeitet in einer Kopie und lässt die Karte, wie sie ist. Downloads in `.cache/` teilt sie mit dem Ordner hier, die Kacheln des Bodens und der alten Karten kopiert sie. Bilder, die ein Bildprogramm selbst öffnet, bemerkt die Messung nur, wenn sie danach anders sind.
 
 ## Einen Schritt eintragen
 
@@ -31,7 +31,7 @@ Ein neuer Befehl oder ein neues Skript, das Daten schreibt, braucht einen Eintra
 | `changes` | Was er in einer Datei ändert, die ein anderer Schritt angelegt hat |
 | `needs` | Was er von außen braucht, mit einem Namen aus `sources` |
 | `early` | Was er mit Absicht in einem älteren Stand liest, und warum das geht |
-| `keeps` | Was Menschen von Hand in seine eigene Ausgabe geschrieben haben und er stehen lässt |
+| `keeps` | Was Menschen von Hand in seine eigene Ausgabe geschrieben haben, er stehen lässt und mit verarbeitet, als Liste |
 | `credits` | Er trägt Quellen in `place.json` ein |
 | `runs` | Welche Schritte er am Ende selbst startet |
 | `when` | Nur bei besonderem Anlass, etwa `einmal` |
@@ -104,7 +104,7 @@ Beides hilft auch ohne DVC, weil ein Schritt dann nichts mehr von einem anderen 
 | --- | --- | --- | --- | --- |
 | 17 | **fields**: Liest Felder und ihre Früchte.<br>`npm run fields -- places/de/oelde` | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `place.json#region`, `cache:ground` | `fields.json`; ergänzt Quellen | Geobasis NRW und andere Dienste des Landes |
 | 18 | **woods**: Gibt den Bäumen im Wald ihre Art.<br>`npm run woods -- places/de/oelde --from <fotos>` | `place.json#region`, `place.json#center`, `trees.bin` | ändert `trees.bin`; ergänzt Quellen | Geobasis NRW und andere Dienste des Landes |
-| 19 | **turbines**: Liest Windräder, gebaut und geplant.<br>`npm run turbines -- places/de/oelde`<br>Behält `moved` aus `turbines.json`, von Hand geschrieben. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `place.json#country`, `turbine-permits.json` | `turbines.json`; ergänzt Quellen | Marktstammdatenregister |
+| 19 | **turbines**: Liest Windräder, gebaut und geplant.<br>`npm run turbines -- places/de/oelde`<br>Behält `turbines.json#moved`, von Hand geschrieben. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `place.json#country`, `turbine-permits.json` | `turbines.json`; ergänzt Quellen | Marktstammdatenregister |
 | 20 | **power**: Verbindet die gemessenen Strommasten mit der Karte.<br>`npm run power -- places/de/oelde --extract <eine karte>` | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `power-scan.json` | `power.json`; ergänzt Quellen | Kartenauszug (eine `.osm.pbf`) |
 | 21 | **charging**: Liest Ladesäulen mit Leistung und Steckern.<br>`npm run charging -- places/de/oelde` | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `place.json#country`, `charging-spots.json` | `charging.json`; ergänzt Quellen | Ladesäulenregister der Bundesnetzagentur, MobiData BW |
 
@@ -117,7 +117,7 @@ Beides hilft auch ohne DVC, weil ein Schritt dann nichts mehr von einem anderen 
 | 24 | **traffic**: Legt Verkehrszählungen auf die Hauptstraßen.<br>`npm run traffic -- places/de/oelde` | `traffic-counts.json`, `road-facts.json`, `place.json#center`, `scene.json#roads`, `scene.json#decks` | `traffic.json`; ergänzt Quellen | – |
 | 25 | **trails**: Legt Rad- und Wanderwege auf Straßen und Wege.<br>`npm run trails -- places/de/oelde --routes <routen> --extract <karten>` | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json` | `trails.json` | Kartenauszüge Münster und Detmold, Radverkehrsnetz NRW |
 | 26 | **paving**: Liest Beläge, Ränder und Markierungen.<br>`npm run paving -- places/de/oelde --extract <karten> --land <kataster> --photos <kacheln>`<br>Ohne `--land` und `--photos` fehlen die echten Ränder und die meisten Markierungen, und niemand warnt davor. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `scene.json#decks`, `cache:ground` | `paving.json` | Kartenauszüge Münster und Detmold, Geobasis NRW und andere Dienste des Landes |
-| 27 | **things**: Liest Lampen, Bänke, Schilder und Parkplätze.<br>`npm run things -- places/de/oelde --extract <karten>`<br>Behält `skip` und `usual` aus `street-things.json`, von Hand geschrieben. Behält `rows` und `whole` aus `parking.json`, von Hand geschrieben. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `place.json#country`, `scene.json`, `paving.json`, `buses.json`, `lamp-heights.json` | `street-things.json`, `parking.json` | Kartenauszüge Münster und Detmold |
+| 27 | **things**: Liest Lampen, Bänke, Schilder und Parkplätze.<br>`npm run things -- places/de/oelde --extract <karten>`<br>Behält `street-things.json#skip`, `street-things.json#usual`, `parking.json#rows`, `parking.json#whole`, von Hand geschrieben. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `place.json#country`, `scene.json`, `paving.json`, `buses.json`, `lamp-heights.json` | `street-things.json`, `parking.json` | Kartenauszüge Münster und Detmold |
 | 28 | **rails**: Zeichnet Gleise, Bahnsteige und Züge mit Fahrplan.<br>`node site/scripts/art/oelde-rails.mjs` | `scene.json#hills`, `water.json`, `relief.json`, `extras/*#ground`, `place.json#center`, `place.json#apart`, `scene.json#decks`, `site/scripts/art/oelde-trains.json` | `rails.json` | `.cache/oelde/oelde.osm.pbf`, Kartenauszüge Münster und Detmold, Laserscan des Bodens über Mapterhorn |
 
 ### Häuser
@@ -167,7 +167,7 @@ Beides hilft auch ohne DVC, weil ein Schritt dann nichts mehr von einem anderen 
 
 | Nr. | Schritt | Liest | Schreibt | Von außen |
 | --- | --- | --- | --- | --- |
-| 62 | **lines**: Liest Zäune, Mauern, Hecken und Treppen.<br>`npm run lines -- places/de/oelde --extract <karten>`<br>Behält `skip` aus `lines.json`, von Hand geschrieben. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `scene.json` | `lines.json` | Kartenauszüge Münster und Detmold |
+| 62 | **lines**: Liest Zäune, Mauern, Hecken und Treppen.<br>`npm run lines -- places/de/oelde --extract <karten>`<br>Behält `lines.json#skip`, von Hand geschrieben. | `place.json#center`, `place.json#reach`, `place.json#draws`, `border.json`, `scene.json` | `lines.json` | Kartenauszüge Münster und Detmold |
 | 63 | **strolls**: Findet Wege für Passanten in der Fußgängerzone.<br>`npm run strolls -- places/de/oelde --extract <karten>` | `scene.json`, `place.json#center`, `place.json#reach`, `place.json#apart`, `place.json#pits`, `extras/`, `models/`, `relief.json`, `water.json`, `fields.json`, `trees.bin`, `lines.json`, `paving.json`, `street-things.json`, `power.json`, `turbines.json`, `fronts.json`, `street.json` | `strolls.json` | Kartenauszüge Münster und Detmold |
 | 64 | **fauna**: Findet Plätze für die Tiere.<br>`npm run fauna -- places/de/oelde`<br>Ohne die Kacheln mit `--plants` stehen Tiere auf Asphalt, und der Befehl meldet es nur in einer Zeile. | `scene.json`, `place.json#center`, `place.json#reach`, `place.json#apart`, `place.json#pits`, `extras/`, `models/`, `relief.json`, `water.json`, `fields.json`, `trees.bin`, `lines.json`, `paving.json`, `street-things.json`, `power.json`, `turbines.json`, `fronts.json`, `strolls.json`, `parking.json`, `solar.json`, `rails.json`, `border.json`, `cache:ground` | `fauna.json` | – |
 | 65 | **sport**: Plant Training und Spiel auf dem Sportplatz in Lette.<br>`node site/scripts/art/oelde-sport.mjs` | `scene.json#hills`, `water.json`, `relief.json`, `extras/*#ground`, `place.json#center`, `place.json#apart`, `site/scripts/art/people/sports-balls.json` | `sports.json` | – |
