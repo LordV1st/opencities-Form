@@ -11,6 +11,11 @@ export const painted = /* glsl */ `
     return mix(textureLod(uDome, at, 0.), textureLod(uNextDome, at, 0.), uBlend);
   }`;
 
+/** How much of what stands in the sky gets through the clouds in a direction, when the weather leaves so much of it. Someone who looks for something with `uNames` sees it through both. */
+export const through = /* glsl */ `
+  uniform float uNames;
+  float through(vec3 d, float clear) { return mix(mix(1., painted(d).a, uDrawn) * clear, 1., .8 * uNames); }`;
+
 export const dome = /* glsl */ `
   ${painted}
   uniform float uPlain, uReal;
@@ -59,6 +64,8 @@ export function skyUniforms() {
     uEquator: { value: new THREE.Matrix3() },
     /** 1 once the page has brought the real stars and the real moon, see firmament.ts. Until then the sky has some of its own. */
     uReal: { value: 0 },
+    /** How far the names have come in for someone who looks for something in the sky, who then also sees through the clouds. See firmament.ts. */
+    uNames: { value: 0 },
     /** How much bad weather empties the sky, instead of filling it with clouds. */
     uPlain: { value: 1 },
   };

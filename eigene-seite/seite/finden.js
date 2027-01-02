@@ -1,4 +1,4 @@
-// What people find with a phone that they hold up: aircraft, or the moon, the stars and the space station. Both are a finder, which
+// What people find with a phone that they hold up: aircraft, or the sun, the moon, the stars and the space station. Both are a finder, which
 // himmel.js asks in every picture for the `things` that a phone can point at, for the `goal` of the arrow and what to `say`. It hears
 // with `aim` which of them is in the middle, or null. This also fills the buttons below the words.
 import { $, make, refill } from "./bau.js";
@@ -76,7 +76,7 @@ export function starFinder(stars, { glance, live, now: goLive, behind }) {
       if (missing?.when && other?.id !== wanted) act(missing.pass ? "Überflug ansehen" : `${clock(missing.when)} Uhr zeigen`, () => show({ ...missing, id: wanted })); else if (!live()) act("Zurück zu jetzt", () => { show(null); goLive(); offer(true); }); else act();
       if (missing) return [missing.title, [missing.text]];
       if (hit) return stars.tell(hit.id);
-      if (goal) return [wayTo(goal), [`Dort: ${stars.tell(goal.id)[0]}`, time].filter(Boolean)];
+      if (goal) { const [name, , care] = stars.tell(goal.id); return [wayTo(goal), [`Dort: ${name}`, [time, care].filter(Boolean).join(" ")].filter(Boolean)]; }
       return [lookOf(pose), [time || behind() || "Einen Namen antippen, dann zeigt ein Pfeil dorthin."]];
     },
     stop() { show(null); stars.look(false); $("finds").hidden = true; act(); },

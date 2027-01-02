@@ -620,7 +620,7 @@ $("peek").onclick = async () => {
   clear(); flight++; letGo();
   skies.start({
     city, hint, toast, beyond, planes: Boolean(theme), glance, stars: theme ? null : withStars(), live: () => daytime.live, now: () => { if (!daytime.live) daytime.choose(null); },
-    behind: () => (daytime.live && daytime.word === "Nacht" && weather.clouds > 0.6 ? "Über Oelde sind gerade Wolken. Die Karte zeigt, was dahinter steht." : ""),
+    behind: () => (daytime.live && weather.clouds > 0.6 ? "Über Oelde sind gerade Wolken. Die Karte zeigt, was dahinter steht." : ""),
     // The compass has learned north by now, so the view is there at once.
     phone: (viewer) => { self.viewer = viewer; viewer.onSpot(self); if (self.pose) viewer.onPose(self.pose); return () => { self.viewer = null; }; },
     done: (id) => {

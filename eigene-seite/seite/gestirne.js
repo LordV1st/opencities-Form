@@ -83,6 +83,8 @@ const moonWay = (place, when) => times(around(place, when), less(moonFrom(when),
 export const moonTo = (place, when) => unit(moonWay(place, when));
 /** The arrow from the earth to the sun, for directions of the year 2000. */
 const sunFrom = (when) => unit(planetFrom("erde", when).map((v) => -v));
+/** Only the arrow to the sun, for whoever asks about many moments. */
+export const sunTo = (place, when) => times(frameAt(place, when), sunFrom(when));
 
 /** How far below the horizon the sun has to be so that stars show, in degrees. */
 const STARRY = -8;
@@ -160,9 +162,9 @@ const CLEAR = 12;
 export const aheadOf = (place, now) => Array.from({ length: 144 }, (_, i) => { const STEP = 10 * MINUTE; return heavenAt(place, (Math.floor(now / STEP) + 1 + i) * STEP); });
 /** The first of these moments when something stands high enough for people to see it, or half as high if it doesn't get there, or nothing. `at` gives its arrow for one of them, and `shows` says whether it can be seen at all then. */
 export const seenIn = (ahead, at, shows) => { const from = (least) => ahead.find((is) => shows(is) && riseOf(at(is)) >= least); return from(CLEAR) ?? from(CLEAR / 2); };
-/** When something comes up over the horizon next, and where, or null if it doesn't within a day. */
-export function risesFrom(at, now) {
-  const STEP = 5 * MINUTE, low = (when) => at(when)[2] < 0;
+/** When something comes up over the horizon next, and where, or null if it doesn't within a day. `edge` is how high its middle then stands, in degrees. */
+export function risesFrom(at, now, edge = 0) {
+  const STEP = 5 * MINUTE, low = (when) => riseOf(at(when)) < edge;
   for (let when = now; when < now + DAY; when += STEP) if (low(when) && !low(when + STEP)) {
     let [a, b] = [when, when + STEP]; while (b - a > 5000) { const c = (a + b) / 2; if (low(c)) a = c; else b = c; }
     return { when: b, toward: spotOf(at(b)).toward };
